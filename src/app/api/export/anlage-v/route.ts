@@ -18,13 +18,13 @@ export async function GET(req: Request) {
 
   const t = await getTranslations({ locale: "de" });
   const label = (key: string, l?: string) => (key === "cost" ? t(`costType.${l}`) : t(`tax.${key}`));
-  const eur = (n: number) => n.toFixed(2).replace(".", ",");
+  const decimal = (n: number) => n.toFixed(2).replace(".", ",");
   const rows = [
-    ...data.income.map((r) => [t("tax.income"), label(r.key), eur(r.amount)]),
-    [t("tax.income"), t("tax.incomeTotal"), eur(data.incomeTotal)],
-    ...data.expenses.map((r) => [t("tax.expenses"), label(r.key, r.label), eur(r.amount)]),
-    [t("tax.expenses"), t("tax.expenseTotal"), eur(data.expenseTotal)],
-    ["", t("tax.surplus"), eur(data.surplus)],
+    ...data.income.map((r) => [t("tax.income"), label(r.key), decimal(r.amount)]),
+    [t("tax.income"), t("tax.incomeTotal"), decimal(data.incomeTotal)],
+    ...data.expenses.map((r) => [t("tax.expenses"), label(r.key, r.label), decimal(r.amount)]),
+    [t("tax.expenses"), t("tax.expenseTotal"), decimal(data.expenseTotal)],
+    ["", t("tax.surplus"), decimal(data.surplus)],
   ];
-  return csvResponse(`anlage-v-${year}.csv`, toCsv(["Bereich", "Position", "Betrag"], rows));
+  return csvResponse(`anlage-v-${year}.csv`, toCsv(["Bereich", "Position", data.currency === "CZK" ? "Betrag (CZK)" : "Betrag"], rows));
 }

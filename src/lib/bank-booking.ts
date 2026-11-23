@@ -1,3 +1,5 @@
+import { matchesLedgerCurrency } from "@/lib/currency";
+import { getTenantCurrency } from "@/lib/tenant-currency";
 import { prisma } from "@/lib/prisma";
 import { parseCamt053, type BankEntry } from "@/lib/adapters/bankImport";
 
@@ -101,6 +103,11 @@ export async function importCamtStatement(
     return { error: "camt.053 konnte nicht gelesen werden" };
   }
   if (entries.length === 0) return { error: "Keine Buchungen in der Datei" };
+
+  const currency = await getTenantCurrency(tenantId);
+  if (entries.some((e) => !matchesLedgerCurrency(e.currency, currency))) {
+    return { error: `Der Kontoauszug enthält Buchungen ohne passende Währung (${currency}).` };
+  }
 
   const existing = await prisma.payment.findMany({
     where: { tenantId, accountId, date: { in: [...new Set(entries.map((e) => e.date))].map((d) => new Date(d)) } },

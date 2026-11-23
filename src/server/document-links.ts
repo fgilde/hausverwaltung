@@ -1,6 +1,7 @@
 import "server-only";
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
+import type { Currency } from "@/lib/currency";
 import { money } from "@/lib/format";
 import { DOCUMENT_LINKS, documentLinkData, parseDocumentLink } from "@/lib/document-links";
 
@@ -21,7 +22,7 @@ export async function resolveDocumentLink(tenantId: string, raw: FormDataEntryVa
 }
 
 /** Alle Vorgänge als Auswahl, beschriftet nach Art („Mietvertrag: …“, „Ticket: …“ …). */
-export async function documentLinkOptions(tenantId: string, locale: string) {
+export async function documentLinkOptions(tenantId: string, locale: string, currency: Currency) {
   const t = await getTranslations("documents");
   const [leases, tickets, maintenance, insurances, costs, notes, costType, insType] = await Promise.all([
     prisma.lease.findMany({
@@ -47,7 +48,7 @@ export async function documentLinkOptions(tenantId: string, locale: string) {
     ...insurances.map((x) => ({ value: `insurance:${x.id}`, label: `${t("linkInsurance")}: ${x.insurer} (${insType(x.type)})` })),
     ...costs.map((c) => ({
       value: `cost:${c.id}`,
-      label: `${t("linkCost")} ${c.year}: ${c.property.name} · ${costType(c.type)} ${money(Number(c.amount), locale)}`,
+      label: `${t("linkCost")} ${c.year}: ${c.property.name} · ${costType(c.type)} ${money(Number(c.amount), locale, currency)}`,
     })),
     ...notes.map((n) => ({ value: `note:${n.id}`, label: `${t("linkNote")}: ${n.title}` })),
   ];

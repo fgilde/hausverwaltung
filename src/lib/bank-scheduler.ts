@@ -27,6 +27,7 @@ async function tick() {
       if ("error" in res) console.warn(`[bank] Auto-Sync Mandant ${c.tenantId}: ${res.error}`);
       else {
         if (res.imported) console.log(`[bank] Mandant ${c.tenantId}: ${res.imported} Buchungen, ${res.matched} zugeordnet`);
+        if (res.skippedCurrency) console.log(`[bank] Mandant ${c.tenantId}: ${res.skippedCurrency} wegen abweichender Währung übersprungen`);
         if (res.failed.length) console.warn(`[bank] Mandant ${c.tenantId}: ${res.failed.join("; ")}`);
       }
     }

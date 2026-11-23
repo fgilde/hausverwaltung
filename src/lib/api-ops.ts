@@ -270,6 +270,7 @@ export const OPERATIONS: Record<string, Op> = {
           tenantId: p.tenantId, name, category: category as never, mime, size: buffer.length, storageKey, eInvoice,
           propertyId: link.propertyId, unitId: link.unitId, personId: link.personId,
           invoiceNo: parsed?.invoiceNumber ?? null, invoiceTotal: parsed?.total ?? null,
+          invoiceCurrency: /^[A-Z]{3}$/.test(parsed?.currency ?? "") ? parsed?.currency : null,
         },
       });
       return { id: doc.id, eInvoice, invoiceNo: doc.invoiceNo };

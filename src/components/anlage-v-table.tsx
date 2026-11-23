@@ -24,12 +24,12 @@ export async function AnlageVTable({ data, print = false }: { data: AnlageV; pri
       {rows.map((r, i) => (
         <tr key={`${r.key}-${r.label ?? i}`} className={line}>
           <td className="py-1.5 pl-3">{label(r, data.afa?.rate)}</td>
-          <td className="py-1.5 text-right tabular-nums">{money(r.amount, locale)}</td>
+          <td className="py-1.5 text-right tabular-nums">{money(r.amount, locale, data.currency)}</td>
         </tr>
       ))}
       <tr className={strong}>
         <td className="py-1.5">{totalLabel}</td>
-        <td className="py-1.5 text-right tabular-nums">{money(total, locale)}</td>
+        <td className="py-1.5 text-right tabular-nums">{money(total, locale, data.currency)}</td>
       </tr>
     </>
   );
@@ -40,7 +40,7 @@ export async function AnlageVTable({ data, print = false }: { data: AnlageV; pri
         {section(t("tax.expenses"), data.expenses, data.expenseTotal, t("tax.expenseTotal"))}
         <tr className={`${strong} text-base`}>
           <td className="pt-4 pb-1.5">{t("tax.surplus")}</td>
-          <td className="pt-4 pb-1.5 text-right tabular-nums">{money(data.surplus, locale)}</td>
+          <td className="pt-4 pb-1.5 text-right tabular-nums">{money(data.surplus, locale, data.currency)}</td>
         </tr>
       </tbody>
     </table>
@@ -56,7 +56,7 @@ export async function AnlageVNotes({ data, className }: { data: AnlageV; classNa
       <li>{t("tax.noteIncome")}</li>
       <li>{t("tax.noteCosts")}</li>
       {data.afa ? (
-        <li>{t("tax.noteAfaRest", { rest: money(data.afa.restAfter, locale) })}</li>
+        <li>{t("tax.noteAfaRest", { rest: money(data.afa.restAfter, locale, data.currency) })}</li>
       ) : (
         <li>{t("tax.noteNoAfa")}</li>
       )}
