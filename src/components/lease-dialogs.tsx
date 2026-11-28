@@ -39,6 +39,7 @@ type LeaseData = {
   rentCold: string;
   personCount: number;
   noticePeriodM: number | null;
+  paymentReference: string | null;
   custom?: Record<string, string>;
 };
 
@@ -130,6 +131,12 @@ export async function LeaseDialog({
           defaultValue={lease?.noticePeriodM ?? undefined}
         />
       </div>
+      <TextField
+        name="paymentReference"
+        label={t("leases.paymentReference")}
+        required={false}
+        defaultValue={lease?.paymentReference ?? undefined}
+      />
       <CustomFields defs={customDefs} values={lease?.custom} />
     </CrudDialog>
   );

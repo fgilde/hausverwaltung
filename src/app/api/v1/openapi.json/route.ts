@@ -94,7 +94,7 @@ const spec = {
       post: {
         tags: ["Schreiben"],
         summary: "Datensatz anlegen (generisch)",
-        description: "entity z. B. property, unit, person, lease, charge, payment, meeting, resolution, insurance, user …",
+        description: "entity z. B. property, unit, person, lease, charge, payment, meeting, resolution, insurance, user … Mietvertrag (lease): optional paymentReference (Zahlungskennung/VS für die Bankzuordnung).",
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "entity", in: "path", required: true, schema: { type: "string" } }],
         requestBody: { required: true, content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },

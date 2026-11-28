@@ -11,6 +11,13 @@ const optionalStr = z
   .optional()
   .transform((v) => (v ? v : undefined));
 
+// Leerer Wert löscht (null), fehlendes Feld lässt unverändert
+const clearableStr = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v === undefined ? undefined : v || null));
+
 const optionalDate = z
   .string()
   .trim()
@@ -146,6 +153,7 @@ export const leaseCreateSchema = z.object({
   rentCold: z.coerce.number().nonnegative(),
   personCount: z.coerce.number().int().min(0),
   noticePeriodM: optionalNum,
+  paymentReference: clearableStr,
 });
 
 export const leaseUpdateSchema = z.object({
@@ -155,6 +163,7 @@ export const leaseUpdateSchema = z.object({
   rentCold: z.coerce.number().nonnegative(),
   personCount: z.coerce.number().int().min(0),
   noticePeriodM: optionalNum,
+  paymentReference: clearableStr,
 });
 
 export const rentComponentSchema = z.object({

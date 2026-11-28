@@ -429,6 +429,7 @@
     "selectPerson": "Person wählen",
     "selectPersons": "Mieter wählen (mehrere möglich)",
     "personCount": "Personenzahl",
+    "paymentReference": "Zahlungskennung (Verwendungszweck/VS)",
     "noticePeriod": "Kündigungsfrist (Monate)",
     "unlimited": "Unbefristet",
     "wohnungsgeber": "Wohnungsgeberbestätigung",

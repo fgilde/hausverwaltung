@@ -134,6 +134,7 @@ export default async function LeasesPage() {
                               rentCold: String(l.rentCold),
                               personCount: l.personCount,
                               noticePeriodM: l.noticePeriodM,
+                              paymentReference: l.paymentReference,
                               custom: (l.custom as Record<string, string>) ?? {},
                             }}
                           />
