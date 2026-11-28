@@ -5,7 +5,7 @@ import { ApiWriteError } from "@/lib/api-write";
 import { saveFile } from "@/lib/storage";
 import { deliverEmail } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
-import { isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
+import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { monthCharges, NK_PREPAYMENT_DESC } from "@/lib/rent-components";
 
@@ -270,7 +270,7 @@ export const OPERATIONS: Record<string, Op> = {
           tenantId: p.tenantId, name, category: category as never, mime, size: buffer.length, storageKey, eInvoice,
           propertyId: link.propertyId, unitId: link.unitId, personId: link.personId,
           invoiceNo: parsed?.invoiceNumber ?? null, invoiceTotal: parsed?.total ?? null,
-          invoiceCurrency: /^[A-Z]{3}$/.test(parsed?.currency ?? "") ? parsed?.currency : null,
+          invoiceCurrency: invoiceCurrency(parsed),
         },
       });
       return { id: doc.id, eInvoice, invoiceNo: doc.invoiceNo };

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { saveFile, deleteFile } from "@/lib/storage";
-import { isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
+import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { documentEditSchema, type ActionState } from "@/lib/schemas";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { resolveDocumentLink } from "@/server/document-links";
@@ -60,7 +60,7 @@ export async function uploadDocument(_p: ActionState, fd: FormData): Promise<Act
       eInvoice,
       invoiceNo: parsed?.invoiceNumber ?? null,
       invoiceTotal: parsed?.total ?? null,
-      invoiceCurrency: /^[A-Z]{3}$/.test(parsed?.currency ?? "") ? parsed?.currency : null,
+      invoiceCurrency: invoiceCurrency(parsed),
     },
   });
   revalidatePath("/", "layout");

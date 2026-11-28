@@ -19,6 +19,11 @@ export interface ParsedInvoice {
   syntax?: "CII" | "UBL";
 }
 
+/** ISO-4217-Code der Rechnung, sonst null (Anzeige fällt dann auf die Mandantenwährung zurück). */
+export function invoiceCurrency(p: ParsedInvoice | null | undefined): string | null {
+  return p?.currency && /^[A-Z]{3}$/.test(p.currency) ? p.currency : null;
+}
+
 export function isEInvoice(mime: string, filename: string): boolean {
   const lower = filename.toLowerCase();
   return (

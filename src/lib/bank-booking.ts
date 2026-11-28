@@ -105,8 +105,9 @@ export async function importCamtStatement(
   if (entries.length === 0) return { error: "Keine Buchungen in der Datei" };
 
   const currency = await getTenantCurrency(tenantId);
-  if (entries.some((e) => !matchesLedgerCurrency(e.currency, currency))) {
-    return { error: `Der Kontoauszug enthält Buchungen ohne passende Währung (${currency}).` };
+  const foreign = [...new Set(entries.filter((e) => !matchesLedgerCurrency(e.currency, currency)).map((e) => e.currency ?? "ohne Angabe"))];
+  if (foreign.length) {
+    return { error: `Der Kontoauszug enthält Buchungen in ${foreign.join(", ")}; die Buchhaltung führt ${currency}. Nichts importiert.` };
   }
 
   const existing = await prisma.payment.findMany({
