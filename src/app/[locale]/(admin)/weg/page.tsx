@@ -1,5 +1,5 @@
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money, decimal } from "@/lib/format";
 import { checkMeaTotal } from "@/lib/weg-validation";
@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { OwnerDialog, PlanDialog, ReserveDialog, ReserveTxDialog, SubcommunityDialog } from "@/components/weg-dialogs";
+import { WegObligations, type ObligationSearchParams } from "@/components/weg-obligations";
 import { CostDialog } from "@/components/cost-dialog";
 import { LinkedDocs } from "@/components/document-dialog";
 import { DeleteButton } from "@/components/delete-button";
@@ -27,7 +28,7 @@ import { Printer } from "lucide-react";
 export default async function WegPage({
   searchParams,
 }: {
-  searchParams: Promise<{ propertyId?: string; year?: string }>;
+  searchParams: Promise<{ propertyId?: string; year?: string } & ObligationSearchParams>;
 }) {
   const sp = await searchParams;
   const user = await requireUser();
@@ -42,8 +43,12 @@ export default async function WegPage({
   });
 
   const propertyId = sp.propertyId || wegProps[0]?.id;
-  const year = Number(sp.year) || new Date().getFullYear();
-  const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
+  const currentYear = new Date().getFullYear();
+  const requestedYear = Number(sp.year);
+  const year = Number.isInteger(requestedYear) && requestedYear >= 1000 && requestedYear <= 9998
+    ? requestedYear : currentYear;
+  const years = Array.from({ length: 7 }, (_, i) => currentYear + 1 - i);
+  if (!years.includes(year)) years.push(year);
 
   if (!propertyId) {
     return (
@@ -250,6 +255,17 @@ export default async function WegPage({
           ))}
         </CardContent>
       </Card>
+
+      {weg.property && (
+        <WegObligations tenantId={tenantId} propertyId={propertyId} year={year}
+          canWrite={roleAllows(user.role, WRITE_ROLES)} searchParams={sp}
+          owners={owners.map((owner) => ({
+            value: owner.id,
+            unitId: owner.unitId,
+            personId: owner.personId,
+            label: `${owner.unit.label} · ${owner.person.firstName} ${owner.person.lastName}`,
+          }))} />
+      )}
 
       {/* Jahresabrechnung */}
       <Card>

@@ -76,7 +76,7 @@ export function CrudDialog({
         {/* key remountet Formular je Öffnung → frische Felder */}
         <form action={formAction} key={open ? "open" : "closed"} className="space-y-4">
           {children}
-          {state.error && <p className="text-sm text-destructive">{state.error}</p>}
+          {!state.ok && state.error && <p className="text-sm text-destructive">{state.error}</p>}
           <DialogFooter>
             {extraActions}
             <Button type="submit" disabled={pending}>
