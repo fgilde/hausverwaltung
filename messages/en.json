@@ -840,7 +840,11 @@
     "newPayment": "— record a new payment —",
     "existingPaymentHint": "Assign a receipt that already came in through bank sync or import instead of booking it twice. Matching amounts are listed first.",
     "assignedCharge": "Charge",
-    "noCharge": "— none (unassigned) —"
+    "noCharge": "— none (unassigned) —",
+    "splitTitle": "Split amount",
+    "splitAmount": "Partial amount",
+    "splitCharge": "Assign partial amount to",
+    "splitHint": "E.g. for an overpayment: the partial amount becomes its own transaction assigned to the selected charge, this one keeps the rest. Deleting the partial amount merges it back."
   },
   "accountType": {
     "BANK": "Bank account",
@@ -897,7 +901,9 @@
     "singlePdf": "Individual statement (PDF)",
     "flatRate": "Flat rate, no statement",
     "splitCharges": "Charges: cold rent and service charges separately",
-    "splitChargesHint": "The charge run creates two items per lease (rent and service charge prepayment or flat rate), e.g. if both go to different accounts."
+    "splitChargesHint": "The charge run creates two items per lease (rent and service charge prepayment or flat rate), e.g. if both go to different accounts.",
+    "paidPrepayments": "Statement: prepayments actually paid",
+    "paidPrepaymentsHint": "The statement uses the payments assigned to the year's charges instead of the agreed prepayments. If the prepayment is part of the rent, it counts in proportion to the rent paid."
   },
   "costType": {
     "GRUNDSTEUER": "Property tax",

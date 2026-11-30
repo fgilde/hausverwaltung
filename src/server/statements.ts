@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { buildStatement, leaseYearShare, monthsActiveInYear, personSlices, type UnitInput, type CostInput, type StatementItem } from "@/lib/allocation/statement";
 import { extrapolateConsumption } from "@/lib/allocation/heating-degree-days";
 import type { AllocationMethod } from "@/lib/allocation";
-import { FLAT_RATE_TYPE, prepaymentForLeaseYear } from "@/lib/rent-components";
+import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear } from "@/lib/rent-components";
 
 /** Heiz-/Warmwasserverbrauch einer Einheit im Jahr aus den Zählerständen (Ablesedifferenz). */
 export function meterConsumption(meters: { readings: { value: unknown; date: Date }[] }[]): number {
@@ -67,7 +67,7 @@ export async function computeStatement(
   const [property, dbUnits, costs] = await Promise.all([
     prisma.property.findFirst({
       where: { id: propertyId, tenantId },
-      include: { tenant: { select: { name: true, heatingConsumptionPct: true } } },
+      include: { tenant: { select: { name: true, heatingConsumptionPct: true, paidPrepayments: true } } },
     }),
     prisma.unit.findMany({
       where: { tenantId, building: { propertyId } },
@@ -75,7 +75,14 @@ export async function computeStatement(
         // ALLE Mietverhältnisse im Jahr (Mieterwechsel!) — nicht nur das neueste.
         leases: {
           where: { startDate: { lte: yEnd }, OR: [{ endDate: null }, { endDate: { gte: yStart } }] },
-          include: { components: true, renters: { include: { person: true } }, occupancies: true },
+          include: {
+            components: true, renters: { include: { person: true } }, occupancies: true,
+            // für „tatsächlich gezahlte Vorauszahlungen“ (#113)
+            charges: {
+              where: { dueDate: { gte: yStart, lte: yEnd }, type: { in: ["MIETE", "NEBENKOSTEN"] } },
+              select: { type: true, dueDate: true, amount: true, description: true, payments: { select: { amount: true } } },
+            },
+          },
           orderBy: { startDate: "asc" },
         },
         meters: {
@@ -106,7 +113,12 @@ export async function computeStatement(
         id: l.id,
         monthsActive: monthsActiveInYear(l.startDate, l.endDate, year),
         fraction: leaseYearShare(l.startDate, l.endDate, year).fraction,
-        prepayment: prepaymentForLeaseYear(l.components, l.startDate, l.endDate, year),
+        prepayment: property?.tenant.paidPrepayments
+          ? paidPrepaymentForLeaseYear(l.components, l.startDate, l.endDate, year, l.charges.map((c) => ({
+              type: c.type, dueDate: c.dueDate, amount: Number(c.amount), description: c.description,
+              paid: c.payments.reduce((s, p) => s + Number(p.amount), 0),
+            })))
+          : prepaymentForLeaseYear(l.components, l.startDate, l.endDate, year),
         flatRate: isFlatRate(l.components),
       })),
     };

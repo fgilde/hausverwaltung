@@ -140,7 +140,16 @@ export async function createPayment(_p: ActionState, fd: FormData): Promise<Acti
 }
 export async function deletePayment(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.payment.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  const p = await prisma.payment.findFirst({
+    where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
+    select: { id: true, amount: true, splitFromId: true },
+  });
+  if (!p) return;
+  // Teilbetrag (#106) löschen: Betrag geht zurück an die ursprüngliche Buchung
+  await prisma.$transaction([
+    ...(p.splitFromId ? [prisma.payment.update({ where: { id: p.splitFromId }, data: { amount: { increment: p.amount } } })] : []),
+    prisma.payment.delete({ where: { id: p.id } }),
+  ]);
   revalidatePath("/", "layout");
 }
 
@@ -151,7 +160,10 @@ export async function updatePaymentDetails(_p: ActionState, fd: FormData): Promi
   const note = String(fd.get("note") ?? "").trim() || null;
   const documentIds = [...new Set(fd.getAll("documentIds").map(String).filter(Boolean))];
 
-  const payment = await prisma.payment.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true, direction: true } });
+  const payment = await prisma.payment.findFirst({
+    where: { id, tenantId: user.tenantId },
+    select: { id: true, direction: true, amount: true, splitFromId: true },
+  });
   if (!payment) return fail("Buchung nicht gefunden");
   // Zuordnung zur Sollstellung ändern oder lösen, z. B. nach falscher Auto-Zuordnung (#106).
   const chargeId = fd.has("chargeId") ? String(fd.get("chargeId") ?? "") || null : undefined;
@@ -165,9 +177,33 @@ export async function updatePaymentDetails(_p: ActionState, fd: FormData): Promi
     if (cnt !== documentIds.length) return fail("Dokument nicht gefunden");
   }
 
-  await prisma.payment.update({
-    where: { id: payment.id },
-    data: { note, chargeId, documents: { set: documentIds.map((docId) => ({ id: docId })) } },
+  // Überzahlung: Teilbetrag als eigene Buchung einer weiteren Sollstellung zuordnen (#106)
+  const splitAmount = Number(String(fd.get("splitAmount") ?? "").replace(",", ".")) || 0;
+  const splitChargeId = String(fd.get("splitChargeId") ?? "");
+  if (splitAmount) {
+    if (payment.direction !== "EINGANG") return fail("Nur Eingänge lassen sich aufteilen");
+    if (!splitChargeId) return fail("Sollstellung für den Teilbetrag wählen");
+    if (splitAmount < 0 || splitAmount >= Number(payment.amount)) return fail("Teilbetrag muss kleiner als der Betrag der Buchung sein");
+    if (!(await prisma.charge.findFirst({ where: { id: splitChargeId, tenantId: user.tenantId }, select: { id: true } })))
+      return fail("Sollstellung nicht gefunden");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const p = await tx.payment.update({
+      where: { id: payment.id },
+      data: {
+        note, chargeId, documents: { set: documentIds.map((docId) => ({ id: docId })) },
+        ...(splitAmount ? { amount: { decrement: splitAmount } } : {}),
+      },
+    });
+    if (splitAmount)
+      await tx.payment.create({
+        data: {
+          tenantId: user.tenantId, accountId: p.accountId, chargeId: splitChargeId, date: p.date, amount: splitAmount,
+          direction: p.direction, reference: p.reference, counterparty: p.counterparty, counterpartyIban: p.counterpartyIban,
+          splitFromId: payment.splitFromId ?? payment.id,
+        },
+      });
   });
   return done();
 }

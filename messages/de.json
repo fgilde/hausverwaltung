@@ -840,7 +840,11 @@
     "newPayment": "— neue Zahlung erfassen —",
     "existingPaymentHint": "Bereits per Bank-Sync oder Import vorhandene Eingänge hier zuordnen, statt sie doppelt zu buchen. Passende Beträge stehen oben.",
     "assignedCharge": "Sollstellung",
-    "noCharge": "— keine (nicht zugeordnet) —"
+    "noCharge": "— keine (nicht zugeordnet) —",
+    "splitTitle": "Teilbetrag aufteilen",
+    "splitAmount": "Teilbetrag",
+    "splitCharge": "Teilbetrag zuordnen zu",
+    "splitHint": "Z. B. bei Überzahlung: Der Teilbetrag wird als eigene Buchung der gewählten Sollstellung zugeordnet, diese Buchung behält den Rest. Löschen des Teilbetrags führt ihn wieder zurück."
   },
   "accountType": {
     "BANK": "Bankkonto",
@@ -897,7 +901,9 @@
     "singlePdf": "Einzelabrechnung (PDF)",
     "flatRate": "Pauschale, keine Abrechnung",
     "splitCharges": "Sollstellung: Kaltmiete und Nebenkosten getrennt",
-    "splitChargesHint": "Der Sollstellungslauf legt je Vertrag zwei Posten an (Miete und Nebenkosten-Vorauszahlung bzw. Pauschale), z. B. wenn beide auf verschiedene Konten gehen."
+    "splitChargesHint": "Der Sollstellungslauf legt je Vertrag zwei Posten an (Miete und Nebenkosten-Vorauszahlung bzw. Pauschale), z. B. wenn beide auf verschiedene Konten gehen.",
+    "paidPrepayments": "Abrechnung: tatsächlich gezahlte Vorauszahlungen",
+    "paidPrepaymentsHint": "Die Abrechnung rechnet mit den Zahlungen, die den Sollstellungen des Jahres zugeordnet sind, statt mit den vereinbarten Vorauszahlungen. Steckt die Vorauszahlung in der Miete, zählt sie im Verhältnis zur gezahlten Miete."
   },
   "costType": {
     "GRUNDSTEUER": "Grundsteuer",

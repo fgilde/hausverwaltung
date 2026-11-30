@@ -840,7 +840,11 @@
     "newPayment": "— registrar novo pagamento —",
     "existingPaymentHint": "Atribua aqui um recebimento já importado ou sincronizado com o banco, em vez de lançá-lo duas vezes. Valores correspondentes aparecem primeiro.",
     "assignedCharge": "Cobrança",
-    "noCharge": "— nenhuma (não atribuído) —"
+    "noCharge": "— nenhuma (não atribuído) —",
+    "splitTitle": "Dividir valor",
+    "splitAmount": "Valor parcial",
+    "splitCharge": "Atribuir valor parcial a",
+    "splitHint": "Por exemplo, em caso de pagamento a maior: o valor parcial vira um lançamento próprio atribuído à cobrança escolhida, este fica com o restante. Excluir o valor parcial o devolve."
   },
   "accountType": {
     "BANK": "Conta bancária",
@@ -897,7 +901,9 @@
     "singlePdf": "Acerto individual (PDF)",
     "flatRate": "Taxa fixa, sem prestação de contas",
     "splitCharges": "Cobranças: aluguel e despesas separados",
-    "splitChargesHint": "A geração de cobranças cria dois itens por contrato (aluguel e adiantamento de despesas ou taxa fixa), por exemplo quando vão para contas diferentes."
+    "splitChargesHint": "A geração de cobranças cria dois itens por contrato (aluguel e adiantamento de despesas ou taxa fixa), por exemplo quando vão para contas diferentes.",
+    "paidPrepayments": "Prestação de contas: adiantamentos efetivamente pagos",
+    "paidPrepaymentsHint": "A prestação de contas usa os pagamentos atribuídos às cobranças do ano em vez dos adiantamentos combinados. Se o adiantamento faz parte do aluguel, conta na proporção do aluguel pago."
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",

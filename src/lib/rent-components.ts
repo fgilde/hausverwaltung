@@ -68,6 +68,40 @@ export function prepaymentForLeaseYear(
   return Math.round(total * 100) / 100;
 }
 
+export type PaidCharge = { type: string; dueDate: Date; amount: number; paid: number; description?: string | null };
+
+/**
+ * Tatsächlich gezahlte Vorauszahlungen im Jahr (#113); es zählt der Monat der Fälligkeit.
+ * Eigene NK-Sollstellung: gezahlt bis zu ihrem Betrag. Sonst steckt die Vorauszahlung in der
+ * Miete und zählt im Verhältnis gezahlt zu Soll.
+ * ponytail: Teilzahlungen gehen anteilig auf Miete und Vorauszahlung, keine Tilgungsreihenfolge.
+ */
+export function paidPrepaymentForLeaseYear(
+  components: RentComponentLike[],
+  leaseStart: Date,
+  leaseEnd: Date | null,
+  year: number,
+  charges: PaidCharge[],
+): number {
+  const comps = fromLeaseStart(components, leaseStart);
+  const paidOf = (cs: PaidCharge[]) => cs.reduce((s, c) => s + Math.min(c.paid, c.amount), 0);
+  let total = 0;
+  for (let month = 0; month < 12; month++) {
+    const inMonth = charges.filter((c) => c.dueDate.getUTCFullYear() === year && c.dueDate.getUTCMonth() === month);
+    const nk = inMonth.filter((c) => c.type === "NEBENKOSTEN" && (c.description ?? "").startsWith(NK_PREPAYMENT_DESC));
+    if (nk.length) {
+      total += paidOf(nk);
+      continue;
+    }
+    const rent = inMonth.filter((c) => c.type === "MIETE");
+    const due = rent.reduce((s, c) => s + c.amount, 0);
+    const share = monthShare(leaseStart, leaseEnd, year, month);
+    if (due > 0 && share > 0)
+      total += monthlyPrepaymentAt(comps, new Date(Date.UTC(year, month, 1))) * share * Math.min(1, paidOf(rent) / due);
+  }
+  return Math.round(total * 100) / 100;
+}
+
 export type MonthCharge = { type: "MIETE" | "NEBENKOSTEN"; amount: number; description?: string };
 
 /**

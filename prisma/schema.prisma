@@ -186,6 +186,8 @@ model Tenant {
   heatingConsumptionPct Int?
   // Sollstellungslauf: Kaltmiete und Nebenkosten als getrennte Posten (#109)
   splitRentCharges Boolean @default(false)
+  // Abrechnung: tatsächlich gezahlte statt vereinbarte Vorauszahlungen (#113)
+  paidPrepayments Boolean @default(false)
 
   // true bei geseedeten Demo-Daten → öffentliche Marketing-Seite als Fallback
   isDemo Boolean @default(false)
@@ -753,6 +755,10 @@ model Payment {
   counterpartyIban String?
   externalId String? // Bank-Sync-Transaktions-ID (Dedup)
   note      String? // manuelle Notiz zur Kontobewegung
+  // Teilbetrag einer aufgeteilten Bankbuchung (#106); Summe mit dem Original = Betrag laut Bank
+  splitFromId String?
+  splitFrom   Payment?  @relation("PaymentSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
+  splits      Payment[] @relation("PaymentSplit")
   documents Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
   createdAt DateTime         @default(now())
 

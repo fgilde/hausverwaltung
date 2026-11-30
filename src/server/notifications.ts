@@ -51,7 +51,7 @@ export async function runNotifications(tenantId: string, kinds: NotifyKind[], pr
   // Ein- und Ausgänge getrennt schaltbar (#80), je Richtung eine Sammelmail
   for (const [kind, direction, one, many] of [["PAYMENTS_IN", "EINGANG", "Zahlungseingang", "Zahlungseingänge"], ["PAYMENTS_OUT", "AUSGANG", "Zahlungsausgang", "Zahlungsausgänge"]] as const) {
     if (!on(kind)) continue;
-    const payments = await prisma.payment.findMany({ where: { tenantId, direction, createdAt: range }, orderBy: { date: "asc" } });
+    const payments = await prisma.payment.findMany({ where: { tenantId, direction, createdAt: range, splitFromId: null }, orderBy: { date: "asc" } });
     if (!payments.length) continue;
     const sum = payments.reduce((a, p) => a + Number(p.amount), 0);
     const items = payments.map(

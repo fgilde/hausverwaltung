@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/sidebar";
 import { APP_VERSION_LABEL, APP_VERSION_FULL } from "@/lib/version";
 
-export function AppSidebar({ logoUrl, superAdmin = false }: { logoUrl?: string; superAdmin?: boolean }) {
+export function AppSidebar({ logoUrl, superAdmin = false, hasWeg = true }: { logoUrl?: string; superAdmin?: boolean; hasWeg?: boolean }) {
   const t = useTranslations();
   const pathname = usePathname();
 
@@ -39,7 +39,7 @@ export function AppSidebar({ logoUrl, superAdmin = false }: { logoUrl?: string; 
             <SidebarGroupLabel>{t(group.labelKey)}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {group.items.filter((item) => !item.superAdmin || superAdmin).map((item) => {
+                {group.items.filter((item) => (!item.superAdmin || superAdmin) && (!item.weg || hasWeg)).map((item) => {
                   const active =
                     item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
                   return (

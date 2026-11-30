@@ -46,7 +46,8 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
         accountId: link.accountId,
         OR: [
           { externalId: m.externalId },
-          ...(m.legacyId ? [{ externalId: m.legacyId, date: new Date(m.date), amount: m.amount }] : []),
+          // aufgeteilte Buchung (#106): Betrag steht nicht mehr komplett im Original
+          ...(m.legacyId ? [{ externalId: m.legacyId, date: new Date(m.date), OR: [{ amount: m.amount }, { splits: { some: {} } }] }] : []),
         ],
       },
       select: { id: true, counterparty: true },

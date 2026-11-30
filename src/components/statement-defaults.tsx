@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function StatementDefaults({ heatingConsumptionPct, splitRentCharges }: { heatingConsumptionPct: number | null; splitRentCharges: boolean }) {
+export function StatementDefaults({ heatingConsumptionPct, splitRentCharges, paidPrepayments }: { heatingConsumptionPct: number | null; splitRentCharges: boolean; paidPrepayments: boolean }) {
   const t = useTranslations("statements");
   const [state, action, pending] = useActionState<ActionState, FormData>(updateStatementDefaults, {});
 
@@ -40,6 +40,10 @@ export function StatementDefaults({ heatingConsumptionPct, splitRentCharges }: {
           <label className="flex h-9 items-center gap-2 text-sm" title={t("splitChargesHint")}>
             <input type="checkbox" name="splitRentCharges" defaultChecked={splitRentCharges} className="size-4" />
             {t("splitCharges")}
+          </label>
+          <label className="flex h-9 items-center gap-2 text-sm" title={t("paidPrepaymentsHint")}>
+            <input type="checkbox" name="paidPrepayments" defaultChecked={paidPrepayments} className="size-4" />
+            {t("paidPrepayments")}
           </label>
           <Button type="submit" disabled={pending}>{t("save")}</Button>
           {state.error && (

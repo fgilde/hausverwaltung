@@ -129,12 +129,13 @@ export async function importCamtStatement(
   }
 
   const existing = await prisma.payment.findMany({
-    where: { tenantId, accountId, date: { in: [...new Set(entries.map((e) => e.date))].map((d) => new Date(d)) } },
-    select: { date: true, amount: true, direction: true, reference: true },
+    // aufgeteilte Buchungen (#106) zählen mit ihren Teilbeträgen als eine
+    where: { tenantId, accountId, splitFromId: null, date: { in: [...new Set(entries.map((e) => e.date))].map((d) => new Date(d)) } },
+    select: { date: true, amount: true, direction: true, reference: true, splits: { select: { amount: true } } },
   });
   const fresh = newBookings(
     entries,
-    existing.map((p) => ({ date: p.date.toISOString().slice(0, 10), amount: Number(p.amount), direction: p.direction, reference: p.reference })),
+    existing.map((p) => ({ date: p.date.toISOString().slice(0, 10), amount: p.splits.reduce((s, x) => s + Number(x.amount), Number(p.amount)), direction: p.direction, reference: p.reference })),
   );
 
   const open = await openCharges(tenantId);

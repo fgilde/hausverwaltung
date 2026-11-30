@@ -27,7 +27,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type NavItem = { key: string; href: string; icon: LucideIcon; superAdmin?: boolean };
+// weg: nur sichtbar, wenn der Mandant ein WEG-Objekt hat (#114)
+export type NavItem = { key: string; href: string; icon: LucideIcon; superAdmin?: boolean; weg?: boolean };
 export type NavGroup = { labelKey: string; items: NavItem[] };
 
 // href ohne Locale-Präfix — <Link> aus next-intl ergänzt es.
@@ -50,8 +51,8 @@ export const navGroups: NavGroup[] = [
       { key: "nav.dunning", href: "/dunning", icon: AlertTriangle },
       { key: "nav.statements", href: "/statements", icon: Calculator },
       { key: "nav.tax", href: "/tax", icon: Percent },
-      { key: "nav.weg", href: "/weg", icon: Landmark },
-      { key: "nav.meetings", href: "/meetings", icon: Gavel },
+      { key: "nav.weg", href: "/weg", icon: Landmark, weg: true },
+      { key: "nav.meetings", href: "/meetings", icon: Gavel, weg: true },
     ],
   },
   {

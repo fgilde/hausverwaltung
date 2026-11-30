@@ -150,7 +150,7 @@ export default async function SettingsPage() {
 
   const advancedContent = (
     <>
-      {isAdmin && tenant && <StatementDefaults heatingConsumptionPct={tenant.heatingConsumptionPct} splitRentCharges={tenant.splitRentCharges} />}
+      {isAdmin && tenant && <StatementDefaults heatingConsumptionPct={tenant.heatingConsumptionPct} splitRentCharges={tenant.splitRentCharges} paidPrepayments={tenant.paidPrepayments} />}
       <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div>

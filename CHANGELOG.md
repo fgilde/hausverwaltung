@@ -1,7 +1,21 @@
 # Changelog
 
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
-plus Build-Nummer (z. B. `0.4.1.160`), dazu `0.4.1`, `0.4` und `latest`.
+plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
+
+## 0.4.2 – 2026-11-30
+
+### Update-Hinweise
+- Vor dem Update sichern (`deploy/backup.sh`). Vier neue Migrationen laufen beim Start automatisch.
+- Bestehende Mandanten führen weiter Euro, Abrechnungen rechnen weiter mit den vereinbarten Vorauszahlungen.
+
+### Neu
+- Abrechnung wahlweise mit tatsächlich gezahlten Vorauszahlungen (Einstellungen → Erweitert) (#113)
+- Bankbuchung aufteilen: Überzahlung als Teilbetrag einer weiteren Sollstellung zuordnen (#106)
+- Zahlungskennung (z. B. VS) am Mietvertrag, Bankimport ordnet danach zu (#115)
+- Buchhaltungswährung je Mandant, Euro oder Tschechische Kronen (#96)
+- WEG: monatliche Sollstellungen je Eigentümer für Hausgeld und Rücklage (#116, #93)
+- WEG und Eigentümerversammlungen erscheinen im Menü nur, wenn es ein WEG-Objekt gibt (#114)
 
 ## 0.4.1 – 2026-11-28
 

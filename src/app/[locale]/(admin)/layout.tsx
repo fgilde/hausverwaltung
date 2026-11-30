@@ -28,10 +28,11 @@ export default async function AdminLayout({
 
   const locale = await getLocale();
   const t = await getTranslations();
-  const [tenant, notifs, unread] = await Promise.all([
+  const [tenant, notifs, unread, wegCount] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true, brandColor: true, logoKey: true, currency: true } }),
     prisma.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 20 }),
     prisma.notification.count({ where: { userId: user.id, read: false } }),
+    prisma.property.count({ where: { tenantId: user.tenantId, management: "WEG" } }),
   ]);
   const logoUrl = tenant?.logoKey ? "/api/logo" : undefined;
   const dtf = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
@@ -51,7 +52,7 @@ export default async function AdminLayout({
       {tenant?.brandColor && (
         <style>{`:root{--primary:${tenant.brandColor};--sidebar-primary:${tenant.brandColor};--ring:${tenant.brandColor};--primary-foreground:${readableForeground(tenant.brandColor)};--sidebar-primary-foreground:${readableForeground(tenant.brandColor)};}`}</style>
       )}
-      <AppSidebar logoUrl={logoUrl} superAdmin={user.superAdmin} />
+      <AppSidebar logoUrl={logoUrl} superAdmin={user.superAdmin} hasWeg={wegCount > 0} />
       <SidebarInset>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger />

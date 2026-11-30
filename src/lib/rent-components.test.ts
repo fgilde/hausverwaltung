@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, prepaymentForLeaseYear, recurringComponentAmountAt } from "./rent-components";
+import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, recurringComponentAmountAt } from "./rent-components";
 
 const d = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const c = (type: string, amount: number, effectiveDate: string | null = null, endDate: string | null = null) => ({
@@ -86,5 +86,31 @@ describe("pro-rata months and split charges (#108, #109)", () => {
 
   it("prepayment in the move-in month is pro rata", () => {
     expect(prepaymentForLeaseYear([c("NEBENKOSTEN", 100, "2026-08-15")], d("2026-08-15"), null, 2026)).toBe(454.84);
+  });
+});
+
+describe("paid prepayments (#113)", () => {
+  const comps = [c("NEBENKOSTEN", 100)];
+  const due = (m: number) => new Date(Date.UTC(2026, m, 3));
+  const paid = (start: Date, charges: Parameters<typeof paidPrepaymentForLeaseYear>[4]) =>
+    paidPrepaymentForLeaseYear(comps, start, null, 2026, charges);
+
+  it("combined rent: full payment counts the whole prepayment, half payment half of it", () => {
+    const rent = (m: number, p: number) => ({ type: "MIETE", dueDate: due(m), amount: 500, paid: p });
+    expect(paid(d("2026-01-01"), [rent(0, 500), rent(1, 250), rent(2, 0)])).toBe(150);
+  });
+
+  it("separate prepayment charge counts what was paid on it", () => {
+    const nk = (m: number, p: number) => ({ type: "NEBENKOSTEN", dueDate: due(m), amount: 100, paid: p, description: "Nebenkosten-Vorauszahlung" });
+    expect(paid(d("2026-01-01"), [nk(0, 100), nk(1, 120), nk(2, 40), { type: "MIETE", dueDate: due(2), amount: 400, paid: 0 }])).toBe(240);
+  });
+
+  it("no charges means nothing paid; other years are ignored", () => {
+    expect(paid(d("2026-01-01"), [])).toBe(0);
+    expect(paid(d("2025-01-01"), [{ type: "MIETE", dueDate: new Date(Date.UTC(2025, 11, 3)), amount: 500, paid: 500 }])).toBe(0);
+  });
+
+  it("pro-rata move-in month uses the pro-rata prepayment", () => {
+    expect(paid(d("2026-08-15"), [{ type: "MIETE", dueDate: due(7), amount: 290.65, paid: 290.65 }])).toBe(54.84);
   });
 });
