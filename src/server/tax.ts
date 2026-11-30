@@ -1,4 +1,5 @@
 import "server-only";
+import type { Currency } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
 import { afaForYear } from "@/lib/afa";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
@@ -16,6 +17,7 @@ const RESIDENTIAL = ["WOHNUNG", "ZIMMER"];
 
 export type AnlageVRow = { key: string; label?: string; amount: number };
 export type AnlageV = {
+  currency: Currency;
   income: AnlageVRow[];
   expenses: AnlageVRow[];
   incomeTotal: number;
@@ -42,7 +44,7 @@ export function umlageShare(
 }
 
 export async function computeAnlageV(tenantId: string, propertyId: string, year: number): Promise<AnlageV | null> {
-  const property = await prisma.property.findFirst({ where: { id: propertyId, tenantId } });
+  const property = await prisma.property.findFirst({ where: { id: propertyId, tenantId }, include: { tenant: { select: { currency: true } } } });
   if (!property) return null;
   const from = new Date(Date.UTC(year, 0, 1));
   const to = new Date(Date.UTC(year + 1, 0, 1));
@@ -130,6 +132,7 @@ export async function computeAnlageV(tenantId: string, propertyId: string, year:
   const incomeTotal = cents(income.reduce((a, r) => a + r.amount, 0));
   const expenseTotal = cents(expenses.reduce((a, r) => a + r.amount, 0));
   return {
+    currency: property.tenant.currency,
     income,
     expenses,
     incomeTotal,

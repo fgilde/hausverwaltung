@@ -98,7 +98,8 @@ export async function syncAllBankLinks(_p: ActionState, _fd: FormData): Promise<
   const res = await syncTenantBank(user.tenantId);
   if ("error" in res) return { error: res.error };
   revalidatePath("/", "layout");
-  const summary = `${res.imported} Buchungen importiert, ${res.matched} zugeordnet`;
+  const skipped = res.skippedCurrency ? `, ${res.skippedCurrency} wegen abweichender Währung übersprungen` : "";
+  const summary = `${res.imported} Buchungen importiert, ${res.matched} zugeordnet${skipped}`;
   if (res.failed.length) return { error: `${summary}. Fehler: ${res.failed.join("; ")}` };
   return { ok: true, error: summary };
 }

@@ -115,6 +115,16 @@
     "remindersCreated": "Deadlines added as tasks."
   },
   "settings": {
+    "currency": "Ledger currency",
+    "currencyHint": "Applies to all properties in this workspace. Existing amounts are kept at face value.",
+    "currencyConfirmation": "I confirm that any existing ledger amounts are already in the selected currency.",
+    "currencyConfirmationRequired": "Confirm the existing amounts before changing currency.",
+    "currencyInvalid": "Choose EUR or CZK.",
+    "currencyStale": "The saved currency changed. Reload the page and try again.",
+    "currencyOptions": {
+      "CZK": "Czech koruna (CZK)",
+      "EUR": "Euro (EUR)"
+    },
     "title": "Settings",
     "subtitle": "Tenant and users",
     "tenant": "Tenant",
@@ -386,12 +396,12 @@
   "fee": {
     "title": "Management fee",
     "type": "Fee model",
-    "value": "Value (€ or %)",
+    "value": "Amount or percentage",
     "perMonth": "month"
   },
   "feeType": {
-    "PAUSCHAL": "Flat (€/month)",
-    "PRO_EINHEIT": "Per unit (€/month)",
+    "PAUSCHAL": "Flat (monthly)",
+    "PRO_EINHEIT": "Per unit (monthly)",
     "PROZENT": "Percent of rent"
   },
   "unitType": {
@@ -676,7 +686,7 @@
     "person": "Tenant (person)",
     "vacancy": "Vacancy",
     "area": "Area (m²)",
-    "pricePerSqm": "Rent €/m²",
+    "pricePerSqm": "Rent per m²",
     "from": "From",
     "to": "To",
     "outdoor": "Outdoor area",
@@ -752,6 +762,7 @@
     "total": "Grand total"
   },
   "finances": {
+    "eurExportsUnavailable": "The DATEV and SEPA exports are available only in EUR.",
     "title": "Finances",
     "subtitle": "Charges, payments, open items and dunning",
     "generate": "Generate charges",
@@ -1438,7 +1449,7 @@
     "subtitle": "Rental income overview (German Anlage V) per property and year for the tax return",
     "anlageV": "Anlage V · rental income {year}",
     "section": "Tax (depreciation)",
-    "afaBasis": "Depreciation basis building (€)",
+    "afaBasis": "Depreciation basis building",
     "afaStart": "Depreciation from (acquisition/completion)",
     "buildYear": "Year built",
     "afaRate": "Depreciation rate % p. a.",

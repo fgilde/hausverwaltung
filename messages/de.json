@@ -115,6 +115,16 @@
     "remindersCreated": "Fristen als Aufgaben erfasst."
   },
   "settings": {
+    "currency": "Buchungswährung",
+    "currencyHint": "Gilt für alle Objekte dieses Mandanten. Bestehende Beträge bleiben unverändert.",
+    "currencyConfirmation": "Ich bestätige, dass bestehende Buchungsbeträge bereits in der gewählten Währung vorliegen.",
+    "currencyConfirmationRequired": "Bitte bestehende Beträge vor dem Währungswechsel bestätigen.",
+    "currencyInvalid": "Bitte EUR oder CZK wählen.",
+    "currencyStale": "Die gespeicherte Währung hat sich geändert. Bitte Seite neu laden.",
+    "currencyOptions": {
+      "CZK": "Tschechische Krone (CZK)",
+      "EUR": "Euro (EUR)"
+    },
     "title": "Einstellungen",
     "subtitle": "Mandant und Benutzer",
     "tenant": "Mandant",
@@ -386,12 +396,12 @@
   "fee": {
     "title": "Verwalterhonorar",
     "type": "Honorar-Modell",
-    "value": "Wert (€ bzw. %)",
+    "value": "Betrag bzw. Prozentsatz",
     "perMonth": "Monat"
   },
   "feeType": {
-    "PAUSCHAL": "Pauschal (€/Monat)",
-    "PRO_EINHEIT": "Pro Einheit (€/Monat)",
+    "PAUSCHAL": "Pauschal (monatlich)",
+    "PRO_EINHEIT": "Pro Einheit (monatlich)",
     "PROZENT": "Prozent der Sollmiete"
   },
   "unitType": {
@@ -676,7 +686,7 @@
     "person": "Mieter (Person)",
     "vacancy": "Leerstand",
     "area": "Fläche (m²)",
-    "pricePerSqm": "Miete €/m²",
+    "pricePerSqm": "Miete pro m²",
     "from": "Von",
     "to": "Bis",
     "outdoor": "Außenfläche",
@@ -752,6 +762,7 @@
     "total": "Gesamtsumme"
   },
   "finances": {
+    "eurExportsUnavailable": "DATEV- und SEPA-Exporte sind nur in EUR verfügbar.",
     "title": "Finanzen",
     "subtitle": "Sollstellung, Zahlungen, offene Posten und Mahnwesen",
     "generate": "Sollstellung erzeugen",
@@ -1438,7 +1449,7 @@
     "subtitle": "Anlage-V-Übersicht je Objekt und Jahr zur Übernahme in die Steuererklärung",
     "anlageV": "Anlage V · Einkünfte aus Vermietung {year}",
     "section": "Steuer (AfA)",
-    "afaBasis": "AfA-Bemessungsgrundlage Gebäude (€)",
+    "afaBasis": "AfA-Bemessungsgrundlage Gebäude",
     "afaStart": "AfA ab (Anschaffung/Fertigstellung)",
     "buildYear": "Baujahr",
     "afaRate": "AfA-Satz % p. a.",

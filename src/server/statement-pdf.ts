@@ -1,6 +1,7 @@
 import "server-only";
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
+import type { Currency } from "@/lib/currency";
 import { money } from "@/lib/format";
 import { mergeLetterPdf } from "@/lib/pdf-merge";
 import { statementRows, type StatementRow } from "@/lib/statement-rows";
@@ -12,7 +13,7 @@ import { computeStatement } from "@/server/statements";
 // Rechenschritten im Briefformat, dazu eine Übersicht fürs ganze Objekt. Ersetzt die
 // HTML-Druckansicht, die im Dunkelmodus schlecht lesbar war.
 
-type Head = Omit<LetterInput, "body" | "subject">;
+type Head = Omit<LetterInput, "body" | "subject"> & { currency: Currency };
 type Doc = ReturnType<typeof openLetter>["doc"];
 
 const LEFT = 25;
@@ -81,6 +82,7 @@ export type StatementPdfInput = Head & {
 
 /** Einzelabrechnung eines Mietverhältnisses (#94). */
 export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
+  const amount = (value: number) => money(value, "de", s.currency, true);
   const { doc, finish } = openLetter({ ...s, subject: `Betriebskostenabrechnung ${s.year}` });
   doc.font("R").fontSize(10).moveDown(1);
   const facts: [string, string][] = [
@@ -101,15 +103,15 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
     doc,
     [{ w: 48 }, { w: 22, align: "right" }, { w: 53 }, { w: 20, align: "right" }, { w: 22, align: "right" }],
     ["Kostenart", "Gesamtkosten", "Schlüssel / Ihr Anteil", "Zeitanteil", "Ihre Kosten"],
-    s.rows.map((r) => [r.label, money(r.total), `${r.key}: ${r.basis}`, r.share, money(r.amount)]),
+    s.rows.map((r) => [r.label, amount(r.total), `${r.key}: ${r.basis}`, r.share, amount(r.amount)]),
   );
   doc.moveDown(0.5);
   sums(doc, [
-    { label: "Ihre Betriebskosten", value: money(s.allocated) },
-    { label: "abzüglich Ihrer Vorauszahlungen", value: money(s.prepayment ? -s.prepayment : 0) },
+    { label: "Ihre Betriebskosten", value: amount(s.allocated) },
+    { label: "abzüglich Ihrer Vorauszahlungen", value: amount(s.prepayment ? -s.prepayment : 0) },
     {
       label: s.balance >= 0 ? "Guthaben zu Ihren Gunsten" : "Nachzahlung",
-      value: money(Math.abs(s.balance)),
+      value: amount(Math.abs(s.balance)),
       bold: true,
     },
   ]);
@@ -134,6 +136,7 @@ export type StatementOverviewInput = Head & {
 
 /** Übersicht fürs ganze Objekt: Kostenaufstellung und Ergebnis je Einheit/Mietverhältnis. */
 export function statementOverviewPdf(s: StatementOverviewInput): Promise<Buffer> {
+  const amount = (value: number) => money(value, "de", s.currency, true);
   const { doc, finish } = openLetter({ ...s, subject: `Betriebskostenabrechnung ${s.year} – Übersicht` });
   doc.font("R").fontSize(10).moveDown(1).text(s.propertyLine, mm(LEFT), doc.y, { width: mm(165) }).moveDown(1);
   doc.font("B").fontSize(10).text("Kosten", mm(LEFT), doc.y).moveDown(0.3);
@@ -141,7 +144,7 @@ export function statementOverviewPdf(s: StatementOverviewInput): Promise<Buffer>
     doc,
     [{ w: 95 }, { w: 45 }, { w: 25, align: "right" }],
     ["Kostenart", "Schlüssel", "Betrag"],
-    [...s.costs.map((c) => [c.label, c.key, money(c.amount)]), ["Summe umlagefähig", "", money(s.totalUmlage)]],
+    [...s.costs.map((c) => [c.label, c.key, amount(c.amount)]), ["Summe umlagefähig", "", amount(s.totalUmlage)]],
     (i) => i === s.costs.length,
   );
   doc.moveDown(1);
@@ -150,18 +153,18 @@ export function statementOverviewPdf(s: StatementOverviewInput): Promise<Buffer>
     doc,
     [{ w: 80 }, { w: 28, align: "right" }, { w: 28, align: "right" }, { w: 29, align: "right" }],
     ["Einheit", "Kosten", "Vorauszahlung", "Saldo"],
-    s.units.map((u) => [u.label, money(u.allocated), money(u.prepayment), `${money(Math.abs(u.balance))} ${u.balance >= 0 ? "Guthaben" : "Nachzahlung"}`]),
+    s.units.map((u) => [u.label, amount(u.allocated), amount(u.prepayment), `${amount(Math.abs(u.balance))} ${u.balance >= 0 ? "Guthaben" : "Nachzahlung"}`]),
   );
   // Rest = Leerstand bzw. nicht vermietete Zeiten, trägt der Vermieter; so geht die Summe auf
   const tenants = s.units.reduce((a, u) => a + u.allocated, 0);
   const landlord = Math.round((s.totalUmlage - tenants) * 100) / 100;
   doc.moveDown(0.5);
   sums(doc, [
-    { label: "Summe Mieter", value: money(tenants) },
+    { label: "Summe Mieter", value: amount(tenants) },
     ...(Math.abs(landlord) >= 0.01
-      ? [{ label: s.flatRate ? "Leerstand und Pauschalmieten (trägt der Vermieter)" : "Leerstand (trägt der Vermieter)", value: money(landlord) }]
+      ? [{ label: s.flatRate ? "Leerstand und Pauschalmieten (trägt der Vermieter)" : "Leerstand (trägt der Vermieter)", value: amount(landlord) }]
       : []),
-    { label: "Umlagefähige Kosten gesamt", value: money(s.totalUmlage), bold: true },
+    { label: "Umlagefähige Kosten gesamt", value: amount(s.totalUmlage), bold: true },
   ]);
   return finish();
 }
@@ -177,7 +180,8 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const units = st.units.filter((u) => u.leaseId && !u.flatRate && (!key || u.key === key));
   if (key && units.length === 0) return null;
 
-  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, address: true, phone: true, smtpFrom: true, heatingConsumptionPct: true } });
+  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, address: true, phone: true, smtpFrom: true, heatingConsumptionPct: true, currency: true } });
+  const currency = t?.currency ?? "EUR";
   const sender = { name: t?.name ?? "", lines: [...senderLines(t?.address).lines, ...tenantContact(t)] };
   const place = senderLines(t?.address).city || st.property.city;
   const fmt = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "UTC" });
@@ -204,6 +208,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       "Einwendungen gegen diese Abrechnung sind spätestens bis zum Ablauf des zwölften Monats nach Zugang mitzuteilen (§ 556 Abs. 3 BGB).",
     ];
     return statementPdf({
+      currency,
       sender,
       recipient: [u.renterNames.join(" und "), ...first.slice(1)],
       place,
@@ -227,6 +232,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   if (key) return { name: `Betriebskostenabrechnung ${year} - ${units[0].label}`, pdf: await single(units[0]) };
 
   const overview = await statementOverviewPdf({
+    currency,
     sender,
     recipient: [],
     place,

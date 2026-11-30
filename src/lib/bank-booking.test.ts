@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { newBookings, payerMatches, referenceMatches, takeCharge, type OpenCharge, type Payer } from "./bank-booking";
+
+vi.mock("server-only", () => ({}));
 
 const b = (date: string, amount: number, reference = "Miete") => ({ date, amount, direction: "EINGANG", reference });
 

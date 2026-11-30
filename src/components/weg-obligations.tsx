@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { CrudDialog } from "@/components/crud-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { WegObligationBatch } from "@/components/weg-obligation-batch";
+import { getTenantCurrency } from "@/lib/tenant-currency";
 import { Pager } from "@/components/pager";
 import { SelectField, TextField } from "@/components/form-fields";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -83,7 +84,7 @@ export async function WegObligations({ tenantId, propertyId, year, owners, canWr
   canWrite: boolean;
   searchParams: ObligationSearchParams;
 }) {
-  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
+  const [t, locale, currency] = await Promise.all([getTranslations(), getLocale(), getTenantCurrency(tenantId)]);
   const monthFormat = new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric", timeZone: "UTC" });
   const months = Array.from({ length: 12 }, (_, index) => {
     const start = new Date(Date.UTC(year, index, 1));
@@ -141,7 +142,7 @@ export async function WegObligations({ tenantId, propertyId, year, owners, canWr
         <CardTitle role="heading" aria-level={2}>{t("weg.obligations.title")}</CardTitle>
         {canWrite && owners.length > 0 && (
           <CardAction className="flex flex-wrap justify-end gap-2">
-            <WegObligationBatch propertyId={propertyId} months={months} dateLocale={dateLocale}
+            <WegObligationBatch propertyId={propertyId} months={months} dateLocale={dateLocale} currency={currency}
               owners={owners.map(({ value, label, unitId, personId }) => ({
                 value, label,
                 existing: existing.filter((row) => row.unitId === unitId && row.personId === personId)
@@ -194,7 +195,7 @@ export async function WegObligations({ tenantId, propertyId, year, owners, canWr
                   <TableCell>{monthFormat.format(entry.period)}</TableCell>
                   <TableCell>{t(`weg.obligations.${entry.type}`)}</TableCell>
                   <TableCell>{dateLocale === "iso" ? iso(entry.dueDate) : dueFormat.format(entry.dueDate)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{money(entry.amount.toString(), locale)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{money(entry.amount.toString(), locale, currency)}</TableCell>
                   {canWrite && (
                     <TableCell>
                       <div className="flex justify-end">

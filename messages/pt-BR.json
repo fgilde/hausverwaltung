@@ -115,6 +115,16 @@
     "remindersCreated": "Prazos adicionados como tarefas."
   },
   "settings": {
+    "currency": "Moeda contábil",
+    "currencyHint": "Aplica-se a todos os imóveis deste espaço. Os valores existentes permanecem inalterados.",
+    "currencyConfirmation": "Confirmo que os valores contábeis existentes já estão na moeda selecionada.",
+    "currencyConfirmationRequired": "Confirme os valores existentes antes de alterar a moeda.",
+    "currencyInvalid": "Selecione EUR ou CZK.",
+    "currencyStale": "A moeda salva foi alterada. Recarregue a página.",
+    "currencyOptions": {
+      "CZK": "Coroa tcheca (CZK)",
+      "EUR": "Euro (EUR)"
+    },
     "title": "Configurações",
     "subtitle": "Organização e usuários",
     "tenant": "Organização",
@@ -386,12 +396,12 @@
   "fee": {
     "title": "Taxa de administração",
     "type": "Modelo de taxa",
-    "value": "Valor (€ ou %)",
+    "value": "Valor ou percentual",
     "perMonth": "mês"
   },
   "feeType": {
-    "PAUSCHAL": "Fixa (€/mês)",
-    "PRO_EINHEIT": "Por unidade (€/mês)",
+    "PAUSCHAL": "Fixa (mensal)",
+    "PRO_EINHEIT": "Por unidade (mensal)",
     "PROZENT": "Percentual do aluguel"
   },
   "unitType": {
@@ -676,7 +686,7 @@
     "person": "Inquilino (pessoa)",
     "vacancy": "Desocupada",
     "area": "Área (m²)",
-    "pricePerSqm": "Aluguel €/m²",
+    "pricePerSqm": "Aluguel por m²",
     "from": "De",
     "to": "Até",
     "outdoor": "Área externa",
@@ -752,6 +762,7 @@
     "total": "Total geral"
   },
   "finances": {
+    "eurExportsUnavailable": "As exportações DATEV e SEPA só estão disponíveis em EUR.",
     "title": "Finanças",
     "subtitle": "Cobranças, pagamentos e itens em aberto",
     "generate": "Gerar cobranças",
@@ -1438,7 +1449,7 @@
     "subtitle": "Resumo da renda de aluguel (Anlage V alemã) por imóvel e ano para a declaração",
     "anlageV": "Anlage V · renda de aluguel {year}",
     "section": "Impostos (depreciação)",
-    "afaBasis": "Base de depreciação do edifício (€)",
+    "afaBasis": "Base de depreciação do edifício",
     "afaStart": "Depreciação a partir de (aquisição/conclusão)",
     "buildYear": "Ano de construção",
     "afaRate": "Taxa de depreciação % a. a.",

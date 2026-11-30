@@ -9,7 +9,7 @@ import { threadWhere } from "@/lib/threads";
 import type { Prisma } from "@prisma/client";
 import { deleteFile, readFile } from "@/lib/storage";
 import { documentEditSchema } from "@/lib/schemas";
-import { isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
+import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import type { ActionState } from "@/lib/schemas";
 
 /** Manueller Abruf des IMAP-Postfachs (Button in den Einstellungen). */
@@ -76,6 +76,7 @@ export async function importInboundAttachment(_p: ActionState, fd: FormData): Pr
       tenantId: t, name, category, propertyId: propertyId ?? null, unitId: unitId ?? null, personId: personId ?? null,
       mime: att.mime, size: att.size, storageKey: att.storageKey,
       eInvoice, invoiceNo: parsed?.invoiceNumber ?? null, invoiceTotal: parsed?.total ?? null,
+      invoiceCurrency: invoiceCurrency(parsed),
     },
   });
   await prisma.inboundEmailAttachment.update({ where: { id: att.id }, data: { documentId: doc.id } });

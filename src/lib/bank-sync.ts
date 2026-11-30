@@ -1,3 +1,5 @@
+import { matchesLedgerCurrency } from "@/lib/currency";
+import { getTenantCurrency } from "@/lib/tenant-currency";
 import { prisma } from "@/lib/prisma";
 import { openCharges, takeCharge } from "@/lib/bank-booking";
 import { decryptSecret } from "@/lib/crypto";
@@ -6,7 +8,7 @@ import * as eb from "@/lib/adapters/enablebanking";
 // Bank-Sync ohne Auth-Bezug: genutzt von „Konten synchronisieren“ (manuell) und
 // vom täglichen Hintergrund-Job (#54).
 
-export type BankSyncResult = { imported: number; matched: number; failed: string[] };
+export type BankSyncResult = { imported: number; matched: number; skippedCurrency: number; failed: string[] };
 
 export async function bankConnector(tenantId: string): Promise<eb.Connector | null> {
   const c = await prisma.bankConnector.findUnique({ where: { tenantId } });
@@ -20,6 +22,7 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
   if (!link) throw new Error("Verknüpfung nicht gefunden");
   // 14 Tage Überlappung: Banken buchen teils rückdatiert (Buchungsdatum vor dem letzten Sync, #73).
   const from = link.lastSyncAt ? new Date(link.lastSyncAt.getTime() - 14 * 86_400_000) : new Date(Date.now() - 90 * 86_400_000);
+  const currency = await getTenantCurrency(tenantId);
   const raw = await eb.getTransactions(conn, link.accountUid, from.toISOString().slice(0, 10));
 
   // Offene Sollstellungen für Auto-Zuordnung (wie camt.053-Import: Betrag und Zahler müssen passen).
@@ -27,9 +30,14 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
 
   let imported = 0;
   let matched = 0;
-  for (const t of raw) {
-    const m = eb.mapTransaction(t);
+  let skippedCurrency = 0;
+  for (const row of raw) {
+    const m = eb.mapTransaction(row);
     if (!m.externalId || !m.date || m.amount <= 0) continue;
+    if (!matchesLedgerCurrency(m.currency, currency)) {
+      skippedCurrency++;
+      continue;
+    }
     // Dedup: bereits importierte externe Transaktion überspringen (Gegenseite ggf. nachtragen, #60).
     // Vor #73 importierte Zahlungen tragen nur die Bank-Referenz → zusätzlich über Datum+Betrag abgleichen.
     const known = await prisma.payment.findFirst({
@@ -64,7 +72,7 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
   // Kontostand laut Bank (#57); manche Banken liefern keine Salden, dann bleibt der alte Wert.
   try {
     const bal = eb.pickBalance(await eb.getBalances(conn, link.accountUid));
-    if (bal) {
+    if (bal && matchesLedgerCurrency(bal.currency, currency)) {
       await prisma.account.update({
         where: { id: link.accountId },
         data: { balance: bal.amount, balanceAt: bal.date ? new Date(bal.date) : new Date() },
@@ -73,7 +81,7 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
   } catch (e) {
     console.warn(`[bank] Kontostand ${link.id}: ${e instanceof Error ? e.message : e}`);
   }
-  return { imported, matched };
+  return { imported, matched, skippedCurrency };
 }
 
 /** Alle verbundenen Konten eines Mandanten synchronisieren; Fehler je Konto sammeln. */
@@ -86,7 +94,7 @@ export async function syncTenantBank(tenantId: string): Promise<BankSyncResult |
   }
   if (!conn) return { error: "Kein Bank-Connector konfiguriert" };
   const links = await prisma.bankLink.findMany({ where: { tenantId }, include: { account: { select: { name: true } } } });
-  const res: BankSyncResult = { imported: 0, matched: 0, failed: [] };
+  const res: BankSyncResult = { imported: 0, matched: 0, skippedCurrency: 0, failed: [] };
   for (const l of links) {
     if (l.consentValidUntil && l.consentValidUntil < new Date()) {
       res.failed.push(`${l.account.name}: Freigabe abgelaufen`);
@@ -96,6 +104,7 @@ export async function syncTenantBank(tenantId: string): Promise<BankSyncResult |
       const r = await syncLink(tenantId, l.id, conn);
       res.imported += r.imported;
       res.matched += r.matched;
+      res.skippedCurrency += r.skippedCurrency;
     } catch (e) {
       res.failed.push(`${l.account.name}: ${e instanceof Error ? e.message : "Abruf fehlgeschlagen"}`);
     }

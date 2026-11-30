@@ -23,6 +23,7 @@ export type MappedTx = {
   externalId: string | null;
   legacyId: string | null; // alte Dedup-ID (nur Bank-Referenz), für vor #73 importierte Zahlungen
   amount: number;
+  currency?: string;
   direction: "EINGANG" | "AUSGANG";
   date: string | null; // YYYY-MM-DD
   reference: string | null;
@@ -32,7 +33,7 @@ export type MappedTx = {
 
 /** Enable-Banking-Transaktion → HaVeWa-Zahlungsfelder. */
 export function mapTransaction(t: Record<string, unknown>): MappedTx {
-  const ta = (t.transaction_amount ?? {}) as { amount?: string | number };
+  const ta = (t.transaction_amount ?? {}) as { amount?: string | number; currency?: string };
   const amount = Number(ta.amount ?? 0);
   const direction = t.credit_debit_indicator === "CRDT" ? "EINGANG" : "AUSGANG";
   const date = (t.booking_date as string) || (t.value_date as string) || null;
@@ -52,7 +53,7 @@ export function mapTransaction(t: Record<string, unknown>): MappedTx {
   const party = t[side] as { name?: string } | undefined;
   const acct = t[`${side}_account`] as { iban?: string } | undefined;
   return {
-    externalId, legacyId, amount, direction, date, reference: reference || null,
+    externalId, legacyId, amount, currency: ta.currency, direction, date, reference: reference || null,
     counterparty: party?.name?.trim() || null,
     counterpartyIban: acct?.iban?.replace(/\s/g, "") || null,
   };

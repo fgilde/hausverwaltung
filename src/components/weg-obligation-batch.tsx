@@ -14,11 +14,12 @@ import { createWegObligations } from "@/server/actions/weg-obligations";
 type Option = { value: string; label: string };
 type OwnerOption = Option & { existing: string[] };
 
-export function WegObligationBatch({ propertyId, months, owners, dateLocale }: {
+export function WegObligationBatch({ propertyId, months, owners, dateLocale, currency }: {
   propertyId: string;
   months: Option[];
   owners: OwnerOption[];
   dateLocale: string;
+  currency: string;
 }) {
   const t = useTranslations("weg.obligations");
   return (
@@ -26,12 +27,12 @@ export function WegObligationBatch({ propertyId, months, owners, dateLocale }: {
       trigger={<Button size="sm" variant="outline"><CalendarPlus className="size-4" />{t("batch")}</Button>}
       submitLabel={t("createBatch")}>
       <input type="hidden" name="propertyId" value={propertyId} />
-      <BatchFields months={months} owners={owners} dateLocale={dateLocale} />
+      <BatchFields months={months} owners={owners} dateLocale={dateLocale} currency={currency} />
     </CrudDialog>
   );
 }
 
-function BatchFields({ months, owners, dateLocale }: { months: Option[]; owners: OwnerOption[]; dateLocale: string }) {
+function BatchFields({ months, owners, dateLocale, currency }: { months: Option[]; owners: OwnerOption[]; dateLocale: string; currency: string }) {
   const t = useTranslations("weg.obligations");
   const locale = useLocale();
   const [fields, setFields] = useState<Record<string, FormDataEntryValue>>({});
@@ -82,7 +83,7 @@ function BatchFields({ months, owners, dateLocale }: { months: Option[]; owners:
                   <TableRow key={key}>
                     <TableCell>{months.find(({ value }) => value === month)?.label}<br />{t(type)}</TableCell>
                     <TableCell>{skip ? "—" : dateLocale === "iso" ? dueDate.toISOString().slice(0, 10) : dueFormat.format(dueDate)}</TableCell>
-                    <TableCell>{skip ? t("alreadyRecorded") : money(amount, locale)}</TableCell>
+                    <TableCell>{skip ? t("alreadyRecorded") : money(amount, locale, currency)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
