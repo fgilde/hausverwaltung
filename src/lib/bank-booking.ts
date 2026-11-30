@@ -45,17 +45,34 @@ export function payerMatches(p: Payer, counterparty?: string | null, counterpart
   return has(p.accountHolder) || has(p.lastName);
 }
 
-export type OpenCharge = { id: string; open: number; payers: Payer[] };
+export type OpenCharge = { id: string; open: number; payers: Payer[]; paymentReference?: string | null };
 
-/** Erste offene Sollstellung (älteste Fälligkeit) mit gleichem Betrag und passendem Zahler; wird verbraucht. */
+// Führende Nullen sind beim tschechischen VS bedeutungslos („0001203“ = „1203“)
+const refTokens = (s: string) =>
+  s.toUpperCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((t) => t.replace(/^(VS)?0+(?=\d)/, "$1"));
+
+/** Steht die Zahlungskennung als ganzes Token im Verwendungszweck? „VS:1203“ zählt, „112034“ nicht für „1203“. */
+export function referenceMatches(paymentReference?: string | null, text?: string | null): boolean {
+  const want = refTokens(paymentReference ?? "");
+  if (want.length === 0 || !text) return false;
+  // „VS1203“ ohne Trenner: Präfix VS vor Ziffern ablösen
+  const have = refTokens(text).map((t) => t.replace(/^VS(?=\d)/, "").replace(/^0+(?=\d)/, ""));
+  return have.some((_, i) => want.every((w, j) => have[i + j] === w));
+}
+
+/**
+ * Erste offene Sollstellung (älteste Fälligkeit) mit gleichem Betrag; wird verbraucht.
+ * Zuerst nach Zahlungskennung im Verwendungszweck, sonst nach passendem Zahler.
+ */
 export function takeCharge(
   open: OpenCharge[],
-  e: { amount: number; direction: string; counterparty?: string | null; counterpartyIban?: string | null },
+  e: { amount: number; direction: string; reference?: string | null; counterparty?: string | null; counterpartyIban?: string | null },
 ): string | null {
   if (e.direction !== "EINGANG") return null;
-  const hit = open.find(
-    (o) => o.open > 0 && Math.abs(o.open - e.amount) < 0.005 && o.payers.some((p) => payerMatches(p, e.counterparty, e.counterpartyIban)),
-  );
+  const exact = (o: OpenCharge) => o.open > 0 && Math.abs(o.open - e.amount) < 0.005;
+  const hit =
+    open.find((o) => exact(o) && referenceMatches(o.paymentReference, e.reference)) ??
+    open.find((o) => exact(o) && o.payers.some((p) => payerMatches(p, e.counterparty, e.counterpartyIban)));
   if (!hit) return null;
   hit.open = 0;
   return hit.id;
@@ -69,8 +86,8 @@ export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
     orderBy: { dueDate: "asc" },
     include: {
       payments: { select: { amount: true } },
-      lease: { select: { renters: { select: { person: payerSelect } } } },
-      areaAllocation: { select: { person: payerSelect, lease: { select: { renters: { select: { person: payerSelect } } } } } },
+      lease: { select: { paymentReference: true, renters: { select: { person: payerSelect } } } },
+      areaAllocation: { select: { person: payerSelect, lease: { select: { paymentReference: true, renters: { select: { person: payerSelect } } } } } },
     },
   });
   return charges
@@ -82,6 +99,7 @@ export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
         ...(c.areaAllocation?.person ? [c.areaAllocation.person] : []),
         ...(c.areaAllocation?.lease?.renters.map((r) => r.person) ?? []),
       ],
+      paymentReference: c.lease?.paymentReference ?? c.areaAllocation?.lease?.paymentReference ?? null,
     }))
     .filter((c) => c.open > 0);
 }

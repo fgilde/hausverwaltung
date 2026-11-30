@@ -101,6 +101,7 @@ export async function listLeases(tenantId: string) {
     tenants: l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`),
     rentCold: num(l.rentCold),
     personCount: l.personCount,
+    paymentReference: l.paymentReference,
     components: l.components.map((c) => ({ type: c.type, amount: num(c.amount), effectiveDate: c.effectiveDate ? day(c.effectiveDate) : null, endDate: c.endDate ? day(c.endDate) : null })),
     startDate: l.startDate.toISOString().slice(0, 10),
     endDate: l.endDate ? l.endDate.toISOString().slice(0, 10) : null,

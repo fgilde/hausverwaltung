@@ -131,6 +131,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
               rentCold: String(lease.rentCold),
               personCount: lease.personCount,
               noticePeriodM: lease.noticePeriodM,
+              paymentReference: lease.paymentReference,
               custom: (lease.custom as Record<string, string>) ?? {},
             }}
           />

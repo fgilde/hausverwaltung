@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { newBookings, payerMatches, takeCharge, type OpenCharge, type Payer } from "./bank-booking";
+import { newBookings, payerMatches, referenceMatches, takeCharge, type OpenCharge, type Payer } from "./bank-booking";
 
 const b = (date: string, amount: number, reference = "Miete") => ({ date, amount, direction: "EINGANG", reference });
 
@@ -50,5 +50,59 @@ describe("takeCharge", () => {
     expect(takeCharge(o, { amount: 800, direction: "EINGANG", counterparty: "Meier" })).toBe("meier-nov");
     expect(takeCharge(o, { amount: 800, direction: "EINGANG", counterparty: "Meier" })).toBeNull();
     expect(takeCharge(open(), { amount: 800, direction: "AUSGANG", counterparty: "Meier" })).toBeNull();
+  });
+});
+
+describe("Zahlungskennung", () => {
+  const withRef = (): OpenCharge[] => [
+    { id: "alt-ohne", open: 800, payers: [meier] },
+    { id: "mueller-dez", open: 800, payers: [mueller], paymentReference: "1203" },
+    { id: "mueller-nov", open: 800, payers: [mueller], paymentReference: "1203" },
+  ];
+  const e = (reference: string | null, extra: object = {}) => ({ amount: 800, direction: "EINGANG", reference, ...extra });
+
+  it("ganzes Token trifft, Teilzahl nicht", () => {
+    expect(referenceMatches("1203", "Miete 1203 November")).toBe(true);
+    expect(referenceMatches("1203", "Miete 112034")).toBe(false);
+    expect(referenceMatches("1203", "Miete 12034")).toBe(false);
+    expect(referenceMatches("1203", "Miete 51203")).toBe(false);
+  });
+
+  it("führende Nullen zählen nicht", () => {
+    for (const t of ["VS 0001203", "VS0001203", "0001203"]) expect(referenceMatches("1203", t)).toBe(true);
+    expect(referenceMatches("0001203", "VS 1203")).toBe(true);
+    expect(referenceMatches("1203", "VS 10203")).toBe(false);
+  });
+
+  it("VS-Formen und Groß-/Kleinschreibung", () => {
+    for (const t of ["VS:1203", "VS 1203", "/VS/1203", "vs.1203,", "VS1203"]) expect(referenceMatches("1203", t)).toBe(true);
+    expect(referenceMatches("ab-12", "Miete /ab 12/")).toBe(true);
+    expect(referenceMatches("", "Miete")).toBe(false);
+    expect(referenceMatches(null, "Miete")).toBe(false);
+  });
+
+  it("Kennung gewinnt trotz fremdem Zahler", () => {
+    expect(takeCharge(withRef(), e("VS:1203", { counterparty: "Partnerin Schmidt" }))).toBe("mueller-dez");
+  });
+
+  it("älteste Fälligkeit zuerst (Reihenfolge der Liste)", () => {
+    const o = withRef();
+    expect(takeCharge(o, e("VS 1203"))).toBe("mueller-dez");
+    expect(takeCharge(o, e("VS 1203"))).toBe("mueller-nov");
+    expect(takeCharge(o, e("VS 1203"))).toBeNull();
+  });
+
+  it("ohne Treffer bleibt die Zahlerzuordnung", () => {
+    expect(takeCharge(withRef(), e("Miete", { counterparty: "Eva Meier" }))).toBe("alt-ohne");
+    const noRef: OpenCharge[] = [{ id: "m", open: 800, payers: [mueller] }];
+    expect(takeCharge(noRef, e("VS 1203", { counterparty: "Hans Müller" }))).toBe("m");
+  });
+
+  it("Betrag muss exakt passen", () => {
+    expect(takeCharge(withRef(), e("VS:1203", { amount: 799.99, counterparty: "Hans Müller" }))).toBeNull();
+  });
+
+  it("Teilzahl der Kennung reicht nicht", () => {
+    expect(takeCharge(withRef(), e("VS 112034"))).toBeNull();
   });
 });

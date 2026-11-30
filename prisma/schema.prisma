@@ -489,6 +489,7 @@ model Lease {
   rentCold      Decimal          @db.Decimal(10, 2)
   personCount   Int              @default(1) // ab Vertragsbeginn; spätere Änderungen in occupancies (#90)
   noticePeriodM Int? // Kündigungsfrist in Monaten
+  paymentReference String? // Zahlungskennung (VS) für die Bankzuordnung
   occupancies   LeaseOccupancy[]
   renters       Renter[]
   components    RentComponent[]

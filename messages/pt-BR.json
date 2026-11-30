@@ -429,6 +429,7 @@
     "selectPerson": "Selecionar pessoa",
     "selectPersons": "Selecionar inquilinos (vários permitidos)",
     "personCount": "Ocupantes",
+    "paymentReference": "Referência de pagamento (código)",
     "noticePeriod": "Aviso prévio (meses)",
     "unlimited": "Prazo indeterminado",
     "wohnungsgeber": "Declaração do locador",

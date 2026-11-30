@@ -429,6 +429,7 @@
     "selectPerson": "Select person",
     "selectPersons": "Select tenants (multiple allowed)",
     "personCount": "Occupants",
+    "paymentReference": "Payment reference (remittance code)",
     "noticePeriod": "Notice period (months)",
     "unlimited": "Open-ended",
     "wohnungsgeber": "Landlord confirmation",
