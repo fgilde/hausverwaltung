@@ -95,8 +95,9 @@ export async function WegObligations({ tenantId, propertyId, year, owners, canWr
   const type = obligationTypes.find((value) => value === searchParams.obligationType);
   const filtered = Boolean(query || month || type);
   const yearScope: Prisma.WegOwnerObligationWhereInput = {
+    tenantId,
     propertyId,
-    property: { tenantId, management: "WEG" },
+    property: { management: "WEG" },
     period: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) },
   };
   const searchMatch = { contains: query, mode: "insensitive" } as const;
