@@ -270,6 +270,7 @@ model Property {
   subcommunities Subcommunity[]
   costEntries   CostEntry[]
   economicPlans EconomicPlan[]
+  ownerObligations WegOwnerObligation[]
   reserves      Reserve[]
   meetings      Meeting[]
   resolutions   Resolution[]
@@ -1066,6 +1067,31 @@ model EconomicPlan {
 
   @@unique([propertyId, year])
   @@index([tenantId])
+}
+
+enum WegOwnerObligationType {
+  UMLAGEN
+  RUECKLAGE
+}
+
+// Sollstellung je Einheit, Zahlungspflichtigem, Monat und Art.
+model WegOwnerObligation {
+  id         String                 @id @default(cuid())
+  propertyId String
+  property   Property               @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  // Stammdaten zum Zeitpunkt der Erfassung. Die Sollstellung bleibt auch
+  // nach dem Entfernen einer Eigentümerzuordnung nachvollziehbar.
+  unitId     String
+  unitLabel  String
+  personId   String
+  ownerName  String
+  type       WegOwnerObligationType
+  period     DateTime               @db.Date // Monatserster
+  dueDate    DateTime               @db.Date
+  amount     Decimal                @db.Decimal(12, 2)
+  createdAt  DateTime               @default(now())
+
+  @@unique([propertyId, period, unitId, personId, type], map: "WegOwnerObligation_period_unit_person_type_key")
 }
 
 // Erhaltungsrücklage (WEG-Reform 2020).
