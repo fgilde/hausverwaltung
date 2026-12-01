@@ -16,7 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ chargeI
   const res = await dunningFor(tenantId, chargeId);
   if (!res) return new Response("Not found", { status: 404 });
   const { doc } = res;
-  const pdf = res.pdf();
+  const pdf = await res.pdf();
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",

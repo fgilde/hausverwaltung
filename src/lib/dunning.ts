@@ -14,6 +14,21 @@ export interface DunningInput {
   open: number; // offener Betrag
   currency?: Currency;
   fee: number; // Mahngebühr
+  iban?: string | null; // Bankverbindung für die Zahlung (#128)
+  holder?: string | null;
+}
+
+/**
+ * Mahngebühr je Stufe (#128). Verlangt werden darf nur der tatsächliche Aufwand (Porto, Papier);
+ * Gerichte erkennen meist 1–3 € an. Die Zahlungserinnerung bleibt kostenlos.
+ */
+export const DUNNING_FEE: Record<number, number> = { 1: 0, 2: 2.5, 3: 2.5 };
+
+/** Verwendungszweck: Objekt, Einheit, Kostenart und Monat der Sollstellung. */
+function purpose(input: DunningInput) {
+  const p = input.period;
+  const month = `${String(p.getUTCMonth() + 1).padStart(2, "0")}/${p.getUTCFullYear()}`;
+  return `${input.propertyName} ${input.unitLabel} ${input.chargeTypeLabel} ${month}`;
 }
 
 /**
@@ -60,7 +75,9 @@ export function dunningLetterBody(input: DunningInput): string {
     `Guten Tag ${input.renterName},`,
     `für ${input.propertyName} · ${input.unitLabel} ist bei uns folgender Betrag offen:`,
     items.join("\n"),
-    "Wir bitten um Ausgleich innerhalb von 14 Tagen. Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.",
+    "Wir bitten um Ausgleich innerhalb von 14 Tagen" +
+      (input.iban ? ` auf das Konto ${input.iban}${input.holder ? ` (${input.holder})` : ""}, Verwendungszweck: ${purpose(input)}` : "") +
+      ". Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.",
     `Mit freundlichen Grüßen\n${input.tenantName}`,
   ].join("\n\n");
 }

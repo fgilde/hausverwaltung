@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderTemplate, extractPlaceholders } from "./template";
+import { renderTemplate, extractPlaceholders, templateContext, TEMPLATE_PLACEHOLDERS } from "./template";
 
 describe("renderTemplate", () => {
   it("ersetzt bekannte Platzhalter, toleriert Whitespace", () => {
@@ -19,5 +19,25 @@ describe("renderTemplate", () => {
 describe("extractPlaceholders", () => {
   it("liefert deduplizierte Schlüssel", () => {
     expect(extractPlaceholders("{{a}} {{ b }} {{a}}").sort()).toEqual(["a", "b"]);
+  });
+});
+
+describe("templateContext (#130)", () => {
+  const person = { firstName: "Max", lastName: "Muster" };
+  it("füllt alle angebotenen Platzhalter aus Person und Vertrag", () => {
+    const ctx = templateContext({
+      person, date: new Date("2026-12-01T00:00:00Z"),
+      lease: { rentCold: 650, unitLabel: "Whg 3", propertyName: "Haus A" },
+    });
+    for (const k of TEMPLATE_PLACEHOLDERS) expect(ctx[k], k).toBeDefined();
+    expect(ctx).toMatchObject({
+      "mieter.name": "Max Muster", "mieter.anrede": "Guten Tag Max Muster", "einheit.bezeichnung": "Whg 3",
+      "objekt.name": "Haus A", datum: "01.12.2026",
+    });
+    expect(ctx["vertrag.kaltmiete"].replace(/\u00a0/g, " ")).toBe("650,00 €");
+  });
+  it("ohne Vertrag bleiben Vertragsplatzhalter offen", () => {
+    const ctx = templateContext({ person, date: new Date("2026-12-01T00:00:00Z") });
+    expect(renderTemplate("{{mieter.name}} {{vertrag.kaltmiete}}", ctx)).toBe("Max Muster {{vertrag.kaltmiete}}");
   });
 });

@@ -12,7 +12,7 @@ import { pingenPing } from "@/lib/adapters/pingen";
 import { epostPing } from "@/lib/adapters/epost";
 import { MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import {
-  buildLetterPdf, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients, senderLines,
+  buildLetterPdf, fillPersonPlaceholders, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients, senderLines,
   type LetterProvider, type LetterOptions,
 } from "@/server/letters";
 import { getLocale } from "next-intl/server";
@@ -153,8 +153,10 @@ export async function createLetter(_p: ActionState, fd: FormData): Promise<Actio
   if (personId && !(await prisma.person.findFirst({ where: { id: personId, tenantId: user.tenantId }, select: { id: true } }))) personId = null;
 
   const attachments = await letterAttachmentDocs(user.tenantId, fd.getAll("documentIds").map(String));
+  // Vorlagen-Platzhalter für die gewählte Person füllen (#130)
+  const filled = await fillPersonPlaceholders(user.tenantId, personId, subject, body);
   const letter = await storeLetter(user, {
-    personId, recipient, subject, body, place: str(fd.get("place")), date: str(fd.get("date")), attachmentIds: attachments.map((a) => a.id),
+    personId, recipient, subject: filled.subject, body: filled.body, place: str(fd.get("place")), date: str(fd.get("date")), attachmentIds: attachments.map((a) => a.id),
   });
 
   const out = await queueFromForm(user, letter.id, fd);

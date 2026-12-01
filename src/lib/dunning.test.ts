@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dunningDocument, dunningLetterBody } from "./dunning";
+import { DUNNING_FEE, dunningDocument, dunningLetterBody } from "./dunning";
 
 const base = {
   propertyName: "Haus A",
@@ -48,5 +48,21 @@ describe("dunningDocument (#28)", () => {
     expect(body).toContain("Mahngebühr");
     expect(body).toMatch(/Offener Gesamtbetrag: 805,00\s€/);
     expect(body.endsWith("Verwaltung Muster")).toBe(true);
+  });
+});
+
+describe("Mahnung als Brief, Gebühren (#128)", () => {
+  it("nennt Bankverbindung und Verwendungszweck, wenn ein Konto hinterlegt ist", () => {
+    const body = dunningLetterBody({ ...base, level: 2, iban: "DE89 3704 0044 0532 0130 00", holder: "Verwaltung Muster" });
+    expect(body).toContain("DE89 3704 0044 0532 0130 00 (Verwaltung Muster)");
+    expect(body).toContain("Verwendungszweck: Haus A EG Links Miete 05/2026");
+  });
+  it("ohne Konto kein Kontosatz", () => {
+    expect(dunningLetterBody({ ...base, level: 2 })).not.toContain("Konto");
+  });
+  it("Mahngebühren als Schadenspauschale niedrig, Zahlungserinnerung kostenlos", () => {
+    expect(DUNNING_FEE[1]).toBe(0);
+    expect(DUNNING_FEE[2]).toBeLessThanOrEqual(3);
+    expect(DUNNING_FEE[3]).toBeLessThanOrEqual(3);
   });
 });

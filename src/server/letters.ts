@@ -8,6 +8,8 @@ import { toPdfA1b } from "@/server/pdfa";
 import { pingenSend, pingenStatus, mapPingenStatus, type PingenConfig, type PingenOptions } from "@/lib/adapters/pingen";
 import { epostSend, epostStatus, mapEpostStatus, splitAddress, type EpostConfig, type EpostOptions } from "@/lib/adapters/epost";
 import { letterPdf, MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
+import { renderTemplate, templateContext } from "@/lib/template";
+import { escapeHtml } from "@/lib/mail-html";
 
 // Briefe (#58): PDF erzeugen und über den gewählten Anbieter versenden.
 
@@ -62,6 +64,35 @@ export async function paymentAccount(tenantId: string) {
     orderBy: { createdAt: "asc" },
     select: { name: true, iban: true },
   });
+}
+
+/**
+ * Vorlagen-Platzhalter für eine Person füllen (#130): Betreff als Text, Body als HTML (Werte maskiert).
+ * Vertrag: aktueller bzw. letzter als Mieter, sonst die erste Eigentumseinheit.
+ */
+export async function fillPersonPlaceholders(tenantId: string, personId: string | null, subject: string, body: string) {
+  if (!personId) return { subject, body };
+  const person = await prisma.person.findFirst({
+    where: { id: personId, tenantId },
+    select: {
+      firstName: true, lastName: true, tenant: { select: { currency: true } },
+      renters: {
+        select: { lease: { select: { rentCold: true, startDate: true, unit: { select: { label: true, building: { select: { property: { select: { name: true } } } } } } } } },
+        orderBy: { lease: { startDate: "desc" } },
+        take: 1,
+      },
+      owners: { select: { unit: { select: { label: true, building: { select: { property: { select: { name: true } } } } } } }, take: 1 },
+    },
+  });
+  if (!person) return { subject, body };
+  const lease = person.renters[0]?.lease;
+  const unit = lease?.unit ?? person.owners[0]?.unit;
+  const ctx = templateContext({
+    person, date: new Date(), currency: person.tenant.currency,
+    lease: unit ? { unitLabel: unit.label, propertyName: unit.building.property.name, rentCold: lease ? Number(lease.rentCold) : null } : null,
+  });
+  const html = Object.fromEntries(Object.entries(ctx).map(([k, v]) => [k, escapeHtml(v)]));
+  return { subject: renderTemplate(subject, ctx), body: renderTemplate(body, html) };
 }
 
 export type LetterDraft = { recipient: string[]; subject: string; body: string; place: string; date: string };

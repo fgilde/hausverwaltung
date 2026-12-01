@@ -1,9 +1,8 @@
 import "server-only";
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
-import { simplePdf } from "@/lib/pdf";
-import { dunningDocument } from "@/lib/dunning";
-import { tenantContact } from "@/server/letters";
+import { dunningDocument, dunningLetterBody } from "@/lib/dunning";
+import { buildLetterPdf, letterRecipients, paymentAccount, senderLines, tenantContact } from "@/server/letters";
 
 /**
  * Mahnung / Zahlungserinnerung zu einer Sollstellung (zuletzt erstellte Stufe):
@@ -32,6 +31,7 @@ export async function dunningFor(tenantId: string, chargeId: string) {
   const fee = dun ? Number(dun.fee) : 0;
   const property = lease.unit.building.property;
   const renter = lease.renters[0]?.person ?? null;
+  const account = await paymentAccount(tenantId);
   const input = {
     level: dun?.level ?? 1,
     propertyName: property.name,
@@ -46,7 +46,21 @@ export async function dunningFor(tenantId: string, chargeId: string) {
     dueDate: charge.dueDate,
     open,
     fee,
+    iban: account?.iban,
+    holder: account ? property.tenant.name : null,
   };
   const doc = dunningDocument(input);
-  return { charge, lease, property, renter, input, doc, total: open + fee, pdf: () => simplePdf(doc.title, doc.lines) };
+  // DIN-5008-Brief (#128): Briefkopf, Anschrift des Mieters, Ort/Datum, Bankverbindung im Text
+  const pdf = async () => {
+    const names = lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(" und ");
+    const address = renter ? ((await letterRecipients(tenantId, [renter.id]))[0]?.address ?? []) : [];
+    return buildLetterPdf(tenantId, {
+      recipient: [names || input.renterName, ...address.slice(1)],
+      subject: `${doc.title} · ${property.name} ${lease.unit.label}`,
+      body: dunningLetterBody({ ...input, renterName: names || input.renterName }),
+      place: senderLines(property.tenant.address).city || property.city,
+      date: new Date().toLocaleDateString("de-DE"),
+    });
+  };
+  return { charge, lease, property, renter, input, doc, total: open + fee, pdf };
 }

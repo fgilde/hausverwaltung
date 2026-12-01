@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
-import { buildLetterPdf, letterAttachmentDocs, withAttachments } from "@/server/letters";
+import { buildLetterPdf, fillPersonPlaceholders, letterAttachmentDocs, withAttachments } from "@/server/letters";
 
 // Vorschau eines Briefs (#58) aus dem Dialog: PDF erzeugen, nichts speichern.
 export async function POST(req: Request) {
@@ -11,10 +11,12 @@ export async function POST(req: Request) {
   const fd = await req.formData();
   const s = (k: string) => String(fd.get(k) ?? "").trim();
   const tenantId = await actingTenantId(session.user);
+  // Platzhalter wie beim Erstellen (#130); fremde personId → nichts ersetzt
+  const filled = await fillPersonPlaceholders(tenantId, s("personId") || null, s("subject"), s("body"));
   const letter = await buildLetterPdf(tenantId, {
     recipient: s("recipient").split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
-    subject: s("subject"),
-    body: s("body"),
+    subject: filled.subject,
+    body: filled.body,
     place: s("place"),
     date: s("date"),
   });

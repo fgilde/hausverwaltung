@@ -8,6 +8,7 @@ import { importCamtStatement } from "@/lib/bank-booking";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { monthCharges, NK_PREPAYMENT_DESC } from "@/lib/rent-components";
+import { DUNNING_FEE } from "@/lib/dunning";
 
 // Dedizierte Operationen (kein reines CRUD) für REST-API + MCP.
 // Fachlogik gespiegelt aus den Server Actions, aber Bearer-Auth statt Session.
@@ -21,7 +22,6 @@ type Op = {
   run: (p: ApiPrincipal, a: Args) => Promise<unknown>;
 };
 
-const DUNNING_FEE: Record<number, number> = { 1: 0, 2: 5, 3: 10 };
 const s = (v: unknown) => (v == null ? undefined : String(v));
 const need = (a: Args, k: string) => {
   const v = a[k];

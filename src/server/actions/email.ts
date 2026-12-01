@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { getTenantCurrency } from "@/lib/tenant-currency";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { deliverEmail, queueEmails } from "@/server/outbox";
 import { emailSchema, type ActionState } from "@/lib/schemas";
-import { renderTemplate } from "@/lib/template";
+import { renderTemplate, templateContext } from "@/lib/template";
 import { sanitizeMailHtml, isEmptyHtml } from "@/server/mail-sanitize";
 import { htmlToText, escapeHtml, textToHtml } from "@/lib/mail-html";
 import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
@@ -105,33 +106,33 @@ export async function bulkEmail(_p: ActionState, fd: FormData): Promise<ActionSt
     select: { name: true },
   });
   const objektName = prop?.name ?? "";
-  const datum = new Date().toLocaleDateString("de-DE");
+  const currency = await getTenantCurrency(user.tenantId);
+  const now = new Date();
 
-  // Empfänger mit Kontext einsammeln (dedupliziert je E-Mail).
-  const recips = new Map<string, { name: string; nameKey: string }>();
+  // Empfänger mit Kontext einsammeln (dedupliziert je E-Mail); Einheit/Kaltmiete für die Platzhalter (#130).
+  const recips = new Map<string, Record<string, string>>();
   if (audience === "EIGENTUEMER") {
     const owners = await prisma.owner.findMany({
       where: { tenantId: user.tenantId, unit: { building: { propertyId } } },
-      include: { person: { select: { email: true, firstName: true, lastName: true } } },
+      include: { person: { select: { email: true, firstName: true, lastName: true } }, unit: { select: { label: true } } },
     });
     owners.forEach((o) => {
       if (o.person.email)
-        recips.set(o.person.email, {
-          name: `${o.person.firstName} ${o.person.lastName}`,
-          nameKey: "eigentuemer.name",
-        });
+        recips.set(o.person.email, templateContext({ person: o.person, date: now, currency, lease: { unitLabel: o.unit.label, propertyName: objektName } }));
     });
   } else {
     const renters = await prisma.renter.findMany({
+      // ältere Verträge zuerst, damit bei mehreren der aktuelle gewinnt
       where: { tenantId: user.tenantId, lease: { unit: { building: { propertyId } } } },
-      include: { person: { select: { email: true, firstName: true, lastName: true } } },
+      include: { person: { select: { email: true, firstName: true, lastName: true } }, lease: { select: { rentCold: true, unit: { select: { label: true } } } } },
+      orderBy: { lease: { startDate: "asc" } },
     });
     renters.forEach((r) => {
       if (r.person.email)
-        recips.set(r.person.email, {
-          name: `${r.person.firstName} ${r.person.lastName}`,
-          nameKey: "mieter.name",
-        });
+        recips.set(r.person.email, templateContext({
+          person: r.person, date: now, currency,
+          lease: { unitLabel: r.lease.unit.label, propertyName: objektName, rentCold: Number(r.lease.rentCold) },
+        }));
     });
   }
   if (recips.size === 0) return { error: "Keine Empfänger mit E-Mail-Adresse gefunden." };
@@ -144,14 +145,7 @@ export async function bulkEmail(_p: ActionState, fd: FormData): Promise<ActionSt
   }
 
   // Platzhalter je Empfänger füllen (Serienbrief).
-  const rows = [...recips.entries()].map(([to, ctx]) => {
-    const context: Record<string, string> = {
-      "objekt.name": objektName,
-      datum,
-      [ctx.nameKey]: ctx.name,
-      "mieter.name": ctx.name,
-      "eigentuemer.name": ctx.name,
-    };
+  const rows = [...recips.entries()].map(([to, context]) => {
     return {
       tenantId: user.tenantId,
       toAddress: to,

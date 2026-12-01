@@ -90,6 +90,8 @@ export async function addRenter(_p: ActionState, fd: FormData): Promise<ActionSt
   const r = renterSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
   if (!(await assertLease(user.tenantId, r.data.leaseId))) return fail("Vertrag nicht gefunden");
+  // Person muss zum selben Mandanten gehören (sonst ließe sich eine fremde Person verknüpfen)
+  if (!(await prisma.person.findFirst({ where: { id: r.data.personId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Person nicht gefunden");
   await prisma.renter.create({ data: { ...r.data, tenantId: user.tenantId } });
   return done();
 }

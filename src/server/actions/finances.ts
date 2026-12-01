@@ -18,6 +18,7 @@ import { audit } from "@/lib/audit";
 import { saveFile } from "@/lib/storage";
 import { money } from "@/lib/format";
 import { dunningFor } from "@/server/dunning";
+import { DUNNING_FEE } from "@/lib/dunning";
 import { queueEmails } from "@/server/outbox";
 
 // Standard-Kontenrahmen für den Mandanten anlegen (idempotent).
@@ -236,7 +237,6 @@ export async function importCamt(_p: ActionState, fd: FormData): Promise<ActionS
 }
 
 // --- Mahnung: nächste Stufe für überfällige Sollstellung ---
-const DUNNING_FEE: Record<number, number> = { 1: 0, 2: 5, 3: 10 };
 const DUNNING_MIN_DAYS = 14; // Mindestabstand zwischen zwei Mahnstufen
 export async function createDunning(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
@@ -276,7 +276,7 @@ export async function emailDunning(_p: ActionState, fd: FormData): Promise<Actio
   const { lease, property, renter, total } = res;
   if (!renter?.email) return fail("Kein Mieter mit E-Mail-Adresse hinterlegt.");
   const title = res.doc.title;
-  const pdf = res.pdf();
+  const pdf = await res.pdf();
   const name = `${title} - ${lease.unit.label}.pdf`;
   const storageKey = await saveFile(pdf, name);
   const doc = await prisma.document.create({

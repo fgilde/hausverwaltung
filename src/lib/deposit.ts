@@ -1,4 +1,4 @@
-// Kautionsverzinsung (einfache Zinsen, taggenau).
+// Kautionsverzinsung: jährlicher Zinseszins, angefangenes Jahr taggenau (#129).
 
 const DAY = 86_400_000;
 
@@ -17,7 +17,17 @@ export function depositInterest(
 ): number {
   if (!ratePct || !from) return 0;
   const end = to ?? new Date();
-  const days = Math.max(0, Math.floor((end.getTime() - from.getTime()) / DAY));
-  const interest = (amount * ratePct * days) / (100 * 365);
+  // § 551 Abs. 3 Satz 4 BGB: die Zinsen erhöhen die Sicherheit → jährlich mitverzinst (#129),
+  // je volles Jahr ab Erhalt; das angefangene Jahr taggenau auf den aufgezinsten Betrag.
+  let years = 0;
+  const anniversary = (n: number) => {
+    const d = new Date(from);
+    d.setUTCFullYear(d.getUTCFullYear() + n);
+    return d;
+  };
+  while (anniversary(years + 1) <= end) years++;
+  const capital = amount * Math.pow(1 + ratePct / 100, years);
+  const days = Math.max(0, Math.floor((end.getTime() - anniversary(years).getTime()) / DAY));
+  const interest = capital * (1 + (ratePct * days) / (100 * 365)) - amount;
   return Math.round(interest * 100) / 100;
 }

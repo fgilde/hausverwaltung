@@ -14,15 +14,7 @@ import {
 import { TemplateDialog } from "@/components/template-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteTemplate } from "@/server/actions/templates";
-
-const PLACEHOLDERS = [
-  "mieter.name",
-  "mieter.anrede",
-  "objekt.name",
-  "einheit.bezeichnung",
-  "vertrag.kaltmiete",
-  "datum",
-];
+import { TEMPLATE_PLACEHOLDERS } from "@/lib/template";
 
 export default async function TemplatesPage() {
   const user = await requireUser();
@@ -51,7 +43,7 @@ export default async function TemplatesPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          {PLACEHOLDERS.map((p) => (
+          {TEMPLATE_PLACEHOLDERS.map((p) => (
             <code key={p} className="rounded bg-muted px-2 py-1 text-xs">{`{{${p}}}`}</code>
           ))}
         </CardContent>
