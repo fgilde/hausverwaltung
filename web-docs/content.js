@@ -333,7 +333,7 @@ bank: {
 dunning: {
   de: `
     <h2>Mahnwesen</h2>
-    <p>Überfällige, nicht voll bezahlte Sollstellungen werden gemahnt — objektübergreifend unter <em>Mahnwesen</em>. Der <strong>Mahnlauf</strong> erzeugt für jede überfällige Forderung die nächste Mahnstufe (max. 3) inkl. Mahngebühr.</p>
+    <p>Überfällige, nicht voll bezahlte Sollstellungen werden gemahnt — objektübergreifend unter <em>Mahnwesen</em>. Der <strong>Mahnlauf</strong> erzeugt für jede überfällige Forderung die nächste Mahnstufe (max. 3) inkl. Mahngebühr (2,50 € ab der 1. Mahnung; die Zahlungserinnerung ist kostenlos). Das PDF ist ein Brief mit Absender, Anschrift des Mieters, Datum und Bankverbindung.</p>
     <p>In der Finanzübersicht öffnet „Mahnen" ein <strong>zentrales Popup</strong>: Es bestätigt die Erstellung und bietet direkt <strong>Drucken</strong> (erstellt die Mahnung und öffnet das PDF im neuen Tab) und <strong>E-Mail senden</strong> (erstellt die Mahnung und legt einen Entwurf an). Fehlt eine Mieter-E-Mail, weist ein Hinweis darauf hin. Bereits erstellte Mahnungen lassen sich über das Drucker-Symbol erneut als PDF öffnen.</p>
     <div class="tip">Die nächste Mahnstufe ist erst <strong>14 Tage</strong> nach der letzten möglich; ein zu früher Versuch zeigt einen Hinweis mit den verbleibenden Tagen.</div>`,
   en: `
@@ -353,10 +353,11 @@ statements: {
       <tr><td>Fläche</td><td>m² der Einheit</td></tr>
       <tr><td>Einheiten</td><td>gleich je Einheit</td></tr>
       <tr><td>Personen</td><td>Personenzahl</td></tr>
-      <tr><td>MEA</td><td>Miteigentumsanteile</td></tr>
+      <tr><td>MEA</td><td>Miteigentumsanteile; haben die Einheiten zusammen weniger als die Gesamt-MEA des Objekts (einzelne vermietete ETW), wird durch die Gesamt-MEA geteilt</td></tr>
+      <tr><td>Festanteil / Direktbetrag</td><td>Wert je Einheit; ergibt die Summe den Betrag der Position, sind es Euro-Beträge (z. B. Ergebnis der Heizkostenabrechnung von ista/Techem je Wohnung)</td></tr>
       <tr><td>Verbrauch</td><td>gemessene Zählerdifferenz</td></tr>
     </table>
-    <div class="warn">Steht „Verbrauch", sind aber keine Zählerstände hinterlegt, fällt die Position automatisch auf <strong>Fläche</strong> zurück.</div>
+    <div class="warn">Steht „Verbrauch", sind aber keine Zählerstände hinterlegt, fällt die Position automatisch auf <strong>Fläche</strong> zurück. Die Abrechnung kennzeichnet das („keine Verbrauchswerte“) und die Abrechnungsseite warnt: Bei Heiz- und Warmwasserkosten darf der Mieter dann um 15 % kürzen (§ 12 HeizkostenV).</div>
     <h3>HeizkostenV</h3>
     <p>Heiz-/Warmwasserkosten werden nach HeizkostenV aufgeteilt: standardmäßig <strong>30 % nach Fläche, 70 % nach Verbrauch</strong>. Der Verbrauchsanteil ist einstellbar — als Mandanten-Standard (Einstellungen → Erweitert) und je Kostenposition; 100 % = rein nach gemessenem Verbrauch. Unterjährige Ableseperioden werden per <strong>Gradtagszahl (§9b)</strong> auf einen Jahreswert hochgerechnet.</p>
     <h3>Vorauszahlungen (anteilig)</h3>
@@ -369,7 +370,11 @@ statements: {
     <p>Diese liegen als Referenz in eigenen Reitern und lassen sich per „Als Kosten buchen" direkt als Kostenposition ins Abrechnungsjahr übernehmen. Bei <strong>Versicherungen</strong> wird der auf das Kalenderjahr entfallende Anteil <strong>aller</strong> Policen des Objekts gebucht — unterjährig laufende Policen (12 Monate ab Beginn) werden zeitanteilig berücksichtigt (z. B. zwei sich überlappende Jahresprämien anteilig summiert).</p>
     <p><strong>Einzelabrechnung als PDF:</strong> <em>Druckansicht / PDF</em> liefert eine Übersicht plus je Mietverhältnis eine Einzelabrechnung mit allen Kostenarten, Gesamtkosten, Schlüssel, Gesamt- und eigener Verteilungsgrundlage, Zeitanteil und Ergebnis; das Dokumentsymbol in der Ergebnistabelle nur die eines Mieters. <em>An Mieter mailen</em> hängt diese Einzelabrechnung an. Kostenpositionen lassen sich nachträglich bearbeiten und auf Einheitstypen beschränken (z. B. Garagentor nur auf Stellplätze, Treppenhausreinigung nur auf Wohnungen); Rechnungen hängt man über das Büroklammer-Symbol direkt an die Position.</p>
     <p><strong>Mieterwechsel im Monat:</strong> Verträge, die an Monatsgrenzen beginnen und enden, rechnen wie bisher nach Monaten (z. B. 7/12). Bei Ein- oder Auszug im Laufe eines Monats zählt der Zeitanteil nach Tagen (z. B. 139/365 Tage), sodass bei einem Wechsel am 14./15. die Einheit genau ein Jahr trägt. Vorauszahlungen im angebrochenen Monat zählen ebenfalls anteilig.</p>
-    <p><strong>Gezahlte Vorauszahlungen:</strong> Unter <em>Einstellungen → Erweitert → Abrechnungs-Standards</em> kann die Abrechnung statt der vereinbarten die tatsächlich gezahlten Vorauszahlungen ansetzen. Gezählt werden die Zahlungen, die den Sollstellungen des Jahres zugeordnet sind; steckt die Vorauszahlung in der Miete, zählt sie im Verhältnis zur gezahlten Miete.</p>`,
+    <p><strong>Gezahlte Vorauszahlungen:</strong> Unter <em>Einstellungen → Erweitert → Abrechnungs-Standards</em> kann die Abrechnung statt der vereinbarten die tatsächlich gezahlten Vorauszahlungen ansetzen. Gezählt werden die Zahlungen, die den Sollstellungen des Jahres zugeordnet sind; steckt die Vorauszahlung in der Miete, zählt sie im Verhältnis zur gezahlten Miete.</p>
+    <p><strong>Gutschriften:</strong> Erstattungen als negative Kostenposition erfassen (z. B. Stromerstattung −144,99 €); sie werden wie Kosten umgelegt und mindern den Anteil der Mieter.</p>
+    <p><strong>CO2-Kosten (CO2KostAufG):</strong> An Heizung/Warmwasser CO2-Kosten (€) und CO2-Ausstoß (kg im Jahr) aus der Brennstoffrechnung eintragen. HaVeWa ermittelt kg CO2 je m² Wohnfläche, die Stufe (1–10) und den Vermieteranteil, legt diesen Anteil nicht um und weist alles in der Einzelabrechnung aus. Fehlen die Angaben, warnt die Abrechnungsseite: Der Mieter darf die Heizkosten sonst um 3 % kürzen.</p>
+    <p><strong>Externe Heizkostenabrechnung:</strong> Schlüssel <em>Festanteil / Direktbetrag</em> wählen, die Beträge je Einheit eintragen und Anbieter und Datum angeben. Die Einzelabrechnung zeigt dann „Heizung lt. Abrechnung ista vom …“.</p>
+    <p><strong>Vermieter und Zahlungstext:</strong> Am Objekt lässt sich ein Eigentümer/Vermieter hinterlegen, wenn die Verwaltung für jemand anderen abrechnet; er steht in der Einzelabrechnung und in der Wohnungsgeberbestätigung. Unter dem Saldo steht ein Zahlungstext mit Frist (30 Tage), Bankverbindung (erstes Bankkonto mit IBAN) und Verwendungszweck. Eigene Texte für Nachzahlung und Guthaben sowie ein Brieffuß mit Pflichtangaben (Registergericht, HRB, Geschäftsführer) gehen unter <em>Einstellungen → Erweitert → Abrechnungs-Standards</em>.</p>`,
   en: `
     <h2>Service-charge statements</h2>
     <p>Under <em>Statements</em> you record cost items per property/year (German BetrKV) and allocate them to units by <strong>distribution key</strong>.</p>
@@ -379,10 +384,11 @@ statements: {
       <tr><td>Area</td><td>unit m²</td></tr>
       <tr><td>Units</td><td>equal per unit</td></tr>
       <tr><td>Persons</td><td>occupant count</td></tr>
-      <tr><td>MEA</td><td>co-ownership share</td></tr>
+      <tr><td>MEA</td><td>co-ownership share; if the units together hold less than the property's total MEA (a single rented condo), the total MEA is the divisor</td></tr>
+      <tr><td>Fixed share / direct amount</td><td>value per unit; if the values add up to the item's amount they are euro amounts (e.g. per-flat result of an ista/Techem heating bill)</td></tr>
       <tr><td>Consumption</td><td>metered difference</td></tr>
     </table>
-    <div class="warn">If "consumption" is chosen but no meter readings exist, the item falls back to <strong>area</strong> automatically.</div>
+    <div class="warn">If "consumption" is chosen but no meter readings exist, the item falls back to <strong>area</strong> automatically. The statement marks this ("no consumption values") and the statements page warns: for heating and hot water the tenant may then deduct 15 % (§ 12 HeizkostenV).</div>
     <h3>Heating costs ordinance</h3>
     <p>Heating/hot-water costs are split per the German ordinance: by default <strong>30% by area, 70% by consumption</strong>. The consumption share is configurable — as a tenant default (Settings → Advanced) and per cost item; 100% = purely by metered consumption. Part-year reading periods are extrapolated to a full year via <strong>degree-days (§9b)</strong>.</p>
     <h3>Prepayments (prorated)</h3>
@@ -395,7 +401,11 @@ statements: {
     <p>These sit as a reference in their own tabs and can be pulled into the statement year directly via "book as cost". For <strong>insurance</strong> the amount booked is the calendar-year share of <strong>all</strong> of the property's policies — part-year policies (12 months from their start) are prorated (e.g. two overlapping annual premiums summed proportionally).</p>
     <p><strong>Individual statement as PDF:</strong> <em>Print / PDF</em> returns an overview plus one statement per lease with every cost type, total, key, total and own basis, time share and result; the document icon in the result table returns just one tenant's. <em>Email tenants</em> attaches that statement. Cost items can be edited later and limited to unit types (e.g. garage door only on parking spaces, stairwell cleaning only on apartments); attach invoices to an item via the paperclip.</p>
     <p><strong>Tenant change during a month:</strong> leases starting and ending at month boundaries are still counted in months (e.g. 7/12). With a move-in or move-out during a month the time share is counted in days (e.g. 139/365 days), so a change on the 14th/15th bills the unit for exactly one year. Prepayments in the partial month count pro rata as well.</p>
-    <p><strong>Prepayments actually paid:</strong> under <em>Settings → Advanced → Statement defaults</em> the statement can use the prepayments actually paid instead of the agreed ones. It counts the payments assigned to the year's charges; if the prepayment is part of the rent, it counts in proportion to the rent paid.</p>`
+    <p><strong>Prepayments actually paid:</strong> under <em>Settings → Advanced → Statement defaults</em> the statement can use the prepayments actually paid instead of the agreed ones. It counts the payments assigned to the year's charges; if the prepayment is part of the rent, it counts in proportion to the rent paid.</p>
+    <p><strong>Credits:</strong> enter refunds as a negative cost item (e.g. electricity refund −144.99 €); they are allocated like costs and reduce the tenants' share.</p>
+    <p><strong>CO2 costs (CO2KostAufG):</strong> on heating/hot water enter the CO2 costs and emissions (kg per year) from the fuel invoice. HaVeWa works out kg CO2 per m², the stage (1–10) and the landlord share, does not pass that share on and shows the split in the statement. Without these values the statements page warns that the tenant may cut heating costs by 3 %.</p>
+    <p><strong>External heating bill:</strong> choose the key <em>Fixed share / direct amount</em>, enter the amount per unit plus provider and date. The statement then reads "Heating as per ista bill dated …".</p>
+    <p><strong>Landlord and payment text:</strong> a property can name an owner/landlord when the management bills on someone else's behalf; it appears in the statement and the landlord confirmation. Below the balance there is a payment text with a 30-day deadline, bank account (first bank account with an IBAN) and reference. Custom texts for additional payment and credit, plus a letter footer with legal details, live under <em>Settings → Advanced → Statement defaults</em>.</p>`
 },
 
 tax: {

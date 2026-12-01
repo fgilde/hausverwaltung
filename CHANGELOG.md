@@ -3,6 +3,34 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.4.3 – 2026-12-01
+
+### Sicherheit
+- CSV-Exporte (Personen, Mieter, offene Posten, Einheiten, Tickets, Objekte), Import-Vorlagen und die
+  Druckansichten von Mahnung und WEG-Abrechnung sind nur noch für die Verwaltung erreichbar. Vorher
+  konnten Portal-Konten (Mieter, Eigentümer, Handwerker) über die Export-Adressen die Daten des
+  ganzen Mandanten laden, inklusive IBAN und Notizen. **Bitte zeitnah updaten.**
+
+### Update-Hinweise
+- Vor dem Update sichern (`deploy/backup.sh`). Eine neue Migration läuft beim Start automatisch.
+- Gutschriften (negative Kostenpositionen) werden jetzt umgelegt statt ignoriert (#123).
+- Bei Schlüssel MEA wird durch die Gesamt-MEA des Objekts geteilt, wenn die Einheiten zusammen weniger
+  haben (#124). Prüft bei Mietobjekten mit MEA-Schlüssel, ob die MEA der Einheiten stimmen.
+- Kautionszinsen werden jährlich mitverzinst (§ 551 Abs. 3 BGB) und fallen dadurch etwas höher aus (#129).
+- Mahngebühr ab der 1. Mahnung 2,50 € statt 5 €/10 € (#128). Schon erstellte Mahnungen behalten ihre Gebühr.
+
+### Neu
+- CO2-Kostenaufteilung nach CO2KostAufG an Heizkosten, mit Ausweis in der Einzelabrechnung (#125)
+- Schlüssel Festanteil/Direktbetrag je Einheit und externe Heizkostenabrechnung (ista, Techem …) (#120)
+- Eigentümer/Vermieter am Objekt, in Einzelabrechnung und Wohnungsgeberbestätigung (#121, #127)
+- Zahlungstext mit Frist, Bankverbindung und Verwendungszweck in der Einzelabrechnung, eigene Texte
+  und Brieffuß mit Pflichtangaben in den Einstellungen (#122)
+- Warnhinweise bei Heizkosten ohne Verbrauchswerte und ohne CO2-Angaben (#126)
+- Mahnung als richtiger Brief mit Absender, Anschrift, Datum und Bankverbindung (#128)
+- Platzhalter in Briefvorlagen werden ersetzt, inkl. Anrede, Einheit und Kaltmiete (#130)
+- API/MCP: Mitmieter anlegen/entfernen (#118), Ticket-Verlauf, Kommentare und reichere Lesemodelle,
+  Personensuche nach Telefon/E-Mail (#119)
+
 ## 0.4.2 – 2026-11-30
 
 ### Update-Hinweise
