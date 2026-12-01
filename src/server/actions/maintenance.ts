@@ -4,9 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { getTranslations } from "next-intl/server";
-import { notifyByEmail, notifyUsers } from "@/lib/notify";
-import { wallTime } from "@/lib/format";
+import { recordTicketUpdate } from "@/lib/ticket-history";
 import {
   contractorSchema,
   ticketCreateSchema,
@@ -111,29 +109,12 @@ export async function updateTicket(_p: ActionState, fd: FormData): Promise<Actio
   const visitChanged = (before.visitAt?.getTime() ?? null) !== (visitAt?.getTime() ?? null);
   const message = r.data.reporterMessage;
   if (before.reporterId && (statusChanged || visitChanged || message)) {
-    await prisma.ticketUpdate.create({
-      data: {
-        tenantId: user.tenantId,
-        ticketId: id,
-        status: statusChanged ? r.data.status : null,
-        visitAt: visitChanged ? visitAt : null,
-        message: message ?? null,
-        author: user.name ?? null,
-      },
+    await recordTicketUpdate(user.tenantId, user.name, { ...before, id, title: r.data.title }, {
+      status: statusChanged ? r.data.status : undefined,
+      visitChanged,
+      visitAt,
+      message,
     });
-    const label = await getTranslations({ locale: "de", namespace: "ticketStatus" });
-    const body = [
-      statusChanged ? `Neuer Status: ${label(r.data.status)}` : "",
-      visitChanged ? (visitAt ? `Handwerkertermin: ${wallTime(visitAt)}` : "Der Handwerkertermin wurde abgesagt.") : "",
-      message ? `\n${message}` : "",
-    ].filter(Boolean).join("\n");
-    const n = {
-      title: r.data.status === "ERLEDIGT" && statusChanged ? `Erledigt: ${r.data.title}` : `Ihre Meldung „${r.data.title}“ wurde aktualisiert`,
-      body,
-      link: "/portal",
-    };
-    await notifyUsers(user.tenantId, [before.reporterId], n);
-    await notifyByEmail(user.tenantId, "TICKET_REPORTER", [before.reporter?.email ?? ""], n);
   }
   await audit(user, "UPDATE", "Ticket", id, r.data.title);
   return done();

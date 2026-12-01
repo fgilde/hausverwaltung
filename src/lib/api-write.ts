@@ -5,6 +5,7 @@ import type { ApiPrincipal } from "@/lib/api-auth";
 import * as S from "@/lib/schemas";
 import { deleteFile } from "@/lib/storage";
 import { audit } from "@/lib/audit";
+import { recordTicketUpdate, type TicketChange } from "@/lib/ticket-history";
 
 // Generische, mandanten-gescopte Schreibschicht für REST-API + MCP.
 // Nutzt dieselben zod-Schemas wie die Server Actions (Feld-Whitelist, Enums,
@@ -27,7 +28,7 @@ type Def = {
   update?: z.ZodTypeAny; // fehlt → nicht aktualisierbar
   relations?: Record<string, string>; // Feld → Delegate für Tenant-Prüfung
   custom?: boolean; // Json-Feld `custom` erlaubt
-  special?: "lease" | "resolution" | "agenda" | "user" | "document";
+  special?: "lease" | "resolution" | "agenda" | "user" | "document" | "ticket";
   upsertBy?: string[]; // Felder für Upsert-Where (statt create)
 };
 
@@ -84,6 +85,8 @@ export const REGISTRY: Record<string, Def> = {
     custom: true,
     special: "lease",
   },
+  // Mitmieter (#118): weitere Person an einen bestehenden Vertrag, gleiche Person nur einmal
+  renter: { model: "renter", create: S.renterSchema, relations: { leaseId: "lease", personId: "person" } },
   note: { model: "note", create: S.noteSchema, update: S.noteSchema, relations: { propertyId: "property", unitId: "unit", personId: "person" } },
   occupancy: { model: "leaseOccupancy", create: S.occupancySchema, relations: { leaseId: "lease" }, upsertBy: ["leaseId", "validFrom"] },
   component: { model: "rentComponent", create: S.rentComponentSchema, relations: { leaseId: "lease" } },
@@ -103,7 +106,13 @@ export const REGISTRY: Record<string, Def> = {
   appointment: { model: "appointment", create: S.appointmentSchema, update: S.appointmentSchema, relations: { propertyId: "property" } },
   task: { model: "task", create: S.taskSchema, update: S.taskSchema },
   contractor: { model: "contractor", create: S.contractorSchema, update: S.contractorSchema },
-  ticket: { model: "ticket", create: S.ticketCreateSchema, update: S.ticketUpdateSchema, relations: { propertyId: "property", unitId: "unit", contractorId: "contractor" } },
+  ticket: {
+    model: "ticket",
+    create: S.ticketCreateSchema,
+    update: S.ticketUpdateSchema,
+    relations: { propertyId: "property", unitId: "unit", contractorId: "contractor" },
+    special: "ticket",
+  },
   maintenance: { model: "maintenanceContract", create: S.maintenanceSchema, update: S.maintenanceSchema, relations: { propertyId: "property", contractorId: "contractor" } },
   insurance: { model: "insurance", create: S.insuranceSchema, update: S.insuranceSchema, relations: { propertyId: "property" } },
   "property-tax": { model: "propertyTax", create: S.propertyTaxSchema, relations: { propertyId: "property" }, upsertBy: ["propertyId"] },
@@ -211,9 +220,18 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   }
 
   if (def.special === "lease") {
-    const { unitId, personId, ...rest } = data as { unitId: string; personId: string };
+    const { unitId, personId, ...rest } = data as { unitId: string; personId?: string };
+    // Mehrere Mieter wie im Web-Formular (#118): personIds zusätzlich zu personId, ohne Duplikate
+    const extra = Array.isArray(body?.personIds) ? body.personIds.map(String) : [];
+    const personIds = [...new Set([personId, ...extra].filter((v): v is string => !!v))];
+    if (!personIds.length) throw new ApiWriteError("personId oder personIds erforderlich", 400);
+    if (extra.length && (await db.person.count({ where: { id: { in: personIds }, tenantId } })) !== personIds.length)
+      throw new ApiWriteError("personIds: nicht gefunden", 400);
     const row = await db.lease.create({
-      data: { ...rest, tenantId, unitId, ...(customData ? { custom: customData } : {}), renters: { create: { tenantId, personId } } },
+      data: {
+        ...rest, tenantId, unitId, ...(customData ? { custom: customData } : {}),
+        renters: { create: personIds.map((pid) => ({ tenantId, personId: pid })) },
+      },
     });
     return { id: row.id };
   }
@@ -228,6 +246,11 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
     const count = await db.agendaItem.count({ where: { meetingId: data.meetingId } });
     const row = await db.agendaItem.create({ data: { ...data, tenantId, position: count + 1 } });
     return { id: row.id };
+  }
+
+  if (def.model === "renter") {
+    const hit = await db.renter.findFirst({ where: { tenantId, leaseId: data.leaseId, personId: data.personId }, select: { id: true } });
+    if (hit) return { id: hit.id, existing: true };
   }
 
   // Wiederholbarer Import (#111): gleiche externalId → vorhandene Zahlung zurückgeben statt doppelt anlegen
@@ -253,6 +276,7 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
     await audit(actorOf(p), "UPDATE", "Document", id, `API: ${Object.keys(data).join(", ")}`);
     return { id, updated: res.count };
   }
+  if (def.special === "ticket") return patchTicket(p, id, body ?? {});
   const { out, customData } = normalize(body, !!def.custom);
   // Teil-Update (#111): nur gesendete Felder prüfen und ändern
   const data = Object.fromEntries(Object.entries(parse(partialOf(def.update), out)).filter(([k]) => k in out));
@@ -264,6 +288,35 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   });
   if (res.count === 0) throw new ApiWriteError("Nicht gefunden", 404);
   return { id, updated: res.count };
+}
+
+/**
+ * Ticket ändern wie updateTicket in der Oberfläche (#119): reporterMessage ist keine Spalte,
+ * sondern ein Verlaufseintrag; visitAt null/"" sagt den Termin ab. Anders als die Oberfläche
+ * schreibt die API den Verlauf auch ohne Melder; benachrichtigt wird nur ein Melder.
+ */
+export async function patchTicket(p: ApiPrincipal, id: string, body: Record<string, unknown>, notify = true) {
+  const { out } = normalize(body, false);
+  const parsed = parse(partialOf(S.ticketUpdateSchema), out);
+  const data = Object.fromEntries(Object.entries(parsed).filter(([k]) => k in out && k !== "reporterMessage"));
+  if ("visitAt" in body && !data.visitAt) data.visitAt = null;
+  const message = parsed.reporterMessage as string | undefined;
+  if (!Object.keys(data).length && !message) throw new ApiWriteError("Keine Felder zum Ändern", 400);
+  await checkRelations(p.tenantId, REGISTRY.ticket.relations, data);
+  const before = await db.ticket.findFirst({
+    where: { id, tenantId: p.tenantId },
+    select: { title: true, status: true, visitAt: true, reporterId: true, reporter: { select: { email: true } } },
+  });
+  if (!before) throw new ApiWriteError("Nicht gefunden", 404);
+  if (Object.keys(data).length) await db.ticket.updateMany({ where: { id, tenantId: p.tenantId }, data });
+  const status = data.status && data.status !== before.status ? (data.status as TicketChange["status"]) : undefined;
+  const visitAt = data.visitAt as Date | null | undefined;
+  const visitChanged = visitAt !== undefined && (before.visitAt?.getTime() ?? null) !== (visitAt?.getTime() ?? null);
+  if (!status && !visitChanged && !message) return { id, updated: 1 };
+  const title = (data.title as string | undefined) ?? before.title;
+  const entry = await recordTicketUpdate(p.tenantId, p.name, { ...before, id, title }, { status, visitChanged, visitAt, message }, notify);
+  await audit(actorOf(p), "UPDATE", "Ticket", id, `API: ${message ?? Object.keys(data).join(", ")}`);
+  return { id, updated: 1, updateId: entry.id };
 }
 
 export async function apiDelete(p: ApiPrincipal, entity: string, id: string) {

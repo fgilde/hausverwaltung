@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import type { ApiPrincipal } from "@/lib/api-auth";
-import { ApiWriteError } from "@/lib/api-write";
+import { ApiWriteError, patchTicket } from "@/lib/api-write";
 import { saveFile } from "@/lib/storage";
 import { deliverEmail } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
@@ -186,6 +186,18 @@ export const OPERATIONS: Record<string, Op> = {
       const res = await prisma.ticket.updateMany({ where: { id, tenantId: p.tenantId }, data: { timeSpentMin: { increment: minutes } } });
       if (res.count === 0) throw new ApiWriteError("Ticket nicht gefunden", 404);
       return { id, added: minutes };
+    },
+  },
+
+  add_ticket_update: {
+    description: "Kommentar zu einem Ticket in den Verlauf schreiben (Autor = API-Benutzer), optional mit Statuswechsel und Handwerkertermin (visitAt YYYY-MM-DDTHH:MM, null = absagen). Hat das Ticket einen Melder (Portal-Mieter), wird er wie in der Oberfläche benachrichtigt, außer notifyReporter = false. Den Verlauf liefert list_tickets (updates).",
+    params: { ticketId: "Ticket-ID", message: "Kommentar", status: "optional: OFFEN|IN_ARBEIT|WARTEND|ERLEDIGT", visitAt: "optional: Handwerkertermin", notifyReporter: "optional: false = Melder nicht benachrichtigen" },
+    required: ["ticketId", "message"],
+    run: async (p, a) => {
+      const ticketId = String(need(a, "ticketId"));
+      const body: Args = { reporterMessage: need(a, "message") };
+      for (const k of ["status", "visitAt"]) if (k in a) body[k] = a[k];
+      return patchTicket(p, ticketId, body, a.notifyReporter !== false && a.notifyReporter !== "false");
     },
   },
 

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/lib/rbac", () => ({}));
+vi.mock("@/lib/ticket-history", () => ({}));
 const { documentPatch } = await import("./api-write");
 
 describe("documentPatch (#86)", () => {

@@ -53,19 +53,21 @@ const TOOLS: Tool[] = [
   },
   {
     name: "list_persons",
-    description: "Alle Personen/Kontakte (Mieter, Eigentümer, Interessenten, Handwerker …).",
-    inputSchema: obj({}),
-    run: (p) => data.listPersons(p.tenantId),
+    description:
+      "Alle Personen/Kontakte (Mieter, Eigentümer, Interessenten, Handwerker …). Optional filtern: phone (Schreibweise egal, \"+49 151 2345678\" findet \"0151 2345678\") und/oder email (ohne Groß-/Kleinschreibung).",
+    inputSchema: obj({ phone: str, email: str }),
+    run: (p, a) => data.listPersons(p.tenantId, { phone: a.phone ? String(a.phone) : undefined, email: a.email ? String(a.email) : undefined }),
   },
   {
     name: "list_leases",
-    description: "Alle Mietverträge mit Objekt, Einheit, Mieter, Kaltmiete und Laufzeit.",
+    description: "Alle Mietverträge mit Objekt, Einheit, Mieter (personIds, tenants, renters mit Renter-ID zum Entfernen), Kaltmiete und Laufzeit.",
     inputSchema: obj({}),
     run: (p) => data.listLeases(p.tenantId),
   },
   {
     name: "list_tickets",
-    description: "Alle Instandhaltungs-/Schadens-Tickets mit Status, Priorität und Zuständigkeit.",
+    description:
+      "Alle Instandhaltungs-/Schadens-Tickets mit Beschreibung, Status, Priorität, Objekt/Einheit (IDs + Bezeichnung), Zuständigkeit, Erstelldatum und Verlauf (updates: Datum, Autor, Status, Termin, Kommentar). Kommentar schreiben: run_operation add_ticket_update.",
     inputSchema: obj({}),
     run: (p) => data.listTickets(p.tenantId),
   },
@@ -77,7 +79,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "list_owners",
-    description: "Alle Eigentümer-Zuordnungen (Person je Einheit mit Anteil in Tausendstel).",
+    description: "Alle Eigentümer-Zuordnungen (Person je Einheit mit Anteil in Tausendstel) inkl. personId, unitId und propertyId.",
     inputSchema: obj({}),
     run: (p) => data.listOwners(p.tenantId),
   },
@@ -187,13 +189,13 @@ const TOOLS: Tool[] = [
   {
     name: "create_record",
     description:
-      "Beliebigen Datensatz anlegen (Objekt, Einheit, Person, Vertrag, Buchung, Versammlung, Beschluss, WEG-Plan, Versicherung, Benutzer …). entity = Typ aus list_entities, data = Felder. Relation-IDs (z. B. propertyId) müssen zum Mandanten gehören.",
+      "Beliebigen Datensatz anlegen (Objekt, Einheit, Person, Vertrag, Buchung, Versammlung, Beschluss, WEG-Plan, Versicherung, Benutzer …). entity = Typ aus list_entities, data = Felder. Relation-IDs (z. B. propertyId) müssen zum Mandanten gehören. Mietvertrag (lease): personId oder personIds (Array) für mehrere Mieter; weiteren Mieter später mit entity renter {leaseId, personId}, entfernen mit delete_record renter + Renter-ID aus list_leases.renters.",
     inputSchema: obj({ entity: entityEnum, data: rec }, ["entity", "data"]),
     run: (p, a) => apiCreate(p, String(a.entity), (a.data as Record<string, unknown>) ?? {}),
   },
   {
     name: "update_record",
-    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.writable). Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
+    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.writable). Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Termin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
     inputSchema: obj({ entity: entityEnum, id: str, data: rec }, ["entity", "id", "data"]),
     run: (p, a) => apiUpdate(p, String(a.entity), String(a.id), (a.data as Record<string, unknown>) ?? {}),
   },
@@ -206,7 +208,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_operations",
     description:
-      "Verfügbare Operationen (kein reines CRUD): Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, Bank-Import, E-Mail senden, Dokument-Upload, Konfiguration. Zuerst aufrufen, um Namen + Parameter zu kennen.",
+      "Verfügbare Operationen (kein reines CRUD): Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, Ticket-Kommentar, Bank-Import, E-Mail senden, Dokument-Upload, Konfiguration. Zuerst aufrufen, um Namen + Parameter zu kennen.",
     inputSchema: obj({}),
     run: async () => listOperations(),
   },

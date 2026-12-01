@@ -4,7 +4,9 @@ import { listPersons, createPerson } from "@/lib/api-data";
 export async function GET(req: Request) {
   const p = await authenticateBearer(req);
   if (!p) return unauthorized();
-  return Response.json(await listPersons(p.tenantId));
+  // optionale Suche (#119): ?phone=+49 151 2345678 (Schreibweise egal) bzw. ?email=
+  const q = new URL(req.url).searchParams;
+  return Response.json(await listPersons(p.tenantId, { phone: q.get("phone") ?? undefined, email: q.get("email") ?? undefined }));
 }
 
 export async function POST(req: Request) {

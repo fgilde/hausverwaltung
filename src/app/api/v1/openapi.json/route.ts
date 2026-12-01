@@ -40,8 +40,13 @@ const spec = {
     },
     "/api/v1/units": { get: listOp("Einheiten", "Einheiten auflisten") },
     "/api/v1/meters": { get: listOp("Einheiten", "Zähler + letzter Stand auflisten") },
-    "/api/v1/owners": { get: listOp("Einheiten", "Eigentümer-Zuordnungen auflisten") },
-    "/api/v1/leases": { get: listOp("Verträge", "Mietverträge auflisten") },
+    "/api/v1/owners": { get: listOp("Einheiten", "Eigentümer-Zuordnungen auflisten (mit personId, unitId, propertyId)") },
+    "/api/v1/leases": {
+      get: {
+        ...listOp("Verträge", "Mietverträge auflisten"),
+        description: "Je Vertrag personIds, tenants (Namen) und renters [{id, personId, name}]; die Renter-ID dient zum Entfernen eines Mieters (DELETE /api/v1/records/renter/{id}).",
+      },
+    },
     "/api/v1/open-items": { get: listOp("Finanzen", "Offene Posten auflisten") },
     "/api/v1/accounts": { get: listOp("Finanzen", "Konten + Saldo auflisten") },
     "/api/v1/charges": { get: listOp("Finanzen", "Sollstellungen auflisten") },
@@ -61,7 +66,7 @@ const spec = {
         tags: ["Operationen"],
         summary: "Verfügbare Operationen (kein reines CRUD)",
         description:
-          "Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, " +
+          "Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, Ticket-Kommentar (add_ticket_update), " +
           "Bank-Import (camt.053), E-Mail senden, Dokument-Upload, KI-/SMTP-Konfiguration. " +
           "Ausführen: POST /api/v1/operations/{name} mit den Parametern im Body.",
         security: [{ bearerAuth: [] }],
@@ -72,7 +77,10 @@ const spec = {
       post: {
         tags: ["Operationen"],
         summary: "Operation ausführen",
-        description: "name z. B. run_charge_generation, run_dunning, apply_adjustment, send_email, import_camt, upload_document …",
+        description:
+          "name z. B. run_charge_generation, run_dunning, apply_adjustment, send_email, import_camt, upload_document … " +
+          "add_ticket_update {ticketId, message, status?, visitAt?, notifyReporter?}: Kommentar in den Ticket-Verlauf (Autor = API-Benutzer), " +
+          "optional Status/Handwerkertermin ändern; ein Melder wird wie in der Oberfläche benachrichtigt (notifyReporter false unterdrückt das).",
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "name", in: "path", required: true, schema: { type: "string" } }],
         requestBody: { content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
@@ -94,7 +102,9 @@ const spec = {
       post: {
         tags: ["Schreiben"],
         summary: "Datensatz anlegen (generisch)",
-        description: "entity z. B. property, unit, person, lease, charge, payment, meeting, resolution, insurance, user … Mietvertrag (lease): optional paymentReference (Zahlungskennung/VS für die Bankzuordnung).",
+        description:
+          "entity z. B. property, unit, person, lease, charge, payment, meeting, resolution, insurance, user … Mietvertrag (lease): personId oder personIds (Array, mehrere Mieter), optional paymentReference (Zahlungskennung/VS für die Bankzuordnung). " +
+          "Mitmieter (renter): {leaseId, personId} fügt einem bestehenden Vertrag eine weitere Person hinzu; ist sie schon Mieter, kommt die vorhandene ID mit existing: true zurück.",
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "entity", in: "path", required: true, schema: { type: "string" } }],
         requestBody: { required: true, content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
@@ -106,7 +116,7 @@ const spec = {
         tags: ["Schreiben"],
         summary: "Datensatz ändern (generisch)",
         description:
-          "Nur gesendete Felder ändern sich. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung. Dokumente werden über die Operation upload_document angelegt.",
+          "Nur gesendete Felder ändern sich. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Handwerkertermin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung. Dokumente werden über die Operation upload_document angelegt.",
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: "entity", in: "path", required: true, schema: { type: "string" } },
@@ -118,7 +128,7 @@ const spec = {
       delete: {
         tags: ["Schreiben"],
         summary: "Datensatz löschen (generisch)",
-        description: "Bei entity document werden Datensatz und Datei endgültig gelöscht.",
+        description: "Bei entity document werden Datensatz und Datei endgültig gelöscht. entity renter + Renter-ID entfernt einen Mieter vom Vertrag.",
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: "entity", in: "path", required: true, schema: { type: "string" } },
@@ -149,7 +159,13 @@ const spec = {
       },
     },
     "/api/v1/persons": {
-      get: listOp("Personen", "Personen auflisten"),
+      get: {
+        ...listOp("Personen", "Personen auflisten"),
+        parameters: [
+          { name: "phone", in: "query", required: false, schema: { type: "string" }, description: "Telefonnummer, Schreibweise egal (+49 151 2345678 findet 0151 2345678)" },
+          { name: "email", in: "query", required: false, schema: { type: "string" }, description: "E-Mail, ohne Groß-/Kleinschreibung" },
+        ],
+      },
       post: {
         tags: ["Personen"],
         summary: "Person anlegen",
@@ -176,7 +192,12 @@ const spec = {
       },
     },
     "/api/v1/tickets": {
-      get: listOp("Instandhaltung", "Tickets auflisten"),
+      get: {
+        ...listOp("Instandhaltung", "Tickets auflisten"),
+        description:
+          "Mit description, propertyId/property, unitId/unit, visitAt, createdAt und Verlauf updates [{createdAt, author, status, visitAt, message}]. " +
+          "Kommentar schreiben: POST /api/v1/operations/add_ticket_update.",
+      },
       post: {
         tags: ["Instandhaltung"],
         summary: "Ticket anlegen",

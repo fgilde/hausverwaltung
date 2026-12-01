@@ -67,12 +67,26 @@ export async function listUnits(tenantId: string) {
   }));
 }
 
-export async function listPersons(tenantId: string) {
+// Telefonnummer nur aus Ziffern, ohne führende Nullen (00-Landesvorwahl, 0-Ortsvorwahl)
+const phoneDigits = (v: string) => v.replace(/\D/g, "").replace(/^0+/, "");
+
+/**
+ * Gleiche Rufnummer trotz Schreibweise (#119): "+49 151 2345678" = "0151 2345678".
+ * ponytail: Endungsvergleich ohne Landesvorwahl-Tabelle; +43 151 2345678 passt daher auch, libphonenumber falls nötig.
+ */
+export function phoneMatches(a: string | null | undefined, b: string | null | undefined) {
+  const x = phoneDigits(a ?? "");
+  const y = phoneDigits(b ?? "");
+  return x.length >= 6 && y.length >= 6 && (x.endsWith(y) || y.endsWith(x));
+}
+
+export async function listPersons(tenantId: string, filter: { phone?: string; email?: string } = {}) {
+  const email = filter.email?.trim();
   const rows = await prisma.person.findMany({
-    where: { tenantId },
+    where: { tenantId, ...(email ? { email: { equals: email, mode: "insensitive" as const } } : {}) },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
   });
-  return rows.map((p) => ({
+  return rows.filter((p) => !filter.phone || phoneMatches(p.phone, filter.phone)).map((p) => ({
     id: p.id,
     firstName: p.firstName,
     lastName: p.lastName,
@@ -99,6 +113,7 @@ export async function listLeases(tenantId: string) {
     unit: l.unit.label,
     personIds: l.renters.map((r) => r.personId),
     tenants: l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`),
+    renters: l.renters.map((r) => ({ id: r.id, personId: r.personId, name: `${r.person.firstName} ${r.person.lastName}` })),
     rentCold: num(l.rentCold),
     personCount: l.personCount,
     paymentReference: l.paymentReference,
@@ -112,18 +127,37 @@ export async function listLeases(tenantId: string) {
 export async function listTickets(tenantId: string) {
   const rows = await prisma.ticket.findMany({
     where: { tenantId },
-    include: { property: { select: { name: true } }, assignee: { select: { name: true } } },
+    include: {
+      property: { select: { name: true } },
+      unit: { select: { label: true } },
+      assignee: { select: { name: true } },
+      updates: { orderBy: { createdAt: "asc" } },
+    },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
   });
   return rows.map((t) => ({
     id: t.id,
     title: t.title,
+    description: t.description,
     category: t.category,
     status: t.status,
     priority: t.priority,
+    propertyId: t.propertyId,
     property: t.property?.name ?? null,
+    unitId: t.unitId,
+    unit: t.unit?.label ?? null,
     assignee: t.assignee?.name ?? null,
     dueDate: t.dueDate ? t.dueDate.toISOString().slice(0, 10) : null,
+    visitAt: t.visitAt?.toISOString() ?? null,
+    createdAt: t.createdAt.toISOString(),
+    // Verlauf (#100, #119): Statuswechsel, Termin, Kommentare
+    updates: t.updates.map((u) => ({
+      createdAt: u.createdAt.toISOString(),
+      author: u.author,
+      status: u.status,
+      visitAt: u.visitAt?.toISOString() ?? null,
+      message: u.message,
+    })),
   }));
 }
 
@@ -206,8 +240,11 @@ export async function listOwners(tenantId: string) {
   });
   return rows.map((o) => ({
     id: o.id,
+    personId: o.personId,
     person: `${o.person.firstName} ${o.person.lastName}`,
+    unitId: o.unitId,
     unit: o.unit.label,
+    propertyId: o.unit.building.propertyId,
     property: o.unit.building.property.name,
     share: o.share,
   }));
