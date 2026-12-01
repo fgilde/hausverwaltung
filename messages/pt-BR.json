@@ -976,6 +976,12 @@
     "visitAt": "Visita do prestador"
   },
   "tickets": {
+    "history": "Histórico",
+    "addComment": "Salvar comentário",
+    "noHistory": "Nenhuma entrada ainda.",
+    "comment": "Comentário",
+    "notifyReporter": "Notificar o solicitante (portal e e-mail)",
+    "visit": "Visita do técnico",
     "title": "Manutenção",
     "subtitle": "Ocorrências, ordens de serviço e cronogramas de manutenção",
     "new": "Novo chamado",

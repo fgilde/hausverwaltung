@@ -153,7 +153,7 @@ export async function computeStatement(
       heating,
       consumptionShare: heating && pct != null ? pct / 100 : undefined,
       ...(c.method === "CUSTOM" ? { shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])) } : {}),
-      ...(heating && c.co2Cost != null ? { co2: { cost: Number(c.co2Cost), kg: c.co2Kg ?? 0 } } : {}),
+      ...(heating && c.co2Cost != null ? { co2: { cost: Number(c.co2Cost), kg: c.co2Kg ?? 0, nonResidential: property?.type === "GEWERBE" } } : {}),
       // Untergemeinschaft (#42) und Einheitstypen (#105): nur diese Einheiten tragen die Position.
       unitIds:
         c.subcommunityId || c.unitTypes.length

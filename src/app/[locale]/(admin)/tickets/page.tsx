@@ -15,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Clock } from "lucide-react";
-import { TicketDialog, ContractorDialog, MaintenanceDialog } from "@/components/ticket-dialogs";
+import { TicketDialog, TicketHistoryDialog, ContractorDialog, MaintenanceDialog } from "@/components/ticket-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
 import {
@@ -36,7 +36,11 @@ export default async function TicketsPage() {
   const [tickets, contractors, maintenance, properties, units, users] = await Promise.all([
     prisma.ticket.findMany({
       where: { tenantId },
-      include: { property: true, unit: true, contractor: true, assignee: true, _count: { select: { documents: true } } },
+      include: {
+        property: true, unit: true, contractor: true, assignee: true, _count: { select: { documents: true } },
+        // Verlauf (#119): Oberfläche, Portal, REST-API und MCP
+        updates: { orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, author: true, status: true, visitAt: true, message: true } },
+      },
       orderBy: [{ status: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
     }),
     prisma.contractor.findMany({ where: { tenantId }, orderBy: { name: "asc" } }),
@@ -122,6 +126,7 @@ export default async function TicketsPage() {
                             count={tk._count.documents}
                             preset={{ propertyId: tk.propertyId, unitId: tk.unitId }}
                           />
+                          <TicketHistoryDialog ticketId={tk.id} title={tk.title} hasReporter={!!tk.reporterId} updates={tk.updates} />
                           {/* Zeit erfassen: +15 min Schnellbuchung */}
                           <form action={addTicketTime}>
                             <input type="hidden" name="id" value={tk.id} />

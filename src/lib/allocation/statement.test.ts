@@ -463,4 +463,12 @@ describe("CO2-Kostenaufteilung (#125)", () => {
     expect(r.lines.map((l) => l.allocated)).toEqual([900, 900]);
     expect(r.co2).toEqual([{ costId: "h", cost: 400, kg: 3450, area: 100, kgPerM2: 34.5, stage: 6, landlordPct: 50, landlordAmount: 200 }]);
   });
+
+  it("Nichtwohngebäude: hälftig, ohne Stufe (§ 8 CO2KostAufG)", () => {
+    expect(co2Split(500, 11 * 100, 100, true)).toMatchObject({ kgPerM2: 11, stage: null, landlordPct: 50, landlordAmount: 250 });
+    const units = [{ id: "a", label: "A", area: 100, persons: 1, leases: fy("la", 0) }];
+    const r = buildStatement(units, [{ id: "h", amount: 2000, method: "AREA", umlagefaehig: true, heating: true, co2: { cost: 400, kg: 500, nonResidential: true } }]);
+    expect(r.totalUmlage).toBe(1800);
+    expect(r.co2[0]).toMatchObject({ stage: null, landlordPct: 50 });
+  });
 });

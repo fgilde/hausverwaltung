@@ -976,6 +976,12 @@
     "visitAt": "Contractor visit"
   },
   "tickets": {
+    "history": "History",
+    "addComment": "Save comment",
+    "noHistory": "No entries yet.",
+    "comment": "Comment",
+    "notifyReporter": "Notify reporter (portal and email)",
+    "visit": "Contractor visit",
     "title": "Maintenance",
     "subtitle": "Issue reports, work orders and maintenance schedules",
     "new": "New ticket",

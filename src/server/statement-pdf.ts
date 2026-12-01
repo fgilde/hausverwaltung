@@ -240,7 +240,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       ...st.co2
         .filter((c) => u.items.some((i) => i.costId === c.costId))
         .map((c) =>
-          `CO2-Kostenaufteilung (CO2KostAufG) ${costName(c.costId)}: CO2-Kosten ${money2(c.cost)}, Ausstoß ${c.kg.toLocaleString("de-DE")} kg CO2 = ${c.kgPerM2.toLocaleString("de-DE")} kg/m² Wohnfläche und Jahr, Stufe ${c.stage} von 10. ` +
+          `CO2-Kostenaufteilung (CO2KostAufG) ${costName(c.costId)}: CO2-Kosten ${money2(c.cost)}, Ausstoß ${c.kg.toLocaleString("de-DE")} kg CO2 = ${c.kgPerM2.toLocaleString("de-DE")} kg/m² Fläche und Jahr, ${c.stage === null ? "Nichtwohngebäude: hälftige Teilung (§ 8 CO2KostAufG)" : `Stufe ${c.stage} von 10`}. ` +
           `Anteil Vermieter ${c.landlordPct} % = ${money2(c.landlordAmount)}, Anteil Mieter ${100 - c.landlordPct} %. Die umgelegten Heizkosten sind um den Vermieteranteil gekürzt.`),
       "Einwendungen gegen diese Abrechnung sind spätestens bis zum Ablauf des zwölften Monats nach Zugang mitzuteilen (§ 556 Abs. 3 BGB).",
     ];

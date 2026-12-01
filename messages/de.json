@@ -976,6 +976,12 @@
     "visitAt": "Handwerkertermin"
   },
   "tickets": {
+    "history": "Verlauf",
+    "addComment": "Kommentar speichern",
+    "noHistory": "Noch keine Einträge.",
+    "comment": "Kommentar",
+    "notifyReporter": "Melder benachrichtigen (Portal und E-Mail)",
+    "visit": "Handwerkertermin",
     "title": "Instandhaltung",
     "subtitle": "Schadensmeldungen, Aufträge und Wartungsfristen",
     "new": "Neues Ticket",

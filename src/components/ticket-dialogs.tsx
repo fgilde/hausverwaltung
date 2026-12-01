@@ -1,4 +1,4 @@
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, MessageSquare } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
@@ -10,6 +10,7 @@ import {
   updateContractor,
   createMaintenance,
   updateMaintenance,
+  addTicketComment,
 } from "@/server/actions/maintenance";
 
 type Opt = { value: string; label: string };
@@ -191,6 +192,60 @@ export async function MaintenanceDialog({
         <TextField name="nextDue" label={t("tickets.nextDue")} type="date" defaultValue={iso(contract?.nextDue) ?? today()} />
       </div>
       <TextField name="note" label={t("rentComponent.note")} required={false} defaultValue={contract?.note ?? undefined} />
+    </CrudDialog>
+  );
+}
+
+/** Verlauf eines Tickets (#119): Einträge aus Oberfläche, Portal-Benachrichtigungen, REST-API und MCP, plus Kommentar. */
+export async function TicketHistoryDialog({
+  ticketId,
+  title,
+  hasReporter,
+  updates,
+}: {
+  ticketId: string;
+  title: string;
+  hasReporter: boolean;
+  updates: { id: string; createdAt: Date; author: string | null; status: string | null; visitAt: Date | null; message: string | null }[];
+}) {
+  const t = await getTranslations();
+  const when = (d: Date) => d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+  return (
+    <CrudDialog
+      trigger={
+        <Button variant="ghost" size="sm" className="gap-1 px-2" aria-label={t("tickets.history")} title={t("tickets.history")}>
+          <MessageSquare className="size-4" />
+          {updates.length > 0 && <span className="text-xs tabular-nums">{updates.length}</span>}
+        </Button>
+      }
+      title={`${t("tickets.history")}: ${title}`}
+      action={addTicketComment}
+      submitLabel={t("tickets.addComment")}
+    >
+      <input type="hidden" name="id" value={ticketId} />
+      {updates.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("tickets.noHistory")}</p>
+      ) : (
+        <ol className="max-h-72 space-y-2 overflow-y-auto">
+          {updates.map((u) => (
+            <li key={u.id} className="rounded-lg border p-2 text-sm">
+              <div className="text-xs text-muted-foreground">
+                {when(u.createdAt)} · {u.author ?? "—"}
+                {u.status && <> · {t(`ticketStatus.${u.status}`)}</>}
+                {u.visitAt !== null && <> · {t("tickets.visit")}: {when(u.visitAt)}</>}
+              </div>
+              {u.message && <p className="mt-1 whitespace-pre-wrap">{u.message}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+      <TextAreaField name="message" label={t("tickets.comment")} />
+      {hasReporter && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="notify" className="size-4" />
+          {t("tickets.notifyReporter")}
+        </label>
+      )}
     </CrudDialog>
   );
 }

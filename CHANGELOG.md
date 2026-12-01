@@ -3,6 +3,19 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.4.5 – 2026-12-01
+
+### Update-Hinweise
+- Keine Migration. Bei Objekten vom Typ Gewerbe rechnet die CO2-Kostenaufteilung jetzt 50/50 statt
+  nach Stufen; Abrechnungen solcher Objekte mit CO2-Angaben können sich ändern (#125).
+
+### Neu
+- Ticket-Verlauf in der Instandhaltung: alle Einträge (Oberfläche, Portal, REST-API, MCP) mit Zeit und
+  Autor, dazu interne Kommentare, wahlweise mit Benachrichtigung des Melders (#119)
+
+### Behoben
+- CO2KostAufG: Nichtwohngebäude (Objekttyp Gewerbe) hälftig nach § 8 statt Stufenmodell (#125)
+
 ## 0.4.4 – 2026-12-01
 
 ### Update-Hinweise

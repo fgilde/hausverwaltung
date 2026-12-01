@@ -76,7 +76,7 @@ export interface CostInput {
   /** Festanteil je Einheit (CUSTOM, #120): Gewicht je unitId, z. B. Euro-Beträge einer externen Heizkostenabrechnung. */
   shares?: Record<string, number>;
   /** CO2-Kosten (€) und -Ausstoß (kg/Jahr) einer Heizposition (#125); der Vermieteranteil wird nicht umgelegt. */
-  co2?: { cost: number; kg: number };
+  co2?: { cost: number; kg: number; nonResidential?: boolean };
 }
 
 /** Ein Rechenschritt der Einzelabrechnung (#94): eine Kostenposition (bei Heizkosten
@@ -226,7 +226,7 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
     // CO2KostAufG (#125): Vermieteranteil an den CO2-Kosten vorab abziehen.
     let amount = cost.amount;
     if (cost.heating && cost.co2 && cost.co2.cost > 0) {
-      const split = co2Split(cost.co2.cost, cost.co2.kg, scope.reduce((a, u) => a + u.area, 0));
+      const split = co2Split(cost.co2.cost, cost.co2.kg, scope.reduce((a, u) => a + u.area, 0), cost.co2.nonResidential);
       co2.push({ costId: cost.id, ...split });
       amount = Math.round((amount - split.landlordAmount) * 100) / 100;
     }

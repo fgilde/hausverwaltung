@@ -120,6 +120,22 @@ export async function updateTicket(_p: ActionState, fd: FormData): Promise<Actio
   return done();
 }
 
+// Kommentar zum Ticket aus der Verwaltung (#119): landet im Verlauf, den Melder nur auf Wunsch benachrichtigen.
+export async function addTicketComment(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const id = String(fd.get("id") ?? "");
+  const message = String(fd.get("message") ?? "").trim();
+  if (!message) return fail("Nachricht fehlt");
+  const ticket = await prisma.ticket.findFirst({
+    where: { id, tenantId: user.tenantId },
+    select: { id: true, title: true, reporterId: true, reporter: { select: { email: true } } },
+  });
+  if (!ticket) return fail("Ticket nicht gefunden");
+  await recordTicketUpdate(user.tenantId, user.name, ticket, { message }, fd.get("notify") === "on");
+  await audit(user, "UPDATE", "Ticket", id, "Kommentar");
+  return done();
+}
+
 // Zeiterfassung: Minuten auf ein Ticket addieren.
 export async function addTicketTime(fd: FormData): Promise<void> {
   const user = await requireWriter();
