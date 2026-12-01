@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
+import { LinkPending } from "@/components/link-pending";
 import { navGroups } from "@/lib/nav";
 import {
   Sidebar,
@@ -51,6 +52,7 @@ export function AppSidebar({ logoUrl, superAdmin = false, hasWeg = true }: { log
                       >
                         <item.icon />
                         <span>{t(item.key)}</span>
+                        <LinkPending />
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );

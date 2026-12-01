@@ -3,6 +3,14 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.4.6 – 2026-12-01
+
+### Behoben
+- Dialoge blieben nach dem Speichern oft offen, der Speichern-Button hing auf „läuft“, obwohl die
+  Änderung gespeichert war. Ursache war die Lade-Anzeige der Verwaltungsseiten (eine Suspense-Grenze),
+  an der die Aktualisierung nach dem Speichern hängen blieb. Sie ist entfernt; beim Seitenwechsel
+  dreht stattdessen ein kleiner Spinner am angeklickten Menüpunkt.
+
 ## 0.4.5 – 2026-12-01
 
 ### Update-Hinweise
