@@ -1,7 +1,7 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/rbac";
+import { requireRole, WRITE_ROLES } from "@/lib/rbac";
 import { money, decimal } from "@/lib/format";
 import { computeWeg } from "@/server/weg";
 import { PrintButton } from "@/components/print-button";
@@ -14,7 +14,7 @@ export default async function PrintWegPage({
   searchParams: Promise<{ propertyId?: string; year?: string }>;
 }) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireRole([...WRITE_ROLES, "BEIRAT"]);
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);

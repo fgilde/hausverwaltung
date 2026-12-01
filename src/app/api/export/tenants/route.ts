@@ -1,5 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { auth } from "@/auth";
+import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { prisma } from "@/lib/prisma";
 import { toCsv, csvResponse } from "@/lib/csv";
@@ -8,6 +9,8 @@ import { recurringComponentAmountAt } from "@/lib/rent-components";
 export async function GET() {
   const session = await auth();
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
+  // Portal-Rollen (Mieter/Eigentümer/Handwerker) bekommen keine Mandanten-Exporte.
+  if (!roleAllows(session.user.role, WRITE_ROLES)) return new Response("Forbidden", { status: 403 });
   const tenantId = await actingTenantId(session.user);
   const currency = await getTenantCurrency(tenantId);
 

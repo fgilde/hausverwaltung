@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { prisma } from "@/lib/prisma";
 import { toCsv, csvResponse } from "@/lib/csv";
@@ -6,6 +7,8 @@ import { toCsv, csvResponse } from "@/lib/csv";
 export async function GET() {
   const session = await auth();
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
+  // Portal-Rollen (Mieter/Eigentümer/Handwerker) bekommen keine Mandanten-Exporte.
+  if (!roleAllows(session.user.role, WRITE_ROLES)) return new Response("Forbidden", { status: 403 });
   const persons = await prisma.person.findMany({
     where: { tenantId: (await actingTenantId(session.user)) },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
