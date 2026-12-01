@@ -1,5 +1,8 @@
 import { Plus, Pencil } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { cache } from "react";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/rbac";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, TextAreaField, SelectField, CustomFields } from "@/components/form-fields";
@@ -57,7 +60,17 @@ type PropertyData = {
   afaStart?: Date | null;
   afaRate?: string;
   afaDegressive?: boolean;
+  landlordId?: string | null;
 };
+
+// Personen als Eigentümer/Vermieter-Auswahl (#121); je Request einmal, auch wenn die Liste viele Dialoge rendert.
+const landlordOptions = cache(async (tenantId: string) =>
+  (await prisma.person.findMany({
+    where: { tenantId, type: { notIn: ["MIETER", "INTERESSENT", "HANDWERKER"] } },
+    select: { id: true, firstName: true, lastName: true },
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+  })).map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` })),
+);
 
 /** AfA-Felder eines Objekts für PropertyDialog (#103). */
 export function propertyTaxData(p: { buildYear: number | null; afaBasis: unknown; afaStart: Date | null; afaRate: unknown; afaDegressive: boolean }) {
@@ -104,6 +117,12 @@ export async function PropertyDialog({
         label={t("fields.management")}
         defaultValue={property?.management ?? "MIET"}
         options={await opts("managementType", ["MIET", "WEG"])}
+      />
+      <SelectField
+        name="landlordId"
+        label={t("properties.landlord")}
+        defaultValue={property?.landlordId ?? ""}
+        options={[{ value: "", label: t("properties.landlordSelf") }, ...(await landlordOptions((await requireUser()).tenantId))]}
       />
       <TextField
         name="meaTotal"

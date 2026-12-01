@@ -9,6 +9,8 @@ export interface WohnungsgeberInput {
   moveInDate: Date | null; // Einzugsdatum
   place?: string; // Ort der Unterschrift (#55), z. B. aus der Verwaltungsanschrift
   signedOn?: string; // Datum der Unterschrift, bereits formatiert
+  /** Eigentümer, wenn der Wohnungsgeber nicht selbst Eigentümer ist (§ 19 Abs. 3 Nr. 1 BMG, #127) */
+  owner?: { name: string; address: string | null } | null;
 }
 
 /**
@@ -27,6 +29,9 @@ export function wohnungsgeberDocument(input: WohnungsgeberInput): { title: strin
       input.landlordAddress,
       ...(input.landlordContact ?? []),
       "",
+      ...(input.owner && input.owner.name.trim() && input.owner.name.trim() !== input.landlordName.trim()
+        ? ["Eigentümer der Wohnung:", input.owner.name, ...(input.owner.address ? [input.owner.address] : []), ""]
+        : []),
       "Anschrift der Wohnung:",
       input.dwellingAddress,
       "",

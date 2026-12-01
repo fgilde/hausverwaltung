@@ -17,6 +17,11 @@ import {
   type ActionState,
 } from "@/lib/schemas";
 
+/** Eigentümer/Vermieter (#121) muss eine Person des Mandanten sein. */
+async function landlordValid(tenantId: string, landlordId: string | null) {
+  return !landlordId || !!(await prisma.person.findFirst({ where: { id: landlordId, tenantId }, select: { id: true } }));
+}
+
 function fail(msg?: string): ActionState {
   return { error: msg ?? "Ungültige Eingabe" };
 }
@@ -31,6 +36,7 @@ export async function createProperty(_p: ActionState, fd: FormData): Promise<Act
   const entries = Object.fromEntries(fd);
   const r = propertySchema.safeParse(entries);
   if (!r.success) return fail(r.error.issues[0]?.message);
+  if (!(await landlordValid(user.tenantId, r.data.landlordId))) return fail("Person nicht gefunden");
   const created = await prisma.property.create({
     data: { ...r.data, custom: pickCustom(entries), tenantId: user.tenantId },
   });
@@ -44,6 +50,7 @@ export async function updateProperty(_p: ActionState, fd: FormData): Promise<Act
   const entries = Object.fromEntries(fd);
   const r = propertySchema.safeParse(entries);
   if (!r.success) return fail(r.error.issues[0]?.message);
+  if (!(await landlordValid(user.tenantId, r.data.landlordId))) return fail("Person nicht gefunden");
   await prisma.property.updateMany({
     where: { id, tenantId: user.tenantId },
     data: { ...r.data, custom: pickCustom(entries) },

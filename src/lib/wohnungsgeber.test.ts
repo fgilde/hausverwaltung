@@ -48,3 +48,17 @@ describe("Wohnungsgeberbestätigung digital (#55)", () => {
     expect(d.lines[d.signatureLine]).toBe("____________________________");
   });
 });
+
+describe("Eigentümer nach § 19 Abs. 3 Nr. 1 BMG (#127)", () => {
+  const base = { landlordName: "HV Muster", landlordAddress: "Hauptstr. 1", tenantNames: ["M"], dwellingAddress: "W", moveInDate: null };
+  it("nennt den Eigentümer, wenn der Wohnungsgeber nicht Eigentümer ist", () => {
+    const text = wohnungsgeberDocument({ ...base, owner: { name: "Erika Eigen", address: "Seeweg 2, 10115 Berlin" } }).lines.join(" | ");
+    expect(text).toContain("Eigentümer der Wohnung:");
+    expect(text).toContain("Erika Eigen");
+    expect(text).toContain("Seeweg 2, 10115 Berlin");
+  });
+  it("ohne abweichenden Eigentümer keine Eigentümerzeile", () => {
+    expect(wohnungsgeberDocument(base).lines.join(" | ")).not.toContain("Eigentümer der Wohnung");
+    expect(wohnungsgeberDocument({ ...base, owner: { name: "HV Muster", address: null } }).lines.join(" | ")).not.toContain("Eigentümer der Wohnung");
+  });
+});

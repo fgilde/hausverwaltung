@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { buildStatement, leaseYearShare, monthsActiveInYear, personSlices, type UnitInput, type CostInput, type StatementItem } from "@/lib/allocation/statement";
+import type { Co2Split } from "@/lib/allocation/co2";
 import { extrapolateConsumption } from "@/lib/allocation/heating-degree-days";
 import type { AllocationMethod } from "@/lib/allocation";
 import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear } from "@/lib/rent-components";
@@ -41,10 +42,22 @@ export interface StatementUnit {
 }
 
 export interface StatementResult {
-  property: { id: string; name: string; street: string; zip: string; city: string; tenantName: string } | null;
-  costs: { id: string; type: string; amount: number; method: string; umlagefaehig: boolean; note: string | null; subcommunityId: string | null; unitTypes: string[]; consumptionSharePct: number | null; documentCount: number }[];
+  property: {
+    id: string; name: string; street: string; zip: string; city: string; tenantName: string;
+    /** Eigentümer/Vermieter, wenn nicht der Mandant (#121) */
+    landlord: { name: string; address: string | null } | null;
+  } | null;
+  costs: {
+    id: string; type: string; amount: number; method: string; umlagefaehig: boolean; note: string | null; subcommunityId: string | null;
+    unitTypes: string[]; consumptionSharePct: number | null; documentCount: number;
+    co2Cost: number | null; co2Kg: number | null; externalProvider: string | null; externalDate: Date | null;
+    /** Festanteil je Einheit (#120) */
+    shares: Record<string, number>;
+  }[];
   units: StatementUnit[];
   totalUmlage: number;
+  /** CO2-Kostenaufteilung je Heizposition (#125) */
+  co2: (Co2Split & { costId: string })[];
 }
 
 /**
@@ -67,7 +80,10 @@ export async function computeStatement(
   const [property, dbUnits, costs] = await Promise.all([
     prisma.property.findFirst({
       where: { id: propertyId, tenantId },
-      include: { tenant: { select: { name: true, heatingConsumptionPct: true, paidPrepayments: true } } },
+      include: {
+        tenant: { select: { name: true, heatingConsumptionPct: true, paidPrepayments: true } },
+        landlord: { select: { firstName: true, lastName: true, address: true } },
+      },
     }),
     prisma.unit.findMany({
       where: { tenantId, building: { propertyId } },
@@ -93,7 +109,7 @@ export async function computeStatement(
     }),
     prisma.costEntry.findMany({
       where: { tenantId, propertyId, year },
-      include: { _count: { select: { documents: true } } },
+      include: { _count: { select: { documents: true } }, unitShares: { select: { unitId: true, value: true } } },
       orderBy: { type: "asc" },
     }),
   ]);
@@ -136,6 +152,8 @@ export async function computeStatement(
       umlagefaehig: c.umlagefaehig,
       heating,
       consumptionShare: heating && pct != null ? pct / 100 : undefined,
+      ...(c.method === "CUSTOM" ? { shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])) } : {}),
+      ...(heating && c.co2Cost != null ? { co2: { cost: Number(c.co2Cost), kg: c.co2Kg ?? 0 } } : {}),
       // Untergemeinschaft (#42) und Einheitstypen (#105): nur diese Einheiten tragen die Position.
       unitIds:
         c.subcommunityId || c.unitTypes.length
@@ -146,7 +164,7 @@ export async function computeStatement(
     };
   });
 
-  const { lines, totalUmlage } = buildStatement(inputs, costInputs);
+  const { lines, totalUmlage, co2 } = buildStatement(inputs, costInputs, { meaTotal: property?.meaTotal });
 
   // Nachschlage-Tabellen: Lease → Mieter, Einheit → Vertragsanzahl (für Label).
   const leaseById = new Map(dbUnits.flatMap((u) => u.leases.map((l) => [l.id, l] as const)));
@@ -187,14 +205,22 @@ export async function computeStatement(
 
   return {
     property: property
-      ? { id: property.id, name: property.name, street: property.street, zip: property.zip, city: property.city, tenantName: property.tenant.name }
+      ? {
+          id: property.id, name: property.name, street: property.street, zip: property.zip, city: property.city, tenantName: property.tenant.name,
+          landlord: property.landlord
+            ? { name: `${property.landlord.firstName} ${property.landlord.lastName}`.trim(), address: property.landlord.address }
+            : null,
+        }
       : null,
     costs: costs.map((c) => ({
       id: c.id, type: c.type, amount: Number(c.amount), method: c.method, umlagefaehig: c.umlagefaehig, note: c.note,
       subcommunityId: c.subcommunityId, unitTypes: c.unitTypes, consumptionSharePct: c.consumptionSharePct,
       documentCount: c._count.documents,
+      co2Cost: c.co2Cost == null ? null : Number(c.co2Cost), co2Kg: c.co2Kg, externalProvider: c.externalProvider, externalDate: c.externalDate,
+      shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
     })),
     units,
     totalUmlage,
+    co2,
   };
 }

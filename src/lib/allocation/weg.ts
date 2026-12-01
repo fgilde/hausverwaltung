@@ -32,6 +32,7 @@ export interface WegCost {
   consumptionShare?: number;
   subcommunityId: string | null;
   unitTypes?: string[]; // nur Einheiten dieser Typen, leer = alle (#105)
+  shares?: Record<string, number>; // Festanteil je Einheit (#120)
 }
 
 export interface WegPlan {

@@ -316,6 +316,8 @@
     "password": "Passwort"
   },
   "properties": {
+    "landlord": "Eigentümer / Vermieter",
+    "landlordSelf": "— Mandant selbst —",
     "title": "Objekte",
     "subtitle": "Liegenschaften, Gebäude und Einheiten verwalten",
     "new": "Neues Objekt",
@@ -898,6 +900,20 @@
     "editCost": "Kostenposition bearbeiten",
     "unitTypes": "Nur Einheiten vom Typ",
     "unitTypesHint": "Nichts angehakt = alle Einheiten. Z. B. Garagentor nur auf Stellplätze, Treppenhausreinigung nur auf Wohnungen.",
+    "textDue": "Text bei Nachzahlung",
+    "textCredit": "Text bei Guthaben",
+    "textHint": "Leer = Standardtext. Platzhalter:",
+    "letterFooter": "Brieffuß (Pflichtangaben)",
+    "letterFooterPlaceholder": "z. B. Amtsgericht Berlin HRB 12345 · Geschäftsführer: Max Muster",
+    "co2Cost": "CO2-Kosten €",
+    "co2Kg": "CO2-Ausstoß kg/Jahr",
+    "co2Hint": "Nur Heizung/Warmwasser: aus der Brennstoffrechnung (CO2KostAufG). Der Vermieteranteil nach Stufenmodell wird nicht umgelegt und in der Abrechnung ausgewiesen.",
+    "externalProvider": "Externe Abrechnung (z. B. ista)",
+    "externalDate": "vom",
+    "shares": "Festanteil / Betrag je Einheit",
+    "sharesHint": "Nur bei Schlüssel „Festanteil / Direktbetrag“. Summe = Betrag oben → Euro-Beträge je Einheit (z. B. aus der Heizkostenabrechnung des Messdienstes), sonst Anteile.",
+    "fallbackWarning": "Keine Verbrauchswerte: {costs} nach Wohnfläche verteilt. Bei Heiz- und Warmwasserkosten darf der Mieter dann um 15 % kürzen (§ 12 HeizkostenV).",
+    "co2Missing": "Ohne CO2-Angaben bei {costs} darf der Mieter die Heizkosten um 3 % kürzen (§ 7 Abs. 4 CO2KostAufG).",
     "singlePdf": "Einzelabrechnung (PDF)",
     "flatRate": "Pauschale, keine Abrechnung",
     "splitCharges": "Sollstellung: Kaltmiete und Nebenkosten getrennt",
@@ -931,7 +947,8 @@
     "UNITS": "Anzahl Einheiten",
     "PERSONS": "Personenzahl",
     "CONSUMPTION": "Verbrauch",
-    "MEA": "Miteigentumsanteile"
+    "MEA": "Miteigentumsanteile",
+    "CUSTOM": "Festanteil / Direktbetrag"
   },
   "portal": {
     "welcome": "Willkommen",

@@ -13,7 +13,7 @@ const FONTS = path.join(process.cwd(), "src/assets/fonts");
 export const mm = (v: number) => v * 2.834645669;
 
 export type LetterInput = {
-  sender: { name: string; lines: string[] }; // Absender (Verwaltung), Anschrift zeilenweise
+  sender: { name: string; lines: string[]; footer?: string | null }; // Absender (Verwaltung), Anschrift zeilenweise; Fuß mit Pflichtangaben (#122)
   recipient: string[]; // Anschriftzeilen, max. 4 (Name, Straße, PLZ Ort, Land)
   place: string; // Ort für die Datumszeile
   date: string; // bereits formatiert
@@ -68,11 +68,14 @@ export function openLetter(l: Omit<LetterInput, "body">) {
   const finish = () => {
     // Seitenzahlen bei mehrseitigen Dokumenten
     const { start, count } = doc.bufferedPageRange();
-    if (count > 1) {
+    const footer = l.sender.footer?.trim();
+    if (count > 1 || footer) {
       for (let i = start; i < start + count; i++) {
         doc.switchToPage(i);
         doc.page.margins.bottom = 0; // sonst legt pdfkit beim Schreiben im Rand eine neue Seite an
-        doc.font("R").fontSize(8).text(`Seite ${i + 1} von ${count}`, mm(25), mm(285), { width: mm(165), align: "right" });
+        // Pflichtangaben (Registergericht, HRB, Geschäftsführer …) zentriert über der Seitenzahl
+        if (footer) doc.font("R").fontSize(7).fillColor("#555").text(footer.split(/\r?\n/).filter(Boolean).join(" · "), mm(25), mm(279), { width: mm(165), align: "center" }).fillColor("black");
+        if (count > 1) doc.font("R").fontSize(8).text(`Seite ${i + 1} von ${count}`, mm(25), mm(285), { width: mm(165), align: "right" });
       }
     }
     doc.end();

@@ -1,6 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { FileText, Printer } from "lucide-react";
+import { FileText, Printer, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
@@ -56,6 +56,15 @@ export default async function StatementsPage({
   const lines = st?.units ?? [];
   const totalUmlage = st?.totalUmlage ?? 0;
   const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
+  // Kürzungsrechte des Mieters sichtbar machen: Heizkosten ohne Verbrauch (#126), ohne CO2-Ausweis (#125)
+  const costName = (id: string) => {
+    const c = costRows.find((x) => x.id === id);
+    return c ? `${t(`costType.${c.type}`)}${c.note ? ` (${c.note})` : ""}` : id;
+  };
+  const fallbackCosts = [...new Set(lines.flatMap((l) => l.items.filter((i) => i.fallback).map((i) => i.costId)))].map(costName);
+  const co2Missing = costRows
+    .filter((c) => c.umlagefaehig && (c.type === "HEIZUNG" || c.type === "WARMWASSER") && c.co2Cost == null && !c.externalProvider)
+    .map((c) => costName(c.id));
 
   return (
     <div className="space-y-6">
@@ -99,6 +108,17 @@ export default async function StatementsPage({
           {t("common.search")}
         </Button>
       </form>
+
+      {(fallbackCosts.length > 0 || co2Missing.length > 0) && (
+        <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          {fallbackCosts.length > 0 && (
+            <p className="flex items-start gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0" /> {t("statements.fallbackWarning", { costs: fallbackCosts.join(", ") })}</p>
+          )}
+          {co2Missing.length > 0 && (
+            <p className="flex items-start gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0" /> {t("statements.co2Missing", { costs: co2Missing.join(", ") })}</p>
+          )}
+        </div>
+      )}
 
       {/* Kosten */}
       <Card>

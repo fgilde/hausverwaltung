@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildStatement, monthsActiveInYear, personSlices, leaseYearShare } from "./statement";
+import { co2Split } from "./co2";
 
 const d = (s: string) => new Date(s + "T00:00:00Z");
 
@@ -391,5 +392,75 @@ describe("Mieterwechsel im Monat und Pauschale (#108, #110)", () => {
       [{ id: "k", amount: 300, method: "AREA", umlagefaehig: true }],
     );
     expect(r.lines[0]).toMatchObject({ allocated: 300, prepayment: 0, balance: 0, flatRate: true });
+  });
+});
+
+describe("Gutschriften, Gesamt-MEA, Fallback, Festanteil (#123, #124, #126, #120)", () => {
+  const two = [
+    { id: "a", label: "A", area: 50, persons: 1, mea: 100, leases: fy("la", 300) },
+    { id: "b", label: "B", area: 50, persons: 1, mea: 100, leases: fy("lb", 300) },
+  ];
+
+  it("negative Position (Gutschrift) wird umgelegt und erhöht das Guthaben (#123)", () => {
+    const r = buildStatement(two, [
+      { id: "k", amount: 400, method: "AREA", umlagefaehig: true },
+      { id: "g", amount: -144.99, method: "AREA", umlagefaehig: true },
+    ]);
+    expect(r.totalUmlage).toBe(255.01);
+    expect(r.lines.map((l) => l.allocated).reduce((a, b) => a + b, 0)).toBeCloseTo(255.01, 2);
+    expect(r.lines[0].items.find((i) => i.costId === "g")!.amount + r.lines[1].items.find((i) => i.costId === "g")!.amount).toBeCloseTo(-144.99, 2);
+    expect(r.lines[0].balance).toBeGreaterThan(300 - 200);
+  });
+
+  it("MEA: einzelne ETW teilt durch die Gesamt-MEA des Objekts (#124)", () => {
+    const flat = [{ id: "w", label: "ETW", area: 70, persons: 2, mea: 244, leases: fy("l", 1000) }];
+    const r = buildStatement(flat, [{ id: "k", amount: 50000, method: "MEA", umlagefaehig: true }], { meaTotal: 10000 });
+    expect(r.lines[0].allocated).toBe(1220);
+    expect(r.lines[0].items[0]).toMatchObject({ total: 50000, totalBasis: 10000, unitBasis: 244 });
+  });
+
+  it("MEA: Gesamt-MEA greift nicht, wenn die Einheiten sie schon ausschöpfen oder ein Verteilerkreis gilt", () => {
+    const r = buildStatement(two, [{ id: "k", amount: 200, method: "MEA", umlagefaehig: true }], { meaTotal: 150 });
+    expect(r.lines.map((l) => l.allocated)).toEqual([100, 100]);
+    const s = buildStatement(two, [{ id: "k", amount: 200, method: "MEA", umlagefaehig: true, unitIds: ["a"] }], { meaTotal: 10000 });
+    expect(s.lines[0].allocated).toBe(200);
+  });
+
+  it("markiert den Fallback auf Fläche, wenn Verbrauchswerte fehlen (#126)", () => {
+    const r = buildStatement(two, [
+      { id: "h", amount: 1000, method: "CONSUMPTION", umlagefaehig: true, heating: true },
+      { id: "m", amount: 100, method: "AREA", umlagefaehig: true },
+    ]);
+    expect(r.lines[0].items.find((i) => i.costId === "h")).toMatchObject({ method: "AREA", fallback: true });
+    expect(r.lines[0].items.find((i) => i.costId === "m")!.fallback).toBeUndefined();
+  });
+
+  it("Festanteil/Direktbetrag je Einheit (#120)", () => {
+    const r = buildStatement(two, [
+      { id: "ista", amount: 1500, method: "CUSTOM", umlagefaehig: true, heating: true, shares: { a: 1068.24, b: 431.76 } },
+    ]);
+    expect(r.lines.map((l) => l.allocated)).toEqual([1068.24, 431.76]);
+    expect(r.lines[0].items[0]).toMatchObject({ part: "full", method: "CUSTOM", totalBasis: 1500, unitBasis: 1068.24 });
+  });
+});
+
+describe("CO2-Kostenaufteilung (#125)", () => {
+  it("Stufenmodell nach Anlage CO2KostAufG", () => {
+    expect(co2Split(500, 11 * 100, 100)).toMatchObject({ kgPerM2: 11, stage: 1, landlordPct: 0, landlordAmount: 0 });
+    expect(co2Split(500, 12 * 100, 100)).toMatchObject({ stage: 2, landlordPct: 10, landlordAmount: 50 });
+    expect(co2Split(500, 34.5 * 100, 100)).toMatchObject({ stage: 6, landlordPct: 50, landlordAmount: 250 });
+    expect(co2Split(500, 52 * 100, 100)).toMatchObject({ stage: 10, landlordPct: 95, landlordAmount: 475 });
+  });
+
+  it("Vermieteranteil der CO2-Kosten wird nicht umgelegt", () => {
+    const units = [
+      { id: "a", label: "A", area: 50, persons: 1, leases: fy("la", 0) },
+      { id: "b", label: "B", area: 50, persons: 1, leases: fy("lb", 0) },
+    ];
+    // 3.450 kg / 100 m² = 34,5 kg/m² → Stufe 6, Vermieter 50 % von 400 € = 200 €
+    const r = buildStatement(units, [{ id: "h", amount: 2000, method: "AREA", umlagefaehig: true, heating: true, co2: { cost: 400, kg: 3450 } }]);
+    expect(r.totalUmlage).toBe(1800);
+    expect(r.lines.map((l) => l.allocated)).toEqual([900, 900]);
+    expect(r.co2).toEqual([{ costId: "h", cost: 400, kg: 3450, area: 100, kgPerM2: 34.5, stage: 6, landlordPct: 50, landlordAmount: 200 }]);
   });
 });

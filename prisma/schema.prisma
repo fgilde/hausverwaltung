@@ -188,6 +188,11 @@ model Tenant {
   splitRentCharges Boolean @default(false)
   // Abrechnung: tatsächlich gezahlte statt vereinbarte Vorauszahlungen (#113)
   paidPrepayments Boolean @default(false)
+  // Einzelabrechnung (#122): Text bei Nachzahlung bzw. Guthaben mit Platzhaltern ({{saldo}}, {{frist}}, {{iban}} …)
+  statementTextDue    String?
+  statementTextCredit String?
+  // Pflichtangaben im Brieffuß (#122), z. B. Registergericht, HRB, Geschäftsführer (§ 35a GmbHG)
+  letterFooter        String?
 
   // true bei geseedeten Demo-Daten → öffentliche Marketing-Seite als Fallback
   isDemo Boolean @default(false)
@@ -273,6 +278,9 @@ model Property {
   afaStart      DateTime? // Anschaffung bzw. Fertigstellung
   afaRate       Decimal?       @db.Decimal(5, 2) // % p. a.
   afaDegressive Boolean        @default(false) // § 7 Abs. 5a EStG: 5 % vom Restwert
+  // Eigentümer/Vermieter, wenn er nicht der Mandant (Verwaltung) ist (#121, § 19 BMG #127)
+  landlordId    String?
+  landlord      Person?        @relation("PropertyLandlord", fields: [landlordId], references: [id], onDelete: SetNull)
   areaAllocations AreaAllocation[]
   buildings     Building[]
   subcommunities Subcommunity[]
@@ -357,6 +365,7 @@ model Unit {
   leases     Lease[]
   owners     Owner[]
   meters     Meter[]
+  costShares CostUnitShare[] // Festanteile/Direktbeträge (#120)
   tickets    Ticket[]
   documents  Document[]
   custom     Json     @default("{}")
@@ -427,6 +436,7 @@ model Person {
   letters   Letter[]
   custom    Json          @default("{}")
   appointments Appointment[] // Termine, an denen der Kontakt teilnimmt (#74)
+  landlordOf   Property[]    @relation("PropertyLandlord") // Eigentümer/Vermieter von Objekten (#121)
   noteEntries Note[] // Notizen (#89)
   createdAt DateTime @default(now())
 
@@ -825,6 +835,7 @@ enum AllocationMethodDb {
   PERSONS
   CONSUMPTION
   MEA
+  CUSTOM // Festanteil bzw. Direktbetrag je Einheit (#120)
 }
 
 // ---------- Aufgaben / Fristen ----------
@@ -1322,12 +1333,31 @@ model CostEntry {
   // Nur bei Heiz-/Warmwasserkosten: Verbrauchsanteil in % (50–100). null →
   // Mandanten-Standard (Tenant.heatingConsumptionPct) → 70.
   consumptionSharePct Int?
+  // CO2KostAufG (#125), nur Heizung/Warmwasser: CO2-Kosten und Ausstoß im Abrechnungsjahr
+  co2Cost      Decimal?           @db.Decimal(12, 2)
+  co2Kg        Float?
+  // Externe Abrechnung (#120), z. B. Messdienst: Anbieter und Datum für „lt. Abrechnung … vom …“
+  externalProvider String?
+  externalDate     DateTime?
+  unitShares   CostUnitShare[] // Festanteil je Einheit bei Schlüssel CUSTOM (#120)
   note         String?
   documents    Document[] // hinterlegte Dokumente (#99)
   createdAt    DateTime           @default(now())
 
   @@index([tenantId])
   @@index([propertyId, year])
+}
+
+// Festanteil bzw. Direktbetrag einer Einheit an einer Kostenposition (#120). Summe = Kosten → Euro-Beträge.
+model CostUnitShare {
+  id          String    @id @default(cuid())
+  costEntryId String
+  costEntry   CostEntry @relation(fields: [costEntryId], references: [id], onDelete: Cascade)
+  unitId      String
+  unit        Unit      @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  value       Decimal   @db.Decimal(12, 2)
+
+  @@unique([costEntryId, unitId])
 }
 
 // ---------- Nischen-Module ----------

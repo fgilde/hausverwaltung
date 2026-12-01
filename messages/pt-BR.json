@@ -316,6 +316,8 @@
     "password": "Senha"
   },
   "properties": {
+    "landlord": "Proprietário / locador",
+    "landlordSelf": "— o próprio espaço —",
     "title": "Imóveis",
     "subtitle": "Gerencie propriedades, edifícios e unidades",
     "new": "Novo imóvel",
@@ -898,6 +900,20 @@
     "editCost": "Editar item de custo",
     "unitTypes": "Somente unidades do tipo",
     "unitTypesHint": "Nada marcado = todas as unidades. Ex.: portão da garagem só para vagas, limpeza da escada só para apartamentos.",
+    "textDue": "Texto para pagamento adicional",
+    "textCredit": "Texto para crédito",
+    "textHint": "Vazio = texto padrão. Marcadores:",
+    "letterFooter": "Rodapé da carta (dados legais)",
+    "letterFooterPlaceholder": "ex.: registro comercial, diretor",
+    "co2Cost": "Custos de CO2",
+    "co2Kg": "Emissões de CO2 kg/ano",
+    "co2Hint": "Só aquecimento/água quente: da fatura do combustível (CO2KostAufG). A parte do locador por nível não é repassada e aparece no extrato.",
+    "externalProvider": "Faturamento externo (ex.: ista)",
+    "externalDate": "de",
+    "shares": "Parte fixa / valor por unidade",
+    "sharesHint": "Só com a chave \"Parte fixa / valor direto\". Soma = valor acima → valores em euro por unidade, senão proporções.",
+    "fallbackWarning": "Sem valores de consumo: {costs} rateado por área. Em aquecimento e água quente o inquilino pode reduzir 15 % (§ 12 HeizkostenV).",
+    "co2Missing": "Sem dados de CO2 em {costs} o inquilino pode reduzir 3 % dos custos de aquecimento (§ 7 (4) CO2KostAufG).",
     "singlePdf": "Acerto individual (PDF)",
     "flatRate": "Taxa fixa, sem prestação de contas",
     "splitCharges": "Cobranças: aluguel e despesas separados",
@@ -931,7 +947,8 @@
     "UNITS": "Quantidade de unidades",
     "PERSONS": "Ocupantes",
     "CONSUMPTION": "Consumo",
-    "MEA": "Frações ideais"
+    "MEA": "Frações ideais",
+    "CUSTOM": "Parte fixa / valor direto"
   },
   "portal": {
     "welcome": "Boas-vindas",

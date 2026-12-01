@@ -69,7 +69,7 @@ const actorOf = (p: ApiPrincipal): SessionUser => ({ id: p.userId, tenantId: p.t
 const db = prisma as any;
 
 export const REGISTRY: Record<string, Def> = {
-  property: { model: "property", create: S.propertySchema, update: S.propertySchema, custom: true },
+  property: { model: "property", create: S.propertySchema, update: S.propertySchema, relations: { landlordId: "person" }, custom: true },
   building: { model: "building", create: S.buildingSchema, update: S.buildingSchema, relations: { propertyId: "property" } },
   unit: { model: "unit", create: S.unitSchema, update: S.unitSchema, relations: { buildingId: "building" }, custom: true },
   meter: { model: "meter", create: S.meterSchema, relations: { unitId: "unit" } },

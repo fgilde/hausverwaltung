@@ -6,7 +6,8 @@ import { money } from "@/lib/format";
 import { mergeLetterPdf } from "@/lib/pdf-merge";
 import { statementRows, type StatementRow } from "@/lib/statement-rows";
 import { openLetter, mm, type LetterInput } from "@/server/letter-pdf";
-import { senderLines, tenantContact, letterRecipients } from "@/server/letters";
+import { senderLines, tenantContact, letterRecipients, paymentAccount } from "@/server/letters";
+import { statementPaymentText } from "@/lib/statement-text";
 import { computeStatement } from "@/server/statements";
 
 // Betriebskostenabrechnung als PDF (#94, #102): Einzelabrechnung je Mietverhältnis mit allen
@@ -78,6 +79,11 @@ export type StatementPdfInput = Head & {
   prepayment: number;
   balance: number;
   notes: string[];
+  /** Eigentümer/Vermieter, für den die Verwaltung abrechnet (#121) */
+  landlord?: string;
+  /** Zahlungstext (#122) und Gruß */
+  paymentText?: string;
+  closing?: string[];
 };
 
 /** Einzelabrechnung eines Mietverhältnisses (#94). */
@@ -86,6 +92,7 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
   const { doc, finish } = openLetter({ ...s, subject: `Betriebskostenabrechnung ${s.year}` });
   doc.font("R").fontSize(10).moveDown(1);
   const facts: [string, string][] = [
+    ...(s.landlord ? [["Vermieter", s.landlord] as [string, string]] : []),
     ["Objekt", s.propertyLine],
     ["Einheit", s.unitLabel],
     ["Mieter", s.renterNames],
@@ -116,6 +123,11 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
     },
   ]);
 
+  if (s.paymentText) doc.moveDown(0.5).font("R").fontSize(10).text(s.paymentText, mm(LEFT), doc.y, { width: mm(165) });
+  if (s.closing?.length) {
+    doc.moveDown(1).font("R").fontSize(10);
+    for (const l of s.closing) doc.text(l, mm(LEFT), doc.y, { width: mm(165) });
+  }
   if (s.notes.length) {
     doc.moveDown(1);
     doc.font("R").fontSize(8);
@@ -162,7 +174,11 @@ export function statementOverviewPdf(s: StatementOverviewInput): Promise<Buffer>
   sums(doc, [
     { label: "Summe Mieter", value: amount(tenants) },
     ...(Math.abs(landlord) >= 0.01
-      ? [{ label: s.flatRate ? "Leerstand und Pauschalmieten (trägt der Vermieter)" : "Leerstand (trägt der Vermieter)", value: amount(landlord) }]
+      ? [{
+          // Rest: Leerstand, Pauschalmieten (#110), Anteile übriger Miteigentümer bei einzelner ETW (#124)
+          label: s.flatRate ? "Leerstand, Pauschalmieten, nicht umgelegte Anteile" : "Leerstand bzw. nicht umgelegte Anteile",
+          value: amount(landlord),
+        }]
       : []),
     { label: "Umlagefähige Kosten gesamt", value: amount(s.totalUmlage), bold: true },
   ]);
@@ -180,9 +196,24 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const units = st.units.filter((u) => u.leaseId && !u.flatRate && (!key || u.key === key));
   if (key && units.length === 0) return null;
 
-  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, address: true, phone: true, smtpFrom: true, heatingConsumptionPct: true, currency: true } });
+  const t = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: {
+      name: true, address: true, phone: true, smtpFrom: true, heatingConsumptionPct: true, currency: true,
+      statementTextDue: true, statementTextCredit: true, letterFooter: true,
+    },
+  });
+  const account = await paymentAccount(tenantId);
   const currency = t?.currency ?? "EUR";
-  const sender = { name: t?.name ?? "", lines: [...senderLines(t?.address).lines, ...tenantContact(t)] };
+  const sender = { name: t?.name ?? "", lines: [...senderLines(t?.address).lines, ...tenantContact(t)], footer: t?.letterFooter };
+  // Verwaltung rechnet für einen anderen Eigentümer ab (#121)
+  const ll = st.property.landlord;
+  const landlord = ll ? `${ll.name}${ll.address ? `, ${ll.address.replace(/\s*\n\s*/g, ", ")}` : ""}, vertreten durch ${t?.name ?? ""}` : undefined;
+  const money2 = (n: number) => money(n, "de", currency, true);
+  const costName = (id: string) => {
+    const c = st.costs.find((x) => x.id === id);
+    return c ? `${costLabel(c.type)}${c.note ? ` (${c.note})` : ""}` : id;
+  };
   const place = senderLines(t?.address).city || st.property.city;
   const fmt = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "UTC" });
   const date = new Date().toLocaleDateString("de-DE");
@@ -205,6 +236,12 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       ...(u.items.some((i) => i.apportion === "persons")
         ? ["Personenjahre: Personenzahl × Anteil der Tage am Abrechnungszeitraum; Änderungen der Personenzahl und Mieterwechsel werden tagesgenau berücksichtigt."]
         : []),
+      // CO2KostAufG § 7 Abs. 3 (#125): Ausweis der Aufteilung je Heizposition
+      ...st.co2
+        .filter((c) => u.items.some((i) => i.costId === c.costId))
+        .map((c) =>
+          `CO2-Kostenaufteilung (CO2KostAufG) ${costName(c.costId)}: CO2-Kosten ${money2(c.cost)}, Ausstoß ${c.kg.toLocaleString("de-DE")} kg CO2 = ${c.kgPerM2.toLocaleString("de-DE")} kg/m² Wohnfläche und Jahr, Stufe ${c.stage} von 10. ` +
+          `Anteil Vermieter ${c.landlordPct} % = ${money2(c.landlordAmount)}, Anteil Mieter ${100 - c.landlordPct} %. Die umgelegten Heizkosten sind um den Vermieteranteil gekürzt.`),
       "Einwendungen gegen diese Abrechnung sind spätestens bis zum Ablauf des zwölften Monats nach Zugang mitzuteilen (§ 556 Abs. 3 BGB).",
     ];
     return statementPdf({
@@ -226,6 +263,14 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       prepayment: u.prepayment,
       balance: u.balance,
       notes,
+      landlord,
+      paymentText: statementPaymentText({
+        balance: u.balance, allocated: u.allocated, date: new Date(), currency,
+        iban: account?.iban, holder: account ? t?.name : null,
+        purpose: `Betriebskosten ${year} ${u.label}`,
+        textDue: t?.statementTextDue, textCredit: t?.statementTextCredit,
+      }),
+      closing: ["Mit freundlichen Grüßen", t?.name ?? ""],
     });
   };
 
@@ -241,7 +286,14 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
     propertyLine,
     costs: st.costs
       .filter((c) => c.umlagefaehig)
-      .map((c) => ({ label: `${costLabel(c.type)}${c.note ? ` (${c.note})` : ""}`, key: keyLabel(c.method), amount: c.amount })),
+      .flatMap((c) => {
+        const co2 = st.co2.find((x) => x.costId === c.id);
+        return [
+          { label: costName(c.id), key: keyLabel(c.method), amount: c.amount },
+          // Vermieteranteil CO2 (#125) wird nicht umgelegt; so geht die Summe auf
+          ...(co2?.landlordAmount ? [{ label: `abzgl. CO2-Anteil Vermieter (${co2.landlordPct} %)`, key: "", amount: -co2.landlordAmount }] : []),
+        ];
+      }),
     units: st.units.filter((u) => u.leaseId && !u.flatRate).map((u) => ({ label: u.label, allocated: u.allocated, prepayment: u.prepayment, balance: u.balance })),
     flatRate: st.units.some((u) => u.flatRate),
     totalUmlage: st.totalUmlage,

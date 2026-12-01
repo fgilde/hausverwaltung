@@ -9,8 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_TEXT_CREDIT, DEFAULT_TEXT_DUE, STATEMENT_PLACEHOLDERS } from "@/lib/statement-text";
 
-export function StatementDefaults({ heatingConsumptionPct, splitRentCharges, paidPrepayments }: { heatingConsumptionPct: number | null; splitRentCharges: boolean; paidPrepayments: boolean }) {
+const area = "w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm";
+
+export function StatementDefaults({
+  heatingConsumptionPct, splitRentCharges, paidPrepayments, statementTextDue, statementTextCredit, letterFooter,
+}: {
+  heatingConsumptionPct: number | null; splitRentCharges: boolean; paidPrepayments: boolean;
+  statementTextDue: string | null; statementTextCredit: string | null; letterFooter: string | null;
+}) {
   const t = useTranslations("statements");
   const [state, action, pending] = useActionState<ActionState, FormData>(updateStatementDefaults, {});
 
@@ -45,6 +53,24 @@ export function StatementDefaults({ heatingConsumptionPct, splitRentCharges, pai
             <input type="checkbox" name="paidPrepayments" defaultChecked={paidPrepayments} className="size-4" />
             {t("paidPrepayments")}
           </label>
+          {/* Einzelabrechnung (#122): Zahlungstext je Ergebnis, Pflichtangaben im Brieffuß */}
+          <div className="grid w-full gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="statementTextDue">{t("textDue")}</Label>
+              <textarea id="statementTextDue" name="statementTextDue" rows={3} defaultValue={statementTextDue ?? ""} placeholder={DEFAULT_TEXT_DUE} className={area} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="statementTextCredit">{t("textCredit")}</Label>
+              <textarea id="statementTextCredit" name="statementTextCredit" rows={3} defaultValue={statementTextCredit ?? ""} placeholder={DEFAULT_TEXT_CREDIT} className={area} />
+            </div>
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              {t("textHint")} {STATEMENT_PLACEHOLDERS.map((p) => `{{${p}}}`).join(" ")}
+            </p>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="letterFooter">{t("letterFooter")}</Label>
+              <textarea id="letterFooter" name="letterFooter" rows={2} defaultValue={letterFooter ?? ""} placeholder={t("letterFooterPlaceholder")} className={area} />
+            </div>
+          </div>
           <Button type="submit" disabled={pending}>{t("save")}</Button>
           {state.error && (
             <span className="flex items-center gap-1.5 text-sm text-destructive">

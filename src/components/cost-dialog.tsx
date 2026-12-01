@@ -5,13 +5,15 @@ import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
 import { createCost, updateCost } from "@/server/actions/costs";
 import { ScopeField } from "@/components/weg-dialogs";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/rbac";
 
 const COST_TYPES = [
   "GRUNDSTEUER", "WASSER", "ENTWAESSERUNG", "HEIZUNG", "WARMWASSER", "AUFZUG",
   "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG", "GARTENPFLEGE", "BELEUCHTUNG",
   "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
 ];
-const METHODS = ["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA"];
+const METHODS = ["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM"];
 const UNIT_TYPES = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
 
 /** Vorhandene Position zum Bearbeiten (#97). */
@@ -25,6 +27,11 @@ export type CostEdit = {
   unitTypes: string[];
   consumptionSharePct: number | null;
   note: string | null;
+  co2Cost: number | null;
+  co2Kg: number | null;
+  externalProvider: string | null;
+  externalDate: Date | null;
+  shares?: Record<string, number>;
 };
 
 export async function CostDialog({
@@ -51,6 +58,14 @@ export async function CostDialog({
     METHODS.map((k) => ({ value: k, label: tt(k) })),
   );
   const tUnit = await getTranslations("unitType");
+  // Einheiten des Objekts für Festanteil/Direktbetrag (#120); ohne festes Objekt (aus Dokument) nicht möglich.
+  const units = propertyId && !properties
+    ? await prisma.unit.findMany({
+        where: { tenantId: (await requireUser()).tenantId, building: { propertyId } },
+        select: { id: true, label: true, building: { select: { name: true } } },
+        orderBy: [{ building: { name: "asc" } }, { label: "asc" }],
+      })
+    : [];
 
   return (
     <CrudDialog
@@ -112,6 +127,42 @@ export async function CostDialog({
         required={false}
         defaultValue={cost?.consumptionSharePct ?? undefined}
       />
+      {/* CO2KostAufG (#125): nur bei Heizung/Warmwasser ausgewertet */}
+      <div className="grid grid-cols-2 gap-3">
+        <TextField name="co2Cost" label={t("statements.co2Cost")} type="number" step="0.01" required={false} defaultValue={cost?.co2Cost ?? undefined} />
+        <TextField name="co2Kg" label={t("statements.co2Kg")} type="number" step="0.1" required={false} defaultValue={cost?.co2Kg ?? undefined} />
+      </div>
+      <p className="-mt-2 text-xs text-muted-foreground">{t("statements.co2Hint")}</p>
+      {/* Externe Abrechnung (#120), z. B. Messdienst */}
+      <div className="grid grid-cols-2 gap-3">
+        <TextField name="externalProvider" label={t("statements.externalProvider")} required={false} defaultValue={cost?.externalProvider ?? undefined} />
+        <TextField
+          name="externalDate"
+          label={t("statements.externalDate")}
+          type="date"
+          required={false}
+          defaultValue={cost?.externalDate ? cost.externalDate.toISOString().slice(0, 10) : undefined}
+        />
+      </div>
+      {units.length > 0 && (
+        <details className="rounded-lg border p-2" open={cost?.method === "CUSTOM"}>
+          <summary className="cursor-pointer text-sm font-medium">{t("statements.shares")}</summary>
+          <p className="my-1.5 text-xs text-muted-foreground">{t("statements.sharesHint")}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {units.map((u) => (
+              <TextField
+                key={u.id}
+                name={`share:${u.id}`}
+                label={`${u.building.name} · ${u.label}`}
+                type="number"
+                step="0.01"
+                required={false}
+                defaultValue={cost?.shares?.[u.id]}
+              />
+            ))}
+          </div>
+        </details>
+      )}
       <SelectField
         name="umlagefaehig"
         label={t("statements.umlagefaehig")}

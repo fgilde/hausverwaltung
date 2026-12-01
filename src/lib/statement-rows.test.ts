@@ -26,4 +26,15 @@ describe("Zeilen der Einzelabrechnung (#94)", () => {
     expect(r.basis).toBe("1,50 von 5,50 Personenjahren");
     expect(r.share).toBe("tagesgenau");
   });
+  it("externe Abrechnung (#120): Anbieter und Datum im Namen, Betrag von Gesamtbetrag", () => {
+    const ext = [{ id: "i", type: "HEIZUNG", note: null, externalProvider: "ista", externalDate: new Date("2026-03-12T00:00:00Z") }];
+    const r = statementRows([item({ costId: "i", method: "CUSTOM", unitBasis: 1068.24, totalBasis: 6475.88 })], ext, label, "12/12")[0];
+    expect(r.label).toBe("Heizung lt. Abrechnung ista vom 12.03.2026");
+    expect(r.key).toBe("Einzelabrechnung");
+    expect(r.basis).toBe("1.068,24 von 6.475,88");
+  });
+  it("Fallback auf Fläche wird gekennzeichnet (#126)", () => {
+    const r = statementRows([item({ costId: "h", fallback: true })], costs, label, "12/12")[0];
+    expect(r.key).toBe("Wohnfläche (keine Verbrauchswerte)");
+  });
 });

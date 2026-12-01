@@ -37,7 +37,7 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
     prisma.reserve.findMany({ where: { tenantId, propertyId }, include: { transactions: { orderBy: { date: "desc" } } }, orderBy: { createdAt: "asc" } }),
     prisma.costEntry.findMany({
       where: { tenantId, propertyId, year },
-      include: { _count: { select: { documents: true } } },
+      include: { _count: { select: { documents: true } }, unitShares: { select: { unitId: true, value: true } } },
       orderBy: { type: "asc" },
     }),
   ]);
@@ -66,6 +66,7 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
         consumptionShare: heating && pct != null ? pct / 100 : undefined,
         subcommunityId: c.subcommunityId,
         unitTypes: c.unitTypes,
+        ...(c.method === "CUSTOM" ? { shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])) } : {}),
       };
     }),
     [

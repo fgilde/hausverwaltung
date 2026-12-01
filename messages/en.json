@@ -316,6 +316,8 @@
     "password": "Password"
   },
   "properties": {
+    "landlord": "Owner / landlord",
+    "landlordSelf": "— workspace itself —",
     "title": "Properties",
     "subtitle": "Manage estates, buildings and units",
     "new": "New property",
@@ -898,6 +900,20 @@
     "editCost": "Edit cost item",
     "unitTypes": "Only units of type",
     "unitTypesHint": "Nothing ticked = all units. E.g. garage door only on parking spaces, stairwell cleaning only on apartments.",
+    "textDue": "Text for additional payment",
+    "textCredit": "Text for credit",
+    "textHint": "Empty = default text. Placeholders:",
+    "letterFooter": "Letter footer (legal details)",
+    "letterFooterPlaceholder": "e.g. register court, company number, managing director",
+    "co2Cost": "CO2 costs",
+    "co2Kg": "CO2 emissions kg/year",
+    "co2Hint": "Heating/hot water only: from the fuel invoice (German CO2KostAufG). The landlord share by stage is not passed on and is shown in the statement.",
+    "externalProvider": "External billing (e.g. ista)",
+    "externalDate": "dated",
+    "shares": "Fixed share / amount per unit",
+    "sharesHint": "Only with key \"Fixed share / direct amount\". Sum = amount above → euro amounts per unit (e.g. from the metering service bill), otherwise shares.",
+    "fallbackWarning": "No consumption values: {costs} split by floor area. For heating and hot water the tenant may then deduct 15 % (§ 12 HeizkostenV).",
+    "co2Missing": "Without CO2 data for {costs} the tenant may deduct 3 % of the heating costs (§ 7(4) CO2KostAufG).",
     "singlePdf": "Individual statement (PDF)",
     "flatRate": "Flat rate, no statement",
     "splitCharges": "Charges: cold rent and service charges separately",
@@ -931,7 +947,8 @@
     "UNITS": "Unit count",
     "PERSONS": "Occupants",
     "CONSUMPTION": "Consumption",
-    "MEA": "Co-ownership shares"
+    "MEA": "Co-ownership shares",
+    "CUSTOM": "Fixed share / direct amount"
   },
   "portal": {
     "welcome": "Welcome",

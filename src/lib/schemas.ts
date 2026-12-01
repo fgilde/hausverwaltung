@@ -54,6 +54,8 @@ export const propertySchema = z.object({
     .transform((v) => (v === undefined ? undefined : round4(v))),
   feeType: z.enum(["PAUSCHAL", "PRO_EINHEIT", "PROZENT"]),
   feeValue: optionalNum,
+  // Eigentümer/Vermieter, wenn nicht der Mandant (#121); leer = Mandant ist selbst Vermieter
+  landlordId: optionalStr.transform((v) => v ?? null),
   areaModel: z
     .enum(["true", "false"])
     .optional()
@@ -273,10 +275,17 @@ export const costEntrySchema = z.object({
     "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG", "GARTENPFLEGE", "BELEUCHTUNG",
     "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
   ]),
-  amount: z.coerce.number().nonnegative(),
-  method: z.enum(["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA"]),
+  // negativ = Gutschrift/Erstattung (#123)
+  amount: z.coerce.number().refine(Number.isFinite, "Ungültige Zahl"),
+  method: z.enum(["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM"]),
   umlagefaehig: z.enum(["true", "false"]).transform((v) => v === "true"),
   subcommunityId: optionalStr, // nur Einheiten dieser Untergemeinschaft (#42)
+  // CO2KostAufG (#125): CO2-Kosten € und Ausstoß kg/Jahr (nur Heizung/Warmwasser)
+  co2Cost: optionalNum,
+  co2Kg: optionalNum,
+  // externe Abrechnung (#120), z. B. „ista“ vom 12.03.2026
+  externalProvider: optionalStr,
+  externalDate: optionalDate,
   // HeizkostenV-Verbrauchsanteil % (nur Heizung/Warmwasser). Leer → Mandanten-Standard.
   consumptionSharePct: z
     .string()

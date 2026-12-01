@@ -311,7 +311,10 @@ export default async function WegPage({
                           propertyId={propertyId}
                           year={year}
                           subcommunities={subOpts}
-                          cost={{ ...c, amount: Number(c.amount) }}
+                          cost={{
+                            ...c, amount: Number(c.amount), co2Cost: c.co2Cost == null ? null : Number(c.co2Cost),
+                            shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
+                          }}
                         />
                         <DeleteButton action={deleteCost} id={c.id} />
                       </div>

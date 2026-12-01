@@ -54,13 +54,23 @@ export function tenantContact(t: { phone?: string | null; smtpFrom?: string | nu
   return [t?.phone ? `Tel. ${t.phone}` : "", t?.smtpFrom ?? ""].filter(Boolean);
 }
 
+/** Bankverbindung für Zahlungsaufforderungen (Mahnung #128, Abrechnung #122): erstes Bankkonto mit IBAN.
+ *  ponytail: ein Konto je Mandant; Konto je Objekt bei Bedarf am Objekt hinterlegen. */
+export async function paymentAccount(tenantId: string) {
+  return prisma.account.findFirst({
+    where: { tenantId, type: "BANK", iban: { not: null } },
+    orderBy: { createdAt: "asc" },
+    select: { name: true, iban: true },
+  });
+}
+
 export type LetterDraft = { recipient: string[]; subject: string; body: string; place: string; date: string };
 
 export async function buildLetterPdf(tenantId: string, d: LetterDraft) {
-  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, address: true, phone: true, smtpFrom: true } });
+  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, address: true, phone: true, smtpFrom: true, letterFooter: true } });
   const { lines } = senderLines(t?.address);
   return letterPdf({
-    sender: { name: t?.name ?? "", lines: [...lines, ...tenantContact(t)] },
+    sender: { name: t?.name ?? "", lines: [...lines, ...tenantContact(t)], footer: t?.letterFooter },
     recipient: d.recipient.slice(0, MAX_RECIPIENT_LINES),
     place: d.place,
     date: d.date,

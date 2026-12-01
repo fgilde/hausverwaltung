@@ -22,11 +22,33 @@ export function signatureJpeg(dataUrl: string | undefined) {
  * Wohnungsgeberbestätigung (§ 19 BMG) zu einem Mietvertrag als PDF, optional mit
  * Ort/Datum und digitaler Unterschrift (#55). null, wenn der Vertrag nicht zum Mandanten gehört.
  */
+/** Eigentümer für § 19 Abs. 3 Nr. 1 BMG: Namen (mehrere mit „und“), Anschrift des ersten. */
+function ownerOf(persons: { firstName: string; lastName: string; address: string | null }[]) {
+  if (!persons.length) return null;
+  const oneLine = (a: string | null) => (a ? a.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean).join(", ") : null);
+  return { name: persons.map((p) => `${p.firstName} ${p.lastName}`.trim()).join(" und "), address: oneLine(persons[0].address) };
+}
+
 export async function wohnungsgeberPdf(tenantId: string, leaseId: string, opt: WgOptions) {
   const lease = await prisma.lease.findFirst({
     where: { id: leaseId, tenantId },
     include: {
-      unit: { include: { building: { include: { property: { include: { tenant: { select: { name: true, address: true, phone: true, smtpFrom: true } } } } } } } },
+      unit: {
+        include: {
+          building: {
+            include: {
+              property: {
+                include: {
+                  tenant: { select: { name: true, address: true, phone: true, smtpFrom: true } },
+                  landlord: { select: { firstName: true, lastName: true, address: true } },
+                },
+              },
+            },
+          },
+          // WEG/ETW: Eigentümer der Einheit, falls am Objekt keiner hinterlegt ist
+          owners: { include: { person: { select: { firstName: true, lastName: true, address: true } } } },
+        },
+      },
       renters: { include: { person: true } },
     },
   });
@@ -41,6 +63,7 @@ export async function wohnungsgeberPdf(tenantId: string, leaseId: string, opt: W
     moveInDate: lease.startDate,
     place: clip(opt.place),
     signedOn: clip(opt.signedOn),
+    owner: ownerOf(property.landlord ? [property.landlord] : lease.unit.owners.map((o) => o.person)),
   });
   const sig = signatureJpeg(opt.signature);
   const pdf = simplePdf(doc.title, doc.lines, sig ? [{ ...sig, line: doc.signatureLine, drawWidth: 170 }] : []);

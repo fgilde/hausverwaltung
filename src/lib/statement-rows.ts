@@ -25,6 +25,8 @@ const KEY: Record<string, string> = {
   CUSTOM: "Festanteil",
 };
 
+type CostRef = { id: string; type: string; note: string | null; externalProvider?: string | null; externalDate?: Date | null };
+
 function basisText(i: StatementItem): string {
   switch (i.method) {
     case "AREA":
@@ -40,6 +42,8 @@ function basisText(i: StatementItem): string {
       return `${num(i.unitBasis)} von ${num(i.totalBasis)}`;
     case "MEA":
       return `${num(i.unitBasis)} von ${num(i.totalBasis)} MEA`;
+    case "CUSTOM":
+      return `${num(i.unitBasis)} von ${num(i.totalBasis)}`;
     default:
       return "";
   }
@@ -53,7 +57,7 @@ function shareText(i: StatementItem, timeShare: string): string {
 
 export function statementRows(
   items: StatementItem[],
-  costs: { id: string; type: string; note: string | null }[],
+  costs: CostRef[],
   costLabel: (type: string) => string,
   /** Zeitanteil als Text, z. B. "7/12" oder "139/365 Tage" (#108) */
   timeShare: string,
@@ -62,11 +66,16 @@ export function statementRows(
   return items.map((i) => {
     const c = byId.get(i.costId);
     const name = c ? `${costLabel(c.type)}${c.note ? ` (${c.note})` : ""}` : i.costId;
+    // Externe Abrechnung (#120): „lt. Abrechnung ista vom 12.03.2026“
+    const ext = c?.externalProvider
+      ? ` lt. Abrechnung ${c.externalProvider}${c.externalDate ? ` vom ${c.externalDate.toLocaleDateString("de-DE", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" })}` : ""}`
+      : "";
     const part = i.part === "base" ? " – Grundkosten" : i.part === "consumption" ? " – Verbrauchskosten" : "";
+    const key = i.method === "CUSTOM" && c?.externalProvider ? "Einzelabrechnung" : (KEY[i.method] ?? i.method);
     return {
-      label: name + part,
+      label: name + ext + part,
       total: i.total,
-      key: KEY[i.method] ?? i.method,
+      key: i.fallback ? `${key} (keine Verbrauchswerte)` : key,
       basis: basisText(i),
       share: shareText(i, timeShare),
       amount: i.amount,

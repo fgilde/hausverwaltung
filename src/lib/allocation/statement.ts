@@ -1,4 +1,5 @@
 import { allocate, type AllocationMethod, type AllocationParticipant } from "./index";
+import { co2Split, type Co2Split } from "./co2";
 
 /** HeizkostenV §7/§8: Anteil der Heiz-/Warmwasserkosten, der nach Verbrauch
  *  umgelegt wird (zulässig 50–70 %; hier 70 %). Rest = Grundkosten nach Fläche. */
@@ -72,6 +73,10 @@ export interface CostInput {
   consumptionShare?: number;
   /** Nur diese Einheiten tragen die Position (Untergemeinschaft #42, Einheitstypen #105). Fehlt → alle. */
   unitIds?: string[];
+  /** Festanteil je Einheit (CUSTOM, #120): Gewicht je unitId, z. B. Euro-Beträge einer externen Heizkostenabrechnung. */
+  shares?: Record<string, number>;
+  /** CO2-Kosten (€) und -Ausstoß (kg/Jahr) einer Heizposition (#125); der Vermieteranteil wird nicht umgelegt. */
+  co2?: { cost: number; kg: number };
 }
 
 /** Ein Rechenschritt der Einzelabrechnung (#94): eine Kostenposition (bei Heizkosten
@@ -95,6 +100,8 @@ export interface StatementItem {
   apportion: "months" | "consumption" | "persons";
   /** Betrag für dieses Mietverhältnis, auf Cent; Summe der Items == allocated */
   amount: number;
+  /** Verbrauchsschlüssel ohne Verbrauchswerte → nach Fläche verteilt (#126, § 12 HeizkostenV) */
+  fallback?: true;
 }
 
 export interface StatementLine {
@@ -126,13 +133,14 @@ function weightOf(u: UnitInput, method: AllocationMethod): number {
   }
 }
 
-function participants(units: UnitInput[]): AllocationParticipant[] {
+function participants(units: UnitInput[], shares?: Record<string, number>): AllocationParticipant[] {
   return units.map((u) => ({
     id: u.id,
     area: u.area,
     persons: weightOf(u, "PERSONS"),
     mea: u.mea,
     consumption: u.consumption ?? 0,
+    customShare: shares?.[u.id] ?? 0,
   }));
 }
 
@@ -159,6 +167,7 @@ interface UnitPart {
   totalBasis: number;
   unitBasis: number;
   amount: number;
+  fallback?: true;
   /** time = nach aktiven Monaten gekürzt, cons = Verbrauch auf die Leases verteilt,
    *  persons = nach Personen-Tagen der Leases (#90) */
   pot: "time" | "cons" | "persons";
@@ -176,47 +185,68 @@ interface UnitPart {
  * ponytail: Verbrauch = Ablesedifferenz im Jahr; keine Gradtagszahl-/Leerstands-
  * korrektur. Interface trägt bereits `consumption` je Einheit.
  */
-export function buildStatement(units: UnitInput[], costs: CostInput[]) {
+export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { meaTotal?: number } = {}) {
   // Je Einheit die Teile aller Positionen. Zeit-Teile (Fläche/Einheit/MEA, Personen ohne
   // Zeitscheiben) werden bei unterjährigem Mietverhältnis gekürzt, Verbrauch deckt schon nur
   // die Nutzungszeit ab, Personen mit Zeitscheiben tragen ihren Zeitanteil bereits im Gewicht.
   const unitParts: Record<string, UnitPart[]> = {};
   units.forEach((u) => (unitParts[u.id] = []));
   let totalUmlage = 0;
+  const co2: (Co2Split & { costId: string })[] = [];
 
-  const spread = (cost: CostInput, part: UnitPart["part"], method: AllocationMethod, amount: number, scope: UnitInput[]) => {
-    const totalBasis = scope.reduce((a, u) => a + weightOf(u, method), 0);
+  const spread = (cost: CostInput, part: UnitPart["part"], method: AllocationMethod, amount: number, scope: UnitInput[], fallback = false) => {
+    const weight = (u: UnitInput) => (method === "CUSTOM" ? (cost.shares?.[u.id] ?? 0) : weightOf(u, method));
+    const unitsBasis = scope.reduce((a, u) => a + weight(u), 0);
+    const parts = participants(scope, cost.shares);
+    // Einzelne ETW (#124): Einheiten unter der Gesamt-MEA des Objekts → der Rest gehört den
+    // übrigen Eigentümern und wird nicht umgelegt. Nur ohne Verteilerkreis.
+    const meaRest = method === "MEA" && !cost.unitIds && opts.meaTotal ? opts.meaTotal - unitsBasis : 0;
+    if (meaRest > 1e-9) parts.push({ id: "__meaRest", mea: meaRest });
+    const totalBasis = unitsBasis + Math.max(0, meaRest);
     const pot: UnitPart["pot"] =
       method === "CONSUMPTION" ? "cons" : method === "PERSONS" && scope.some((u) => u.personSlices) ? "persons" : "time";
     const byId = new Map(scope.map((u) => [u.id, u]));
-    allocate(amount, method, participants(scope)).forEach((r) => {
-      const unitBasis = weightOf(byId.get(r.id)!, method);
-      unitParts[r.id].push({ costId: cost.id, part, method, total: amount, totalBasis, unitBasis, amount: r.amount, pot });
+    allocate(amount, method, parts).forEach((r) => {
+      const u = byId.get(r.id);
+      if (!u) return;
+      unitParts[r.id].push({
+        costId: cost.id, part, method, total: amount, totalBasis, unitBasis: weight(u), amount: r.amount, pot,
+        ...(fallback ? { fallback: true as const } : {}),
+      });
     });
   };
 
   for (const cost of costs) {
-    if (!cost.umlagefaehig || cost.amount <= 0) continue;
+    // Gutschriften (negative Beträge, #123) werden wie Kosten umgelegt.
+    if (!cost.umlagefaehig || cost.amount === 0) continue;
     // Verteilerkreis: alle Einheiten oder nur die der Untergemeinschaft / Einheitstypen.
     const scope = cost.unitIds ? units.filter((u) => cost.unitIds!.includes(u.id)) : units;
     if (scope.length === 0) continue;
     const totalConsumption = scope.reduce((a, u) => a + (u.consumption ?? 0), 0);
+    // CO2KostAufG (#125): Vermieteranteil an den CO2-Kosten vorab abziehen.
+    let amount = cost.amount;
+    if (cost.heating && cost.co2 && cost.co2.cost > 0) {
+      const split = co2Split(cost.co2.cost, cost.co2.kg, scope.reduce((a, u) => a + u.area, 0));
+      co2.push({ costId: cost.id, ...split });
+      amount = Math.round((amount - split.landlordAmount) * 100) / 100;
+    }
 
-    if (cost.heating && totalConsumption > 0) {
+    if (cost.heating && cost.method !== "CUSTOM" && totalConsumption > 0) {
       // Grundkosten nach Fläche + Verbrauchskosten nach Zähler.
       // Anteil je Position einstellbar (Default 70 %, 100 % = rein nach Verbrauch).
       const share = Math.min(1, Math.max(0, cost.consumptionShare ?? HEATING_CONSUMPTION_SHARE));
-      const consAmount = cost.amount * share;
-      spread(cost, "base", "AREA", cost.amount - consAmount, scope);
+      const consAmount = amount * share;
+      spread(cost, "base", "AREA", amount - consAmount, scope);
       spread(cost, "consumption", "CONSUMPTION", consAmount, scope);
     } else {
-      // Nicht-Heizung, oder Heizung ohne Verbrauchsdaten → nach gewählter Methode
-      // (CONSUMPTION ohne Zählerdaten fällt auf Fläche zurück).
-      const method: AllocationMethod =
-        cost.method === "CONSUMPTION" && totalConsumption <= 0 ? "AREA" : cost.method;
-      spread(cost, "full", method, cost.amount, scope);
+      // Nicht-Heizung, oder Heizung ohne Verbrauchsdaten → nach gewählter Methode. Verbrauch ohne
+      // Zählerdaten fällt auf Fläche zurück; bei Heizkosten markiert (#126), weil der Mieter dann
+      // nach § 12 HeizkostenV um 15 % kürzen darf.
+      const fallback = (cost.method === "CONSUMPTION" || (cost.heating && cost.method !== "CUSTOM")) && totalConsumption <= 0;
+      const method: AllocationMethod = cost.method === "CONSUMPTION" && totalConsumption <= 0 ? "AREA" : cost.method;
+      spread(cost, "full", method, amount, scope, fallback);
     }
-    totalUmlage += cost.amount;
+    totalUmlage += amount;
   }
 
   const round = (n: number) => Math.round(n * 100) / 100;
@@ -271,12 +301,13 @@ export function buildStatement(units: UnitInput[], costs: CostInput[]) {
           leaseFactor: p.pot === "persons" ? 1 : factor,
           apportion: p.pot === "time" ? "months" : p.pot === "cons" ? "consumption" : "persons",
           amount: cents[i],
+          ...(p.fallback ? { fallback: true as const } : {}),
         })),
       });
     }
   }
 
-  return { lines, totalUmlage: round(totalUmlage) };
+  return { lines, totalUmlage: round(totalUmlage), co2 };
 }
 
 const DAY = 86_400_000;
