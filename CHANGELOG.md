@@ -3,6 +3,16 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.4.4 – 2026-12-01
+
+### Update-Hinweise
+- Vor dem Update sichern (`deploy/backup.sh`). Eine neue Migration läuft beim Start automatisch und
+  ordnet bestehende WEG-Sollstellungen ihrem Mandanten zu.
+
+### Verbessert
+- WEG-Sollstellungen je Eigentümer sind direkt dem Mandanten zugeordnet; Liste, Bearbeiten und
+  Löschen prüfen den Mandanten unmittelbar (#117, #93)
+
 ## 0.4.3 – 2026-12-01
 
 ### Sicherheit
