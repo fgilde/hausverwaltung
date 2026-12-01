@@ -22,6 +22,7 @@ async function obligationOwner(tenantId: string, propertyId: string, ownerId: st
   });
 
   return owner && {
+    tenantId,
     propertyId,
     unitId: owner.unit.id,
     unitLabel: owner.unit.label,
@@ -37,12 +38,11 @@ export async function saveWegObligation(_prev: ActionState, fd: FormData): Promi
   if (!parsed.success) return { error: t("invalidFields") };
 
   const propertyId = String(fd.get("propertyId") ?? "");
-  const property = { tenantId: user.tenantId, management: "WEG" } as const;
   const id = String(fd.get("id") ?? "");
   try {
     if (id) {
       const result = await prisma.wegOwnerObligation.updateMany({
-        where: { id, propertyId, property },
+        where: { id, tenantId: user.tenantId, propertyId, property: { management: "WEG" } },
         data: parsed.data,
       });
       if (!result.count) return { error: t("missing") };
@@ -81,7 +81,8 @@ export async function deleteWegObligation(fd: FormData): Promise<void> {
   await prisma.wegOwnerObligation.deleteMany({
     where: {
       id: String(fd.get("id") ?? ""),
-      property: { tenantId: user.tenantId, management: "WEG" },
+      tenantId: user.tenantId,
+      property: { management: "WEG" },
     },
   });
 }

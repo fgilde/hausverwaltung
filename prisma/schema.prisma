@@ -1101,6 +1101,7 @@ enum WegOwnerObligationType {
 // Sollstellung je Einheit, Zahlungspflichtigem, Monat und Art.
 model WegOwnerObligation {
   id         String                 @id @default(cuid())
+  tenantId   String
   propertyId String
   property   Property               @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   // Stammdaten zum Zeitpunkt der Erfassung. Die Sollstellung bleibt auch
@@ -1116,6 +1117,7 @@ model WegOwnerObligation {
   createdAt  DateTime               @default(now())
 
   @@unique([propertyId, period, unitId, personId, type], map: "WegOwnerObligation_period_unit_person_type_key")
+  @@index([tenantId])
 }
 
 // Erhaltungsrücklage (WEG-Reform 2020).
