@@ -14,8 +14,10 @@ import {
   unitUpdateSchema,
   meterSchema,
   readingSchema,
+  parseDecimal,
   type ActionState,
 } from "@/lib/schemas";
+import { exchangeMeter } from "@/lib/meter-exchange";
 
 /** Eigentümer/Vermieter (#121) muss eine Person des Mandanten sein. */
 async function landlordValid(tenantId: string, landlordId: string | null) {
@@ -185,6 +187,17 @@ export async function createReading(_p: ActionState, fd: FormData): Promise<Acti
   });
   if (!m) return fail("Zähler nicht gefunden");
   await prisma.meterReading.create({ data: { ...r.data, tenantId: user.tenantId } });
+  return done();
+}
+
+// Zählerwechsel (#141): Endstand alt, Anfangsstand neu, gleiche Regeln wie die API (exchange_meter)
+export async function exchangeMeterAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const n = (k: string) => parseDecimal(String(fd.get(k) ?? ""));
+  const r = await exchangeMeter(user.tenantId, String(fd.get("meterId") ?? ""), {
+    date: new Date(String(fd.get("date") ?? "")), finalValue: n("finalValue"), serialNo: String(fd.get("serialNo") ?? ""), initialValue: n("initialValue"),
+  });
+  if ("error" in r) return fail(r.error);
   return done();
 }
 

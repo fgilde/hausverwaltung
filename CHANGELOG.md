@@ -3,6 +3,30 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.4.7 – 2026-12-04
+
+### Update-Hinweise
+- Vor dem Update sichern (`deploy/backup.sh`). Eine neue Migration läuft beim Start automatisch.
+- Das Dashboard-Diagramm „Zahlung“ zählt nur noch Eingänge, die einer Sollstellung zugeordnet sind (#137).
+- Der camt-Import speichert die Bankreferenz und erkennt Dubletten auch bei anderer Umlaut-Schreibweise (#136).
+
+### Neu
+- Sollstellungen bearbeiten: Zeitraum, Fälligkeit, Betrag, Text; Zahlungen und Mahnungen bleiben (#132)
+- Zählerwechsel: Endstand alt, Anfangsstand neu, beide verknüpft; die Abrechnung addiert beide Teilverbräuche (#141)
+- Einheiten „nicht von mir vermietet“ zählen nicht in Belegung und Leerstand (#138)
+- Dokumentkategorie Teilungserklärung (#142)
+- API/MCP: Zahlungen zuordnen, lösen und aufteilen (#131), Sollstellungen ändern (#132), Festanteile `unitShares`
+  bei Schlüssel CUSTOM (#133), Untergemeinschaften anlegen und Einheiten zuordnen (#134), Kostenpositionen lesen
+  (`list_costs`, `GET /api/v1/costs`) und Abrechnung prüfen (`get_statement`) (#135), Zähler und Ablesungen ändern,
+  `list_entities` mit `creatable`/`updatable` (#139), Ablesehistorie und Zählerwechsel (`exchange_meter`) (#141),
+  Text eines Dokuments lesen (`get_document_text`) (#142)
+
+### Behoben
+- Bankimport: dieselbe Buchung aus camt-Datei und FinTS-Programm (Mösingen/Mosingen/Moesingen, ß/ss) wurde doppelt gebucht (#136)
+- Breiter Inhalt schob die Kopfzeile aus dem Bild (#140)
+- Abrechnung: bei einem Zählerwechsel wurde jeder Teil einzeln aufs Jahr hochgerechnet (#141)
+- API: Löschen eines Teilbetrags gibt ihn wie in der Oberfläche an die ursprüngliche Zahlung zurück (#131)
+
 ## 0.4.6 – 2026-12-01
 
 ### Behoben

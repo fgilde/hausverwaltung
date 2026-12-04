@@ -346,7 +346,9 @@
     "occupied": "Occupied",
     "vacant": "Vacant",
     "tenant": "Tenant",
-    "assignTenant": "Assign tenant"
+    "assignTenant": "Assign tenant",
+    "excludeFromOccupancy": "Not rented out by me",
+    "excludeFromOccupancyHint": "Not counted in occupancy and vacancy, e.g. another owner's unit in a WEG or a parking space rented with a flat."
   },
   "unitDetail": {
     "meters": "Meters",
@@ -354,7 +356,14 @@
     "noMeters": "No meters recorded.",
     "readings": "Readings",
     "newReading": "New reading",
-    "noReadings": "No readings recorded."
+    "noReadings": "No readings recorded.",
+    "exchangeMeter": "Exchange meter",
+    "exchangeDate": "Exchange date",
+    "finalValue": "Final reading of old meter",
+    "newSerialNo": "Serial number of new meter",
+    "initialValue": "Start reading of new meter",
+    "removedOn": "removed on {date}",
+    "replaces": "replaces {serialNo} since {date}"
   },
   "persons": {
     "address": "Address (street, postcode city)",
@@ -846,7 +855,8 @@
     "splitTitle": "Split amount",
     "splitAmount": "Partial amount",
     "splitCharge": "Assign partial amount to",
-    "splitHint": "E.g. for an overpayment: the partial amount becomes its own transaction assigned to the selected charge, this one keeps the rest. Deleting the partial amount merges it back."
+    "splitHint": "E.g. for an overpayment: the partial amount becomes its own transaction assigned to the selected charge, this one keeps the rest. Deleting the partial amount merges it back.",
+    "editCharge": "Edit charge"
   },
   "accountType": {
     "BANK": "Bank account",
@@ -1075,7 +1085,8 @@
     "SONSTIGES": "Other",
     "EMAIL_ANHANG": "Email attachment",
     "BRIEF": "Letter",
-    "BESCHEINIGUNG": "Certificate"
+    "BESCHEINIGUNG": "Certificate",
+    "TEILUNGSERKLAERUNG": "Declaration of division"
   },
   "meetings": {
     "title": "Owners' meetings",

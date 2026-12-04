@@ -27,7 +27,7 @@ export async function listProperties(tenantId: string) {
 export async function getProperty(tenantId: string, id: string) {
   const p = await prisma.property.findFirst({
     where: { id, tenantId },
-    include: { buildings: { include: { units: true } } },
+    include: { buildings: { include: { units: true } }, subcommunities: { select: { id: true, name: true, units: { select: { id: true } } } } },
   });
   if (!p) return null;
   return {
@@ -42,8 +42,12 @@ export async function getProperty(tenantId: string, id: string) {
     buildings: p.buildings.map((b) => ({
       id: b.id,
       name: b.name,
-      units: b.units.map((u) => ({ id: u.id, label: u.label, type: u.type, area: num(u.area), mea: u.mea })),
+      units: b.units.map((u) => ({
+        id: u.id, label: u.label, type: u.type, area: num(u.area), mea: u.mea, subcommunityId: u.subcommunityId, excludeFromOccupancy: u.excludeFromOccupancy,
+      })),
     })),
+    // Untergemeinschaften (#134): IDs für subcommunityId an Kosten, Rücklagen, Beschlüssen
+    subcommunities: p.subcommunities.map((s) => ({ id: s.id, name: s.name, unitIds: s.units.map((u) => u.id) })),
   };
 }
 
@@ -61,7 +65,10 @@ export async function listUnits(tenantId: string) {
     rooms: num(u.rooms),
     mea: u.mea,
     buildingId: u.buildingId,
+    propertyId: u.building.propertyId,
     property: u.building.property.name,
+    subcommunityId: u.subcommunityId,
+    excludeFromOccupancy: u.excludeFromOccupancy,
     building: u.building.name,
     custom: u.custom,
   }));
@@ -250,22 +257,66 @@ export async function listOwners(tenantId: string) {
   }));
 }
 
-export async function listMeters(tenantId: string) {
+/**
+ * Zähler mit Ablesehistorie (neueste zuerst) und Zählerwechsel (#141). Ohne Filter alle Ablesungen;
+ * `since`/`until` (YYYY-MM-DD) grenzen ein, `limit` begrenzt je Zähler. `lastReading` bleibt für alte Clients.
+ */
+export async function listMeters(tenantId: string, f: { meterId?: string; since?: string; until?: string; limit?: number } = {}) {
+  const date = { ...(f.since ? { gte: new Date(f.since) } : {}), ...(f.until ? { lte: new Date(`${f.until}T23:59:59Z`) } : {}) };
   const rows = await prisma.meter.findMany({
-    where: { tenantId },
+    where: { tenantId, ...(f.meterId ? { id: f.meterId } : {}) },
     include: {
       unit: { include: { building: { include: { property: { select: { name: true } } } } } },
-      readings: { orderBy: { date: "desc" }, take: 1 },
+      readings: { where: Object.keys(date).length ? { date } : {}, orderBy: { date: "desc" }, ...(f.limit ? { take: f.limit } : {}) },
+      replacedBy: { select: { id: true } },
     },
     orderBy: { createdAt: "asc" },
   });
+  const now = new Date();
   return rows.map((m) => ({
     id: m.id,
     type: m.type,
     serialNo: m.serialNo,
+    unitId: m.unitId,
     unit: m.unit.label,
+    propertyId: m.unit.building.propertyId,
     property: m.unit.building.property.name,
+    createdAt: m.createdAt.toISOString(),
+    installedAt: day(m.installedAt),
+    removedAt: day(m.removedAt),
+    active: !m.removedAt || m.removedAt > now,
+    replacesId: m.replacesId,
+    replacedById: m.replacedBy?.id ?? null,
     lastReading: m.readings[0] ? { date: day(m.readings[0].date), value: num(m.readings[0].value) } : null,
+    readings: m.readings.map((r) => ({ id: r.id, date: day(r.date), value: num(r.value) })),
+  }));
+}
+
+/** Kostenpositionen (#135) je Objekt/Jahr mit Festanteilen (#133); Grundlage von Abrechnung und Anlage V. */
+export async function listCosts(tenantId: string, f: { propertyId?: string; year?: number } = {}) {
+  const rows = await prisma.costEntry.findMany({
+    where: { tenantId, ...(f.propertyId ? { propertyId: f.propertyId } : {}), ...(f.year ? { year: f.year } : {}) },
+    include: { unitShares: { include: { unit: { select: { label: true } } } }, _count: { select: { documents: true } } },
+    orderBy: [{ year: "desc" }, { type: "asc" }],
+  });
+  return rows.map((c) => ({
+    id: c.id,
+    propertyId: c.propertyId,
+    year: c.year,
+    type: c.type,
+    amount: num(c.amount),
+    method: c.method,
+    umlagefaehig: c.umlagefaehig,
+    subcommunityId: c.subcommunityId,
+    unitTypes: c.unitTypes,
+    consumptionSharePct: c.consumptionSharePct,
+    co2Cost: num(c.co2Cost),
+    co2Kg: c.co2Kg,
+    externalProvider: c.externalProvider,
+    externalDate: day(c.externalDate),
+    note: c.note,
+    unitShares: c.unitShares.map((s) => ({ unitId: s.unitId, unit: s.unit.label, value: num(s.value) })),
+    documentCount: c._count.documents,
   }));
 }
 
@@ -326,6 +377,8 @@ export async function listPayments(tenantId: string) {
     counterpartyIban: p.counterpartyIban,
     externalId: p.externalId,
     note: p.note,
+    // Teilbetrag einer aufgeteilten Zahlung (#106, #131)
+    splitFromId: p.splitFromId,
   }));
 }
 
@@ -345,7 +398,9 @@ export async function listDocuments(tenantId: string) {
     invoiceNo: d.invoiceNo,
     invoiceTotal: num(d.invoiceTotal),
     invoiceCurrency: d.invoiceCurrency,
+    propertyId: d.propertyId,
     property: d.property?.name ?? null,
+    unitId: d.unitId,
     createdAt: day(d.createdAt),
   }));
 }
@@ -504,7 +559,7 @@ export async function portfolioSummary(tenantId: string) {
   const now = new Date();
   const [propertyCount, units, leases, charges, openTickets] = await Promise.all([
     prisma.property.count({ where: { tenantId } }),
-    prisma.unit.findMany({ where: { tenantId }, select: { leases: { select: { startDate: true, endDate: true } } } }),
+    prisma.unit.findMany({ where: { tenantId, excludeFromOccupancy: false }, select: { leases: { select: { startDate: true, endDate: true } } } }),
     prisma.lease.findMany({
       where: { tenantId, startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: now } }] },
       include: { components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } } },

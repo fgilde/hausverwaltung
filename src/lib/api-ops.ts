@@ -9,6 +9,10 @@ import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erech
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { monthCharges, NK_PREPAYMENT_DESC } from "@/lib/rent-components";
 import { DUNNING_FEE } from "@/lib/dunning";
+import { editPayment } from "@/lib/payment-edit";
+import { assignSubcommunityUnits } from "@/lib/subcommunity";
+import { exchangeMeter } from "@/lib/meter-exchange";
+import { DOCUMENT_CATEGORIES } from "@/lib/schemas";
 
 // Dedizierte Operationen (kein reines CRUD) für REST-API + MCP.
 // Fachlogik gespiegelt aus den Server Actions, aber Bearer-Auth statt Session.
@@ -215,13 +219,57 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   import_camt: {
-    description: "Bank-Import camt.053: XML-Kontoauszug einlesen und Buchungen anlegen. Schon vorhandene Buchungen (gleicher Tag, Betrag, Verwendungszweck auf demselben Konto) werden übersprungen; Eingänge werden einer offenen Sollstellung nur zugeordnet, wenn Betrag und Zahler (IBAN oder Name des Mieters) passen. xml = Dateiinhalt, accountId optional.",
+    description: "Bank-Import camt.053: XML-Kontoauszug einlesen und Buchungen anlegen. Schon vorhandene Buchungen werden übersprungen: gleiche Bankreferenz (AcctSvcrRef) oder gleicher Tag, Betrag und Verwendungszweck auf demselben Konto, wobei Umlaut-Schreibweisen (ö/oe/o, ß/ss), Groß-/Kleinschreibung und Leerraum egal sind; Eingänge werden einer offenen Sollstellung nur zugeordnet, wenn Betrag und Zahler (IBAN oder Name des Mieters) passen. xml = Dateiinhalt, accountId optional.",
     params: { xml: "camt.053 XML-Inhalt", accountId: "optional: Zielkonto-ID" },
     required: ["xml"],
     run: async (p, a) => {
       const r = await importCamtStatement(p.tenantId, s(a.accountId) ?? null, String(need(a, "xml")));
       if ("error" in r) throw new ApiWriteError(r.error, 400);
       return r;
+    },
+  },
+
+  split_payment: {
+    description: "Zahlung aufteilen (#131), z. B. Überzahlung: amount (kleiner als der Betrag der Zahlung) wird als eigene Buchung der Sollstellung chargeId zugeordnet, der Rest bleibt an der Zahlung. Nur Eingänge. Löschen des Teilbetrags (delete_record payment) gibt ihn an die Zahlung zurück. Zuordnung ändern/lösen: update_record payment {chargeId} bzw. {chargeId: null}.",
+    params: { id: "Payment-ID", amount: "Teilbetrag", chargeId: "Sollstellung für den Teilbetrag" },
+    required: ["id", "amount", "chargeId"],
+    run: async (p, a) => {
+      const id = String(need(a, "id"));
+      const r = await editPayment(p.tenantId, id, { split: { amount: Number(need(a, "amount")), chargeId: String(need(a, "chargeId")) } });
+      if ("error" in r) throw new ApiWriteError(r.error, r.error === "Buchung nicht gefunden" ? 404 : 400);
+      return { id, splitId: r.splitId };
+    },
+  },
+
+  assign_subcommunity_units: {
+    description: "Einheiten einer Untergemeinschaft setzen (#134): unitIds werden zugeordnet (auch aus einer anderen Untergemeinschaft), alle übrigen Einheiten dieser Untergemeinschaft gelöst. Nur Einheiten desselben Objekts. Leeres Array löst alle.",
+    params: { id: "Subcommunity-ID", unitIds: "Array von Unit-IDs" },
+    required: ["id", "unitIds"],
+    run: async (p, a) => {
+      const id = String(need(a, "id"));
+      if (!Array.isArray(a.unitIds)) throw new ApiWriteError("unitIds: Array erwartet", 400);
+      const unitIds = [...new Set((a.unitIds as unknown[]).map(String))];
+      const sub = await prisma.subcommunity.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, propertyId: true } });
+      if (!sub) throw new ApiWriteError("Untergemeinschaft nicht gefunden", 404);
+      const inScope = await prisma.unit.count({ where: { tenantId: p.tenantId, building: { propertyId: sub.propertyId }, id: { in: unitIds } } });
+      if (inScope !== unitIds.length) throw new ApiWriteError("unitIds: Einheit nicht gefunden oder aus einem anderen Objekt", 400);
+      await assignSubcommunityUnits(p.tenantId, sub.propertyId, sub.id, unitIds);
+      return { id, unitIds };
+    },
+  },
+
+  exchange_meter: {
+    description: "Zählerwechsel (#141): am alten Zähler meterId Endstand finalValue zum date ablesen und ausbauen, neuen Zähler gleicher Art an derselben Einheit mit serialNo und Anfangsstand initialValue einbauen und verknüpfen (replacesId). list_meters zeigt danach den alten als inaktiv (removedAt), den neuen als aktiv (installedAt). Die Abrechnung addiert beide Teilverbräuche.",
+    params: { meterId: "alter Zähler", date: "Wechseldatum YYYY-MM-DD", finalValue: "Endstand alter Zähler", serialNo: "Zählernummer neuer Zähler", initialValue: "Anfangsstand neuer Zähler" },
+    required: ["meterId", "date", "finalValue", "serialNo", "initialValue"],
+    run: async (p, a) => {
+      const meterId = String(need(a, "meterId"));
+      const r = await exchangeMeter(p.tenantId, meterId, {
+        date: new Date(String(need(a, "date"))), finalValue: Number(need(a, "finalValue")),
+        serialNo: String(need(a, "serialNo")), initialValue: Number(need(a, "initialValue")),
+      });
+      if ("error" in r) throw new ApiWriteError(r.error, r.error === "Zähler nicht gefunden" ? 404 : 400);
+      return { id: r.id, replacesId: meterId };
     },
   },
 
@@ -253,7 +301,7 @@ export const OPERATIONS: Record<string, Op> = {
 
   upload_document: {
     description: "Dokument hochladen (Inhalt als Base64). Optional Verknüpfung zu Objekt/Einheit/Person. E-Rechnungen (XML) werden automatisch ausgelesen.",
-    params: { name: "Dateiname", contentBase64: "Dateiinhalt Base64", mime: "MIME-Typ", category: "VERTRAG|RECHNUNG|ERECHNUNG|PROTOKOLL|ABRECHNUNG|SONSTIGES", propertyId: "optional", unitId: "optional", personId: "optional" },
+    params: { name: "Dateiname", contentBase64: "Dateiinhalt Base64", mime: "MIME-Typ", category: "VERTRAG|RECHNUNG|ERECHNUNG|PROTOKOLL|ABRECHNUNG|BESCHEINIGUNG|TEILUNGSERKLAERUNG|SONSTIGES", propertyId: "optional", unitId: "optional", personId: "optional" },
     required: ["name", "contentBase64"],
     run: async (p, a) => {
       const name = String(need(a, "name"));
@@ -262,6 +310,7 @@ export const OPERATIONS: Record<string, Op> = {
       if (buffer.length > MAX_UPLOAD_BYTES) throw new ApiWriteError(`Datei zu groß (max. ${MAX_UPLOAD_MB} MB)`, 400);
       const mime = s(a.mime) ?? "application/octet-stream";
       const category = (s(a.category) ?? "SONSTIGES") as string;
+      if (!(DOCUMENT_CATEGORIES as readonly string[]).includes(category)) throw new ApiWriteError(`category: eines von ${DOCUMENT_CATEGORIES.join(", ")}`, 400);
       const rels: Array<["propertyId" | "unitId" | "personId", "property" | "unit" | "person"]> = [
         ["propertyId", "property"], ["unitId", "unit"], ["personId", "person"],
       ];

@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { MeterDialog, ReadingDialog } from "@/components/entity-dialogs";
+import { MeterDialog, MeterExchangeDialog, ReadingDialog } from "@/components/entity-dialogs";
 import { LeaseDialog } from "@/components/lease-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteMeter, deleteReading } from "@/server/actions/objects";
@@ -52,7 +52,7 @@ export default async function UnitDetailPage({
       },
       meters: {
         orderBy: { createdAt: "asc" },
-        include: { readings: { orderBy: { date: "desc" } } },
+        include: { readings: { orderBy: { date: "desc" } }, replaces: { select: { serialNo: true } }, replacedBy: { select: { serialNo: true } } },
       },
     },
   });
@@ -167,8 +167,21 @@ export default async function UnitDetailPage({
                   <div className="flex items-center gap-2">
                     <Badge variant="secondary">{t(`meterType.${m.type}`)}</Badge>
                     <span className="text-sm font-medium">{m.serialNo}</span>
+                    {/* Zählerwechsel (#141) */}
+                    {m.removedAt && (
+                      <Badge variant="outline">
+                        {t("unitDetail.removedOn", { date: m.removedAt.toISOString().slice(0, 10) })}
+                        {m.replacedBy ? ` → ${m.replacedBy.serialNo}` : ""}
+                      </Badge>
+                    )}
+                    {m.replaces && (
+                      <span className="text-xs text-muted-foreground">
+                        {t("unitDetail.replaces", { serialNo: m.replaces.serialNo, date: m.installedAt?.toISOString().slice(0, 10) ?? "" })}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1">
+                    {!m.removedAt && <MeterExchangeDialog meterId={m.id} />}
                     <ReadingDialog meterId={m.id} />
                     <DeleteButton action={deleteMeter} id={m.id} />
                   </div>

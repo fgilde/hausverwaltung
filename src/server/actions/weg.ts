@@ -13,6 +13,7 @@ import {
 } from "@/lib/schemas";
 import { subcommunityValid } from "@/server/weg";
 import { unitShareSum } from "@/lib/weg-validation";
+import { assignSubcommunityUnits } from "@/lib/subcommunity";
 
 function fail(msg?: string): ActionState {
   return { error: msg ?? "Ungültige Eingabe" };
@@ -121,7 +122,7 @@ export async function createSubcommunity(_p: ActionState, fd: FormData): Promise
   const prop = await prisma.property.findFirst({ where: { id: r.data.propertyId, tenantId: user.tenantId, management: "WEG" }, select: { id: true } });
   if (!prop) return fail("Objekt nicht gefunden");
   const sub = await prisma.subcommunity.create({ data: { ...r.data, tenantId: user.tenantId } });
-  await assignUnits(user.tenantId, r.data.propertyId, sub.id, fd.getAll("unitIds").map(String));
+  await assignSubcommunityUnits(user.tenantId, r.data.propertyId, sub.id, fd.getAll("unitIds").map(String));
   return done();
 }
 
@@ -133,17 +134,8 @@ export async function updateSubcommunity(_p: ActionState, fd: FormData): Promise
   const sub = await prisma.subcommunity.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true, propertyId: true } });
   if (!sub) return fail("Untergemeinschaft nicht gefunden");
   await prisma.subcommunity.update({ where: { id }, data: { name } });
-  await assignUnits(user.tenantId, sub.propertyId, id, fd.getAll("unitIds").map(String));
+  await assignSubcommunityUnits(user.tenantId, sub.propertyId, id, fd.getAll("unitIds").map(String));
   return done();
-}
-
-/** Einheiten der UG setzen: angehakte zuordnen (ggf. aus anderer UG), übrige lösen. */
-async function assignUnits(tenantId: string, propertyId: string, subcommunityId: string, unitIds: string[]) {
-  const scope = { tenantId, building: { propertyId } };
-  await prisma.$transaction([
-    prisma.unit.updateMany({ where: { ...scope, subcommunityId, id: { notIn: unitIds } }, data: { subcommunityId: null } }),
-    prisma.unit.updateMany({ where: { ...scope, id: { in: unitIds } }, data: { subcommunityId } }),
-  ]);
 }
 
 export async function deleteSubcommunity(fd: FormData): Promise<void> {

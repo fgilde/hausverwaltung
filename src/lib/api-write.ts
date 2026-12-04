@@ -6,6 +6,8 @@ import * as S from "@/lib/schemas";
 import { deleteFile } from "@/lib/storage";
 import { audit } from "@/lib/audit";
 import { recordTicketUpdate, type TicketChange } from "@/lib/ticket-history";
+import { editPayment, deletePayment } from "@/lib/payment-edit";
+import { costShares } from "@/lib/cost-shares";
 
 // Generische, mandanten-gescopte Schreibschicht für REST-API + MCP.
 // Nutzt dieselben zod-Schemas wie die Server Actions (Feld-Whitelist, Enums,
@@ -28,7 +30,7 @@ type Def = {
   update?: z.ZodTypeAny; // fehlt → nicht aktualisierbar
   relations?: Record<string, string>; // Feld → Delegate für Tenant-Prüfung
   custom?: boolean; // Json-Feld `custom` erlaubt
-  special?: "lease" | "resolution" | "agenda" | "user" | "document" | "ticket";
+  special?: "lease" | "resolution" | "agenda" | "user" | "document" | "ticket" | "payment" | "cost" | "subcommunity";
   upsertBy?: string[]; // Felder für Upsert-Where (statt create)
 };
 
@@ -73,8 +75,9 @@ export const REGISTRY: Record<string, Def> = {
   property: { model: "property", create: S.propertySchema, update: S.propertySchema, relations: { landlordId: "person" }, custom: true },
   building: { model: "building", create: S.buildingSchema, update: S.buildingSchema, relations: { propertyId: "property" } },
   unit: { model: "unit", create: S.unitSchema, update: S.unitSchema, relations: { buildingId: "building" }, custom: true },
-  meter: { model: "meter", create: S.meterSchema, relations: { unitId: "unit" } },
-  reading: { model: "meterReading", create: S.readingSchema, relations: { meterId: "meter" } },
+  // Zählernummer/Art und Ablesungen korrigieren (#139); Zählerwechsel über die Operation exchange_meter (#141)
+  meter: { model: "meter", create: S.meterSchema, update: S.meterSchema.omit({ unitId: true }), relations: { unitId: "unit" } },
+  reading: { model: "meterReading", create: S.readingSchema, update: S.readingSchema.omit({ meterId: true }), relations: { meterId: "meter" } },
   person: { model: "person", create: S.personSchema, update: S.personSchema, custom: true },
   owner: { model: "owner", create: S.ownerSchema, relations: { personId: "person", unitId: "unit" } },
   lease: {
@@ -93,10 +96,15 @@ export const REGISTRY: Record<string, Def> = {
   adjustment: { model: "rentAdjustment", create: S.rentAdjustmentSchema, relations: { leaseId: "lease" } },
   deposit: { model: "deposit", create: S.depositSchema, relations: { leaseId: "lease", accountId: "account" }, upsertBy: ["leaseId"] },
   account: { model: "account", create: S.accountSchema, update: S.accountSchema },
-  charge: { model: "charge", create: S.chargeSchema, relations: { leaseId: "lease" } },
-  payment: { model: "payment", create: S.paymentSchema, relations: { chargeId: "charge", accountId: "account" } },
+  // Zeitraum, Fälligkeit, Betrag, Text ändern (#132); Zahlungen bleiben zugeordnet
+  charge: { model: "charge", create: S.chargeSchema, update: S.chargeUpdateSchema, relations: { leaseId: "lease" } },
+  // ändern nur Zuordnung, Notiz, Belege (#131); Teilbetrag über die Operation split_payment
+  payment: { model: "payment", create: S.paymentSchema, update: S.paymentSchema, relations: { chargeId: "charge", accountId: "account" }, special: "payment" },
   mandate: { model: "sepaMandate", create: S.mandateSchema, relations: { personId: "person" } },
-  cost: { model: "costEntry", create: S.costEntrySchema, update: S.costEntrySchema, relations: { propertyId: "property", subcommunityId: "subcommunity" } },
+  // unitShares [{unitId, value}] für Schlüssel CUSTOM (#133)
+  cost: { model: "costEntry", create: S.costEntrySchema, update: S.costEntrySchema, relations: { propertyId: "property", subcommunityId: "subcommunity" }, special: "cost" },
+  // Untergemeinschaft einer WEG (#134); Einheiten über die Operation assign_subcommunity_units
+  subcommunity: { model: "subcommunity", create: S.subcommunitySchema, update: S.subcommunitySchema.pick({ name: true }), special: "subcommunity" },
   "economic-plan": { model: "economicPlan", create: S.economicPlanSchema, relations: { propertyId: "property" }, upsertBy: ["propertyId", "year"] },
   reserve: { model: "reserve", create: S.reserveSchema, relations: { propertyId: "property", subcommunityId: "subcommunity" } },
   "reserve-transaction": { model: "reserveTransaction", create: S.reserveTxSchema, relations: { reserveId: "reserve" } },
@@ -175,6 +183,9 @@ export function listEntities() {
     const shape = (def.create as any).shape ?? {};
     return {
       entity,
+      // Dokumente entstehen nur per upload_document (#139: Anlegen und Ändern getrennt melden)
+      creatable: def.special !== "document",
+      updatable: !!def.update,
       writable: !!def.update || !!def.upsertBy,
       fields: Object.keys(shape),
       relations: def.relations ? Object.keys(def.relations) : [],
@@ -236,6 +247,20 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
     return { id: row.id };
   }
 
+  if (def.special === "cost") {
+    const s = await costShares(tenantId, String(data.propertyId), String(data.method), sharesOf(body));
+    if ("error" in s) throw new ApiWriteError(s.error, 400);
+    const row = await db.costEntry.create({ data: { ...data, tenantId, ...(s.shares.length ? { unitShares: { create: s.shares } } : {}) } });
+    return { id: row.id };
+  }
+
+  if (def.special === "subcommunity") {
+    if (!(await db.property.findFirst({ where: { id: data.propertyId, tenantId, management: "WEG" }, select: { id: true } })))
+      throw new ApiWriteError("propertyId: kein WEG-Objekt des Mandanten", 400);
+    const row = await db.subcommunity.create({ data: { ...data, tenantId } });
+    return { id: row.id };
+  }
+
   if (def.special === "resolution") {
     const last = await db.resolution.findFirst({ where: { propertyId: data.propertyId, tenantId }, orderBy: { number: "desc" }, select: { number: true } });
     const row = await db.resolution.create({ data: { ...data, tenantId, number: (last?.number ?? 0) + 1 } });
@@ -277,17 +302,70 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
     return { id, updated: res.count };
   }
   if (def.special === "ticket") return patchTicket(p, id, body ?? {});
+  if (def.special === "payment") return patchPayment(p, id, body ?? {});
   const { out, customData } = normalize(body, !!def.custom);
   // Teil-Update (#111): nur gesendete Felder prüfen und ändern
   const data = Object.fromEntries(Object.entries(parse(partialOf(def.update), out)).filter(([k]) => k in out));
-  if (!Object.keys(data).length && !customData) throw new ApiWriteError("Keine Felder zum Ändern", 400);
   await checkRelations(p.tenantId, def.relations, data);
-  const res = await db[def.model].updateMany({
-    where: { id, tenantId: p.tenantId },
-    data: { ...data, ...(customData ? { custom: customData } : {}) },
+  const before = def.special === "cost"
+    ? await db.costEntry.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, propertyId: true, method: true } })
+    : null;
+  if (def.special === "cost" && !before) throw new ApiWriteError("Nicht gefunden", 404);
+  // Festanteile (#133): unitShares ersetzt die Anteile; ohne unitShares bleiben sie
+  let shares: { unitId: string; value: number }[] | null = null;
+  if (before) {
+    const method = String(data.method ?? before.method);
+    if ("unitShares" in (body ?? {})) {
+      const s = await costShares(p.tenantId, String(data.propertyId ?? before.propertyId), method, sharesOf(body));
+      if ("error" in s) throw new ApiWriteError(s.error, 400);
+      shares = s.shares;
+    } else if (method === "CUSTOM" && before.method !== "CUSTOM") {
+      throw new ApiWriteError("unitShares: bei Schlüssel CUSTOM mindestens eine Einheit angeben", 400);
+    }
+  }
+  if (!Object.keys(data).length && !customData && !shares) throw new ApiWriteError("Keine Felder zum Ändern", 400);
+  if (Object.keys(data).length || customData) {
+    const res = await db[def.model].updateMany({
+      where: { id, tenantId: p.tenantId },
+      data: { ...data, ...(customData ? { custom: customData } : {}) },
+    });
+    if (res.count === 0) throw new ApiWriteError("Nicht gefunden", 404);
+  }
+  if (shares) {
+    await db.$transaction([
+      db.costUnitShare.deleteMany({ where: { costEntryId: id } }),
+      db.costUnitShare.createMany({ data: shares.map((x) => ({ ...x, costEntryId: id })) }),
+    ]);
+  }
+  const changed = [...Object.keys(data), ...(customData ? ["custom"] : []), ...(shares ? ["unitShares"] : [])];
+  await audit(actorOf(p), "UPDATE", def.model[0].toUpperCase() + def.model.slice(1), id, `API: ${changed.join(", ")}`);
+  return { id, updated: 1 };
+}
+
+/** unitShares aus dem JSON-Body: [{ unitId, value }] (#133). */
+function sharesOf(body: Record<string, unknown> | undefined) {
+  const raw = body?.unitShares;
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw new ApiWriteError("unitShares: Array [{unitId, value}] erwartet", 400);
+  return raw.map((x) => ({ unitId: String((x as Record<string, unknown>)?.unitId ?? ""), value: Number((x as Record<string, unknown>)?.value) }));
+}
+
+const PAYMENT_FIELDS = ["chargeId", "note", "documentIds"];
+
+/** Zahlung zuordnen, lösen (chargeId null), Notiz und Belege setzen wie in der Oberfläche (#131). */
+async function patchPayment(p: ApiPrincipal, id: string, body: Record<string, unknown>) {
+  const other = Object.keys(body).find((k) => !PAYMENT_FIELDS.includes(k));
+  if (other) throw new ApiWriteError(`${other}: nicht änderbar (nur ${PAYMENT_FIELDS.join(", ")}; Teilbetrag über split_payment)`, 400);
+  if (!Object.keys(body).length) throw new ApiWriteError("Keine Felder zum Ändern", 400);
+  if ("documentIds" in body && !Array.isArray(body.documentIds)) throw new ApiWriteError("documentIds: Array erwartet", 400);
+  const r = await editPayment(p.tenantId, id, {
+    ...("chargeId" in body ? { chargeId: body.chargeId ? String(body.chargeId) : null } : {}),
+    ...("note" in body ? { note: String(body.note ?? "").trim() || null } : {}),
+    ...("documentIds" in body ? { documentIds: [...new Set((body.documentIds as unknown[]).map(String))] } : {}),
   });
-  if (res.count === 0) throw new ApiWriteError("Nicht gefunden", 404);
-  return { id, updated: res.count };
+  if ("error" in r) throw new ApiWriteError(r.error, r.error === "Buchung nicht gefunden" ? 404 : 400);
+  await audit(actorOf(p), "UPDATE", "Payment", id, `API: ${Object.keys(body).join(", ")}`);
+  return { id, updated: 1 };
 }
 
 /**
@@ -340,6 +418,12 @@ export async function apiDelete(p: ApiPrincipal, entity: string, id: string) {
     await deleteFile(doc.storageKey);
     await db.document.delete({ where: { id: doc.id } });
     await audit(actorOf(p), "DELETE", "Document", id, `API: ${doc.name}`);
+    return { id, deleted: 1 };
+  }
+
+  // Teilbetrag zurück an die ursprüngliche Zahlung wie in der Oberfläche (#131)
+  if (def.special === "payment") {
+    if (!(await deletePayment(p.tenantId, id))) throw new ApiWriteError("Nicht gefunden", 404);
     return { id, deleted: 1 };
   }
 

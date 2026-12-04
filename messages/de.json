@@ -346,7 +346,9 @@
     "occupied": "Vermietet",
     "vacant": "Leerstand",
     "tenant": "Mieter",
-    "assignTenant": "Mieter zuordnen"
+    "assignTenant": "Mieter zuordnen",
+    "excludeFromOccupancy": "Nicht von mir vermietet",
+    "excludeFromOccupancyHint": "Zählt nicht in Belegung und Leerstand, z. B. fremdes Sondereigentum in der WEG oder ein mitvermieteter Stellplatz."
   },
   "unitDetail": {
     "meters": "Zähler",
@@ -354,7 +356,14 @@
     "noMeters": "Keine Zähler erfasst.",
     "readings": "Zählerstände",
     "newReading": "Neuer Stand",
-    "noReadings": "Keine Stände erfasst."
+    "noReadings": "Keine Stände erfasst.",
+    "exchangeMeter": "Zähler tauschen",
+    "exchangeDate": "Wechseldatum",
+    "finalValue": "Endstand alter Zähler",
+    "newSerialNo": "Zählernummer neuer Zähler",
+    "initialValue": "Anfangsstand neuer Zähler",
+    "removedOn": "ausgebaut am {date}",
+    "replaces": "ersetzt {serialNo} seit {date}"
   },
   "persons": {
     "address": "Anschrift (Straße, PLZ Ort)",
@@ -846,7 +855,8 @@
     "splitTitle": "Teilbetrag aufteilen",
     "splitAmount": "Teilbetrag",
     "splitCharge": "Teilbetrag zuordnen zu",
-    "splitHint": "Z. B. bei Überzahlung: Der Teilbetrag wird als eigene Buchung der gewählten Sollstellung zugeordnet, diese Buchung behält den Rest. Löschen des Teilbetrags führt ihn wieder zurück."
+    "splitHint": "Z. B. bei Überzahlung: Der Teilbetrag wird als eigene Buchung der gewählten Sollstellung zugeordnet, diese Buchung behält den Rest. Löschen des Teilbetrags führt ihn wieder zurück.",
+    "editCharge": "Sollstellung bearbeiten"
   },
   "accountType": {
     "BANK": "Bankkonto",
@@ -1075,7 +1085,8 @@
     "SONSTIGES": "Sonstiges",
     "EMAIL_ANHANG": "E-Mail-Anhang",
     "BRIEF": "Brief",
-    "BESCHEINIGUNG": "Bescheinigung"
+    "BESCHEINIGUNG": "Bescheinigung",
+    "TEILUNGSERKLAERUNG": "Teilungserklärung"
   },
   "meetings": {
     "title": "Eigentümerversammlungen",

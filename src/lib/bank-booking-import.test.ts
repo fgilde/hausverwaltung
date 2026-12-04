@@ -42,3 +42,16 @@ it("rejects a CZK statement in an EUR ledger", async () => {
   expect(r).toEqual({ error: expect.stringContaining("CZK") });
   expect(db.payment.create).not.toHaveBeenCalled();
 });
+
+it("speichert die Bankreferenz (AcctSvcrRef) als externalId und überspringt sie beim zweiten Import (#136)", async () => {
+  getTenantCurrency.mockResolvedValue("CZK");
+  const xml = camt(`<Amt>500.00</Amt><AcctSvcrRef>REF-1</AcctSvcrRef>`);
+  db.account.findFirst.mockResolvedValue({ id: "acc" });
+  await importCamtStatement("tenant", "acc", xml);
+  expect(db.payment.create).toHaveBeenCalledWith({ data: expect.objectContaining({ externalId: "camt:acc:REF-1" }) });
+  db.payment.findMany.mockResolvedValue([
+    { date: new Date("2026-11-20"), amount: 500, direction: "EINGANG", reference: null, externalId: "camt:acc:REF-1", splits: [] },
+  ]);
+  vi.clearAllMocks();
+  expect(await importCamtStatement("tenant", "acc", xml)).toEqual({ imported: 0, skipped: 1, matched: 0 });
+});

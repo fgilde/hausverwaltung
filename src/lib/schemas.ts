@@ -93,6 +93,8 @@ export const unitSchema = z.object({
   mea: optionalNum
     .refine((v) => v === undefined || v >= 0, "MEA darf nicht negativ sein")
     .transform((v) => (v === undefined ? undefined : round4(v))),
+  // nicht selbst vermietet: nicht in Belegung/Leerstand zählen (#138). Checkbox "on", API true/false
+  excludeFromOccupancy: z.string().optional().transform((v) => v === "on" || v === "true"),
 });
 
 // Beim Bearbeiten ändert sich die Gebäude-Zuordnung nicht → buildingId nicht
@@ -243,6 +245,9 @@ export const chargeSchema = z.object({
   amount: z.coerce.number(),
   description: optionalStr,
 });
+
+// Sollstellung korrigieren (#132): Vertrag und Art bleiben, Zahlungen und Mahnungen bleiben zugeordnet
+export const chargeUpdateSchema = chargeSchema.pick({ period: true, dueDate: true, amount: true, description: true });
 
 export const paymentSchema = z.object({
   chargeId: optionalStr,
@@ -467,7 +472,7 @@ export const userEditSchema = z.object({
   personId: optionalStr,
 });
 
-export const DOCUMENT_CATEGORIES = ["VERTRAG", "RECHNUNG", "ERECHNUNG", "PROTOKOLL", "ABRECHNUNG", "EMAIL_ANHANG", "BRIEF", "BESCHEINIGUNG", "SONSTIGES"] as const;
+export const DOCUMENT_CATEGORIES = ["VERTRAG", "RECHNUNG", "ERECHNUNG", "PROTOKOLL", "ABRECHNUNG", "EMAIL_ANHANG", "BRIEF", "BESCHEINIGUNG", "TEILUNGSERKLAERUNG", "SONSTIGES"] as const;
 
 export const documentEditSchema = z.object({
   name: z.string().trim().min(1),

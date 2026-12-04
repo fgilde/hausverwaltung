@@ -12,6 +12,9 @@ export interface BankEntry {
   reference?: string;
   counterparty?: string; // Zahler (Eingang) bzw. Empfänger (Ausgang), #60
   counterpartyIban?: string;
+  // Buchungsreferenz der Bank (AcctSvcrRef) für die Dublettenerkennung (#136).
+  // ponytail: EndToEndId nicht, die vergibt der Zahler und sie kann sich wiederholen.
+  bankRef?: string;
 }
 
 function toArray<T>(v: T | T[] | undefined): T[] {
@@ -44,11 +47,13 @@ export function parseCamt053(xml: string): BankEntry[] {
       const party = tx?.RltdPties?.[side];
       const name = party?.Nm ?? party?.Pty?.Nm;
       const iban = tx?.RltdPties?.[`${side}Acct`]?.Id?.IBAN;
+      const bankRef = ntry?.AcctSvcrRef ?? tx?.Refs?.AcctSvcrRef;
       out.push({
         date: String(date).slice(0, 10), amount, direction, reference,
         ...(currency ? { currency: String(currency) } : {}),
         ...(name ? { counterparty: String(name).trim() } : {}),
         ...(iban ? { counterpartyIban: String(iban).replace(/\s/g, "") } : {}),
+        ...(bankRef ? { bankRef: String(bankRef).trim() } : {}),
       });
     }
   }

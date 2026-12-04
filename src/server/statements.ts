@@ -6,15 +6,25 @@ import { extrapolateConsumption } from "@/lib/allocation/heating-degree-days";
 import type { AllocationMethod } from "@/lib/allocation";
 import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear } from "@/lib/rent-components";
 
-/** Heiz-/Warmwasserverbrauch einer Einheit im Jahr aus den Zählerständen (Ablesedifferenz). */
-export function meterConsumption(meters: { readings: { value: unknown; date: Date }[] }[]): number {
-  return meters.reduce((sum, m) => {
-    if (m.readings.length < 2) return sum;
+/**
+ * Heiz-/Warmwasserverbrauch einer Einheit im Jahr aus den Zählerständen (Ablesedifferenz je Zähler).
+ * Zählerwechsel (#141): alter und neuer Zähler derselben Art zählen zusammen, hochgerechnet wird
+ * nur über den gemeinsamen Ablesezeitraum, nicht jeder Teil einzeln aufs Jahr.
+ */
+export function meterConsumption(meters: { type?: string; readings: { value: unknown; date: Date }[] }[]): number {
+  const byType = new Map<string, { measured: number; dates: Date[] }>();
+  for (const m of meters) {
+    if (m.readings.length < 2) continue;
     const vals = m.readings.map((r) => Number(r.value));
-    const measured = Math.max(...vals) - Math.min(...vals);
-    // HeizkostenV §9b: unterjährige Ableseperiode auf Jahreswert hochrechnen.
-    const dates = m.readings.map((r) => r.date).sort((a, b) => a.getTime() - b.getTime());
-    return sum + extrapolateConsumption(measured, dates[0], dates[dates.length - 1]);
+    const g = byType.get(m.type ?? "") ?? { measured: 0, dates: [] };
+    g.measured += Math.max(...vals) - Math.min(...vals);
+    g.dates.push(...m.readings.map((r) => r.date));
+    byType.set(m.type ?? "", g);
+  }
+  // HeizkostenV §9b: unterjährige Ableseperiode auf Jahreswert hochrechnen.
+  return [...byType.values()].reduce((sum, g) => {
+    const t = g.dates.map((d) => d.getTime());
+    return sum + extrapolateConsumption(g.measured, new Date(Math.min(...t)), new Date(Math.max(...t)));
   }, 0);
 }
 

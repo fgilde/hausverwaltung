@@ -6,12 +6,14 @@ import { requireWriter } from "@/lib/rbac";
 import {
   accountSchema,
   chargeSchema,
+  chargeUpdateSchema,
   paymentSchema,
   mandateSchema,
   generateSchema,
   type ActionState,
 } from "@/lib/schemas";
 import { importCamtStatement } from "@/lib/bank-booking";
+import { editPayment, deletePayment as removePayment } from "@/lib/payment-edit";
 import { ensureDefaultAccounts } from "@/lib/accounts";
 import { generateAreaCharges, generateLeaseCharges } from "@/lib/api-ops";
 import { audit } from "@/lib/audit";
@@ -67,6 +69,21 @@ export async function createCharge(_p: ActionState, fd: FormData): Promise<Actio
   if (!r.success) return fail(r.error.issues[0]?.message);
   await prisma.charge.create({ data: { ...r.data, tenantId: user.tenantId } });
   return done();
+}
+// Zeitraum, Fälligkeit, Betrag, Text korrigieren (#132) statt löschen und neu anlegen
+export async function updateCharge(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const id = String(fd.get("id") ?? "");
+  const r = chargeUpdateSchema.safeParse(Object.fromEntries(fd));
+  if (!r.success) return fail(r.error.issues[0]?.message);
+  const charge = await prisma.charge.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true, payments: { select: { amount: true } } } });
+  if (!charge) return fail("Sollstellung nicht gefunden");
+  await prisma.charge.update({ where: { id: charge.id }, data: { ...r.data, description: r.data.description ?? null } });
+  await audit(user, "UPDATE", "Charge", id, `${r.data.amount}`);
+  revalidatePath("/", "layout");
+  const paid = charge.payments.reduce((s, p) => s + Number(p.amount), 0);
+  // ok + error = Hinweis im Toast (wie beim Import)
+  return { ok: true, ...(r.data.amount < paid - 0.005 ? { error: "Gespeichert. Der neue Betrag liegt unter dem bereits gezahlten." } : {}) };
 }
 export async function deleteCharge(fd: FormData): Promise<void> {
   const user = await requireWriter();
@@ -141,71 +158,23 @@ export async function createPayment(_p: ActionState, fd: FormData): Promise<Acti
 }
 export async function deletePayment(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  const p = await prisma.payment.findFirst({
-    where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
-    select: { id: true, amount: true, splitFromId: true },
-  });
-  if (!p) return;
   // Teilbetrag (#106) löschen: Betrag geht zurück an die ursprüngliche Buchung
-  await prisma.$transaction([
-    ...(p.splitFromId ? [prisma.payment.update({ where: { id: p.splitFromId }, data: { amount: { increment: p.amount } } })] : []),
-    prisma.payment.delete({ where: { id: p.id } }),
-  ]);
+  await removePayment(user.tenantId, String(fd.get("id") ?? ""));
   revalidatePath("/", "layout");
 }
 
-// Kontobewegung: Notiz + verknüpfte Belege/Dokumente setzen (#23).
+// Kontobewegung: Notiz + verknüpfte Belege/Dokumente setzen (#23), Zuordnung ändern/lösen und
+// Überzahlung als Teilbetrag einer weiteren Sollstellung zuordnen (#106). Gleiche Regeln wie die API (#131).
 export async function updatePaymentDetails(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  const id = String(fd.get("id") ?? "");
-  const note = String(fd.get("note") ?? "").trim() || null;
-  const documentIds = [...new Set(fd.getAll("documentIds").map(String).filter(Boolean))];
-
-  const payment = await prisma.payment.findFirst({
-    where: { id, tenantId: user.tenantId },
-    select: { id: true, direction: true, amount: true, splitFromId: true },
-  });
-  if (!payment) return fail("Buchung nicht gefunden");
-  // Zuordnung zur Sollstellung ändern oder lösen, z. B. nach falscher Auto-Zuordnung (#106).
-  const chargeId = fd.has("chargeId") ? String(fd.get("chargeId") ?? "") || null : undefined;
-  if (chargeId) {
-    if (payment.direction !== "EINGANG") return fail("Nur Eingänge können einer Sollstellung zugeordnet werden");
-    if (!(await prisma.charge.findFirst({ where: { id: chargeId, tenantId: user.tenantId }, select: { id: true } })))
-      return fail("Sollstellung nicht gefunden");
-  }
-  if (documentIds.length) {
-    const cnt = await prisma.document.count({ where: { tenantId: user.tenantId, id: { in: documentIds } } });
-    if (cnt !== documentIds.length) return fail("Dokument nicht gefunden");
-  }
-
-  // Überzahlung: Teilbetrag als eigene Buchung einer weiteren Sollstellung zuordnen (#106)
   const splitAmount = Number(String(fd.get("splitAmount") ?? "").replace(",", ".")) || 0;
-  const splitChargeId = String(fd.get("splitChargeId") ?? "");
-  if (splitAmount) {
-    if (payment.direction !== "EINGANG") return fail("Nur Eingänge lassen sich aufteilen");
-    if (!splitChargeId) return fail("Sollstellung für den Teilbetrag wählen");
-    if (splitAmount < 0 || splitAmount >= Number(payment.amount)) return fail("Teilbetrag muss kleiner als der Betrag der Buchung sein");
-    if (!(await prisma.charge.findFirst({ where: { id: splitChargeId, tenantId: user.tenantId }, select: { id: true } })))
-      return fail("Sollstellung nicht gefunden");
-  }
-
-  await prisma.$transaction(async (tx) => {
-    const p = await tx.payment.update({
-      where: { id: payment.id },
-      data: {
-        note, chargeId, documents: { set: documentIds.map((docId) => ({ id: docId })) },
-        ...(splitAmount ? { amount: { decrement: splitAmount } } : {}),
-      },
-    });
-    if (splitAmount)
-      await tx.payment.create({
-        data: {
-          tenantId: user.tenantId, accountId: p.accountId, chargeId: splitChargeId, date: p.date, amount: splitAmount,
-          direction: p.direction, reference: p.reference, counterparty: p.counterparty, counterpartyIban: p.counterpartyIban,
-          splitFromId: payment.splitFromId ?? payment.id,
-        },
-      });
+  const r = await editPayment(user.tenantId, String(fd.get("id") ?? ""), {
+    note: String(fd.get("note") ?? "").trim() || null,
+    documentIds: [...new Set(fd.getAll("documentIds").map(String).filter(Boolean))],
+    chargeId: fd.has("chargeId") ? String(fd.get("chargeId") ?? "") || null : undefined,
+    ...(splitAmount ? { split: { amount: splitAmount, chargeId: String(fd.get("splitChargeId") ?? "") } } : {}),
   });
+  if ("error" in r) return fail(r.error);
   return done();
 }
 

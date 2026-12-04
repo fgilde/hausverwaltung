@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { newBookings, payerMatches, referenceMatches, takeCharge, type OpenCharge, type Payer } from "./bank-booking";
+import { foldText, newBookings, payerMatches, referenceMatches, takeCharge, type OpenCharge, type Payer } from "./bank-booking";
 
 vi.mock("server-only", () => ({}));
 
@@ -106,5 +106,41 @@ describe("Zahlungskennung", () => {
 
   it("Teilzahl der Kennung reicht nicht", () => {
     expect(takeCharge(withRef(), e("VS 112034"))).toBeNull();
+  });
+});
+
+describe("Dubletten trotz anderer Schreibweise (#136)", () => {
+  const umlaut = b("2026-12-01", 800, "Miete 12/2026 Musterstraße 1, Mösingen");
+  it.each([
+    "Miete 12/2026 Musterstrasse 1, Mosingen",
+    "Miete 12/2026 Musterstrasse 1, Moesingen",
+    "MIETE 12/2026  Musterstraße 1,\nMösingen",
+  ])("gleiche Buchung als %j wird übersprungen", (text) => {
+    expect(newBookings([b("2026-12-01", 800, text)], [umlaut])).toEqual([]);
+  });
+
+  it("anderer Text bleibt eine neue Buchung", () => {
+    expect(newBookings([b("2026-12-01", 800, "Miete 12/2026 Hauptstr. 2")], [umlaut])).toHaveLength(1);
+  });
+
+  it("foldText: Umlaute, ß, Groß-/Kleinschreibung, Leerraum und Satzzeichen", () => {
+    expect(foldText("Straße  Ä,Ö-Ü\n1")).toBe(foldText("strasse aoue 1"));
+    expect(foldText("Mösingen")).toBe(foldText("Moesingen"));
+  });
+});
+
+describe("Bankreferenz (#136)", () => {
+  const r = (ref: string) => ({ ...b("2026-12-01", 50, "Spende"), ref });
+  it("gleiche Referenz: übersprungen", () => {
+    expect(newBookings([r("A1")], [r("A1")])).toEqual([]);
+  });
+  it("zwei gleiche Buchungen aus zwei Auszügen mit verschiedenen Referenzen: beide gebucht", () => {
+    expect(newBookings([r("A2")], [r("A1")])).toEqual([r("A2")]);
+  });
+  it("vorhandene Buchung ohne Referenz (anderer Weg) gilt weiter als Dublette", () => {
+    expect(newBookings([r("A1")], [b("2026-12-01", 50, "Spende")])).toEqual([]);
+  });
+  it("zwei gleiche im Auszug, eine ohne Referenz schon da: die zweite kommt dazu", () => {
+    expect(newBookings([r("A1"), r("A2")], [b("2026-12-01", 50, "Spende")])).toEqual([r("A2")]);
   });
 });

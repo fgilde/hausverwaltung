@@ -7,26 +7,45 @@ import { parseCamt053, type BankEntry } from "@/lib/adapters/bankImport";
 // schon vorhandene Buchungen überspringen und Eingänge nur dann einer offenen
 // Sollstellung zuordnen, wenn Betrag UND Zahler passen (#92).
 
-type Booking = { date: string; amount: number; direction: string; reference?: string | null };
+type Booking = { date: string; amount: number; direction: string; reference?: string | null; ref?: string | null };
 
-const bookingKey = (b: Booking) => [b.date, b.amount.toFixed(2), b.direction, (b.reference ?? "").trim()].join("|");
+/**
+ * Verwendungszweck für den Dublettenvergleich (#136): gleiche Buchung aus camt-Datei und
+ * FinTS-Client trotz „Mösingen“/„Mosingen“/„Moesingen“, ß/ss, Groß-/Kleinschreibung,
+ * Zeilenumbrüchen und Satzzeichen. ae/oe/ue fallen auf a/o/u, damit beide Umschriften passen.
+ * ponytail: „M?singen“ (Ersatzzeichen statt Umlaut) bleibt verschieden.
+ */
+export const foldText = (s: string) =>
+  s.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/\p{M}/gu, "")
+    .replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u").replace(/[^a-z0-9]/g, "");
+
+const bookingKey = (b: Booking) => [b.date, b.amount.toFixed(2), b.direction, foldText(b.reference ?? "")].join("|");
 
 /**
  * Einträge, die noch nicht gebucht sind. Gleiche Buchungen (Tag, Betrag, Richtung,
  * Verwendungszweck) werden gezählt: stehen zwei gleiche im Auszug und eine ist schon
  * da, kommt nur die zweite dazu. So übersteht ein erneuter oder überlappender Import.
- * ponytail: zwei echte, völlig gleiche Buchungen aus zwei verschiedenen Auszügen gelten
- * als eine; wäre nur mit der Bankreferenz (AcctSvcrRef) sauber trennbar.
+ * Mit Bankreferenz (`ref`, #136): gleiche Referenz = schon da; eine andere Referenz ist
+ * eine andere Buchung, verglichen wird dann nur mit Buchungen ohne Referenz (Bank-Sync, API).
  */
 export function newBookings<T extends Booking>(entries: T[], existing: Booking[]): T[] {
-  const known = new Map<string, number>();
-  for (const b of existing) known.set(bookingKey(b), (known.get(bookingKey(b)) ?? 0) + 1);
+  const count = (list: Booking[]) => {
+    const m = new Map<string, number>();
+    for (const b of list) m.set(bookingKey(b), (m.get(bookingKey(b)) ?? 0) + 1);
+    return m;
+  };
+  const known = count(existing);
+  const knownNoRef = count(existing.filter((b) => !b.ref));
+  const refs = new Set(existing.map((b) => b.ref).filter(Boolean));
   const seen = new Map<string, number>();
   return entries.filter((e) => {
+    if (e.ref && refs.has(e.ref)) return false;
     const k = bookingKey(e);
     const n = (seen.get(k) ?? 0) + 1;
     seen.set(k, n);
-    return n > (known.get(k) ?? 0);
+    if (n <= ((e.ref ? knownNoRef : known).get(k) ?? 0)) return false;
+    if (e.ref) refs.add(e.ref);
+    return true;
   });
 }
 
@@ -131,11 +150,16 @@ export async function importCamtStatement(
   const existing = await prisma.payment.findMany({
     // aufgeteilte Buchungen (#106) zählen mit ihren Teilbeträgen als eine
     where: { tenantId, accountId, splitFromId: null, date: { in: [...new Set(entries.map((e) => e.date))].map((d) => new Date(d)) } },
-    select: { date: true, amount: true, direction: true, reference: true, splits: { select: { amount: true } } },
+    select: { date: true, amount: true, direction: true, reference: true, externalId: true, splits: { select: { amount: true } } },
   });
+  // Bankreferenz je Konto als externalId (#136); externalId ist je Mandant eindeutig
+  const refId = (ref: string) => `camt:${accountId ?? ""}:${ref}`;
   const fresh = newBookings(
-    entries,
-    existing.map((p) => ({ date: p.date.toISOString().slice(0, 10), amount: p.splits.reduce((s, x) => s + Number(x.amount), Number(p.amount)), direction: p.direction, reference: p.reference })),
+    entries.map((e) => ({ ...e, ref: e.bankRef ? refId(e.bankRef) : null })),
+    existing.map((p) => ({
+      date: p.date.toISOString().slice(0, 10), amount: p.splits.reduce((s, x) => s + Number(x.amount), Number(p.amount)), direction: p.direction, reference: p.reference,
+      ref: p.externalId?.startsWith("camt:") ? p.externalId : null,
+    })),
   );
 
   const open = await openCharges(tenantId);
@@ -147,7 +171,7 @@ export async function importCamtStatement(
     await prisma.payment.create({
       data: {
         tenantId, accountId, chargeId, date: new Date(e.date), amount: e.amount, direction: e.direction,
-        reference: e.reference, counterparty: e.counterparty, counterpartyIban: e.counterpartyIban,
+        reference: e.reference, counterparty: e.counterparty, counterpartyIban: e.counterpartyIban, externalId: e.ref,
       },
     });
   }

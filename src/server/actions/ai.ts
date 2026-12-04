@@ -15,7 +15,7 @@ async function buildContext(tenantId: string) {
   const now = new Date();
   const [properties, units, leases, charges, openTickets, dueMaintenance] = await Promise.all([
     prisma.property.findMany({ where: { tenantId }, select: { name: true, city: true, management: true } }),
-    prisma.unit.findMany({ where: { tenantId }, select: { leases: { select: { startDate: true, endDate: true } } } }),
+    prisma.unit.findMany({ where: { tenantId, excludeFromOccupancy: false }, select: { leases: { select: { startDate: true, endDate: true } } } }),
     prisma.lease.findMany({
       where: { tenantId, startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: now } }] },
       include: { components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } } },

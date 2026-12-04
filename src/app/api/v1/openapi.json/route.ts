@@ -39,7 +39,30 @@ const spec = {
       },
     },
     "/api/v1/units": { get: listOp("Einheiten", "Einheiten auflisten") },
-    "/api/v1/meters": { get: listOp("Einheiten", "Zähler + letzter Stand auflisten") },
+    "/api/v1/meters": {
+      get: {
+        ...listOp("Einheiten", "Zähler mit Ablesehistorie und Zählerwechsel"),
+        description:
+          "Je Zähler unitId, propertyId, createdAt, lastReading und readings [{id, date, value}] (neueste zuerst). Zählerwechsel: active, installedAt, removedAt, " +
+          "replacesId/replacedById. Wechsel erfassen: POST /api/v1/operations/exchange_meter {meterId, date, finalValue, serialNo, initialValue}.",
+        parameters: [
+          { name: "meterId", in: "query", required: false, schema: { type: "string" } },
+          { name: "since", in: "query", required: false, schema: { type: "string", format: "date" } },
+          { name: "until", in: "query", required: false, schema: { type: "string", format: "date" } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer" }, description: "höchstens so viele Ablesungen je Zähler" },
+        ],
+      },
+    },
+    "/api/v1/costs": {
+      get: {
+        ...listOp("Finanzen", "Kostenpositionen auflisten"),
+        description: "Betrag, Schlüssel, Umlagefähigkeit, Untergemeinschaft, Einheitstypen, Verbrauchsanteil, CO2, externe Abrechnung, Notiz, unitShares [{unitId, unit, value}] bei CUSTOM, documentCount.",
+        parameters: [
+          { name: "propertyId", in: "query", required: false, schema: { type: "string" } },
+          { name: "year", in: "query", required: false, schema: { type: "integer" } },
+        ],
+      },
+    },
     "/api/v1/owners": { get: listOp("Einheiten", "Eigentümer-Zuordnungen auflisten (mit personId, unitId, propertyId)") },
     "/api/v1/leases": {
       get: {
@@ -50,7 +73,14 @@ const spec = {
     "/api/v1/open-items": { get: listOp("Finanzen", "Offene Posten auflisten") },
     "/api/v1/accounts": { get: listOp("Finanzen", "Konten + Saldo auflisten") },
     "/api/v1/charges": { get: listOp("Finanzen", "Sollstellungen auflisten") },
-    "/api/v1/payments": { get: listOp("Finanzen", "Zahlungen auflisten") },
+    "/api/v1/payments": {
+      get: {
+        ...listOp("Finanzen", "Zahlungen auflisten"),
+        description:
+          "Mit chargeId, note und splitFromId (Teilbetrag einer aufgeteilten Zahlung). Zuordnen/lösen: PATCH /api/v1/records/payment/{id} {chargeId | null, note, documentIds}; " +
+          "aufteilen: POST /api/v1/operations/split_payment {id, amount, chargeId}.",
+      },
+    },
     "/api/v1/documents": { get: listOp("Dokumente", "Dokumente auflisten") },
     "/api/v1/meetings": { get: listOp("Versammlung", "Eigentümerversammlungen auflisten") },
     "/api/v1/resolutions": { get: listOp("Versammlung", "Beschlusssammlung auflisten") },
@@ -67,6 +97,7 @@ const spec = {
         summary: "Verfügbare Operationen (kein reines CRUD)",
         description:
           "Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, Ticket-Kommentar (add_ticket_update), " +
+          "Zahlung aufteilen (split_payment), Einheiten einer Untergemeinschaft setzen (assign_subcommunity_units), Zählerwechsel (exchange_meter), " +
           "Bank-Import (camt.053), E-Mail senden, Dokument-Upload, KI-/SMTP-Konfiguration. " +
           "Ausführen: POST /api/v1/operations/{name} mit den Parametern im Body.",
         security: [{ bearerAuth: [] }],
@@ -90,7 +121,7 @@ const spec = {
     "/api/v1/records": {
       get: {
         tags: ["Schreiben"],
-        summary: "Schema-Discovery: schreibbare Entitäten + Felder",
+        summary: "Schema-Discovery: Entitäten + Felder (creatable, updatable)",
         description:
           "Generische Schreibschicht. Liefert alle Entitäten mit Feldnamen und Relationen. " +
           "Anlegen: POST /api/v1/records/{entity}. Ändern: PATCH /api/v1/records/{entity}/{id}. Löschen: DELETE …",
@@ -104,7 +135,8 @@ const spec = {
         summary: "Datensatz anlegen (generisch)",
         description:
           "entity z. B. property, unit, person, lease, charge, payment, meeting, resolution, insurance, user … Mietvertrag (lease): personId oder personIds (Array, mehrere Mieter), optional paymentReference (Zahlungskennung/VS für die Bankzuordnung). " +
-          "Mitmieter (renter): {leaseId, personId} fügt einem bestehenden Vertrag eine weitere Person hinzu; ist sie schon Mieter, kommt die vorhandene ID mit existing: true zurück.",
+          "Mitmieter (renter): {leaseId, personId} fügt einem bestehenden Vertrag eine weitere Person hinzu; ist sie schon Mieter, kommt die vorhandene ID mit existing: true zurück. " +
+          "Kostenposition (cost) mit method CUSTOM: unitShares [{unitId, value}] für Einheiten des Objekts. Untergemeinschaft (subcommunity): {propertyId, name} an einem WEG-Objekt.",
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "entity", in: "path", required: true, schema: { type: "string" } }],
         requestBody: { required: true, content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
@@ -116,7 +148,8 @@ const spec = {
         tags: ["Schreiben"],
         summary: "Datensatz ändern (generisch)",
         description:
-          "Nur gesendete Felder ändern sich. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Handwerkertermin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung. Dokumente werden über die Operation upload_document angelegt.",
+          "Nur gesendete Felder ändern sich. Zahlung (payment): nur chargeId (null löst), note, documentIds. Sollstellung (charge): period, dueDate, amount, description; Zahlungen bleiben zugeordnet. " +
+          "Kostenposition (cost): unitShares ersetzt die Festanteile. Zähler (meter): serialNo, type. Ablesung (reading): date, value. Untergemeinschaft: name. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Handwerkertermin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung. Dokumente werden über die Operation upload_document angelegt.",
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: "entity", in: "path", required: true, schema: { type: "string" } },

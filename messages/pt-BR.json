@@ -346,7 +346,9 @@
     "occupied": "Ocupada",
     "vacant": "Desocupada",
     "tenant": "Inquilino",
-    "assignTenant": "Atribuir inquilino"
+    "assignTenant": "Atribuir inquilino",
+    "excludeFromOccupancy": "Não alugada por mim",
+    "excludeFromOccupancyHint": "Não conta na ocupação nem na vacância, p. ex. unidade de outro proprietário no condomínio ou vaga alugada junto com o apartamento."
   },
   "unitDetail": {
     "meters": "Medidores",
@@ -354,7 +356,14 @@
     "noMeters": "Nenhum medidor registrado.",
     "readings": "Leituras",
     "newReading": "Nova leitura",
-    "noReadings": "Nenhuma leitura registrada."
+    "noReadings": "Nenhuma leitura registrada.",
+    "exchangeMeter": "Trocar medidor",
+    "exchangeDate": "Data da troca",
+    "finalValue": "Leitura final do medidor antigo",
+    "newSerialNo": "Número do novo medidor",
+    "initialValue": "Leitura inicial do novo medidor",
+    "removedOn": "removido em {date}",
+    "replaces": "substitui {serialNo} desde {date}"
   },
   "persons": {
     "address": "Endereço (rua, CEP cidade)",
@@ -846,7 +855,8 @@
     "splitTitle": "Dividir valor",
     "splitAmount": "Valor parcial",
     "splitCharge": "Atribuir valor parcial a",
-    "splitHint": "Por exemplo, em caso de pagamento a maior: o valor parcial vira um lançamento próprio atribuído à cobrança escolhida, este fica com o restante. Excluir o valor parcial o devolve."
+    "splitHint": "Por exemplo, em caso de pagamento a maior: o valor parcial vira um lançamento próprio atribuído à cobrança escolhida, este fica com o restante. Excluir o valor parcial o devolve.",
+    "editCharge": "Editar cobrança"
   },
   "accountType": {
     "BANK": "Conta bancária",
@@ -1075,7 +1085,8 @@
     "SONSTIGES": "Outros",
     "EMAIL_ANHANG": "Anexo de e-mail",
     "BRIEF": "Carta",
-    "BESCHEINIGUNG": "Certidão"
+    "BESCHEINIGUNG": "Certidão",
+    "TEILUNGSERKLAERUNG": "Convenção de condomínio"
   },
   "meetings": {
     "title": "Assembleias de proprietários",

@@ -343,6 +343,15 @@ export default async function FinancesPage({
                             <Printer className="size-4" />
                           </Button>
                         )}
+                        <ChargeDialog
+                          charge={{
+                            id: c.id,
+                            period: c.period.toISOString().slice(0, 10),
+                            dueDate: c.dueDate.toISOString().slice(0, 10),
+                            amount: String(c.amount),
+                            description: c.description,
+                          }}
+                        />
                         <DeleteButton action={deleteCharge} id={c.id} />
                       </div>
                     </TableCell>

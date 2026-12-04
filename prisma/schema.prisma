@@ -362,6 +362,8 @@ model Unit {
   building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   subcommunityId String? // Untergemeinschaft (#42)
   subcommunity   Subcommunity? @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
+  // nicht selbst vermietet (fremdes Sondereigentum, mitvermieteter Stellplatz): zählt nicht in Belegung/Leerstand (#138)
+  excludeFromOccupancy Boolean @default(false)
   leases     Lease[]
   owners     Owner[]
   meters     Meter[]
@@ -384,6 +386,12 @@ model Meter {
   type      MeterType
   serialNo  String
   readings  MeterReading[]
+  // Zählerwechsel (#141): Ein-/Ausbau und Vorgänger; Start-/Endstand sind Ablesungen an diesen Tagen
+  installedAt DateTime?
+  removedAt   DateTime?
+  replacesId  String?   @unique
+  replaces    Meter?    @relation("MeterExchange", fields: [replacesId], references: [id], onDelete: SetNull)
+  replacedBy  Meter?    @relation("MeterExchange")
   createdAt DateTime       @default(now())
 
   @@index([tenantId])
@@ -961,6 +969,7 @@ enum DocumentCategory {
   EMAIL_ANHANG // aus einer E-Mail übernommen (#51)
   BRIEF // erstellter Brief (#58)
   BESCHEINIGUNG // z. B. Wohnungsgeberbestätigung (#75)
+  TEILUNGSERKLAERUNG // Teilungserklärung mit Gemeinschaftsordnung (#142)
   SONSTIGES
 }
 

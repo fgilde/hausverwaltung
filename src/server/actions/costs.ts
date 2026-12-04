@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { costEntrySchema, parseDecimal, type ActionState } from "@/lib/schemas";
 import { subcommunityValid } from "@/server/weg";
+import { costShares } from "@/lib/cost-shares";
 import type { UnitType } from "@prisma/client";
 
 const UNIT_TYPES: UnitType[] = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
@@ -28,13 +29,9 @@ async function parseCost(fd: FormData, tenantId: string) {
   const raw = [...fd.entries()]
     .filter(([k, v]) => k.startsWith("share:") && String(v).trim())
     .map(([k, v]) => ({ unitId: k.slice(6), value: parseDecimal(String(v)) }));
-  if (raw.some((x) => !Number.isFinite(x.value))) return { error: "Ungültiger Festanteil" };
-  const valid = new Set(
-    (await prisma.unit.findMany({ where: { tenantId, building: { propertyId: r.data.propertyId } }, select: { id: true } })).map((u) => u.id),
-  );
-  const shares = r.data.method === "CUSTOM" ? raw.filter((x) => valid.has(x.unitId)) : [];
-  if (r.data.method === "CUSTOM" && shares.length === 0) return { error: "Festanteil: mindestens eine Einheit angeben" };
-  return { data: { ...r.data, unitTypes: unitTypesOf(fd) }, shares };
+  const s = await costShares(tenantId, r.data.propertyId, r.data.method, raw);
+  if ("error" in s) return { error: s.error };
+  return { data: { ...r.data, unitTypes: unitTypesOf(fd) }, shares: s.shares };
 }
 
 export async function createCost(_p: ActionState, fd: FormData): Promise<ActionState> {

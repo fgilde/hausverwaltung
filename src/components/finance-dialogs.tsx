@@ -7,6 +7,7 @@ import {
   createAccount,
   updateAccount,
   createCharge,
+  updateCharge,
   createPayment,
   createMandate,
   generateCharges,
@@ -79,36 +80,56 @@ export async function GenerateDialog() {
   );
 }
 
-export async function ChargeDialog({ leases }: { leases: Opt[] }) {
+// Neu (manuell) oder bearbeiten (#132): beim Bearbeiten bleiben Vertrag und Art fest
+export async function ChargeDialog({
+  leases = [],
+  charge,
+}: {
+  leases?: Opt[];
+  charge?: { id: string; period: string; dueDate: string; amount: string; description: string | null };
+}) {
   const t = await getTranslations();
+  const edit = !!charge;
   return (
     <CrudDialog
       trigger={
-        <Button size="sm" variant="outline">
-          <Plus className="size-4" />
-          {t("finances.manualCharge")}
-        </Button>
+        edit ? (
+          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+            <Pencil className="size-4" />
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline">
+            <Plus className="size-4" />
+            {t("finances.manualCharge")}
+          </Button>
+        )
       }
-      title={t("finances.manualCharge")}
-      action={createCharge}
-      submitLabel={t("common.create")}
+      title={edit ? t("finances.editCharge") : t("finances.manualCharge")}
+      action={edit ? updateCharge : createCharge}
+      submitLabel={edit ? t("common.save") : t("common.create")}
     >
-      <SelectField
-        name="leaseId"
-        label={t("leases.title")}
-        options={[{ value: "", label: t("common.none") }, ...leases]}
-      />
-      <SelectField
-        name="type"
-        label={t("fields.type")}
-        options={await opts("chargeType", ["MIETE", "NEBENKOSTEN", "HAUSGELD", "KAUTION", "SONSTIGES"])}
-      />
+      {edit ? (
+        <input type="hidden" name="id" value={charge!.id} />
+      ) : (
+        <>
+          <SelectField
+            name="leaseId"
+            label={t("leases.title")}
+            options={[{ value: "", label: t("common.none") }, ...leases]}
+          />
+          <SelectField
+            name="type"
+            label={t("fields.type")}
+            options={await opts("chargeType", ["MIETE", "NEBENKOSTEN", "HAUSGELD", "KAUTION", "SONSTIGES"])}
+          />
+        </>
+      )}
       <div className="grid grid-cols-2 gap-4">
-        <TextField name="period" label={t("finances.period")} type="date" defaultValue={today()} />
-        <TextField name="dueDate" label={t("finances.due")} type="date" defaultValue={today()} />
+        <TextField name="period" label={t("finances.period")} type="date" defaultValue={charge?.period ?? today()} />
+        <TextField name="dueDate" label={t("finances.due")} type="date" defaultValue={charge?.dueDate ?? today()} />
       </div>
-      <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" />
-      <TextField name="description" label={t("rentComponent.note")} required={false} />
+      <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" defaultValue={charge?.amount} />
+      <TextField name="description" label={t("rentComponent.note")} required={false} defaultValue={charge?.description ?? undefined} />
     </CrudDialog>
   );
 }

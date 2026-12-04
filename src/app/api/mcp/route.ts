@@ -2,6 +2,8 @@ import { authenticateBearer, type ApiPrincipal } from "@/lib/api-auth";
 import * as data from "@/lib/api-data";
 import { apiCreate, apiUpdate, apiDelete, listEntities, ENTITIES } from "@/lib/api-write";
 import { runOperation, listOperations, OPERATION_NAMES } from "@/lib/api-ops";
+import { computeStatement } from "@/server/statements";
+import { getDocumentText } from "@/lib/document-text";
 
 // MCP-Server (Model Context Protocol) über Streamable HTTP / JSON-RPC.
 // Auth: Bearer-Token (persönlicher API-Token). Der Agent (Claude, ChatGPT,
@@ -23,6 +25,7 @@ const obj = (props: Record<string, object>, required: string[] = []) => ({
   required,
 });
 const str = { type: "string" };
+const int = { type: "integer" };
 const rec = { type: "object", additionalProperties: true };
 const entityEnum = { type: "string", enum: ENTITIES };
 
@@ -41,7 +44,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "get_property",
-    description: "Ein Objekt mit Gebäuden und Einheiten (Details).",
+    description: "Ein Objekt mit Gebäuden, Einheiten (inkl. subcommunityId) und Untergemeinschaften (subcommunities: id, name, unitIds).",
     inputSchema: obj({ id: str }, ["id"]),
     run: (p, a) => data.getProperty(p.tenantId, String(a.id)),
   },
@@ -85,9 +88,41 @@ const TOOLS: Tool[] = [
   },
   {
     name: "list_meters",
-    description: "Alle Zähler (Strom/Wasser/Wärme …) mit Einheit, Objekt und letztem Zählerstand.",
-    inputSchema: obj({}),
-    run: (p) => data.listMeters(p.tenantId),
+    description:
+      "Zähler (Strom/Wasser/Wärme …) mit unitId/propertyId, letztem Stand und Ablesehistorie (readings, neueste zuerst). Zählerwechsel: active, installedAt, removedAt, replacesId/replacedById verknüpfen alten und neuen Zähler. Optional: meterId, since/until (YYYY-MM-DD), limit je Zähler. Wechsel erfassen: run_operation exchange_meter.",
+    inputSchema: obj({ meterId: str, since: str, until: str, limit: int }),
+    run: (p, a) =>
+      data.listMeters(p.tenantId, {
+        meterId: a.meterId ? String(a.meterId) : undefined, since: a.since ? String(a.since) : undefined,
+        until: a.until ? String(a.until) : undefined, limit: Number(a.limit) || undefined,
+      }),
+  },
+  {
+    name: "list_costs",
+    description:
+      "Kostenpositionen (Betriebskosten, Grundlage von Abrechnung und Anlage V) mit Betrag, Schlüssel, Umlagefähigkeit, Untergemeinschaft, Einheitstypen, Verbrauchsanteil, CO2, externer Abrechnung, Notiz und Festanteilen (unitShares bei CUSTOM). Optional propertyId und year. Vor dem Anlegen prüfen, um Dubletten zu vermeiden.",
+    inputSchema: obj({ propertyId: str, year: int }),
+    run: (p, a) => data.listCosts(p.tenantId, { propertyId: a.propertyId ? String(a.propertyId) : undefined, year: Number(a.year) || undefined }),
+  },
+  {
+    name: "get_statement",
+    description:
+      "Betriebskostenabrechnung eines Objekts und Jahres berechnen (nur lesen, nichts wird gebucht oder versendet): je Einheit/Mietverhältnis umgelegte Kosten, Vorauszahlung und Saldo (>0 Guthaben, <0 Nachzahlung), dazu Summe der umlagefähigen Kosten. Zum Prüfen vor dem Versand.",
+    inputSchema: obj({ propertyId: str, year: int }, ["propertyId", "year"]),
+    run: async (p, a) => {
+      const st = await computeStatement(p.tenantId, String(a.propertyId), Number(a.year));
+      if (!st.property) throw new Error("Objekt nicht gefunden");
+      return {
+        property: { id: st.property.id, name: st.property.name },
+        year: Number(a.year),
+        totalUmlage: st.totalUmlage,
+        costs: st.costs.map((c) => ({ id: c.id, type: c.type, amount: c.amount, method: c.method, umlagefaehig: c.umlagefaehig })),
+        units: st.units.map((u) => ({
+          unitId: u.id, unit: u.label, leaseId: u.leaseId, renters: u.renterNames, timeShare: u.timeShare, flatRate: u.flatRate,
+          allocated: u.allocated, prepayment: u.prepayment, balance: u.balance,
+        })),
+      };
+    },
   },
   {
     name: "list_accounts",
@@ -109,9 +144,20 @@ const TOOLS: Tool[] = [
   },
   {
     name: "list_documents",
-    description: "Alle Dokumente (Verträge, Rechnungen, Protokolle, Abrechnungen) mit Kategorie und E-Rechnungs-Daten.",
+    description: "Alle Dokumente (Verträge, Rechnungen, Protokolle, Abrechnungen, Teilungserklärung …) mit Kategorie, propertyId/unitId und E-Rechnungs-Daten.",
     inputSchema: obj({}),
     run: (p) => data.listDocuments(p.tenantId),
+  },
+  {
+    name: "get_document_text",
+    description:
+      "Text eines Dokuments lesen (nur lesen), z. B. Teilungserklärung mit Gemeinschaftsordnung (Kategorie TEILUNGSERKLAERUNG), Vertrag oder Protokoll. id aus list_documents. Liefert pages [{page, text}] aus dem Textlayer der PDF bzw. der Textdatei; gescannte PDFs ohne Textlayer liefern pages [] und einen Hinweis (kein OCR). maxChars begrenzt die Gesamtlänge (truncated: true).",
+    inputSchema: obj({ id: str, maxChars: int }, ["id"]),
+    run: async (p, a) => {
+      const r = await getDocumentText(p.tenantId, String(a.id), Number(a.maxChars) || undefined);
+      if (!r) throw new Error("Dokument nicht gefunden");
+      return r;
+    },
   },
   {
     name: "list_meetings",
@@ -182,20 +228,20 @@ const TOOLS: Tool[] = [
   {
     name: "list_entities",
     description:
-      "Schema-Discovery: alle schreibbaren Entitäten mit ihren Feldern und Relationen. IMMER zuerst aufrufen, bevor create_record/update_record genutzt wird, um die korrekten Feldnamen zu kennen.",
+      "Schema-Discovery: alle Entitäten mit Feldern und Relationen; creatable = create_record möglich, updatable = update_record möglich. IMMER zuerst aufrufen, bevor create_record/update_record genutzt wird, um die korrekten Feldnamen zu kennen.",
     inputSchema: obj({}),
     run: async () => listEntities(),
   },
   {
     name: "create_record",
     description:
-      "Beliebigen Datensatz anlegen (Objekt, Einheit, Person, Vertrag, Buchung, Versammlung, Beschluss, WEG-Plan, Versicherung, Benutzer …). entity = Typ aus list_entities, data = Felder. Relation-IDs (z. B. propertyId) müssen zum Mandanten gehören. Mietvertrag (lease): personId oder personIds (Array) für mehrere Mieter; weiteren Mieter später mit entity renter {leaseId, personId}, entfernen mit delete_record renter + Renter-ID aus list_leases.renters.",
+      "Beliebigen Datensatz anlegen (Objekt, Einheit, Person, Vertrag, Buchung, Versammlung, Beschluss, WEG-Plan, Versicherung, Benutzer …). entity = Typ aus list_entities, data = Felder. Relation-IDs (z. B. propertyId) müssen zum Mandanten gehören. Mietvertrag (lease): personId oder personIds (Array) für mehrere Mieter; weiteren Mieter später mit entity renter {leaseId, personId}, entfernen mit delete_record renter + Renter-ID aus list_leases.renters. Kostenposition (cost) mit method CUSTOM: unitShares [{unitId, value}] (Festanteil bzw. Direktbetrag je Einheit des Objekts). Untergemeinschaft (subcommunity): {propertyId, name} an einem WEG-Objekt, Einheiten mit run_operation assign_subcommunity_units.",
     inputSchema: obj({ entity: entityEnum, data: rec }, ["entity", "data"]),
     run: (p, a) => apiCreate(p, String(a.entity), (a.data as Record<string, unknown>) ?? {}),
   },
   {
     name: "update_record",
-    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.writable). Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Termin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
+    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.updatable). Zahlung (payment): nur chargeId (null löst die Zuordnung), note, documentIds; aufteilen mit run_operation split_payment. Sollstellung (charge): period, dueDate, amount, description; zugeordnete Zahlungen bleiben. Kostenposition (cost): unitShares ersetzt die Festanteile. Zähler (meter): serialNo, type; Ablesung (reading): date, value. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Termin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
     inputSchema: obj({ entity: entityEnum, id: str, data: rec }, ["entity", "id", "data"]),
     run: (p, a) => apiUpdate(p, String(a.entity), String(a.id), (a.data as Record<string, unknown>) ?? {}),
   },
@@ -208,7 +254,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_operations",
     description:
-      "Verfügbare Operationen (kein reines CRUD): Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, Ticket-Kommentar, Bank-Import, E-Mail senden, Dokument-Upload, Konfiguration. Zuerst aufrufen, um Namen + Parameter zu kennen.",
+      "Verfügbare Operationen (kein reines CRUD): Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, Ticket-Kommentar, Bank-Import, Zahlung aufteilen, Untergemeinschaft zuordnen, Zählerwechsel, E-Mail senden, Dokument-Upload, Konfiguration. Zuerst aufrufen, um Namen + Parameter zu kennen.",
     inputSchema: obj({}),
     run: async () => listOperations(),
   },

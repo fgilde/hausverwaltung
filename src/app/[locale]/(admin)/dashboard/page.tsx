@@ -65,7 +65,8 @@ export default async function DashboardPage() {
       orderBy: { createdAt: "asc" },
     }),
     prisma.unit.findMany({
-      where: { tenantId },
+      // nicht selbst vermietete Einheiten zählen nicht in Belegung/Leerstand (#138)
+      where: { tenantId, excludeFromOccupancy: false },
       select: { id: true, leases: { select: { startDate: true, endDate: true } } },
     }),
     prisma.lease.findMany({
@@ -76,7 +77,8 @@ export default async function DashboardPage() {
     prisma.ticket.count({ where: { tenantId, status: { not: "ERLEDIGT" } } }),
     prisma.maintenanceContract.findMany({ where: { tenantId, nextDue: { lt: now } }, select: { id: true } }),
     prisma.task.findMany({ where: { tenantId, done: false }, orderBy: [{ dueDate: "asc" }], take: 8 }),
-    prisma.payment.findMany({ where: { tenantId, direction: "EINGANG", date: { gte: sixMonthsAgo } }, select: { date: true, amount: true } }),
+    // nur Sollstellungen zugeordnete Eingänge (#137): Umbuchungen, Darlehen usw. verzerren sonst Soll/Ist
+    prisma.payment.findMany({ where: { tenantId, direction: "EINGANG", chargeId: { not: null }, date: { gte: sixMonthsAgo } }, select: { date: true, amount: true } }),
     prisma.lease.findMany({ where: { tenantId, endDate: { gte: now, lte: in90 } }, select: { id: true } }),
     prisma.maintenanceContract.count({ where: { tenantId, nextDue: { gte: now, lte: in30 } } }),
   ]);

@@ -1,4 +1,4 @@
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, Repeat } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
@@ -15,6 +15,7 @@ import {
   updateUnit,
   createMeter,
   createReading,
+  exchangeMeterAction,
 } from "@/server/actions/objects";
 import { createPerson, updatePerson } from "@/server/actions/persons";
 
@@ -230,6 +231,7 @@ type UnitData = {
   area: string;
   rooms?: string;
   mea?: string;
+  excludeFromOccupancy?: boolean;
   custom?: Record<string, string>;
 };
 
@@ -288,6 +290,13 @@ export async function UnitDialog({
         required={false}
         defaultValue={unit?.mea}
       />
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="excludeFromOccupancy" defaultChecked={unit?.excludeFromOccupancy} className="mt-0.5 size-4" />
+        <span>
+          {t("units.excludeFromOccupancy")}
+          <span className="block text-xs text-muted-foreground">{t("units.excludeFromOccupancyHint")}</span>
+        </span>
+      </label>
       <CustomFields defs={customDefs} values={unit?.custom} />
     </CrudDialog>
   );
@@ -398,6 +407,30 @@ export async function MeterDialog({ unitId }: { unitId: string }) {
         options={await opts("meterType", ["STROM", "GAS", "WASSER_KALT", "WASSER_WARM", "WAERME"])}
       />
       <TextField name="serialNo" label={t("fields.serialNo")} />
+    </CrudDialog>
+  );
+}
+
+// Zählerwechsel (#141): alter Zähler Endstand + Ausbau, neuer Zähler mit Anfangsstand
+export async function MeterExchangeDialog({ meterId }: { meterId: string }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={
+        <Button variant="outline" size="sm">
+          <Repeat className="size-4" />
+          {t("unitDetail.exchangeMeter")}
+        </Button>
+      }
+      title={t("unitDetail.exchangeMeter")}
+      action={exchangeMeterAction}
+      submitLabel={t("common.save")}
+    >
+      <input type="hidden" name="meterId" value={meterId} />
+      <TextField name="date" label={t("unitDetail.exchangeDate")} type="date" />
+      <TextField name="finalValue" label={t("unitDetail.finalValue")} type="number" step="0.001" />
+      <TextField name="serialNo" label={t("unitDetail.newSerialNo")} />
+      <TextField name="initialValue" label={t("unitDetail.initialValue")} type="number" step="0.001" defaultValue="0" />
     </CrudDialog>
   );
 }
