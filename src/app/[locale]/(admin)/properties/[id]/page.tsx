@@ -1,5 +1,5 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
-import { ArrowLeft, Percent } from "lucide-react";
+import { ArrowLeft, Gauge, Percent } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { notFound } from "next/navigation";
@@ -184,6 +184,11 @@ export default async function PropertyDetailPage({
           </div>
         </div>
         <div className="flex gap-1">
+          {/* Zählerübersicht (#145) */}
+          <Button variant="outline" size="sm" render={<Link href={`/properties/${property.id}/meters`} />}>
+            <Gauge className="size-4" />
+            {t("meters.title")}
+          </Button>
           <PropertyDialog
             customDefs={customDefs}
             property={{

@@ -9,12 +9,13 @@ Mandantenfähig, rollenbasiert, zweisprachig (DE/EN).
 
 ## Funktionsumfang
 
-Objekte/Einheiten/Personen/Zähler · Mietverwaltung (Verträge, Staffel-/Indexmiete,
+Objekte/Einheiten/Personen · Zähler (Übersicht je Objekt, Eichfrist, Ablesegrund, CSV-Import,
+Verbrauch nach Zwischenablesung bei Mieterwechsel) · Mietverwaltung (Verträge, Staffel-/Indexmiete,
 Kaution) · Finanzen (Sollstellung, Zahlungen, offene Posten, SEPA-Mandate,
 Mahnwesen, objektübergreifendes Mahn-Dashboard) · Betriebskostenabrechnung
 (BetrKV, Verteilerschlüssel-Engine) · WEG (MEA, Wirtschaftsplan, Hausgeld,
 Jahresabrechnung, Rücklagen, Vermögensbericht) · Eigentümerversammlung (Agenda,
-Abstimmung, Beschlusssammlung §24) · Dokumente (GoBD, E-Rechnung) · Instandhaltung
+Abstimmung, Beschlusssammlung §24) · Dokumente (GoBD, E-Rechnung, Texterkennung für Scans) · Instandhaltung
 (Tickets mit Workflow/Zeiterfassung, Handwerker, Wartung) · Verwalterhonorar ·
 Kautionskonten · Vorlagen/Serienbriefe · benutzerdefinierte Felder · Report-Manager ·
 Versicherungen · Grundsteuer · Zensus · Mieter-/Eigentümer-Portale ·
@@ -155,6 +156,14 @@ Single Logout: Abmelden in HaVeWa beendet auch die Sitzung beim Identity Provide
 (z. B. `/de/login`). Umgekehrt beim IdP `https://<DOMAIN>/api/auth/backchannel-logout` als
 Back-Channel-Logout-URL eintragen; eine Abmeldung dort beendet die HaVeWa-Sitzung beim nächsten Seitenaufruf.
 
+#### Texterkennung (OCR, optional)
+
+Das Image enthält `ocrmypdf` mit Tesseract (Deutsch/Englisch, rund 190 MB). Gescannte PDFs werden
+beim Hochladen im Hintergrund erkannt und bekommen einen Textlayer; vorhandene Dokumente über den
+Button in der Dokumentenliste oder per API (`ocr_document`). Einstellungen → Erweitert: Sprachen,
+automatisch beim Upload, oder ein externer OCR-Dienst (z. B. Stirling-PDF), der Vorrang hat. Ohne OCR
+bauen: `docker build --build-arg OCR=false .`; dann optional `HAVEWA_OCR_URL` setzen.
+
 #### Bank-Sync via Open Banking (optional)
 
 Unter **Finanzen → Bank-Sync** hinterlegt ein Admin eigene **Enable-Banking**-Zugangsdaten
@@ -272,8 +281,8 @@ Server, restic …): ein Backup auf derselben Platte ist kein Backup.
 
 ## Bekannte Vereinfachungen
 
-`ponytail:`-Kommentare im Code: HeizkostenV-Verbrauchsumlage fällt mangels
-Zählerintegration auf Fläche zurück · DATEV-Export ist vereinfachtes CSV · das
+`ponytail:`-Kommentare im Code: Verbrauchsumlage ohne Zählerstände fällt auf Fläche zurück,
+Zähler gibt es nur an Einheiten (keine Haupt-/Allgemeinzähler) · DATEV-Export ist vereinfachtes CSV · das
 zeitabhängige Flächenmodell (`docs/flaechenmodell.md`) ist als Entwurf spezifiziert,
 aber noch nicht implementiert.
 

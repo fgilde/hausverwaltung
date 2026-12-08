@@ -189,6 +189,10 @@ model Tenant {
   // Sollstellungen monatlich automatisch anlegen (#150); autoChargesMonth = zuletzt angelegter Monat (YYYY-MM)
   autoCharges      Boolean @default(false)
   autoChargesMonth String?
+  // Texterkennung (#148): gescannte PDFs beim Hochladen erkennen; ocrUrl = externer Dienst statt ocrmypdf im Image
+  ocrOnUpload  Boolean @default(true)
+  ocrUrl       String?
+  ocrLanguages String?
   // Abrechnung: tatsächlich gezahlte statt vereinbarte Vorauszahlungen (#113)
   paidPrepayments Boolean @default(false)
   // Einzelabrechnung (#122): Text bei Nachzahlung bzw. Guthaben mit Platzhaltern ({{saldo}}, {{frist}}, {{iban}} …)
@@ -400,6 +404,9 @@ model Meter {
   replacesId  String?   @unique
   replaces    Meter?    @relation("MeterExchange", fields: [replacesId], references: [id], onDelete: SetNull)
   replacedBy  Meter?    @relation("MeterExchange")
+  // Zählerübersicht (#145): Eichfrist bis; Funk-ID für Gateways (#146), Zuordnung auch über serialNo
+  calibratedUntil DateTime?
+  radioId         String?
   createdAt DateTime       @default(now())
 
   @@index([tenantId])
@@ -413,10 +420,21 @@ model MeterReading {
   meter     Meter    @relation(fields: [meterId], references: [id], onDelete: Cascade)
   date      DateTime
   value     Decimal  @db.Decimal(12, 3)
+  // Ablesegrund (#145); Zwischenablesung bei Mieterwechsel teilt den Verbrauch in der Abrechnung
+  reason    MeterReadingReason?
+  note      String?
   createdAt DateTime @default(now())
 
   @@index([tenantId])
   @@index([meterId])
+}
+
+enum MeterReadingReason {
+  JAHRESABLESUNG
+  MIETERWECHSEL
+  EIGENTUEMERWECHSEL
+  ZAEHLERTAUSCH
+  ZWISCHENABLESUNG
 }
 
 enum PersonType {
@@ -1013,6 +1031,7 @@ model Document {
   invoiceNo   String? // aus E-Rechnung extrahiert
   invoiceCurrency String?
   invoiceTotal Decimal?       @db.Decimal(12, 2) // aus E-Rechnung extrahiert
+  ocrAt      DateTime? // Texterkennung gelaufen (#148): Text kann Erkennungsfehler enthalten
   emailAttachments EmailAttachment[]
   inboundAttachments InboundEmailAttachment[]
   payments   Payment[] // als Beleg verknüpfte Kontobewegungen (#23)

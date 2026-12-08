@@ -731,7 +731,11 @@
     "issue": {
       "required": "Row {row}: {field} is missing",
       "invalid": "Row {row}: {field} \"{value}\" is invalid",
-      "propertyNotFound": "Row {row}: property \"{value}\" not found (the name must match an existing property)"
+      "propertyNotFound": "Row {row}: property \"{value}\" not found (the name must match an existing property)",
+      "meterNotFound": "Row {row}: no installed meter with number or radio ID “{value}”",
+      "meterAmbiguous": "Row {row}: number “{value}” matches several meters",
+      "conflict": "Row {row}: there is already a reading with a different value on this day",
+      "duplicate": "Row {row}: reading for “{value}” already exists"
     },
     "fields": {
       "firstName": "First name",
@@ -750,8 +754,14 @@
       "label": "Label",
       "area": "Area",
       "rooms": "Rooms",
-      "mea": "MEA"
-    }
+      "mea": "MEA",
+      "meter": "Meter number / radio ID",
+      "date": "Date",
+      "value": "Value",
+      "reason": "Reason"
+    },
+    "readingsTitle": "Import meter readings",
+    "readingsHint": "CSV with columns meter number or radio ID, date (DD.MM.YYYY or YYYY-MM-DD), value (required), optional reason (e.g. annual reading, tenant change) and note. Matched to the meter installed on the reading date; existing readings are skipped."
   },
   "zensus": {
     "title": "Census",
@@ -1528,5 +1538,50 @@
     "noteDisclaimer": "Overview for preparation, not tax advice. Anlage V line numbers change every year and are therefore not shown.",
     "noProperty": "No property yet.",
     "tabAnlageV": "Schedule V (Anlage V)"
+  },
+  "meters": {
+    "title": "Meters",
+    "subtitle": "All meters of this property's units with calibration and last reading.",
+    "edit": "Edit meter",
+    "radioId": "Radio ID",
+    "installedAt": "Installed on",
+    "calibratedUntil": "Calibration valid until",
+    "calibrationExpired": "Calibration expired ({date})",
+    "calibrationSoon": "Calibration ends {date}",
+    "reason": "Reason",
+    "lastReading": "Last reading",
+    "readingCount": "{count, plural, one {# reading} other {# readings}}",
+    "unit": "Unit",
+    "empty": "No meters in this view.",
+    "filter": {
+      "active": "Active",
+      "removed": "Removed",
+      "all": "All"
+    }
+  },
+  "readingReason": {
+    "JAHRESABLESUNG": "Annual reading",
+    "MIETERWECHSEL": "Tenant change / handover",
+    "EIGENTUEMERWECHSEL": "Owner change",
+    "ZAEHLERTAUSCH": "Meter exchange",
+    "ZWISCHENABLESUNG": "Interim / check reading"
+  },
+  "ocr": {
+    "title": "Text recognition (OCR)",
+    "hint": "Scanned PDFs get a text layer: full text for the AI assistant and MCP (get_document_text). Pages with text stay unchanged.",
+    "statusBuiltin": "Active: built-in (ocrmypdf {version})",
+    "statusUrl": "Active: external service {url}",
+    "statusNone": "Not available: image built without OCR. Enter an external service or use the image with OCR.",
+    "url": "External OCR service (optional)",
+    "urlBuiltinPlaceholder": "empty = built-in",
+    "urlHint": "Takes precedence over the built-in OCR. POST with the file, response is the PDF with text layer; Stirling-PDF (…/api/v1/misc/ocr-pdf) is detected.",
+    "languages": "Languages",
+    "languagesHint": "Tesseract languages, e.g. deu+eng (default)",
+    "onUpload": "Recognise scanned PDFs automatically on upload",
+    "save": "Save",
+    "saved": "Saved",
+    "run": "Recognise text (OCR)",
+    "done": "Text recognised: {pages} pages",
+    "badge": "OCR"
   }
 }

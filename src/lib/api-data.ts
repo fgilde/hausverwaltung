@@ -277,6 +277,8 @@ export async function listMeters(tenantId: string, f: { meterId?: string; since?
     id: m.id,
     type: m.type,
     serialNo: m.serialNo,
+    radioId: m.radioId,
+    calibratedUntil: day(m.calibratedUntil),
     unitId: m.unitId,
     unit: m.unit.label,
     propertyId: m.unit.building.propertyId,
@@ -288,7 +290,7 @@ export async function listMeters(tenantId: string, f: { meterId?: string; since?
     replacesId: m.replacesId,
     replacedById: m.replacedBy?.id ?? null,
     lastReading: m.readings[0] ? { date: day(m.readings[0].date), value: num(m.readings[0].value) } : null,
-    readings: m.readings.map((r) => ({ id: r.id, date: day(r.date), value: num(r.value) })),
+    readings: m.readings.map((r) => ({ id: r.id, date: day(r.date), value: num(r.value), reason: r.reason, note: r.note })),
   }));
 }
 

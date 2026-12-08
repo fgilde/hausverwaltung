@@ -12,6 +12,7 @@ const HEADERS: Record<string, string[]> = {
   person: ["firstName", "lastName", "email", "phone", "type", "note"],
   property: ["name", "street", "zip", "city", "type", "management"],
   unit: ["property", "building", "label", "type", "area", "rooms", "mea"],
+  reading: ["meter", "date", "value", "reason", "note"],
 };
 
 export async function GET(_req: Request, { params }: { params: Promise<{ entity: string }> }) {
@@ -25,7 +26,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ entity:
   let example: string[];
   if (entity === "person") example = ["Max", "Mustermann", "max@example.de", "+49 30 1234", "MIETER", ""];
   else if (entity === "property") example = ["Beispielobjekt", "Hauptstr. 1", "12345", "Berlin", "WOHNEN", "MIET"];
-  else {
+  else if (entity === "reading") {
+    // Zählerstände (#146): vorhandene Zählernummer, damit die Vorlage direkt importierbar ist
+    const m = await prisma.meter.findFirst({
+      where: { tenantId: await actingTenantId(session.user), removedAt: null },
+      orderBy: { createdAt: "asc" },
+      select: { serialNo: true },
+    });
+    example = [m?.serialNo ?? "12345678", new Date().toISOString().slice(0, 10), "1234,5", "JAHRESABLESUNG", ""];
+  } else {
     // Einheiten verweisen per Name auf ein Objekt: ein vorhandenes nehmen, damit die Vorlage direkt importierbar ist.
     const prop = await prisma.property.findFirst({
       where: { tenantId: await actingTenantId(session.user) },

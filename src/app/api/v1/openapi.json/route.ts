@@ -140,7 +140,10 @@ const spec = {
         description:
           "name z. B. run_charge_generation, run_dunning, apply_adjustment, send_email, import_camt, upload_document … " +
           "add_ticket_update {ticketId, message, status?, visitAt?, notifyReporter?}: Kommentar in den Ticket-Verlauf (Autor = API-Benutzer), " +
-          "optional Status/Handwerkertermin ändern; ein Melder wird wie in der Oberfläche benachrichtigt (notifyReporter false unterdrückt das).",
+          "optional Status/Handwerkertermin ändern; ein Melder wird wie in der Oberfläche benachrichtigt (notifyReporter false unterdrückt das). " +
+          "record_readings {readings: [{meter, date, value, reason?, note?}], propertyId?}: Zählerstände per Zählernummer oder Funk-ID, z. B. von einem Gateway; " +
+          "gleicher Zähler, Tag und Stand wird nicht doppelt angelegt. ocr_document {id}: Texterkennung einer gescannten PDF. " +
+          "upload_document {url} lädt die Datei von einer http(s)-URL (interne Adressen gesperrt).",
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "name", in: "path", required: true, schema: { type: "string" } }],
         requestBody: { content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
@@ -178,7 +181,7 @@ const spec = {
         summary: "Datensatz ändern (generisch)",
         description:
           "Nur gesendete Felder ändern sich. Zahlung (payment): nur chargeId (null löst), note, documentIds. Sollstellung (charge): period, dueDate, amount, description; Zahlungen bleiben zugeordnet. " +
-          "Kostenposition (cost): unitShares ersetzt die Festanteile. Zähler (meter): serialNo, type. Ablesung (reading): date, value. Untergemeinschaft: name. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Handwerkertermin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung. Dokumente werden über die Operation upload_document angelegt.",
+          "Kostenposition (cost): unitShares ersetzt die Festanteile. Zähler (meter): serialNo, type, radioId, installedAt, calibratedUntil. Ablesung (reading): date, value, reason, note. Untergemeinschaft: name. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Handwerkertermin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung. Dokumente werden über die Operation upload_document angelegt (contentBase64 oder url).",
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: "entity", in: "path", required: true, schema: { type: "string" } },

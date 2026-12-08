@@ -11,12 +11,13 @@ Multi-tenant, role-based, bilingual (DE/EN).
 
 ## Features
 
-Properties/units/people/meters · rental management (leases, stepped/index rent,
+Properties/units/people · meters (overview per property, calibration expiry, reading reason, CSV
+import, consumption split by interim reading on tenant change) · rental management (leases, stepped/index rent,
 deposits) · finances (charges, payments, open items, SEPA mandates, dunning +
 portfolio-wide dunning dashboard) · service-charge statements (BetrKV, allocation
 engine) · HOA (co-ownership shares, economic plan, HOA fees, annual statement,
 reserves, asset report) · owners' meetings (agenda, voting, §24 resolution
-collection) · documents (GoBD, e-invoice) · maintenance (tickets with
+collection) · documents (GoBD, e-invoice, OCR for scans) · maintenance (tickets with
 workflow/time-tracking, contractors, service intervals) · management fees ·
 deposit accounts · templates/mail merge · custom fields · report manager ·
 insurance · property tax · census · tenant/owner portals · camt.053 import +
@@ -198,6 +199,14 @@ Single logout: signing out of HaVeWa also ends the session at the identity provi
 redirect URI. For the other direction, enter `https://<DOMAIN>/api/auth/backchannel-logout` as
 back-channel logout URL at the IdP; a sign-out there then ends the HaVeWa session on the next page load.
 
+#### Text recognition (OCR, optional)
+
+The image ships `ocrmypdf` with Tesseract (German/English, about 190 MB). Scanned PDFs are recognised
+in the background on upload and get a text layer; existing documents via the button in the document
+list or the API (`ocr_document`). Settings → Advanced: languages, automatic on upload, or an external
+OCR service (e.g. Stirling-PDF) that takes precedence. Build without OCR:
+`docker build --build-arg OCR=false .`; then optionally set `HAVEWA_OCR_URL`.
+
 #### Bank sync via open banking (optional)
 
 Under **Finances → Bank sync** an admin can store their own **Enable Banking**
@@ -299,8 +308,8 @@ Server, restic …): a backup on the same disk is not a backup.
 
 ## Known simplifications
 
-Marked with `ponytail:` comments in the code: HeizkostenV consumption allocation
-falls back to area without meter integration · DATEV export is simplified CSV · the
+Marked with `ponytail:` comments in the code: consumption allocation without meter readings
+falls back to area, meters exist only on units (no main/common meters) · DATEV export is simplified CSV · the
 time-based area model (`docs/flaechenmodell.md`) is specified as a draft but not yet
 implemented.
 

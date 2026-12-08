@@ -233,6 +233,9 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       ...(u.items.some((i) => i.part !== "full")
         ? [`Heiz- und Warmwasserkosten nach Heizkostenverordnung: Verbrauchskosten nach erfasstem Verbrauch (in der Regel ${heatingPct} %), Grundkosten nach Wohnfläche.`]
         : []),
+      ...(u.items.some((i) => i.apportion === "reading")
+        ? ["Verbrauchskosten „lt. Ablesung“: Ihr Anteil am Verbrauch der Einheit aus den Zählerständen bei Ein- bzw. Auszug (Zwischenablesung), nicht nach Zeitanteil."]
+        : []),
       ...(u.items.some((i) => i.apportion === "persons")
         ? ["Personenjahre: Personenzahl × Anteil der Tage am Abrechnungszeitraum; Änderungen der Personenzahl und Mieterwechsel werden tagesgenau berücksichtigt."]
         : []),

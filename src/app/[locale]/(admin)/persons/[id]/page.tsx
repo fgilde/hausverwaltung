@@ -22,6 +22,7 @@ import { sendEmail } from "@/server/actions/email";
 import { addr, ownMailIdentity } from "@/lib/threads";
 import { threadKey } from "@/lib/inbound";
 import { Download, FileText, Paperclip, Send } from "lucide-react";
+import { PhoneLink } from "@/components/phone-link";
 
 export default async function PersonDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -166,7 +167,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
             )}
             {person.phone && (
               <span className="flex items-center gap-1">
-                <Phone className="size-3.5" /> {person.phone}
+                <Phone className="size-3.5" /> <PhoneLink phone={person.phone} />
               </span>
             )}
             {person.address && (

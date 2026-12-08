@@ -20,6 +20,10 @@ RUN npx prisma generate && npm run build
 # --- Runtime ---
 FROM base AS runner
 ENV NODE_ENV=production
+# Texterkennung für gescannte PDFs (#148): ocrmypdf + Tesseract Deutsch/Englisch, rund 190 MB mehr.
+# Ohne OCR bauen: docker build --build-arg OCR=false . (dann optional externer Dienst per HAVEWA_OCR_URL)
+ARG OCR=true
+RUN if [ "$OCR" = "true" ]; then       apt-get update && apt-get install -y --no-install-recommends ocrmypdf tesseract-ocr-deu tesseract-ocr-eng       && rm -rf /var/lib/apt/lists/*;     fi
 # node_modules inkl. Prisma-CLI (für migrate deploy beim Start) übernehmen
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/.next ./.next

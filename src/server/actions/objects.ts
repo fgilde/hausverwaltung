@@ -168,6 +168,15 @@ export async function createMeter(_p: ActionState, fd: FormData): Promise<Action
   return done();
 }
 
+export async function updateMeter(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const r = meterSchema.omit({ unitId: true }).safeParse(Object.fromEntries(fd));
+  if (!r.success) return fail(r.error.issues[0]?.message);
+  const n = await prisma.meter.updateMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId }, data: r.data });
+  if (!n.count) return fail("Zähler nicht gefunden");
+  return done();
+}
+
 export async function deleteMeter(fd: FormData): Promise<void> {
   const user = await requireWriter();
   await prisma.meter.deleteMany({

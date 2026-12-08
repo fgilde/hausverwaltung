@@ -25,6 +25,8 @@ import { Link } from "@/i18n/navigation";
 import { documentLinkOptions } from "@/server/document-links";
 import { DocumentPreview } from "@/components/document-preview";
 import { DeleteButton } from "@/components/delete-button";
+import { OcrButton } from "@/components/ocr-button";
+import { ocrEngine } from "@/lib/ocr";
 import { deleteDocument } from "@/server/actions/documents";
 
 const CATS: readonly string[] = DOCUMENT_CATEGORIES;
@@ -43,6 +45,7 @@ export default async function DocumentsPage({
   const sp = await searchParams;
   const user = await requireUser();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
+  const ocrAvailable = canWrite && !!(await ocrEngine(await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { ocrUrl: true } })));
   const t = await getTranslations();
   const locale = await getLocale();
   const df = await getDateLocale(locale);
@@ -187,6 +190,7 @@ export default async function DocumentsPage({
                           <FileText className="size-4 text-muted-foreground" />
                           {d.name}
                           {d.eInvoice && <Badge variant="secondary">{t("documents.eInvoice")}</Badge>}
+                          {d.ocrAt && <Badge variant="outline">{t("ocr.badge")}</Badge>}
                         </span>
                         {(d.invoiceNo || d.invoiceTotal != null) && (
                           <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -203,6 +207,8 @@ export default async function DocumentsPage({
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
                           <DocumentPreview id={d.id} name={d.name} mime={d.mime} />
+                          {/* Texterkennung (#148) */}
+                          {canWrite && ocrAvailable && !d.ocrAt && d.mime === "application/pdf" && <OcrButton id={d.id} />}
                           {canWrite && (
                             <CostDialog
                               properties={propertyOpts}

@@ -11,7 +11,7 @@ import type { ActionState } from "@/lib/schemas";
 
 export type ImportState = ActionState & { created?: number; skipped?: number; issues?: ImportIssue[] };
 
-const ENTITIES = ["person", "property", "unit"] as const;
+const ENTITIES = ["person", "property", "unit", "reading"] as const;
 type Entity = (typeof ENTITIES)[number];
 const isEntity = (v: string): v is Entity => (ENTITIES as readonly string[]).includes(v);
 
@@ -50,7 +50,9 @@ export async function importMapped(_prev: ImportState, fd: FormData): Promise<Im
   if (rows.length < 2) return { error: "Keine Datenzeilen gefunden" };
 
   const defaultBuilding = (await getTranslations("buildings"))("defaultName");
-  const { created, skipped, issues } = await RUNNERS[entity](rows, cols, user.tenantId, { defaultBuilding });
+  // Zählerstände (#146): im Objekt-Kontext nur dessen Zähler
+  const propertyId = String(fd.get("propertyId") ?? "") || null;
+  const { created, skipped, issues } = await RUNNERS[entity](rows, cols, user.tenantId, { defaultBuilding, propertyId });
   revalidatePath("/", "layout");
   return { ok: true, created, skipped, issues };
 }

@@ -22,6 +22,7 @@ import {
 import { MeterDialog, MeterExchangeDialog, ReadingDialog } from "@/components/entity-dialogs";
 import { LeaseDialog } from "@/components/lease-dialogs";
 import { DeleteButton } from "@/components/delete-button";
+import { CalibrationBadge } from "@/components/meter-badges";
 import { deleteMeter, deleteReading } from "@/server/actions/objects";
 
 export default async function UnitDetailPage({
@@ -167,6 +168,8 @@ export default async function UnitDetailPage({
                   <div className="flex items-center gap-2">
                     <Badge variant="secondary">{t(`meterType.${m.type}`)}</Badge>
                     <span className="text-sm font-medium">{m.serialNo}</span>
+                    {m.radioId && <span className="text-xs text-muted-foreground">{t("meters.radioId")}: {m.radioId}</span>}
+                    {!m.removedAt && <CalibrationBadge until={m.calibratedUntil} />}
                     {/* Zählerwechsel (#141) */}
                     {m.removedAt && (
                       <Badge variant="outline">
@@ -183,6 +186,7 @@ export default async function UnitDetailPage({
                   <div className="flex items-center gap-1">
                     {!m.removedAt && <MeterExchangeDialog meterId={m.id} />}
                     <ReadingDialog meterId={m.id} />
+                    <MeterDialog meter={m} />
                     <DeleteButton action={deleteMeter} id={m.id} />
                   </div>
                 </div>
@@ -196,6 +200,7 @@ export default async function UnitDetailPage({
                       <TableRow>
                         <TableHead>{t("fields.date")}</TableHead>
                         <TableHead className="text-right">{t("fields.value")}</TableHead>
+                        <TableHead>{t("meters.reason")}</TableHead>
                         <TableHead className="w-16 text-right">{t("common.actions")}</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -204,6 +209,9 @@ export default async function UnitDetailPage({
                         <TableRow key={r.id}>
                           <TableCell>{r.date.toISOString().slice(0, 10)}</TableCell>
                           <TableCell className="text-right">{String(r.value)}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {[r.reason ? t(`readingReason.${r.reason}`) : "", r.note ?? ""].filter(Boolean).join(" · ")}
+                          </TableCell>
                           <TableCell>
                             <div className="flex justify-end">
                               <DeleteButton action={deleteReading} id={r.id} />

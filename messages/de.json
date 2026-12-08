@@ -731,7 +731,11 @@
     "issue": {
       "required": "Zeile {row}: {field} fehlt",
       "invalid": "Zeile {row}: {field} „{value}“ ist ungültig",
-      "propertyNotFound": "Zeile {row}: Objekt „{value}“ nicht gefunden (Name muss exakt einem vorhandenen Objekt entsprechen)"
+      "propertyNotFound": "Zeile {row}: Objekt „{value}“ nicht gefunden (Name muss exakt einem vorhandenen Objekt entsprechen)",
+      "meterNotFound": "Zeile {row}: kein eingebauter Zähler mit Nummer oder Funk-ID „{value}“",
+      "meterAmbiguous": "Zeile {row}: Nummer „{value}“ passt auf mehrere Zähler",
+      "conflict": "Zeile {row}: an diesem Tag gibt es schon eine Ablesung mit anderem Stand",
+      "duplicate": "Zeile {row}: Ablesung für „{value}“ ist schon vorhanden"
     },
     "fields": {
       "firstName": "Vorname",
@@ -750,8 +754,14 @@
       "label": "Bezeichnung",
       "area": "Fläche",
       "rooms": "Zimmer",
-      "mea": "MEA"
-    }
+      "mea": "MEA",
+      "meter": "Zählernummer / Funk-ID",
+      "date": "Datum",
+      "value": "Stand",
+      "reason": "Grund"
+    },
+    "readingsTitle": "Zählerstände importieren",
+    "readingsHint": "CSV mit Spalten Zählernummer oder Funk-ID, Datum (TT.MM.JJJJ oder JJJJ-MM-TT), Stand (Pflicht), optional Grund (z. B. Jahresablesung, Mieterwechsel) und Notiz. Zugeordnet wird der am Ablesetag eingebaute Zähler; schon vorhandene Ablesungen werden übersprungen."
   },
   "zensus": {
     "title": "Zensus",
@@ -1528,5 +1538,50 @@
     "noteDisclaimer": "Übersicht zur Vorbereitung, keine Steuerberatung. Die Zeilennummern der Anlage V ändern sich jährlich und stehen deshalb nicht dabei.",
     "noProperty": "Noch kein Objekt angelegt.",
     "tabAnlageV": "Anlage V"
+  },
+  "meters": {
+    "title": "Zähler",
+    "subtitle": "Alle Zähler der Einheiten dieses Objekts mit Eichfrist und letzter Ablesung.",
+    "edit": "Zähler bearbeiten",
+    "radioId": "Funk-ID",
+    "installedAt": "Einbaudatum",
+    "calibratedUntil": "Eichfrist bis",
+    "calibrationExpired": "Eichfrist abgelaufen ({date})",
+    "calibrationSoon": "Eichfrist endet {date}",
+    "reason": "Ablesegrund",
+    "lastReading": "Letzte Ablesung",
+    "readingCount": "{count, plural, one {# Ablesung} other {# Ablesungen}}",
+    "unit": "Einheit",
+    "empty": "Keine Zähler in dieser Ansicht.",
+    "filter": {
+      "active": "Aktiv",
+      "removed": "Ausgebaut",
+      "all": "Alle"
+    }
+  },
+  "readingReason": {
+    "JAHRESABLESUNG": "Jahresablesung",
+    "MIETERWECHSEL": "Mieterwechsel / Übergabe",
+    "EIGENTUEMERWECHSEL": "Eigentümerwechsel",
+    "ZAEHLERTAUSCH": "Zählertausch",
+    "ZWISCHENABLESUNG": "Zwischen-/Kontrollablesung"
+  },
+  "ocr": {
+    "title": "Texterkennung (OCR)",
+    "hint": "Gescannte PDFs bekommen einen Textlayer: Volltext für KI-Assistent und MCP (get_document_text). Seiten mit Text bleiben unverändert.",
+    "statusBuiltin": "Aktiv: integriert (ocrmypdf {version})",
+    "statusUrl": "Aktiv: externer Dienst {url}",
+    "statusNone": "Nicht verfügbar: Image ohne OCR gebaut. Externen Dienst eintragen oder Image mit OCR verwenden.",
+    "url": "Externer OCR-Dienst (optional)",
+    "urlBuiltinPlaceholder": "leer = integriert",
+    "urlHint": "Hat Vorrang vor dem integrierten OCR. POST mit Datei, Antwort PDF mit Textlayer; Stirling-PDF (…/api/v1/misc/ocr-pdf) wird erkannt.",
+    "languages": "Sprachen",
+    "languagesHint": "Tesseract-Sprachen, z. B. deu+eng (Standard)",
+    "onUpload": "Gescannte PDFs beim Hochladen automatisch erkennen",
+    "save": "Speichern",
+    "saved": "Gespeichert",
+    "run": "Text erkennen (OCR)",
+    "done": "Text erkannt: {pages} Seiten",
+    "badge": "OCR"
   }
 }

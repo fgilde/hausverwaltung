@@ -15,12 +15,12 @@ export async function exchangeMeter(tenantId: string, meterId: string, e: MeterE
   if (!old) return { error: "Zähler nicht gefunden" };
   if (old.removedAt) return { error: "Zähler ist schon ausgebaut" };
   const created = await prisma.$transaction(async (tx) => {
-    await tx.meterReading.create({ data: { tenantId, meterId: old.id, date: e.date, value: e.finalValue } });
+    await tx.meterReading.create({ data: { tenantId, meterId: old.id, date: e.date, value: e.finalValue, reason: "ZAEHLERTAUSCH" } });
     await tx.meter.update({ where: { id: old.id }, data: { removedAt: e.date } });
     return tx.meter.create({
       data: {
         tenantId, unitId: old.unitId, type: old.type, serialNo: e.serialNo.trim(), installedAt: e.date, replacesId: old.id,
-        readings: { create: { tenantId, date: e.date, value: e.initialValue } },
+        readings: { create: { tenantId, date: e.date, value: e.initialValue, reason: "ZAEHLERTAUSCH" } },
       },
       select: { id: true },
     });

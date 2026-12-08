@@ -11,6 +11,7 @@ import { deleteFile, readFile } from "@/lib/storage";
 import { documentEditSchema } from "@/lib/schemas";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import type { ActionState } from "@/lib/schemas";
+import { queueOcr } from "@/lib/ocr";
 
 /** Manueller Abruf des IMAP-Postfachs (Button in den Einstellungen). */
 export async function syncInbox(_p: ActionState, _fd: FormData): Promise<ActionState> {
@@ -80,6 +81,7 @@ export async function importInboundAttachment(_p: ActionState, fd: FormData): Pr
     },
   });
   await prisma.inboundEmailAttachment.update({ where: { id: att.id }, data: { documentId: doc.id } });
+  queueOcr(t, doc.id);
   await audit(user, "CREATE", "Document", doc.id, `${name} (aus E-Mail übernommen)`);
   revalidatePath("/", "layout");
   return { ok: true };

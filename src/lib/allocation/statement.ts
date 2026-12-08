@@ -53,6 +53,11 @@ export interface UnitInput {
   personSlices?: PersonSlice[];
   mea?: number;
   consumption?: number; // gemessener Heiz-/Warmwasserverbrauch (Einheiten)
+  /** Verbrauch weiterer Zählergruppen (#145), z. B. Wasser; Kostenposition wählt per meterGroup */
+  consumptionBy?: Record<string, number>;
+  /** Anteil je Mietverhältnis am Verbrauch aus Zwischenablesungen (#145), je Zählergruppe
+   *  ("" = consumption). Fehlt die Gruppe → Verbrauch nach Zeitanteil auf die Mietverhältnisse. */
+  readingShares?: Record<string, Record<string, number>>;
   /** Mietverhältnisse der Einheit im Abrechnungsjahr (0..n). Bei Mieterwechsel
    *  mehrere; leer = Leerstand. Zeitanteilige Kosten werden pro Lease nach
    *  aktiven Monaten gekürzt (Leerstand trägt der Vermieter); Verbrauchskosten
@@ -71,6 +76,8 @@ export interface CostInput {
   /** Verbrauchsanteil 0..1 (nur heating). Fehlt → HEATING_CONSUMPTION_SHARE (0,7).
    *  1 = 100 % nach Verbrauch (bei exaktem Verbrauch). */
   consumptionShare?: number;
+  /** Zählergruppe für den Verbrauch (#145), z. B. "water"; fehlt → consumption (Heizung/Warmwasser) */
+  meterGroup?: string;
   /** Nur diese Einheiten tragen die Position (Untergemeinschaft #42, Einheitstypen #105). Fehlt → alle. */
   unitIds?: string[];
   /** Festanteil je Einheit (CUSTOM, #120): Gewicht je unitId, z. B. Euro-Beträge einer externen Heizkostenabrechnung. */
@@ -96,8 +103,8 @@ export interface StatementItem {
   /** Anteil dieses Mietverhältnisses am Betrag der Einheit (Monats-/Verbrauchsanteil), 0..1 */
   leaseFactor: number;
   /** wie der Betrag der Einheit aufs Mietverhältnis kommt: nach Monaten, nach Monatsanteil am
-   *  Verbrauch, oder schon in den Personen-Tagen enthalten (#90) */
-  apportion: "months" | "consumption" | "persons";
+   *  Verbrauch, nach Zwischenablesung (#145), oder schon in den Personen-Tagen enthalten (#90) */
+  apportion: "months" | "consumption" | "persons" | "reading";
   /** Betrag für dieses Mietverhältnis, auf Cent; Summe der Items == allocated */
   amount: number;
   /** Verbrauchsschlüssel ohne Verbrauchswerte → nach Fläche verteilt (#126, § 12 HeizkostenV) */
@@ -171,6 +178,8 @@ interface UnitPart {
   /** time = nach aktiven Monaten gekürzt, cons = Verbrauch auf die Leases verteilt,
    *  persons = nach Personen-Tagen der Leases (#90) */
   pot: "time" | "cons" | "persons";
+  /** Zählergruppe der Verbrauchsteile (für readingShares) */
+  group: string;
 }
 
 /**
@@ -210,7 +219,7 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
       const u = byId.get(r.id);
       if (!u) return;
       unitParts[r.id].push({
-        costId: cost.id, part, method, total: amount, totalBasis, unitBasis: weight(u), amount: r.amount, pot,
+        costId: cost.id, part, method, total: amount, totalBasis, unitBasis: weight(u), amount: r.amount, pot, group: cost.meterGroup ?? "",
         ...(fallback ? { fallback: true as const } : {}),
       });
     });
@@ -220,7 +229,8 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
     // Gutschriften (negative Beträge, #123) werden wie Kosten umgelegt.
     if (!cost.umlagefaehig || cost.amount === 0) continue;
     // Verteilerkreis: alle Einheiten oder nur die der Untergemeinschaft / Einheitstypen.
-    const scope = cost.unitIds ? units.filter((u) => cost.unitIds!.includes(u.id)) : units;
+    const inCircle = cost.unitIds ? units.filter((u) => cost.unitIds!.includes(u.id)) : units;
+    const scope = cost.meterGroup ? inCircle.map((u) => ({ ...u, consumption: u.consumptionBy?.[cost.meterGroup!] ?? 0 })) : inCircle;
     if (scope.length === 0) continue;
     const totalConsumption = scope.reduce((a, u) => a + (u.consumption ?? 0), 0);
     // CO2KostAufG (#125): Vermieteranteil an den CO2-Kosten vorab abziehen.
@@ -273,13 +283,16 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
         .filter((s) => s.leaseId === lease.id)
         .reduce((a, s) => a + s.persons * s.fraction, 0);
       const raw = unitParts[u.id].map((p) => {
+        const read = p.pot === "cons" ? u.readingShares?.[p.group] : undefined;
         const factor =
           p.pot === "time"
             ? share
-            : p.pot === "cons"
-              ? sumShares > 0 ? share / sumShares : 0
-              : personWeight > 0 ? leasePersons / personWeight : 0;
-        return { p, factor, amount: p.amount * factor };
+            : read
+              ? read[lease.id] ?? 0
+              : p.pot === "cons"
+                ? sumShares > 0 ? share / sumShares : 0
+                : personWeight > 0 ? leasePersons / personWeight : 0;
+        return { p, factor, read: !!read, amount: p.amount * factor };
       });
       const allocated = round(raw.reduce((a, r) => a + r.amount, 0));
       const cents = roundToSum(raw.map((r) => r.amount), Math.round(allocated * 100));
@@ -291,7 +304,7 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
         prepayment: lease.flatRate ? 0 : round(lease.prepayment),
         balance: lease.flatRate ? 0 : round(lease.prepayment - allocated),
         ...(lease.flatRate ? { flatRate: true } : {}),
-        items: raw.map(({ p, factor }, i) => ({
+        items: raw.map(({ p, factor, read }, i) => ({
           costId: p.costId,
           part: p.part,
           method: p.method,
@@ -299,7 +312,7 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
           totalBasis: p.totalBasis,
           unitBasis: p.pot === "persons" ? leasePersons : p.unitBasis,
           leaseFactor: p.pot === "persons" ? 1 : factor,
-          apportion: p.pot === "time" ? "months" : p.pot === "cons" ? "consumption" : "persons",
+          apportion: p.pot === "time" ? "months" : read ? "reading" : p.pot === "cons" ? "consumption" : "persons",
           amount: cents[i],
           ...(p.fallback ? { fallback: true as const } : {}),
         })),

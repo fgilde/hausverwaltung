@@ -135,16 +135,35 @@ export function isValidIban(raw: string): boolean {
   return m === 1;
 }
 
+// Formular "" bzw. API null löscht, fehlendes Feld lässt unverändert
+const nullableStr = z.string().trim().nullable().optional().transform((v) => (v === undefined ? undefined : v || null));
+const nullableDate = z
+  .string()
+  .trim()
+  .nullable()
+  .optional()
+  .transform((v) => (v === undefined ? undefined : v ? new Date(v) : null))
+  .refine((v) => !(v instanceof Date) || !Number.isNaN(v.getTime()), "Ungültiges Datum");
+
 export const meterSchema = z.object({
   unitId: z.string().min(1),
   type: z.enum(["STROM", "GAS", "WASSER_KALT", "WASSER_WARM", "WAERME"]),
   serialNo: z.string().trim().min(1),
+  // Funk-ID für Gateways (#146), Einbaudatum und Eichfrist (#145)
+  radioId: nullableStr,
+  installedAt: nullableDate,
+  calibratedUntil: nullableDate,
 });
+
+export const READING_REASONS = ["JAHRESABLESUNG", "MIETERWECHSEL", "EIGENTUEMERWECHSEL", "ZAEHLERTAUSCH", "ZWISCHENABLESUNG"] as const;
 
 export const readingSchema = z.object({
   meterId: z.string().min(1),
   date: z.coerce.date(),
   value: z.coerce.number().nonnegative(),
+  // Ablesegrund (#145)
+  reason: z.preprocess((v) => (v === "" ? null : v), z.enum(READING_REASONS).nullable().optional()),
+  note: nullableStr,
 });
 
 export const leaseCreateSchema = z.object({

@@ -17,6 +17,7 @@ import { PersonDialog } from "@/components/entity-dialogs";
 import { ImportDialog } from "@/components/import-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { deletePerson } from "@/server/actions/persons";
+import { PhoneLink } from "@/components/phone-link";
 
 const GROUPS = ["MIETER", "EIGENTUEMER", "INTERESSENT", "HANDWERKER", "MAKLER", "BANK", "SONSTIGE"] as const;
 
@@ -114,7 +115,7 @@ export default async function PersonsPage({
                       {p.email ?? t("common.none")}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {p.phone ?? t("common.none")}
+                      {p.phone ? <PhoneLink phone={p.phone} /> : t("common.none")}
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">

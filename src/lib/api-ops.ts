@@ -12,6 +12,9 @@ import { DUNNING_FEE } from "@/lib/dunning";
 import { editPayment } from "@/lib/payment-edit";
 import { assignSubcommunityUnits } from "@/lib/subcommunity";
 import { exchangeMeter } from "@/lib/meter-exchange";
+import { recordReading, type ReadingInput } from "@/lib/meter-readings";
+import { fetchUrl, UrlFetchError } from "@/lib/url-fetch";
+import { ocrDocument, OcrError, queueOcr } from "@/lib/ocr";
 import { DOCUMENT_CATEGORIES } from "@/lib/schemas";
 import { DocumentFileError, replaceDocumentFile } from "@/lib/document-file";
 import { audit } from "@/lib/audit";
@@ -264,6 +267,25 @@ export const OPERATIONS: Record<string, Op> = {
     },
   },
 
+  record_readings: {
+    description: "Zählerstände per Zählernummer oder Funk-ID speichern (#146), z. B. von einem Gateway oder Ablesedienst. readings = Liste {meter, date, value, reason?, note?} (max. 1000): meter = serialNo oder radioId des Zählers, date YYYY-MM-DD, reason JAHRESABLESUNG|MIETERWECHSEL|EIGENTUEMERWECHSEL|ZAEHLERTAUSCH|ZWISCHENABLESUNG. Zugeordnet wird der am Ablesetag eingebaute Zähler, mit propertyId nur in diesem Objekt. Gleicher Zähler, Tag und Stand wird nicht doppelt angelegt (duplicate), erneutes Senden ist also unschädlich. Ergebnis je Zeile: ok + id/meterId oder code (meterNotFound, meterAmbiguous, conflict = anderer Stand am selben Tag, invalid, required).",
+    params: { readings: "[{meter, date, value, reason?, note?}]", propertyId: "optional: nur Zähler dieses Objekts" },
+    required: ["readings"],
+    run: async (p, a) => {
+      const list = need(a, "readings");
+      if (!Array.isArray(list) || list.length === 0) throw new ApiWriteError("readings: Liste mit mindestens einer Ablesung", 400);
+      if (list.length > 1000) throw new ApiWriteError("readings: höchstens 1000 je Aufruf", 400);
+      const propertyId = s(a.propertyId);
+      if (propertyId && !(await prisma.property.findFirst({ where: { id: propertyId, tenantId: p.tenantId }, select: { id: true } }))) {
+        throw new ApiWriteError("propertyId: nicht gefunden", 400);
+      }
+      const results = [];
+      for (const r of list as ReadingInput[]) results.push(await recordReading(p.tenantId, r ?? ({} as ReadingInput), propertyId));
+      const created = results.filter((r) => r.ok && !r.duplicate).length;
+      return { created, duplicates: results.filter((r) => r.ok && r.duplicate).length, failed: results.filter((r) => !r.ok).length, results };
+    },
+  },
+
   exchange_meter: {
     description: "Zählerwechsel (#141): am alten Zähler meterId Endstand finalValue zum date ablesen und ausbauen, neuen Zähler gleicher Art an derselben Einheit mit serialNo und Anfangsstand initialValue einbauen und verknüpfen (replacesId). list_meters zeigt danach den alten als inaktiv (removedAt), den neuen als aktiv (installedAt). Die Abrechnung addiert beide Teilverbräuche.",
     params: { meterId: "alter Zähler", date: "Wechseldatum YYYY-MM-DD", finalValue: "Endstand alter Zähler", serialNo: "Zählernummer neuer Zähler", initialValue: "Anfangsstand neuer Zähler" },
@@ -306,15 +328,24 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   upload_document: {
-    description: "Dokument hochladen (Inhalt als Base64). Optional Verknüpfung zu Objekt/Einheit/Person. E-Rechnungen (XML) werden automatisch ausgelesen.",
-    params: { name: "Dateiname", contentBase64: "Dateiinhalt Base64", mime: "MIME-Typ", category: "VERTRAG|RECHNUNG|ERECHNUNG|PROTOKOLL|ABRECHNUNG|BESCHEINIGUNG|TEILUNGSERKLAERUNG|SONSTIGES", propertyId: "optional", unitId: "optional", personId: "optional" },
-    required: ["name", "contentBase64"],
+    description: "Dokument hochladen: Inhalt als Base64 (contentBase64) oder per url laden (http/https, große Dateien; interne Adressen gesperrt). Optional Verknüpfung zu Objekt/Einheit/Person. E-Rechnungen (XML) werden automatisch ausgelesen, gescannte PDFs per Texterkennung (OCR), wenn eingerichtet.",
+    params: { name: "Dateiname (bei url optional, sonst aus der Antwort)", contentBase64: "Dateiinhalt Base64 (oder url)", url: "Datei-URL statt contentBase64", mime: "MIME-Typ (bei url optional, sonst aus der Antwort)", category: "VERTRAG|RECHNUNG|ERECHNUNG|PROTOKOLL|ABRECHNUNG|BESCHEINIGUNG|TEILUNGSERKLAERUNG|SONSTIGES", propertyId: "optional", unitId: "optional", personId: "optional" },
+    required: [],
     run: async (p, a) => {
-      const name = String(need(a, "name"));
-      const buffer = Buffer.from(String(need(a, "contentBase64")), "base64");
+      const url = s(a.url)?.trim();
+      if (!url && !s(a.contentBase64)) throw new ApiWriteError("contentBase64 oder url fehlt", 400);
+      // Upload per URL (#148), SSRF-geschützt
+      const fetched = url
+        ? await fetchUrl(url, MAX_UPLOAD_BYTES).catch((e) => {
+            throw e instanceof UrlFetchError ? new ApiWriteError(e.message, 400) : e;
+          })
+        : null;
+      const name = s(a.name)?.trim() || fetched?.name;
+      if (!name) throw new ApiWriteError("name fehlt", 400);
+      const buffer = fetched?.data ?? Buffer.from(String(a.contentBase64), "base64");
       if (buffer.length === 0) throw new ApiWriteError("Leerer Inhalt", 400);
       if (buffer.length > MAX_UPLOAD_BYTES) throw new ApiWriteError(`Datei zu groß (max. ${MAX_UPLOAD_MB} MB)`, 400);
-      const mime = s(a.mime) ?? "application/octet-stream";
+      const mime = s(a.mime) ?? fetched?.mime ?? "application/octet-stream";
       const category = (s(a.category) ?? "SONSTIGES") as string;
       if (!(DOCUMENT_CATEGORIES as readonly string[]).includes(category)) throw new ApiWriteError(`category: eines von ${DOCUMENT_CATEGORIES.join(", ")}`, 400);
       const rels: Array<["propertyId" | "unitId" | "personId", "property" | "unit" | "person"]> = [
@@ -340,6 +371,7 @@ export const OPERATIONS: Record<string, Op> = {
           invoiceCurrency: invoiceCurrency(parsed),
         },
       });
+      queueOcr(p.tenantId, doc.id);
       return { id: doc.id, eInvoice, invoiceNo: doc.invoiceNo };
     },
   },
@@ -357,6 +389,24 @@ export const OPERATIONS: Record<string, Op> = {
         return doc;
       } catch (e) {
         if (e instanceof DocumentFileError) throw new ApiWriteError(e.message, 400);
+        throw e;
+      }
+    },
+  },
+
+  ocr_document: {
+    description: "Texterkennung (OCR, #148) für eine gescannte PDF: die Datei wird durch die PDF mit Textlayer ersetzt, id, Kategorie und Verknüpfungen bleiben; danach liefert get_document_text den Text (ocr: true). Seiten mit Text bleiben unverändert. Läuft synchron, große Scans brauchen eine Weile.",
+    params: { id: "Dokument-ID" },
+    required: ["id"],
+    run: async (p, a) => {
+      const id = String(need(a, "id"));
+      try {
+        const r = await ocrDocument(p.tenantId, id);
+        if (!r) throw new ApiWriteError("Dokument nicht gefunden", 404);
+        await audit(actorOf(p), "UPDATE", "Document", id, "API: Texterkennung");
+        return r;
+      } catch (e) {
+        if (e instanceof OcrError || e instanceof DocumentFileError) throw new ApiWriteError(e.message, 400);
         throw e;
       }
     },

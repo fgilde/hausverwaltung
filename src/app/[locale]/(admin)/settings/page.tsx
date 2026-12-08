@@ -28,6 +28,8 @@ import { CurrencyConfig } from "@/components/currency-config";
 import { DateFormatConfig } from "@/components/date-format-config";
 import { StatementDefaults } from "@/components/statement-defaults";
 import { SettingsTabs, type SettingsTab } from "@/components/settings-tabs";
+import { OcrConfig } from "@/components/ocr-config";
+import { builtinOcr } from "@/lib/ocr";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteUser } from "@/server/actions/users";
 import { deleteCustomFieldDef } from "@/server/actions/custom-fields";
@@ -154,6 +156,12 @@ export default async function SettingsPage() {
             heatingConsumptionPct={tenant.heatingConsumptionPct} splitRentCharges={tenant.splitRentCharges} autoCharges={tenant.autoCharges} paidPrepayments={tenant.paidPrepayments}
             statementTextDue={tenant.statementTextDue} statementTextCredit={tenant.statementTextCredit} letterFooter={tenant.letterFooter}
           />}
+      {isAdmin && tenant && (
+        <OcrConfig
+          ocrUrl={tenant.ocrUrl} ocrLanguages={tenant.ocrLanguages} ocrOnUpload={tenant.ocrOnUpload}
+          builtin={await builtinOcr()} envUrl={process.env.HAVEWA_OCR_URL?.trim() || null}
+        />
+      )}
       <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div>

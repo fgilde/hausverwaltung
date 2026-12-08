@@ -1,15 +1,16 @@
 import { prisma } from "@/lib/prisma";
 import { readFile } from "@/lib/storage";
+import { ocrEngine } from "@/lib/ocr";
 
 const TEXT_MIME = /^text\/|^application\/(json|xml)$/;
 
 /**
  * Text eines Dokuments seitenweise für MCP (#142), z. B. Teilungserklärung. Nur der Textlayer der PDF,
- * gescannte PDFs ohne Text liefern leere Seiten und einen Hinweis. null = nicht gefunden (anderer Mandant).
- * ponytail: kein OCR; bei Bedarf Tesseract o. Ä. als eigener Schritt.
+ * gescannte PDFs ohne Text liefern leere Seiten und einen Hinweis. Nach Texterkennung (#148) ocr: true,
+ * der Text kann dann Erkennungsfehler enthalten. null = nicht gefunden (anderer Mandant).
  */
 export async function getDocumentText(tenantId: string, id: string, maxChars?: number) {
-  const d = await prisma.document.findFirst({ where: { id, tenantId }, select: { id: true, name: true, mime: true, storageKey: true } });
+  const d = await prisma.document.findFirst({ where: { id, tenantId }, select: { id: true, name: true, mime: true, storageKey: true, ocrAt: true } });
   if (!d) return null;
   const buf = await readFile(d.storageKey);
   let raw: string[];
@@ -31,10 +32,20 @@ export async function getDocumentText(tenantId: string, id: string, maxChars?: n
   }
   const truncated = pages.reduce((s, p) => s + p.text.length, 0) < raw.reduce((s, t) => s + t.length, 0);
   const noText = raw.every((t) => !t.trim());
+  const ocr = noText && !d.ocrAt ? await ocrEngine(await prisma.tenant.findUnique({ where: { id: tenantId }, select: { ocrUrl: true } })) : null;
   return {
     id: d.id, name: d.name, mime: d.mime, totalPages: raw.length,
     pages: noText ? [] : pages,
+    ...(d.ocrAt ? { ocr: true } : {}),
     ...(truncated && !noText ? { truncated: true } : {}),
-    ...(noText ? { hint: "Kein Textlayer gefunden (gescannte PDF?). Texterkennung (OCR) wird nicht unterstützt: Datei laden (get_document_content bzw. GET /api/v1/documents/{id}/content), extern erkennen und per run_operation replace_document_file bzw. PUT /api/v1/documents/{id}/content ersetzen." } : {}),
+    ...(noText
+      ? {
+          hint: ocr
+            ? "Kein Textlayer gefunden (gescannte PDF?). Texterkennung starten: run_operation ocr_document {id}, danach erneut get_document_text."
+            : d.ocrAt
+              ? "Auch nach Texterkennung kein Text gefunden (leere oder unlesbare Seiten?)."
+              : "Kein Textlayer gefunden (gescannte PDF?). Texterkennung ist nicht eingerichtet: Datei laden (get_document_content bzw. GET /api/v1/documents/{id}/content), extern erkennen und per run_operation replace_document_file bzw. PUT /api/v1/documents/{id}/content ersetzen.",
+        }
+      : {}),
   };
 }

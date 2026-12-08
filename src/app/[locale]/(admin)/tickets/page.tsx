@@ -25,6 +25,7 @@ import {
   advanceMaintenance,
   addTicketTime,
 } from "@/server/actions/maintenance";
+import { PhoneLink } from "@/components/phone-link";
 
 export default async function TicketsPage() {
   const user = await requireUser();
@@ -186,7 +187,11 @@ export default async function TicketsPage() {
                     <span className="font-medium">{c.name}</span>
                     <span className="text-muted-foreground"> · {c.trade}</span>
                     {c.phone || c.email ? (
-                      <div className="text-xs text-muted-foreground">{[c.phone, c.email].filter(Boolean).join(" · ")}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {c.phone && <PhoneLink phone={c.phone} />}
+                        {c.phone && c.email ? " · " : ""}
+                        {c.email}
+                      </div>
                     ) : null}
                   </div>
                   <div className="flex items-center">

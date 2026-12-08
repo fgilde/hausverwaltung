@@ -6,6 +6,12 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 
 export class DocumentFileError extends Error {}
 
+/** Datei eines Dokuments löschen, außer ein Mail-Anhang (#50) nutzt sie noch (übernommene Anhänge teilen die Datei). */
+export async function deleteDocumentStorage(storageKey: string): Promise<void> {
+  if (await prisma.inboundEmailAttachment.count({ where: { storageKey } })) return;
+  await deleteFile(storageKey);
+}
+
 /** Gespeicherte Datei eines Dokuments mit Downloadnamen (Endung aus dem Storage-Key, falls sie im Namen fehlt). null = nicht gefunden. */
 export async function documentFile(tenantId: string, id: string) {
   const d = await prisma.document.findFirst({ where: { id, tenantId }, select: { name: true, mime: true, storageKey: true } });
@@ -31,11 +37,11 @@ export async function replaceDocumentFile(tenantId: string, id: string, data: Bu
   const doc = await prisma.document.update({
     where: { id },
     data: {
-      name, mime, size: data.length, storageKey, eInvoice,
+      name, mime, size: data.length, storageKey, eInvoice, ocrAt: null,
       invoiceNo: parsed?.invoiceNumber ?? null, invoiceTotal: parsed?.total ?? null, invoiceCurrency: invoiceCurrency(parsed),
     },
     select: { id: true, name: true, mime: true, size: true },
   });
-  await deleteFile(d.storageKey);
+  await deleteDocumentStorage(d.storageKey);
   return doc;
 }

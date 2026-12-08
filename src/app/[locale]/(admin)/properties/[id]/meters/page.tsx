@@ -1,0 +1,164 @@
+import { ArrowLeft, Gauge } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { prisma } from "@/lib/prisma";
+import { Link } from "@/i18n/navigation";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { MeterDialog, MeterExchangeDialog, ReadingDialog } from "@/components/entity-dialogs";
+import { CalibrationBadge } from "@/components/meter-badges";
+import { ImportDialog } from "@/components/import-dialog";
+
+const FILTERS = ["active", "removed", "all"] as const;
+
+/** Zählerübersicht je Objekt (#145): alle Zähler der Einheiten, aktiv/ausgebaut, Eichfrist, letzte Ablesung. */
+export default async function PropertyMetersPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const status = (FILTERS as readonly string[]).includes(sp.status ?? "") ? (sp.status as (typeof FILTERS)[number]) : "active";
+  const user = await requireUser();
+  const t = await getTranslations();
+  const canWrite = roleAllows(user.role, WRITE_ROLES);
+
+  const property = await prisma.property.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true, name: true } });
+  if (!property) notFound();
+
+  const meters = await prisma.meter.findMany({
+    where: {
+      tenantId: user.tenantId,
+      unit: { building: { propertyId: id } },
+      ...(status === "active" ? { removedAt: null } : status === "removed" ? { removedAt: { not: null } } : {}),
+    },
+    include: {
+      unit: { select: { id: true, label: true, building: { select: { name: true } } } },
+      readings: { orderBy: { date: "desc" }, take: 1 },
+      _count: { select: { readings: true } },
+    },
+    orderBy: [{ unit: { label: "asc" } }, { type: "asc" }, { createdAt: "asc" }],
+  });
+  const presets = canWrite
+    ? (await prisma.importPreset.findMany({ where: { tenantId: user.tenantId, entity: "reading" }, orderBy: { createdAt: "asc" } })).map((p) => ({
+        id: p.id, name: p.name, mapping: p.mapping as Record<string, number>,
+      }))
+    : [];
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <Button variant="ghost" size="sm" render={<Link href={`/properties/${id}`} />}>
+            <ArrowLeft className="size-4" />
+            {property.name}
+          </Button>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+            <Gauge className="size-5" />
+            {t("meters.title")}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t("meters.subtitle")}</p>
+        </div>
+        {canWrite && <ImportDialog entity="reading" presets={presets} propertyId={id} />}
+      </div>
+
+      <div className="flex gap-1 border-b">
+        {FILTERS.map((f) => (
+          <Link
+            key={f}
+            href={`/properties/${id}/meters?status=${f}`}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
+              status === f ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t(`meters.filter.${f}`)}
+          </Link>
+        ))}
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
+          {meters.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">{t("meters.empty")}</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("meters.unit")}</TableHead>
+                  <TableHead>{t("fields.meterType")}</TableHead>
+                  <TableHead>{t("fields.serialNo")}</TableHead>
+                  <TableHead>{t("meters.calibratedUntil")}</TableHead>
+                  <TableHead>{t("meters.lastReading")}</TableHead>
+                  {canWrite && <TableHead className="text-right">{t("common.actions")}</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {meters.map((m) => {
+                  const last = m.readings[0];
+                  return (
+                    <TableRow key={m.id}>
+                      <TableCell>
+                        <Link href={`/units/${m.unit.id}`} className="font-medium hover:underline">
+                          {m.unit.label}
+                        </Link>
+                        <div className="text-xs text-muted-foreground">{m.unit.building.name}</div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">{t(`meterType.${m.type}`)}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div>{m.serialNo}</div>
+                        {m.radioId && <div className="text-xs text-muted-foreground">{t("meters.radioId")}: {m.radioId}</div>}
+                        {m.removedAt && <Badge variant="outline">{t("unitDetail.removedOn", { date: day(m.removedAt) })}</Badge>}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col items-start gap-1">
+                          {m.calibratedUntil ? day(m.calibratedUntil) : <span className="text-muted-foreground">–</span>}
+                          {!m.removedAt && <CalibrationBadge until={m.calibratedUntil} />}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {last ? (
+                          <>
+                            <div>
+                              {day(last.date)} · {String(last.value)}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {last.reason ? t(`readingReason.${last.reason}`) : ""}
+                              {last.reason ? " · " : ""}
+                              {t("meters.readingCount", { count: m._count.readings })}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">{t("unitDetail.noReadings")}</span>
+                        )}
+                      </TableCell>
+                      {canWrite && (
+                        <TableCell>
+                          <div className="flex justify-end gap-1">
+                            {!m.removedAt && <ReadingDialog meterId={m.id} />}
+                            {!m.removedAt && <MeterExchangeDialog meterId={m.id} />}
+                            <MeterDialog meter={m} />
+                          </div>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

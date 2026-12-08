@@ -1,32 +1,13 @@
 import "server-only";
+import type { MeterType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { buildStatement, leaseYearShare, monthsActiveInYear, personSlices, type UnitInput, type CostInput, type StatementItem } from "@/lib/allocation/statement";
 import type { Co2Split } from "@/lib/allocation/co2";
-import { extrapolateConsumption } from "@/lib/allocation/heating-degree-days";
+import { leaseReadingShares, meterConsumption } from "@/lib/allocation/meter-split";
 import type { AllocationMethod } from "@/lib/allocation";
 import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear } from "@/lib/rent-components";
 
-/**
- * Heiz-/Warmwasserverbrauch einer Einheit im Jahr aus den Zählerständen (Ablesedifferenz je Zähler).
- * Zählerwechsel (#141): alter und neuer Zähler derselben Art zählen zusammen, hochgerechnet wird
- * nur über den gemeinsamen Ablesezeitraum, nicht jeder Teil einzeln aufs Jahr.
- */
-export function meterConsumption(meters: { type?: string; readings: { value: unknown; date: Date }[] }[]): number {
-  const byType = new Map<string, { measured: number; dates: Date[] }>();
-  for (const m of meters) {
-    if (m.readings.length < 2) continue;
-    const vals = m.readings.map((r) => Number(r.value));
-    const g = byType.get(m.type ?? "") ?? { measured: 0, dates: [] };
-    g.measured += Math.max(...vals) - Math.min(...vals);
-    g.dates.push(...m.readings.map((r) => r.date));
-    byType.set(m.type ?? "", g);
-  }
-  // HeizkostenV §9b: unterjährige Ableseperiode auf Jahreswert hochrechnen.
-  return [...byType.values()].reduce((sum, g) => {
-    const t = g.dates.map((d) => d.getTime());
-    return sum + extrapolateConsumption(g.measured, new Date(Math.min(...t)), new Date(Math.max(...t)));
-  }, 0);
-}
+export { meterConsumption };
 
 export interface StatementUnit {
   key: string; // eindeutig je Zeile (leaseId bzw. unitId bei Leerstand)
@@ -70,6 +51,11 @@ export interface StatementResult {
   co2: (Co2Split & { costId: string })[];
 }
 
+const HEAT_METERS: MeterType[] = ["WAERME", "WASSER_WARM"];
+const WATER_METERS: MeterType[] = ["WASSER_KALT", "WASSER_WARM"];
+const WATER_COSTS: string[] = ["WASSER", "ENTWAESSERUNG"];
+const WATER_GROUP = "water";
+
 /**
  * Lädt Einheiten, Verträge, Zählerstände und Kosten eines Objekts/Jahres und
  * berechnet die Betriebskostenabrechnung (BetrKV + HeizkostenV). Geteilte Basis
@@ -112,7 +98,7 @@ export async function computeStatement(
           orderBy: { startDate: "asc" },
         },
         meters: {
-          where: { type: { in: ["WAERME", "WASSER_WARM"] } },
+          where: { type: { in: [...HEAT_METERS, ...WATER_METERS] } },
           include: { readings: { where: { date: { gte: yStart, lte: yEnd } }, orderBy: { value: "asc" } } },
         },
       },
@@ -125,7 +111,18 @@ export async function computeStatement(
   ]);
 
   const inputs: UnitInput[] = dbUnits.map((u) => {
-    const consumption = meterConsumption(u.meters);
+    const heat = u.meters.filter((m) => HEAT_METERS.includes(m.type));
+    const water = u.meters.filter((m) => WATER_METERS.includes(m.type));
+    const consumption = meterConsumption(heat);
+    // Zwischenablesung bei Mieterwechsel (#145): Verbrauch je Mietverhältnis statt nach Zeitanteil
+    const periods = u.leases.map((l) => ({
+      id: l.id, from: l.startDate > yStart ? l.startDate : yStart, to: l.endDate && l.endDate < yEnd ? l.endDate : yEnd,
+    }));
+    const readingShares: Record<string, Record<string, number>> = {};
+    for (const [g, ms] of [["", heat], [WATER_GROUP, water]] as const) {
+      const r = leaseReadingShares(ms, periods);
+      if (r) readingShares[g] = r;
+    }
     return {
       id: u.id,
       label: u.label,
@@ -135,6 +132,8 @@ export async function computeStatement(
       personSlices: personSlices(u.leases, year),
       mea: u.mea ?? undefined,
       consumption,
+      consumptionBy: { [WATER_GROUP]: meterConsumption(water) },
+      readingShares,
       leases: u.leases.map((l) => ({
         id: l.id,
         monthsActive: monthsActiveInYear(l.startDate, l.endDate, year),
@@ -161,6 +160,8 @@ export async function computeStatement(
       method: c.method as AllocationMethod,
       umlagefaehig: c.umlagefaehig,
       heating,
+      // Wasser/Abwasser nach Verbrauch: Wasserzähler statt Heiz-/Warmwasserzähler (#145)
+      ...(WATER_COSTS.includes(c.type) ? { meterGroup: WATER_GROUP } : {}),
       consumptionShare: heating && pct != null ? pct / 100 : undefined,
       ...(c.method === "CUSTOM" ? { shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])) } : {}),
       ...(heating && c.co2Cost != null ? { co2: { cost: Number(c.co2Cost), kg: c.co2Kg ?? 0, nonResidential: property?.type === "GEWERBE" } } : {}),

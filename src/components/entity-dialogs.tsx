@@ -14,10 +14,12 @@ import {
   createUnit,
   updateUnit,
   createMeter,
+  updateMeter,
   createReading,
   exchangeMeterAction,
 } from "@/server/actions/objects";
 import { createPerson, updatePerson } from "@/server/actions/persons";
+import { READING_REASONS } from "@/lib/schemas";
 
 function CreateTrigger({ label }: { label: string }) {
   return (
@@ -390,23 +392,38 @@ export async function PersonDialog({
   );
 }
 
-export async function MeterDialog({ unitId }: { unitId: string }) {
+const day = (d: Date | null | undefined) => d?.toISOString().slice(0, 10);
+
+// Zähler anlegen bzw. bearbeiten (#145): Funk-ID (#146), Einbaudatum, Eichfrist
+export async function MeterDialog({
+  unitId,
+  meter,
+}: {
+  unitId?: string;
+  meter?: { id: string; type: string; serialNo: string; radioId: string | null; installedAt: Date | null; calibratedUntil: Date | null };
+}) {
   const t = await getTranslations();
+  const edit = !!meter;
   return (
     <CrudDialog
-      trigger={<CreateTrigger label={t("unitDetail.newMeter")} />}
-      title={t("unitDetail.newMeter")}
-      action={createMeter}
-      submitLabel={t("common.create")}
+      trigger={edit ? <EditTrigger label={t("common.edit")} /> : <CreateTrigger label={t("unitDetail.newMeter")} />}
+      title={edit ? t("meters.edit") : t("unitDetail.newMeter")}
+      action={edit ? updateMeter : createMeter}
+      submitLabel={edit ? t("common.save") : t("common.create")}
     >
-      <input type="hidden" name="unitId" value={unitId} />
+      {edit ? <input type="hidden" name="id" value={meter!.id} /> : <input type="hidden" name="unitId" value={unitId} />}
       <SelectField
         name="type"
         label={t("fields.meterType")}
-        defaultValue="STROM"
+        defaultValue={meter?.type ?? "STROM"}
         options={await opts("meterType", ["STROM", "GAS", "WASSER_KALT", "WASSER_WARM", "WAERME"])}
       />
-      <TextField name="serialNo" label={t("fields.serialNo")} />
+      <TextField name="serialNo" label={t("fields.serialNo")} defaultValue={meter?.serialNo} />
+      <TextField name="radioId" label={t("meters.radioId")} required={false} defaultValue={meter?.radioId ?? undefined} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField name="installedAt" label={t("meters.installedAt")} type="date" required={false} defaultValue={day(meter?.installedAt)} />
+        <TextField name="calibratedUntil" label={t("meters.calibratedUntil")} type="date" required={false} defaultValue={day(meter?.calibratedUntil)} />
+      </div>
     </CrudDialog>
   );
 }
@@ -452,6 +469,14 @@ export async function ReadingDialog({ meterId }: { meterId: string }) {
       <input type="hidden" name="meterId" value={meterId} />
       <TextField name="date" label={t("fields.date")} type="date" />
       <TextField name="value" label={t("fields.value")} type="number" step="0.001" />
+      {/* Ablesegrund (#145): Mieterwechsel teilt den Verbrauch in der Abrechnung */}
+      <SelectField
+        name="reason"
+        label={t("meters.reason")}
+        defaultValue=""
+        options={[{ value: "", label: "–" }, ...(await opts("readingReason", [...READING_REASONS]))]}
+      />
+      <TextField name="note" label={t("fields.note")} required={false} />
     </CrudDialog>
   );
 }

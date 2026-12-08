@@ -43,6 +43,15 @@ export const UNIT_COLS: ColSpec = {
   mea: ["mea", "miteigentumsanteil", "miteigentumsanteile", "anteil"],
 };
 
+// Zählerstände (#146): Zuordnung über Zählernummer oder Funk-ID
+export const READING_COLS: ColSpec = {
+  meter: ["meter", "zähler", "zaehler", "zählernummer", "zaehlernummer", "serialno", "seriennummer", "funk-id", "funkid", "radioid", "gerätenummer", "geraetenummer"],
+  date: ["date", "datum", "ablesedatum", "stichtag"],
+  value: ["value", "stand", "zählerstand", "zaehlerstand", "wert", "reading"],
+  reason: ["reason", "grund", "ablesegrund"],
+  note: ["note", "notiz", "bemerkung"],
+};
+
 // Wert-Aliasse für Enum-Spalten (deutsche Eingaben auf die internen Codes).
 export function normalizeEnum(value: string | undefined, map: Record<string, string>, fallback: string): string {
   if (!value) return fallback;
@@ -64,12 +73,14 @@ export const ENTITY_FIELDS: Record<string, { required: string[]; optional: strin
   person: { required: ["firstName", "lastName"], optional: ["email", "phone", "type", "note"] },
   property: { required: ["name", "street", "zip", "city"], optional: ["type", "management"] },
   unit: { required: ["property", "label"], optional: ["building", "type", "area", "rooms", "mea"] },
+  reading: { required: ["meter", "date", "value"], optional: ["reason", "note"] },
 };
 
 export const ENTITY_SPEC: Record<string, ColSpec> = {
   person: PERSON_COLS,
   property: PROPERTY_COLS,
   unit: UNIT_COLS,
+  reading: READING_COLS,
 };
 
 /** Nicht zugeordnete Pflichtfelder (cols[field] < 0). Leer = alles ok. */

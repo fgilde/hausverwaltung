@@ -52,6 +52,7 @@ function basisText(i: StatementItem): string {
 function shareText(i: StatementItem, timeShare: string): string {
   if (i.apportion === "persons") return "tagesgenau";
   if (i.apportion === "months") return timeShare;
+  if (i.apportion === "reading") return `${num(i.leaseFactor * 100, 0)} % lt. Ablesung`;
   return `${num(i.leaseFactor * 100, 0)} %`;
 }
 

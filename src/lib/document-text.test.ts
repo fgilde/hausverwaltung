@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
 // Text eines Dokuments für MCP (#142)
-const db = vi.hoisted(() => ({ document: { findFirst: vi.fn() } }));
+const db = vi.hoisted(() => ({ document: { findFirst: vi.fn() }, tenant: { findUnique: vi.fn(async () => ({ ocrUrl: null })) } }));
+const ocr = vi.hoisted(() => ({ ocrEngine: vi.fn(async (): Promise<unknown> => null) }));
+vi.mock("@/lib/ocr", () => ocr);
 const files = vi.hoisted(() => new Map<string, Buffer>());
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/storage", () => ({ readFile: async (k: string) => files.get(k)! }));
@@ -28,7 +30,7 @@ describe("getDocumentText (#142)", () => {
     files.set("k1", await pdf(["Teilungserklaerung Seite eins", "Gemeinschaftsordnung Seite zwei"]));
     db.document.findFirst.mockResolvedValue({ id: "d1", name: "TE.pdf", mime: "application/pdf", storageKey: "k1" });
     const r = await getDocumentText("t1", "d1");
-    expect(db.document.findFirst).toHaveBeenCalledWith({ where: { id: "d1", tenantId: "t1" }, select: { id: true, name: true, mime: true, storageKey: true } });
+    expect(db.document.findFirst).toHaveBeenCalledWith({ where: { id: "d1", tenantId: "t1" }, select: { id: true, name: true, mime: true, storageKey: true, ocrAt: true } });
     expect(r?.pages).toHaveLength(2);
     expect(r?.pages[0]).toEqual({ page: 1, text: expect.stringContaining("Teilungserklaerung Seite eins") });
     expect(r?.pages[1].text).toContain("Gemeinschaftsordnung");
@@ -46,7 +48,16 @@ describe("getDocumentText (#142)", () => {
     files.set("k2", await pdf(["", ""]));
     db.document.findFirst.mockResolvedValue({ id: "d2", name: "Scan.pdf", mime: "application/pdf", storageKey: "k2" });
     const r = await getDocumentText("t1", "d2");
-    expect(r).toMatchObject({ pages: [], totalPages: 2, hint: expect.stringContaining("Textlayer") });
+    expect(r).toMatchObject({ pages: [], totalPages: 2, hint: expect.stringContaining("nicht eingerichtet") });
+    // OCR eingerichtet (#148): Hinweis auf ocr_document
+    ocr.ocrEngine.mockResolvedValueOnce({ kind: "builtin", version: "14.0.1" });
+    expect((await getDocumentText("t1", "d2"))?.hint).toContain("ocr_document");
+  });
+
+  it("nach Texterkennung: ocr: true", async () => {
+    files.set("k4", await pdf(["Erkannter Text"]));
+    db.document.findFirst.mockResolvedValue({ id: "d4", name: "Scan.pdf", mime: "application/pdf", storageKey: "k4", ocrAt: new Date() });
+    expect(await getDocumentText("t1", "d4")).toMatchObject({ ocr: true, pages: [{ page: 1, text: expect.stringContaining("Erkannter") }] });
   });
 
   it("Textdatei als eine Seite, fremdes Dokument = null", async () => {

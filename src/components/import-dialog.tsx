@@ -27,18 +27,18 @@ import { Label } from "@/components/ui/label";
 import { DeleteButton } from "@/components/delete-button";
 import { cn } from "@/lib/utils";
 
-type Entity = "person" | "property" | "unit";
+type Entity = "person" | "property" | "unit" | "reading";
 type Preset = { id: string; name: string; mapping: Record<string, number> };
 
-const TITLE = { person: "personsTitle", property: "propertiesTitle", unit: "unitsTitle" } as const;
-const HINT = { person: "personsHint", property: "propertiesHint", unit: "unitsHint" } as const;
+const TITLE = { person: "personsTitle", property: "propertiesTitle", unit: "unitsTitle", reading: "readingsTitle" } as const;
+const HINT = { person: "personsHint", property: "propertiesHint", unit: "unitsHint", reading: "readingsHint" } as const;
 
 const selectCls = cn(
   "flex h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm shadow-xs",
   "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none dark:bg-input/30",
 );
 
-export function ImportDialog({ entity, presets = [] }: { entity: Entity; presets?: Preset[] }) {
+export function ImportDialog({ entity, presets = [], propertyId }: { entity: Entity; presets?: Preset[]; propertyId?: string }) {
   const t = useTranslations("import");
   const tf = useTranslations("import.fields");
   const router = useRouter();
@@ -140,6 +140,7 @@ export function ImportDialog({ entity, presets = [] }: { entity: Entity; presets
         </DialogHeader>
         <form ref={formRef} action={action} className="space-y-4">
           <input type="hidden" name="entity" value={entity} />
+          {propertyId && <input type="hidden" name="propertyId" value={propertyId} />}
           <input type="hidden" name="mapping" value={JSON.stringify(mapping)} />
 
           <p className="text-xs text-muted-foreground">{t(HINT[entity])}</p>

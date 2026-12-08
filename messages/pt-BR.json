@@ -731,7 +731,11 @@
     "issue": {
       "required": "Linha {row}: {field} ausente",
       "invalid": "Linha {row}: {field} \"{value}\" é inválido",
-      "propertyNotFound": "Linha {row}: imóvel \"{value}\" não encontrado (o nome deve corresponder a um imóvel existente)"
+      "propertyNotFound": "Linha {row}: imóvel \"{value}\" não encontrado (o nome deve corresponder a um imóvel existente)",
+      "meterNotFound": "Linha {row}: nenhum medidor instalado com número ou ID “{value}”",
+      "meterAmbiguous": "Linha {row}: número “{value}” corresponde a vários medidores",
+      "conflict": "Linha {row}: já existe uma leitura com outro valor neste dia",
+      "duplicate": "Linha {row}: leitura para “{value}” já existe"
     },
     "fields": {
       "firstName": "Nome",
@@ -750,8 +754,14 @@
       "label": "Rótulo",
       "area": "Área",
       "rooms": "Cômodos",
-      "mea": "MEA"
-    }
+      "mea": "MEA",
+      "meter": "Número / ID de rádio",
+      "date": "Data",
+      "value": "Leitura",
+      "reason": "Motivo"
+    },
+    "readingsTitle": "Importar leituras",
+    "readingsHint": "CSV com colunas número do medidor ou ID de rádio, data (DD.MM.AAAA ou AAAA-MM-DD), leitura (obrigatório), opcional motivo e nota. Associada ao medidor instalado na data; leituras existentes são ignoradas."
   },
   "zensus": {
     "title": "Censo",
@@ -1528,5 +1538,50 @@
     "noteDisclaimer": "Resumo para preparação, não é consultoria tributária. Os números de linha da Anlage V mudam todo ano e por isso não aparecem.",
     "noProperty": "Nenhum imóvel cadastrado.",
     "tabAnlageV": "Anexo V (Anlage V)"
+  },
+  "meters": {
+    "title": "Medidores",
+    "subtitle": "Todos os medidores das unidades deste imóvel com aferição e última leitura.",
+    "edit": "Editar medidor",
+    "radioId": "ID de rádio",
+    "installedAt": "Instalado em",
+    "calibratedUntil": "Aferição válida até",
+    "calibrationExpired": "Aferição vencida ({date})",
+    "calibrationSoon": "Aferição termina em {date}",
+    "reason": "Motivo",
+    "lastReading": "Última leitura",
+    "readingCount": "{count, plural, one {# leitura} other {# leituras}}",
+    "unit": "Unidade",
+    "empty": "Nenhum medidor nesta visão.",
+    "filter": {
+      "active": "Ativos",
+      "removed": "Removidos",
+      "all": "Todos"
+    }
+  },
+  "readingReason": {
+    "JAHRESABLESUNG": "Leitura anual",
+    "MIETERWECHSEL": "Troca de inquilino / entrega",
+    "EIGENTUEMERWECHSEL": "Troca de proprietário",
+    "ZAEHLERTAUSCH": "Troca de medidor",
+    "ZWISCHENABLESUNG": "Leitura intermediária / controle"
+  },
+  "ocr": {
+    "title": "Reconhecimento de texto (OCR)",
+    "hint": "PDFs digitalizados recebem uma camada de texto: texto completo para o assistente de IA e MCP (get_document_text). Páginas com texto ficam inalteradas.",
+    "statusBuiltin": "Ativo: integrado (ocrmypdf {version})",
+    "statusUrl": "Ativo: serviço externo {url}",
+    "statusNone": "Indisponível: imagem sem OCR. Informe um serviço externo ou use a imagem com OCR.",
+    "url": "Serviço OCR externo (opcional)",
+    "urlBuiltinPlaceholder": "vazio = integrado",
+    "urlHint": "Tem prioridade sobre o OCR integrado. POST com o arquivo, resposta é o PDF com camada de texto; Stirling-PDF (…/api/v1/misc/ocr-pdf) é reconhecido.",
+    "languages": "Idiomas",
+    "languagesHint": "Idiomas do Tesseract, p. ex. deu+eng (padrão)",
+    "onUpload": "Reconhecer PDFs digitalizados automaticamente no upload",
+    "save": "Salvar",
+    "saved": "Salvo",
+    "run": "Reconhecer texto (OCR)",
+    "done": "Texto reconhecido: {pages} páginas",
+    "badge": "OCR"
   }
 }

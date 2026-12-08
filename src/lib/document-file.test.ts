@@ -6,6 +6,7 @@ const prisma = {
     findFirst: vi.fn(async ({ where }: { where: { id: string; tenantId: string } }) => (where.tenantId === "t1" && where.id === "d1" ? doc : null)),
     update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: "d1", name: data.name, mime: data.mime, size: data.size })),
   },
+  inboundEmailAttachment: { count: vi.fn(async () => 0) },
 };
 const storage = { saveFile: vi.fn(async () => "neu.pdf"), deleteFile: vi.fn(async () => {}), readFile: vi.fn(async () => Buffer.from("x")) };
 vi.mock("@/lib/prisma", () => ({ prisma }));
@@ -23,6 +24,13 @@ describe("replaceDocumentFile (#148)", () => {
     expect(data).not.toHaveProperty("category");
     expect(data).not.toHaveProperty("propertyId");
     expect(storage.deleteFile).toHaveBeenCalledWith("alt.pdf");
+  });
+
+  it("Datei eines übernommenen Mail-Anhangs bleibt für den Anhang erhalten", async () => {
+    prisma.inboundEmailAttachment.count.mockResolvedValueOnce(1);
+    await replaceDocumentFile("t1", "d1", Buffer.from("%PDF-ocr"));
+    expect(storage.deleteFile).not.toHaveBeenCalled();
+    expect(prisma.document.update.mock.calls[0][0].data.ocrAt).toBeNull();
   });
 
   it("anderer Mandant: null, nichts gespeichert", async () => {

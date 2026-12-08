@@ -238,3 +238,17 @@ export async function testImapConfig(_p: ActionState, _fd: FormData): Promise<Ac
     return { error: e instanceof Error ? e.message : "IMAP-Test fehlgeschlagen" };
   }
 }
+
+// --- Texterkennung (#148) ---
+
+export async function updateOcrConfig(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole(["ADMIN"]);
+  const ocrUrl = str(fd.get("ocrUrl")) ?? null;
+  if (ocrUrl && !/^https?:\/\/\S+$/i.test(ocrUrl)) return { error: "OCR-Dienst: http(s)-URL angeben" };
+  const ocrLanguages = str(fd.get("ocrLanguages")) ?? null;
+  if (ocrLanguages && !/^[a-z_]{3,}(\+[a-z_]{3,})*$/i.test(ocrLanguages)) return { error: "Sprachen z. B. deu+eng" };
+  await prisma.tenant.update({ where: { id: user.tenantId }, data: { ocrUrl, ocrLanguages, ocrOnUpload: fd.get("ocrOnUpload") === "on" } });
+  await audit(user, "UPDATE", "Tenant", user.tenantId, `OCR: ${ocrUrl ?? "integriert"}`);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

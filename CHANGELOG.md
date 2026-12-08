@@ -3,6 +3,36 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.4.9 – 2026-12-08
+
+### Update-Hinweise
+- Vor dem Update sichern (`deploy/backup.sh`). Eine neue Migration läuft beim Start automatisch.
+- Das Image ist durch die Texterkennung (ocrmypdf + Tesseract) rund 190 MB größer. Gescannte PDFs werden ab jetzt
+  beim Hochladen automatisch erkannt; abschalten unter Einstellungen → Erweitert. Eigenes Image ohne OCR:
+  `docker build --build-arg OCR=false .` (#148)
+- Abrechnung: Wasser und Abwasser mit Schlüssel „Verbrauch“ nehmen jetzt die Wasserzähler (kalt + warm), vorher
+  die Heiz-/Warmwasserzähler. Gibt es eine Ablesung beim Mieterwechsel, wird der Verbrauch danach geteilt statt
+  nach Zeitanteil; Verbrauch im Leerstand trägt dann der Vermieter (#145). Abrechnungen früherer Jahre vor dem
+  Versand neu prüfen, wenn dort Zwischenablesungen erfasst sind.
+
+### Neu
+- Zählerübersicht je Objekt (Objekt → „Zähler“): alle Zähler, Filter aktiv/ausgebaut, Eichfrist mit Warnung,
+  letzte Ablesung, Ablesung erfassen, tauschen, bearbeiten (#145)
+- Zähler: Funk-ID, Einbaudatum, Eichfrist; Ablesungen mit Grund (Jahresablesung, Mieterwechsel, Eigentümerwechsel,
+  Zählertausch, Zwischenablesung) und Notiz (#145)
+- Abrechnung: Verbrauch bei Mieterwechsel nach Zwischenablesung (± 7 Tage um den Wechsel) statt nach Zeitanteil,
+  in der Einzelabrechnung als „lt. Ablesung“ ausgewiesen (#145)
+- Zählerstände per CSV importieren (Zählernummer oder Funk-ID, Datum, Stand, Grund) mit Spaltenzuordnung und
+  Vorlagen; per API/MCP `record_readings` z. B. für Gateways, erneutes Senden legt nichts doppelt an (#146)
+- Texterkennung (OCR) für gescannte PDFs: integriert oder externer Dienst (Stirling-PDF wird erkannt), beim
+  Upload automatisch, Button in der Dokumentenliste, Operation `ocr_document`; `get_document_text` meldet `ocr: true` (#148)
+- `upload_document {url}`: Datei von einer http(s)-URL laden; interne Adressen gesperrt, freigeben mit
+  `HAVEWA_UPLOAD_URL_ALLOW_PRIVATE=1` (#148)
+- Telefonnummern als `tel:`-Link (Personen, Handwerker), öffnen Telefon-App oder Softphone (#153)
+
+### Behoben
+- Aus einer E-Mail übernommene Dokumente: Löschen oder Ersetzen der Datei hat auch den Anhang der E-Mail entfernt
+
 ## 0.4.8 – 2026-12-08
 
 ### Update-Hinweise

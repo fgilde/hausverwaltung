@@ -170,10 +170,10 @@ describe("Zählerwechsel (#141)", () => {
     db.meter.create.mockResolvedValue({ id: "m2" });
     const date = new Date("2026-06-30");
     expect(await runOperation(p, "exchange_meter", { meterId: "m1", date: "2026-06-30", finalValue: 160, serialNo: "NEU-2", initialValue: 0 })).toEqual({ id: "m2", replacesId: "m1" });
-    expect(db.meterReading.create).toHaveBeenCalledWith({ data: { tenantId: "t1", meterId: "m1", date, value: 160 } });
+    expect(db.meterReading.create).toHaveBeenCalledWith({ data: { tenantId: "t1", meterId: "m1", date, value: 160, reason: "ZAEHLERTAUSCH" } });
     expect(db.meter.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { removedAt: date } });
     expect(db.meter.create).toHaveBeenCalledWith({
-      data: { tenantId: "t1", unitId: "u1", type: "WAERME", serialNo: "NEU-2", installedAt: date, replacesId: "m1", readings: { create: { tenantId: "t1", date, value: 0 } } },
+      data: { tenantId: "t1", unitId: "u1", type: "WAERME", serialNo: "NEU-2", installedAt: date, replacesId: "m1", readings: { create: { tenantId: "t1", date, value: 0, reason: "ZAEHLERTAUSCH" } } },
       select: { id: true },
     });
   });

@@ -3,15 +3,21 @@ import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { personSchema, propertySchema, unitSchema } from "@/lib/schemas";
 import { normalizeEnum, PROPERTY_TYPE_MAP, MANAGEMENT_MAP, UNIT_TYPE_MAP } from "@/lib/import-columns";
+import { recordReading } from "@/lib/meter-readings";
 
 // Geteilte Zeilen-Verarbeitung für CSV-Importe (Auto-Header wie manuelles
 // Mapping). `cols` bildet Feld → Spaltenindex (-1 = nicht vorhanden).
 
 export type Cols = Record<string, number>;
 /** Grund, warum eine Zeile übersprungen wurde (#33). `row` = Zeilennummer in der Datei (Kopf = 1). */
-export type ImportIssue = { row: number; code: "required" | "invalid" | "propertyNotFound"; field: string; value?: string };
+export type ImportIssue = {
+  row: number;
+  code: "required" | "invalid" | "propertyNotFound" | "meterNotFound" | "meterAmbiguous" | "conflict" | "duplicate";
+  field: string;
+  value?: string;
+};
 export type RunResult = { created: number; skipped: number; issues: ImportIssue[] };
-export type RunOptions = { defaultBuilding: string };
+export type RunOptions = { defaultBuilding: string; propertyId?: string | null };
 
 const PERSON_TYPES = ["MIETER", "EIGENTUEMER", "INTERESSENT", "HANDWERKER", "MAKLER", "BANK", "SONSTIGE"];
 const unitRowSchema = unitSchema.omit({ buildingId: true });
@@ -121,8 +127,28 @@ export async function runUnitImport(rows: string[][], cols: Cols, tenantId: stri
   return { created, skipped: issues.length, issues };
 }
 
+// Zählerstände (#146), z. B. Ableseliste eines Messdienstes oder Gateway-Export. Schon vorhandene
+// Ablesung (gleicher Zähler, Tag, Stand) wird übersprungen und gemeldet, damit erneutes Einlesen nichts verdoppelt.
+export async function runReadingImport(rows: string[][], cols: Cols, tenantId: string, opts: RunOptions): Promise<RunResult> {
+  const issues: ImportIssue[] = [];
+  let created = 0;
+  for (const [i, r] of rows.entries()) {
+    if (i === 0) continue;
+    const res = await recordReading(
+      tenantId,
+      { meter: at(r, cols.meter) ?? "", date: at(r, cols.date) ?? "", value: at(r, cols.value) ?? "", reason: at(r, cols.reason), note: at(r, cols.note) },
+      opts.propertyId,
+    );
+    if (!res.ok) issues.push({ row: i + 1, code: res.code, field: res.field, ...(res.value ? { value: res.value } : {}) });
+    else if (res.duplicate) issues.push({ row: i + 1, code: "duplicate", field: "meter", value: at(r, cols.meter) });
+    else created++;
+  }
+  return { created, skipped: issues.length, issues };
+}
+
 export const RUNNERS = {
   person: runPersonImport,
   property: runPropertyImport,
   unit: runUnitImport,
+  reading: runReadingImport,
 } as const;

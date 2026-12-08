@@ -90,7 +90,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_meters",
     description:
-      "Zähler (Strom/Wasser/Wärme …) mit unitId/propertyId, letztem Stand und Ablesehistorie (readings, neueste zuerst). Zählerwechsel: active, installedAt, removedAt, replacesId/replacedById verknüpfen alten und neuen Zähler. Optional: meterId, since/until (YYYY-MM-DD), limit je Zähler. Wechsel erfassen: run_operation exchange_meter.",
+      "Zähler (Strom/Wasser/Wärme …) mit unitId/propertyId, Funk-ID (radioId), Eichfrist (calibratedUntil), letztem Stand und Ablesehistorie (readings mit reason/note, neueste zuerst). Zählerwechsel: active, installedAt, removedAt, replacesId/replacedById verknüpfen alten und neuen Zähler. Optional: meterId, since/until (YYYY-MM-DD), limit je Zähler. Wechsel erfassen: run_operation exchange_meter; Stände per Zählernummer/Funk-ID: run_operation record_readings.",
     inputSchema: obj({ meterId: str, since: str, until: str, limit: int }),
     run: (p, a) =>
       data.listMeters(p.tenantId, {
@@ -152,7 +152,7 @@ const TOOLS: Tool[] = [
   {
     name: "get_document_text",
     description:
-      "Text eines Dokuments lesen (nur lesen), z. B. Teilungserklärung mit Gemeinschaftsordnung (Kategorie TEILUNGSERKLAERUNG), Vertrag oder Protokoll. id aus list_documents. Liefert pages [{page, text}] aus dem Textlayer der PDF bzw. der Textdatei; gescannte PDFs ohne Textlayer liefern pages [] und einen Hinweis (kein OCR; extern erkennen: get_document_content, dann run_operation replace_document_file). maxChars begrenzt die Gesamtlänge (truncated: true).",
+      "Text eines Dokuments lesen (nur lesen), z. B. Teilungserklärung mit Gemeinschaftsordnung (Kategorie TEILUNGSERKLAERUNG), Vertrag oder Protokoll. id aus list_documents. Liefert pages [{page, text}] aus dem Textlayer der PDF bzw. der Textdatei; gescannte PDFs ohne Textlayer liefern pages [] und einen Hinweis; Texterkennung mit run_operation ocr_document {id} (wenn eingerichtet), danach ocr: true (Text kann Erkennungsfehler enthalten). maxChars begrenzt die Gesamtlänge (truncated: true).",
     inputSchema: obj({ id: str, maxChars: int }, ["id"]),
     run: async (p, a) => {
       const r = await getDocumentText(p.tenantId, String(a.id), Number(a.maxChars) || undefined);
@@ -254,7 +254,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "update_record",
-    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.updatable). Zahlung (payment): nur chargeId (null löst die Zuordnung), note, documentIds; aufteilen mit run_operation split_payment. Sollstellung (charge): period, dueDate, amount, description; zugeordnete Zahlungen bleiben. Kostenposition (cost): unitShares ersetzt die Festanteile. Zähler (meter): serialNo, type; Ablesung (reading): date, value. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Termin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
+    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.updatable). Zahlung (payment): nur chargeId (null löst die Zuordnung), note, documentIds; aufteilen mit run_operation split_payment. Sollstellung (charge): period, dueDate, amount, description; zugeordnete Zahlungen bleiben. Kostenposition (cost): unitShares ersetzt die Festanteile. Zähler (meter): serialNo, type, radioId (Funk-ID), installedAt, calibratedUntil (Eichfrist); Ablesung (reading): date, value, reason, note. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Termin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
     inputSchema: obj({ entity: entityEnum, id: str, data: rec }, ["entity", "id", "data"]),
     run: (p, a) => apiUpdate(p, String(a.entity), String(a.id), (a.data as Record<string, unknown>) ?? {}),
   },
@@ -267,7 +267,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_operations",
     description:
-      "Verfügbare Operationen (kein reines CRUD): Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, Ticket-Kommentar, Bank-Import, Zahlung aufteilen, Untergemeinschaft zuordnen, Zählerwechsel, E-Mail senden, Dokument-Upload, Konfiguration. Zuerst aufrufen, um Namen + Parameter zu kennen.",
+      "Verfügbare Operationen (kein reines CRUD): Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, Ticket-Kommentar, Bank-Import, Zahlung aufteilen, Untergemeinschaft zuordnen, Zählerwechsel, Zählerstände per Zählernummer/Funk-ID, E-Mail senden, Dokument-Upload (auch per URL), Texterkennung, Konfiguration. Zuerst aufrufen, um Namen + Parameter zu kennen.",
     inputSchema: obj({}),
     run: async () => listOperations(),
   },

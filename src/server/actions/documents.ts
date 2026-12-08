@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { DocumentFileError, replaceDocumentFile } from "@/lib/document-file";
+import { DocumentFileError, deleteDocumentStorage, replaceDocumentFile } from "@/lib/document-file";
+import { ocrDocument, OcrError, queueOcr } from "@/lib/ocr";
 import { requireWriter } from "@/lib/rbac";
-import { saveFile, deleteFile } from "@/lib/storage";
+import { saveFile } from "@/lib/storage";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { documentEditSchema, type ActionState } from "@/lib/schemas";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
@@ -46,7 +47,7 @@ export async function uploadDocument(_p: ActionState, fd: FormData): Promise<Act
   // E-Rechnung automatisch auslesen (nur XML-Syntaxen; PDF/A-3-Einbettung = Ceiling).
   const parsed = eInvoice ? parseEInvoice(buffer, file.type) : null;
 
-  await prisma.document.create({
+  const doc = await prisma.document.create({
     data: {
       tenantId: user.tenantId,
       propertyId,
@@ -64,6 +65,8 @@ export async function uploadDocument(_p: ActionState, fd: FormData): Promise<Act
       invoiceCurrency: invoiceCurrency(parsed),
     },
   });
+  // Gescannte PDF im Hintergrund erkennen (#148)
+  queueOcr(user.tenantId, doc.id);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -120,8 +123,22 @@ export async function deleteDocument(fd: FormData): Promise<void> {
   const id = String(fd.get("id") ?? "");
   const doc = await prisma.document.findFirst({ where: { id, tenantId: user.tenantId } });
   if (doc) {
-    await deleteFile(doc.storageKey);
+    await deleteDocumentStorage(doc.storageKey);
     await prisma.document.delete({ where: { id: doc.id } });
   }
   revalidatePath("/", "layout");
+}
+
+/** Texterkennung (#148) für eine gespeicherte PDF; info = Seitenzahl. */
+export async function ocrDocumentAction(id: string): Promise<ActionState> {
+  const user = await requireWriter();
+  try {
+    const r = await ocrDocument(user.tenantId, id);
+    if (!r) return { error: "Dokument nicht gefunden" };
+    revalidatePath("/", "layout");
+    return { ok: true, info: String(r.pages) };
+  } catch (e) {
+    if (e instanceof OcrError || e instanceof DocumentFileError) return { error: e.message };
+    throw e;
+  }
 }
