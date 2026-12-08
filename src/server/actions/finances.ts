@@ -15,7 +15,7 @@ import {
 import { importCamtStatement } from "@/lib/bank-booking";
 import { editPayment, deletePayment as removePayment } from "@/lib/payment-edit";
 import { ensureDefaultAccounts } from "@/lib/accounts";
-import { generateAreaCharges, generateLeaseCharges } from "@/lib/api-ops";
+import { chargeMonth } from "@/lib/api-ops";
 import { audit } from "@/lib/audit";
 import { saveFile } from "@/lib/storage";
 import { money } from "@/lib/format";
@@ -99,11 +99,8 @@ export async function generateCharges(_p: ActionState, fd: FormData): Promise<Ac
   const [y, m] = r.data.month.split("-").map(Number);
   const first = new Date(Date.UTC(y, m - 1, 1));
   const last = new Date(Date.UTC(y, m, 0));
-  const due = new Date(Date.UTC(y, m - 1, 3));
 
-  let created = await generateLeaseCharges(user.tenantId, first, last, due);
-  const areaCreated = await generateAreaCharges(user.tenantId, first, due, last);
-  created += areaCreated;
+  const created = await chargeMonth(user.tenantId, y, m);
   // Nichts angelegt: im Dialog stehen lassen statt „gespeichert“ (#106), mit dem Grund.
   if (created === 0) {
     // gleiche Bedingung wie generateAreaCharges: im Monat aktive Teilflächen mit €/m²

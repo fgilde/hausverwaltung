@@ -35,6 +35,6 @@ export async function getDocumentText(tenantId: string, id: string, maxChars?: n
     id: d.id, name: d.name, mime: d.mime, totalPages: raw.length,
     pages: noText ? [] : pages,
     ...(truncated && !noText ? { truncated: true } : {}),
-    ...(noText ? { hint: "Kein Textlayer gefunden (gescannte PDF?). Texterkennung (OCR) wird nicht unterstützt." } : {}),
+    ...(noText ? { hint: "Kein Textlayer gefunden (gescannte PDF?). Texterkennung (OCR) wird nicht unterstützt: Datei laden (get_document_content bzw. GET /api/v1/documents/{id}/content), extern erkennen und per run_operation replace_document_file bzw. PUT /api/v1/documents/{id}/content ersetzen." } : {}),
   };
 }

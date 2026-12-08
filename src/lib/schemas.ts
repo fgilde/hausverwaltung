@@ -3,7 +3,7 @@ import { routing } from "@/i18n/routing";
 import { normalizePostalAddress, postalAddressError } from "@/lib/postal-address";
 
 // notice: Ergebnis des Postausgangs (#79) für die Rückmeldung im Dialog
-export type ActionState = { ok?: boolean; error?: string; notice?: "sent" | "queued" | "draft" | "failed" };
+export type ActionState = { ok?: boolean; error?: string; notice?: "sent" | "queued" | "draft" | "failed"; info?: string };
 
 const optionalStr = z
   .string()

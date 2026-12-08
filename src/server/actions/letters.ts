@@ -13,7 +13,7 @@ import { epostPing } from "@/lib/adapters/epost";
 import { MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import {
   buildLetterPdf, fillPersonPlaceholders, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients, senderLines,
-  type LetterProvider, type LetterOptions,
+  serialLetterRecipients, serialLetters, type LetterProvider, type LetterOptions,
 } from "@/server/letters";
 import { getLocale } from "next-intl/server";
 import { date } from "@/lib/format";
@@ -21,7 +21,9 @@ import { getDateLocale } from "@/lib/date-locale";
 import { dunningLetterBody } from "@/lib/dunning";
 import { dunningFor } from "@/server/dunning";
 import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
-import { deliverLetter, queueLetter } from "@/server/outbox";
+import { deliverLetter, queueLetter, type QueueResult } from "@/server/outbox";
+import { computeStatement } from "@/server/statements";
+import { statementPdfFor } from "@/server/statement-pdf";
 
 // Briefe (#58): erstellen (PDF, DIN 5008), ablegen und per Pingen oder Deutscher Post versenden.
 
@@ -48,14 +50,17 @@ function optionsOf(fd: FormData, provider: LetterProvider): LetterOptions {
 /** Brief-PDF erzeugen, als Dokument ablegen und den Brief (Entwurf) anlegen. */
 async function storeLetter(
   user: SessionUser,
-  l: { personId: string | null; recipient: string[]; subject: string; body: string; place: string; date: string; attachmentIds: string[]; propertyId?: string },
+  l: {
+    personId: string | null; recipient: string[]; subject: string; body: string; place: string; date: string; attachmentIds: string[]; propertyId?: string;
+    pdf?: { data: Buffer; name: string; category: "ABRECHNUNG" }; // fertiges Brief-PDF statt aus dem Text (Abrechnung per Post)
+  },
 ) {
-  const pdf = await buildLetterPdf(user.tenantId, l);
+  const pdf = l.pdf?.data ?? (await buildLetterPdf(user.tenantId, l));
   const storageKey = await saveFile(pdf, ".pdf");
   const doc = await prisma.document.create({
     data: {
-      tenantId: user.tenantId, personId: l.personId, propertyId: l.propertyId ?? null, category: "BRIEF", mime: "application/pdf", size: pdf.length, storageKey,
-      name: `Brief ${l.subject.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80)}.pdf`,
+      tenantId: user.tenantId, personId: l.personId, propertyId: l.propertyId ?? null, category: l.pdf?.category ?? "BRIEF", mime: "application/pdf", size: pdf.length, storageKey,
+      name: l.pdf?.name ?? `Brief ${l.subject.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80)}.pdf`,
     },
   });
   const letter = await prisma.letter.create({
@@ -162,6 +167,85 @@ export async function createLetter(_p: ActionState, fd: FormData): Promise<Actio
   const out = await queueFromForm(user, letter.id, fd);
   revalidatePath("/", "layout");
   return out;
+}
+
+/** Viele Briefe einplanen: Ergebnis wie bei einem, Fehlschläge und übersprungene Empfänger als Hinweis. */
+async function queueMany(user: SessionUser, ids: string[], fd: FormData, skipped: string[]): Promise<ActionState> {
+  const provider = providerOf(fd);
+  let notice: QueueResult | undefined;
+  let failed = 0;
+  if (provider) {
+    for (const id of ids) {
+      const n = await queueLetter(user.tenantId, id, provider, optionsOf(fd, provider), user);
+      if (n === "failed") failed++;
+      else notice = n;
+    }
+  }
+  revalidatePath("/", "layout");
+  const info = [
+    skipped.length ? `Ohne vollständige Anschrift übersprungen: ${skipped.join(", ")}` : "",
+    failed ? `${failed} von ${ids.length} Briefen nicht eingereicht, Fehler stehen unter Briefe` : "",
+  ].filter(Boolean).join(". ");
+  if (failed === ids.length && failed > 0) return { error: info };
+  return { ok: true, notice, info: info || undefined };
+}
+
+/** Serienbrief: ein Brief je laufendem Mietvertrag bzw. je Eigentümer eines Objekts, Platzhalter je Empfänger. */
+export async function bulkLetter(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const propertyId = str(fd.get("propertyId"));
+  const audience = str(fd.get("audience")) === "EIGENTUEMER" ? "EIGENTUEMER" : "MIETER";
+  const subject = str(fd.get("subject"));
+  const body = str(fd.get("body"));
+  if (!subject || isEmptyHtml(body)) return { error: "Betreff und Text sind Pflicht" };
+  const prop = await prisma.property.findFirst({ where: { id: propertyId, tenantId: user.tenantId }, select: { id: true } });
+  if (!prop) return { error: "Objekt nicht gefunden" };
+  const { letters, skipped } = await serialLetterRecipients(user.tenantId, prop.id, audience);
+  if (letters.length === 0) return { error: skipped.length ? `Keine vollständige Anschrift hinterlegt: ${skipped.join(", ")}` : "Keine Empfänger gefunden" };
+
+  const attachments = await letterAttachmentDocs(user.tenantId, fd.getAll("documentIds").map(String));
+  const ids: string[] = [];
+  for (const l of letters) {
+    const filled = await fillPersonPlaceholders(user.tenantId, l.personId, subject, body);
+    const letter = await storeLetter(user, {
+      personId: l.personId, propertyId: prop.id, recipient: l.recipient, subject: filled.subject, body: filled.body,
+      place: str(fd.get("place")), date: str(fd.get("date")), attachmentIds: attachments.map((a) => a.id),
+    });
+    ids.push(letter.id);
+  }
+  return queueMany(user, ids, fd, skipped);
+}
+
+/** Betriebskostenabrechnung per Post: die Einzelabrechnung (DIN-Brief mit Anschriftfeld) je Mietvertrag als Brief. */
+export async function letterStatementToTenants(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const propertyId = str(fd.get("propertyId"));
+  const year = Number(fd.get("year")) || new Date().getFullYear();
+  const st = await computeStatement(user.tenantId, propertyId, year);
+  if (!st.property) return { error: "Objekt nicht gefunden" };
+  const units = st.units.filter((u) => u.leaseId && !u.flatRate && u.renterPersonIds.length); // Pauschale: keine Abrechnung (#110)
+  const addressees = new Map((await letterRecipients(user.tenantId, [...new Set(units.flatMap((u) => u.renterPersonIds))])).map((r) => [r.id, r]));
+  const ids: string[] = [];
+  const skipped: string[] = [];
+  for (const u of units) {
+    // je Vertrag einzeln, damit derselbe Mieter in zwei Einheiten zwei Abrechnungen bekommt
+    const { letters } = serialLetters([u.renterPersonIds], addressees);
+    if (!letters.length) {
+      skipped.push(u.label);
+      continue;
+    }
+    // ponytail: rechnet die Abrechnung je Mietverhältnis neu, wie der Mailversand
+    const single = await statementPdfFor(user.tenantId, propertyId, year, u.key);
+    if (!single) continue;
+    const subject = `Betriebskostenabrechnung ${year} · ${u.label}`;
+    const letter = await storeLetter(user, {
+      personId: letters[0].personId, propertyId, recipient: letters[0].recipient, subject, body: subject, place: "", date: "", attachmentIds: [],
+      pdf: { data: single.pdf, name: `Abrechnung ${year} - ${u.label}.pdf`, category: "ABRECHNUNG" },
+    });
+    ids.push(letter.id);
+  }
+  if (ids.length === 0) return { error: skipped.length ? `Keine vollständige Anschrift hinterlegt: ${skipped.join(", ")}` : "Keine Abrechnungen zu versenden" };
+  return queueMany(user, ids, fd, skipped);
 }
 
 /** Bereits erstellten Brief (Entwurf oder fehlgeschlagen) versenden. */

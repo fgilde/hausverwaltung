@@ -163,6 +163,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
           {canWrite && (
             <LetterDialog
               recipients={recipients}
+              properties={propertyOpts}
               templates={templates}
               providers={letterProviders}
               documents={documents.filter((d) => d.mime === "application/pdf")}

@@ -102,6 +102,22 @@ export function paidPrepaymentForLeaseYear(
   return Math.round(total * 100) / 100;
 }
 
+export type RentAdjustmentLike = { type: string; effectiveDate: Date; newRentCold: unknown; applied: boolean };
+
+/**
+ * Kaltmiete im Monat von `at` (#151): eine Staffel gilt ab ihrem Datum automatisch (wie ein
+ * Bestandteil: zählt, wenn sie am Monatsersten gilt), eine Indexanpassung erst, wenn sie angewandt ist.
+ * ponytail: vor der ersten angewandten Anpassung ist die alte Kaltmiete nicht gespeichert; rückwirkende
+ * Sollstellungen davor nutzen die aktuelle. Alte Miete an der Anpassung merken, falls das stört.
+ */
+export function rentColdAt(rentCold: unknown, adjustments: RentAdjustmentLike[], at: Date): number {
+  const m = monthStart(at);
+  const due = adjustments
+    .filter((a) => (a.type === "STAFFEL" || a.applied) && a.effectiveDate <= m)
+    .sort((a, b) => b.effectiveDate.getTime() - a.effectiveDate.getTime())[0];
+  return Number(due ? due.newRentCold : rentCold);
+}
+
 export type MonthCharge = { type: "MIETE" | "NEBENKOSTEN"; amount: number; description?: string };
 
 /**
@@ -109,7 +125,7 @@ export type MonthCharge = { type: "MIETE" | "NEBENKOSTEN"; amount: number; descr
  * auf Wunsch Kaltmiete und Nebenkosten (Vorauszahlungen + Pauschale) getrennt (#109).
  */
 export function monthCharges(
-  lease: { rentCold: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[] },
+  lease: { rentCold: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[]; adjustments?: RentAdjustmentLike[] },
   year: number,
   month: number,
   split: boolean,
@@ -118,7 +134,7 @@ export function monthCharges(
   if (share <= 0) return [];
   const at = new Date(Date.UTC(year, month, 1));
   const comps = fromLeaseStart(lease.components, lease.startDate);
-  const warm = Number(lease.rentCold) + recurringComponentAmountAt(comps, at);
+  const warm = rentColdAt(lease.rentCold, lease.adjustments ?? [], at) + recurringComponentAmountAt(comps, at);
   const nk = recurringComponentAmountAt(comps.filter((c) => PREPAYMENT_COMPONENT_TYPES.includes(c.type) || c.type === FLAT_RATE_TYPE), at);
   const cents = (n: number) => Math.round(n * share * 100) / 100;
   const monthDays = dayOf(Date.UTC(year, month + 1, 1)) - dayOf(at);

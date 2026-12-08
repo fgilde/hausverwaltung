@@ -21,6 +21,8 @@ import { LinkedDocs } from "@/components/document-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteCost } from "@/server/actions/costs";
 import { StatementActions } from "@/components/statement-actions";
+import { StatementLetterDialog } from "@/components/letter-dialogs";
+import { configuredProviders } from "@/server/letters";
 import { ExplainStatement } from "@/components/explain-statement";
 
 export default async function StatementsPage({
@@ -185,6 +187,7 @@ export default async function StatementsPage({
             <div className="flex flex-wrap gap-2">
               <ExplainStatement propertyId={propertyId} year={year} />
               <StatementActions propertyId={propertyId} year={year} />
+              <StatementLetterDialog propertyId={propertyId} year={year} providers={await configuredProviders(tenantId)} />
             </div>
           )}
         </CardHeader>

@@ -150,6 +150,11 @@ SSO (ohne OIDC wirkungslos, sonst käme niemand hinein; Mieter im Portal brauche
 einen Zugang beim IdP). `OIDC_AUTO_LOGIN=true` leitet die Login-Seite sofort zum Identity
 Provider weiter; `/login?local=1` zeigt die normale Seite, z. B. für einen lokalen Admin.
 
+Single Logout: Abmelden in HaVeWa beendet auch die Sitzung beim Identity Provider (über dessen
+`end_session_endpoint`). Als Post-Logout-Redirect-URI `https://<DOMAIN>/<sprache>/login` eintragen
+(z. B. `/de/login`). Umgekehrt beim IdP `https://<DOMAIN>/api/auth/backchannel-logout` als
+Back-Channel-Logout-URL eintragen; eine Abmeldung dort beendet die HaVeWa-Sitzung beim nächsten Seitenaufruf.
+
 #### Bank-Sync via Open Banking (optional)
 
 Unter **Finanzen → Bank-Sync** hinterlegt ein Admin eigene **Enable-Banking**-Zugangsdaten

@@ -6,6 +6,7 @@ import { computeAnlageV } from "@/server/tax";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AnlageVTable, AnlageVNotes } from "@/components/anlage-v-table";
+import { TaxTabs } from "@/components/tax-tabs";
 
 // Steuer (#103): Anlage-V-Übersicht je Objekt und Jahr.
 export default async function TaxPage({ searchParams }: { searchParams: Promise<{ propertyId?: string; year?: string }> }) {
@@ -44,6 +45,8 @@ export default async function TaxPage({ searchParams }: { searchParams: Promise<
           </div>
         )}
       </div>
+
+      <TaxTabs active="anlageV" />
 
       <form className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">

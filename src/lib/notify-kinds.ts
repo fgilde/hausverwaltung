@@ -13,6 +13,7 @@ export const NOTIFY_KINDS = [
   "ISSUE_REPORTED", // Schadensmeldung aus dem Mieterportal
   "INBOUND_EMAIL", // neue eingegangene E-Mails
   "TICKET_REPORTER", // Mieter über Änderungen an ihren Schadensmeldungen informieren (#100)
+  "RENT_CHANGED", // Mieter vor einer Staffelmiete über den neuen Betrag informieren (#151)
 ] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 

@@ -151,7 +151,7 @@ export default async function SettingsPage() {
   const advancedContent = (
     <>
       {isAdmin && tenant && <StatementDefaults
-            heatingConsumptionPct={tenant.heatingConsumptionPct} splitRentCharges={tenant.splitRentCharges} paidPrepayments={tenant.paidPrepayments}
+            heatingConsumptionPct={tenant.heatingConsumptionPct} splitRentCharges={tenant.splitRentCharges} autoCharges={tenant.autoCharges} paidPrepayments={tenant.paidPrepayments}
             statementTextDue={tenant.statementTextDue} statementTextCredit={tenant.statementTextCredit} letterFooter={tenant.letterFooter}
           />}
       <Card>

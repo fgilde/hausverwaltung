@@ -4,7 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser } from "@/lib/sso";
+import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser, ssoSessionRevoked } from "@/lib/sso";
 
 const providers: Provider[] = [];
 
@@ -49,7 +49,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return true;
     },
-    async jwt({ token, user, account }) {
+    async jwt({ token, user, account, profile }) {
       // Credentials: user trägt bereits Rolle/Mandant.
       if (user && account?.provider !== "oidc") {
         token.role = user.role;
@@ -67,7 +67,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.tenantId = local.tenantId;
           token.locale = local.locale;
           token.superAdmin = local.superAdmin;
+          // Single Logout (#149): id_token für die Abmeldung beim IdP, Kennungen für den Back-Channel-Logout
+          token.sso = true;
+          token.idToken = account.id_token;
+          token.loginAt = Date.now();
+          await prisma.user.update({
+            where: { id: local.id },
+            data: { ssoSub: typeof profile?.sub === "string" ? profile.sub : null, ssoSid: typeof profile?.sid === "string" ? profile.sid : null },
+          });
         }
+      } else if (token.sso && (await ssoSessionRevoked(token.sub, token.loginAt))) {
+        return null; // beim IdP abgemeldet: Sitzung beenden
       }
       return token;
     },

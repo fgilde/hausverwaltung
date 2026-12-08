@@ -65,7 +65,7 @@ export function documentPatch(body: Record<string, unknown>) {
   return data;
 }
 
-const actorOf = (p: ApiPrincipal): SessionUser => ({ id: p.userId, tenantId: p.tenantId, homeTenantId: p.tenantId, superAdmin: false, role: p.role, name: p.name });
+export const actorOf = (p: ApiPrincipal): SessionUser => ({ id: p.userId, tenantId: p.tenantId, homeTenantId: p.tenantId, superAdmin: false, role: p.role, name: p.name });
 
 // prisma[model] dynamisch. Prisma-Delegates sind camelCase des Modellnamens.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

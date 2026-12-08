@@ -3,6 +3,31 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.4.8 – 2026-12-08
+
+### Update-Hinweise
+- Vor dem Update sichern (`deploy/backup.sh`). Zwei neue Migrationen laufen beim Start automatisch.
+- Staffelmieten gelten jetzt ab ihrem Datum automatisch: Der Hintergrundjob setzt fällige, noch nicht
+  angewandte Staffeln beim ersten Lauf nach dem Update auf den Vertrag (#151). Indexanpassungen bleiben manuell.
+- Grundsteuer ist jetzt ein Reiter unter „Steuer“ (`/tax/grundsteuer`), der alte Pfad leitet weiter (#152).
+- Single Logout mit SSO (#149): Beim IdP die Post-Logout-Redirect-URI `https://<DOMAIN>/de/login` (je Sprache)
+  und für die Gegenrichtung die Back-Channel-Logout-URL `https://<DOMAIN>/api/auth/backchannel-logout` eintragen.
+
+### Neu
+- Serienbrief: „Neuer Brief“ an alle Mieter (je laufendem Vertrag ein Brief) oder alle Eigentümer eines Objekts,
+  Platzhalter je Empfänger, Versand über Pingen oder Deutsche Post oder nur als PDF. Empfänger ohne vollständige
+  Anschrift werden übersprungen und genannt.
+- Betriebskostenabrechnung per Post: die Einzelabrechnungen eines Objekts als Briefe anlegen und versenden
+- Sollstellungen monatlich automatisch anlegen, einmal je Monat (Einstellung unter Erweitert) (#150)
+- Staffelmiete: Sollstellungen nehmen die zum Monat gültige Kaltmiete; Mieter bekommen 14 Tage vorher eine
+  E-Mail mit dem neuen Betrag (Benachrichtigung „Mieter vor einer Staffelmiete“) (#151)
+- Single Logout: Abmelden beendet auch die Sitzung beim Identity Provider, eine Abmeldung beim IdP beendet die
+  HaVeWa-Sitzung (OpenID Back-Channel Logout) (#149)
+- Dokumente: Datei ersetzen (z. B. nach OCR), id und Verknüpfungen bleiben; in der Oberfläche, per
+  `PUT /api/v1/documents/{id}/content` und Operation `replace_document_file`. Datei laden mit API-Token:
+  `GET /api/v1/documents/{id}/content`, MCP `get_document_content` (#148)
+- Steuer und Grundsteuer in einem Menüpunkt (#152)
+
 ## 0.4.7 – 2026-12-04
 
 ### Update-Hinweise

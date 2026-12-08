@@ -14,9 +14,9 @@ import { DEFAULT_TEXT_CREDIT, DEFAULT_TEXT_DUE, STATEMENT_PLACEHOLDERS } from "@
 const area = "w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm";
 
 export function StatementDefaults({
-  heatingConsumptionPct, splitRentCharges, paidPrepayments, statementTextDue, statementTextCredit, letterFooter,
+  heatingConsumptionPct, splitRentCharges, autoCharges, paidPrepayments, statementTextDue, statementTextCredit, letterFooter,
 }: {
-  heatingConsumptionPct: number | null; splitRentCharges: boolean; paidPrepayments: boolean;
+  heatingConsumptionPct: number | null; splitRentCharges: boolean; autoCharges: boolean; paidPrepayments: boolean;
   statementTextDue: string | null; statementTextCredit: string | null; letterFooter: string | null;
 }) {
   const t = useTranslations("statements");
@@ -48,6 +48,10 @@ export function StatementDefaults({
           <label className="flex h-9 items-center gap-2 text-sm" title={t("splitChargesHint")}>
             <input type="checkbox" name="splitRentCharges" defaultChecked={splitRentCharges} className="size-4" />
             {t("splitCharges")}
+          </label>
+          <label className="flex h-9 items-center gap-2 text-sm" title={t("autoChargesHint")}>
+            <input type="checkbox" name="autoCharges" defaultChecked={autoCharges} className="size-4" />
+            {t("autoCharges")}
           </label>
           <label className="flex h-9 items-center gap-2 text-sm" title={t("paidPrepaymentsHint")}>
             <input type="checkbox" name="paidPrepayments" defaultChecked={paidPrepayments} className="size-4" />

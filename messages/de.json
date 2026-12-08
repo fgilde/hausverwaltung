@@ -929,7 +929,11 @@
     "splitCharges": "Sollstellung: Kaltmiete und Nebenkosten getrennt",
     "splitChargesHint": "Der Sollstellungslauf legt je Vertrag zwei Posten an (Miete und Nebenkosten-Vorauszahlung bzw. Pauschale), z. B. wenn beide auf verschiedene Konten gehen.",
     "paidPrepayments": "Abrechnung: tatsächlich gezahlte Vorauszahlungen",
-    "paidPrepaymentsHint": "Die Abrechnung rechnet mit den Zahlungen, die den Sollstellungen des Jahres zugeordnet sind, statt mit den vereinbarten Vorauszahlungen. Steckt die Vorauszahlung in der Miete, zählt sie im Verhältnis zur gezahlten Miete."
+    "paidPrepaymentsHint": "Die Abrechnung rechnet mit den Zahlungen, die den Sollstellungen des Jahres zugeordnet sind, statt mit den vereinbarten Vorauszahlungen. Steckt die Vorauszahlung in der Miete, zählt sie im Verhältnis zur gezahlten Miete.",
+    "letterTenants": "Per Post an Mieter",
+    "letterTenantsHint": "Je Mietvertrag wird die Einzelabrechnung als Brief angelegt (sie hat bereits Anschriftfeld und Datum) und als Dokument abgelegt. Mit Versandweg geht sie über den Postausgang an Pingen bzw. die Deutsche Post.",
+    "autoCharges": "Sollstellungen monatlich automatisch",
+    "autoChargesHint": "Legt am Monatsersten die Miet-Sollstellungen des Monats an (wie der Sollstellungslauf), einmal je Monat. Staffelmieten gelten dabei ab ihrem Datum."
   },
   "costType": {
     "GRUNDSTEUER": "Grundsteuer",
@@ -1074,7 +1078,9 @@
     "linkMaintenance": "Wartungsvertrag",
     "linkInsurance": "Versicherung",
     "linkCost": "Kosten",
-    "linkNote": "Notiz"
+    "linkNote": "Notiz",
+    "replaceFile": "Datei ersetzen (optional)",
+    "replaceFileHint": "Neue Fassung, z. B. nach Texterkennung (OCR). Verknüpfungen bleiben erhalten, die alte Datei wird gelöscht."
   },
   "documentCategory": {
     "VERTRAG": "Vertrag",
@@ -1412,7 +1418,12 @@
     "ekp": "EKP (Kundennummer)",
     "password": "Passwort",
     "secret": "Secret",
-    "epostTest": "Testmodus (testFlag: nichts wird gedruckt, Kontroll-PDF per E-Mail)"
+    "epostTest": "Testmodus (testFlag: nichts wird gedruckt, Kontroll-PDF per E-Mail)",
+    "serial": "Serienbrief",
+    "serialRenters": "Alle Mieter · {name}",
+    "serialOwners": "Alle Eigentümer · {name}",
+    "serialHintRenters": "Ein Brief je laufendem Mietvertrag, an alle Mieter des Vertrags. Anschrift aus dem Kontakt, sonst die des Objekts. Platzhalter werden je Empfänger gefüllt; die Vorschau zeigt den ersten Brief.",
+    "serialHintOwners": "Ein Brief je Eigentümer, mit der im Kontakt hinterlegten Anschrift. Platzhalter werden je Empfänger gefüllt; die Vorschau zeigt den ersten Brief."
   },
   "letterStatus": {
     "ENTWURF": "Erstellt",
@@ -1469,7 +1480,9 @@
     "kind_INBOUND_EMAIL": "Eingehende E-Mails",
     "kindHint_INBOUND_EMAIL": "Neue Mails im Posteingang (IMAP-Abruf)",
     "kind_TICKET_REPORTER": "Mieter zu ihren Schadensmeldungen",
-    "kindHint_TICKET_REPORTER": "Melder erhalten Statuswechsel, Handwerkertermin und Nachrichten der Verwaltung per E-Mail"
+    "kindHint_TICKET_REPORTER": "Melder erhalten Statuswechsel, Handwerkertermin und Nachrichten der Verwaltung per E-Mail",
+    "kind_RENT_CHANGED": "Mieter vor einer Staffelmiete",
+    "kindHint_RENT_CHANGED": "Mieter erhalten 14 Tage vor einer Staffel eine E-Mail mit dem neuen Betrag (Dauerauftrag anpassen bzw. Hinweis auf die Lastschrift)"
   },
   "notes": {
     "title": "Notizen",
@@ -1513,6 +1526,7 @@
     "noteNoAfa": "Keine AfA: Bemessungsgrundlage und Beginn am Objekt unter „Steuer (AfA)“ eintragen.",
     "noteUnassigned": "Nicht mitgezählt: {count, plural, one {# nicht zugeordneter Eingang} other {# nicht zugeordnete Eingänge}} im Jahr (alle Objekte).",
     "noteDisclaimer": "Übersicht zur Vorbereitung, keine Steuerberatung. Die Zeilennummern der Anlage V ändern sich jährlich und stehen deshalb nicht dabei.",
-    "noProperty": "Noch kein Objekt angelegt."
+    "noProperty": "Noch kein Objekt angelegt.",
+    "tabAnlageV": "Anlage V"
   }
 }

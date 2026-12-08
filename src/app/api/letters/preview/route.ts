@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
-import { buildLetterPdf, fillPersonPlaceholders, letterAttachmentDocs, withAttachments } from "@/server/letters";
+import { buildLetterPdf, fillPersonPlaceholders, letterAttachmentDocs, serialLetterRecipients, withAttachments } from "@/server/letters";
 
 // Vorschau eines Briefs (#58) aus dem Dialog: PDF erzeugen, nichts speichern.
 export async function POST(req: Request) {
@@ -11,10 +11,12 @@ export async function POST(req: Request) {
   const fd = await req.formData();
   const s = (k: string) => String(fd.get(k) ?? "").trim();
   const tenantId = await actingTenantId(session.user);
+  // Serienbrief: Vorschau für den ersten Empfänger (fremdes Objekt: keine Empfänger)
+  const serial = s("audience") ? (await serialLetterRecipients(tenantId, s("propertyId"), s("audience") === "EIGENTUEMER" ? "EIGENTUEMER" : "MIETER")).letters[0] : null;
   // Platzhalter wie beim Erstellen (#130); fremde personId → nichts ersetzt
-  const filled = await fillPersonPlaceholders(tenantId, s("personId") || null, s("subject"), s("body"));
+  const filled = await fillPersonPlaceholders(tenantId, serial?.personId ?? (s("personId") || null), s("subject"), s("body"));
   const letter = await buildLetterPdf(tenantId, {
-    recipient: s("recipient").split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
+    recipient: serial?.recipient ?? s("recipient").split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
     subject: filled.subject,
     body: filled.body,
     place: s("place"),

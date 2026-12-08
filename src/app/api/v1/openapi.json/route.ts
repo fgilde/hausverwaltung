@@ -82,6 +82,35 @@ const spec = {
       },
     },
     "/api/v1/documents": { get: listOp("Dokumente", "Dokumente auflisten") },
+    "/api/v1/documents/{id}/content": {
+      get: {
+        tags: ["Dokumente"],
+        summary: "Datei eines Dokuments laden",
+        description: "Liefert die gespeicherte Datei mit MIME-Typ und Dateinamen (Content-Disposition).",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "Datei" }, "401": { description: "Unauthorized" }, "404": { description: "Not found" } },
+      },
+      put: {
+        tags: ["Dokumente"],
+        summary: "Datei eines Dokuments ersetzen",
+        description:
+          "Z. B. durch eine OCR-Fassung einer gescannten PDF. id, Kategorie und Verknüpfungen bleiben. multipart/form-data mit Feld file (optional name) " +
+          "oder der Inhalt direkt als Body (Content-Type = MIME-Typ, Dateiname per ?name=).",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "string" } },
+          { name: "name", in: "query", required: false, schema: { type: "string" } },
+        ],
+        requestBody: {
+          content: {
+            "multipart/form-data": { schema: { type: "object", properties: { file: { type: "string", format: "binary" }, name: { type: "string" } }, required: ["file"] } },
+            "application/octet-stream": { schema: { type: "string", format: "binary" } },
+          },
+        },
+        responses: { "200": { description: "{id, name, mime, size}" }, "400": { description: "Leer oder zu groß" }, "401": { description: "Unauthorized" }, "404": { description: "Not found" } },
+      },
+    },
     "/api/v1/meetings": { get: listOp("Versammlung", "Eigentümerversammlungen auflisten") },
     "/api/v1/resolutions": { get: listOp("Versammlung", "Beschlusssammlung auflisten") },
     "/api/v1/economic-plans": { get: listOp("WEG", "Wirtschaftspläne auflisten") },

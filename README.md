@@ -193,6 +193,11 @@ without OIDC, nobody would get in otherwise; tenant-portal users then need an Id
 `OIDC_AUTO_LOGIN=true` sends the login page straight to the identity provider;
 `/login?local=1` shows the normal page, e.g. to sign in as a local admin.
 
+Single logout: signing out of HaVeWa also ends the session at the identity provider (via its
+`end_session_endpoint`). Register `https://<DOMAIN>/<locale>/login` (e.g. `/de/login`) as post-logout
+redirect URI. For the other direction, enter `https://<DOMAIN>/api/auth/backchannel-logout` as
+back-channel logout URL at the IdP; a sign-out there then ends the HaVeWa session on the next page load.
+
 #### Bank sync via open banking (optional)
 
 Under **Finances → Bank sync** an admin can store their own **Enable Banking**

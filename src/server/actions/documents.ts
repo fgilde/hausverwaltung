@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { DocumentFileError, replaceDocumentFile } from "@/lib/document-file";
 import { requireWriter } from "@/lib/rbac";
 import { saveFile, deleteFile } from "@/lib/storage";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
@@ -87,6 +88,17 @@ export async function updateDocument(_p: ActionState, fd: FormData): Promise<Act
   // Vorgang nur ändern, wenn das Formular ihn mitschickt (#99)
   const link = fd.has("link") ? await resolveDocumentLink(user.tenantId, fd.get("link")) : { data: {}, error: undefined };
   if (!link.data) return { error: link.error };
+
+  // Datei ersetzen (#148), z. B. durch eine OCR-Fassung: id und Verknüpfungen bleiben
+  const file = fd.get("file");
+  if (file instanceof File && file.size > 0) {
+    try {
+      await replaceDocumentFile(user.tenantId, doc.id, Buffer.from(await file.arrayBuffer()), { name: file.name, mime: file.type });
+    } catch (e) {
+      if (e instanceof DocumentFileError) return { error: e.message };
+      throw e;
+    }
+  }
 
   await prisma.document.update({
     where: { id: doc.id },

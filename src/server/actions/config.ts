@@ -70,7 +70,7 @@ export async function updateStatementDefaults(_p: ActionState, fd: FormData): Pr
   await prisma.tenant.update({
     where: { id: user.tenantId },
     data: {
-      heatingConsumptionPct: pct, splitRentCharges: fd.get("splitRentCharges") === "on", paidPrepayments: fd.get("paidPrepayments") === "on",
+      heatingConsumptionPct: pct, splitRentCharges: fd.get("splitRentCharges") === "on", autoCharges: fd.get("autoCharges") === "on", paidPrepayments: fd.get("paidPrepayments") === "on",
       // Zahlungstexte der Einzelabrechnung und Brieffuß (#122); leer = Standard bzw. kein Fuß
       statementTextDue: str(fd.get("statementTextDue")) || null,
       statementTextCredit: str(fd.get("statementTextCredit")) || null,

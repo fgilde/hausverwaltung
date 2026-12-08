@@ -186,6 +186,9 @@ model Tenant {
   heatingConsumptionPct Int?
   // Sollstellungslauf: Kaltmiete und Nebenkosten als getrennte Posten (#109)
   splitRentCharges Boolean @default(false)
+  // Sollstellungen monatlich automatisch anlegen (#150); autoChargesMonth = zuletzt angelegter Monat (YYYY-MM)
+  autoCharges      Boolean @default(false)
+  autoChargesMonth String?
   // Abrechnung: tatsächlich gezahlte statt vereinbarte Vorauszahlungen (#113)
   paidPrepayments Boolean @default(false)
   // Einzelabrechnung (#122): Text bei Nachzahlung bzw. Guthaben mit Platzhaltern ({{saldo}}, {{frist}}, {{iban}} …)
@@ -217,6 +220,11 @@ model User {
   apiTokens    ApiToken[]
   notifications Notification[]
   sentEmails   EmailMessage[]
+  // Single Logout (#149): Kennung beim IdP (sub, letzte Sitzung sid); Back-Channel-Logout beendet
+  // alle SSO-Sitzungen, die vor sessionsRevokedAt begonnen haben
+  ssoSub       String?
+  ssoSid       String?
+  sessionsRevokedAt DateTime?
   createdAt    DateTime @default(now())
 
   @@index([tenantId])
@@ -622,6 +630,7 @@ model RentAdjustment {
   indexBase     Decimal?       @db.Decimal(8, 2) // VPI Basiswert (INDEX)
   indexNew      Decimal?       @db.Decimal(8, 2) // VPI neuer Wert (INDEX)
   applied       Boolean        @default(false)
+  notifiedAt    DateTime? // Mieter über die Staffel informiert (#151)
   note          String?
 
   @@index([tenantId])

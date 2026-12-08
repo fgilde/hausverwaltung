@@ -929,7 +929,11 @@
     "splitCharges": "Charges: cold rent and service charges separately",
     "splitChargesHint": "The charge run creates two items per lease (rent and service charge prepayment or flat rate), e.g. if both go to different accounts.",
     "paidPrepayments": "Statement: prepayments actually paid",
-    "paidPrepaymentsHint": "The statement uses the payments assigned to the year's charges instead of the agreed prepayments. If the prepayment is part of the rent, it counts in proportion to the rent paid."
+    "paidPrepaymentsHint": "The statement uses the payments assigned to the year's charges instead of the agreed prepayments. If the prepayment is part of the rent, it counts in proportion to the rent paid.",
+    "letterTenants": "Send to renters by post",
+    "letterTenantsHint": "For each lease the individual statement is created as a letter (it already has an address field and date) and filed as a document. With a shipping provider it goes through the outbox to Pingen or Deutsche Post.",
+    "autoCharges": "Create charges monthly",
+    "autoChargesHint": "Creates the month's rent charges on the first of the month (like the charge run), once per month. Graduated rent steps apply from their date."
   },
   "costType": {
     "GRUNDSTEUER": "Property tax",
@@ -1074,7 +1078,9 @@
     "linkMaintenance": "Maintenance contract",
     "linkInsurance": "Insurance",
     "linkCost": "Costs",
-    "linkNote": "Note"
+    "linkNote": "Note",
+    "replaceFile": "Replace file (optional)",
+    "replaceFileHint": "New version, e.g. after text recognition (OCR). Links are kept, the old file is deleted."
   },
   "documentCategory": {
     "VERTRAG": "Contract",
@@ -1412,7 +1418,12 @@
     "ekp": "EKP (customer number)",
     "password": "Password",
     "secret": "Secret",
-    "epostTest": "Test mode (testFlag: nothing is printed, check PDF by email)"
+    "epostTest": "Test mode (testFlag: nothing is printed, check PDF by email)",
+    "serial": "Serial letter",
+    "serialRenters": "All renters · {name}",
+    "serialOwners": "All owners · {name}",
+    "serialHintRenters": "One letter per current lease, addressed to all renters of the lease. Address from the contact, otherwise the property address. Placeholders are filled per recipient; the preview shows the first letter.",
+    "serialHintOwners": "One letter per owner, using the address stored on the contact. Placeholders are filled per recipient; the preview shows the first letter."
   },
   "letterStatus": {
     "ENTWURF": "Created",
@@ -1469,7 +1480,9 @@
     "kind_INBOUND_EMAIL": "Incoming emails",
     "kindHint_INBOUND_EMAIL": "New mails in the inbox (IMAP fetch)",
     "kind_TICKET_REPORTER": "Tenants about their reports",
-    "kindHint_TICKET_REPORTER": "Reporters get status changes, contractor visits and messages from the management by email"
+    "kindHint_TICKET_REPORTER": "Reporters get status changes, contractor visits and messages from the management by email",
+    "kind_RENT_CHANGED": "Renters before a graduated rent step",
+    "kindHint_RENT_CHANGED": "Renters get an email with the new amount 14 days before a rent step (adjust the standing order, or a note on the direct debit)"
   },
   "notes": {
     "title": "Notes",
@@ -1513,6 +1526,7 @@
     "noteNoAfa": "No depreciation: enter basis and start on the property under “Tax (depreciation)”.",
     "noteUnassigned": "Not counted: {count, plural, one {# unassigned receipt} other {# unassigned receipts}} in the year (all properties).",
     "noteDisclaimer": "Overview for preparation, not tax advice. Anlage V line numbers change every year and are therefore not shown.",
-    "noProperty": "No property yet."
+    "noProperty": "No property yet.",
+    "tabAnlageV": "Schedule V (Anlage V)"
   }
 }

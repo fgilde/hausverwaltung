@@ -19,7 +19,6 @@ import {
   BarChart3,
   FileText,
   ShieldCheck,
-  Receipt,
   ClipboardList,
   Handshake,
   Building,
@@ -69,7 +68,6 @@ export const navGroups: NavGroup[] = [
     labelKey: "nav.groupMore",
     items: [
       { key: "nav.insurance", href: "/insurance", icon: ShieldCheck },
-      { key: "nav.grundsteuer", href: "/grundsteuer", icon: Receipt },
       { key: "nav.zensus", href: "/zensus", icon: ClipboardList },
     ],
   },

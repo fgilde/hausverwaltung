@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { outboxToast } from "@/components/outbox-toast";
-import { FileText, Paperclip, Plus, Send, TriangleAlert, RefreshCw, Eye } from "lucide-react";
-import { createLetter, sendLetter, refreshLetters } from "@/server/actions/letters";
+import { FileText, Mailbox, Paperclip, Plus, Send, TriangleAlert, RefreshCw, Eye } from "lucide-react";
+import { bulkLetter, createLetter, letterStatementToTenants, sendLetter, refreshLetters } from "@/server/actions/letters";
 import type { ActionState } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -100,6 +100,7 @@ export function ShippingFields({ providers, allowNone, onProvider }: { providers
 
 export function LetterDialog({
   recipients,
+  properties = [],
   templates,
   providers,
   documents,
@@ -107,6 +108,7 @@ export function LetterDialog({
   today,
 }: {
   recipients: Recipient[];
+  properties?: { value: string; label: string }[]; // Serienbrief an Mieter/Eigentümer eines Objekts
   documents: { id: string; name: string }[]; // PDF-Dokumente als Anlagen (#66)
   templates: Tpl[];
   providers: ProviderInfo[];
@@ -124,15 +126,25 @@ export function LetterDialog({
   const [initialBody, setInitialBody] = useState("");
   const [editorKey, setEditorKey] = useState(0);
   const [provider, setProvider] = useState("");
-  const [state, action, pending] = useActionState<ActionState, FormData>(safe(createLetter, tc("actionFailed")), {});
-  useDone(state, () => {
+  const [state1, action, pending1] = useActionState<ActionState, FormData>(safe(createLetter, tc("actionFailed")), {});
+  const [state2, bulkAction, pending2] = useActionState<ActionState, FormData>(safe(bulkLetter, tc("actionFailed")), {});
+  const [last, setLast] = useState<"one" | "bulk">("one");
+  const state = last === "bulk" ? state2 : state1;
+  const pending = pending1 || pending2;
+  const done = (s: ActionState) => () => {
     setOpen(false);
-    outboxToast(tRoot, state.notice, t(provider ? "sent" : "created"));
+    outboxToast(tRoot, s.notice, t(provider ? "sent" : "created"));
+    if (s.info) toast.warning(s.info);
     router.refresh();
-  });
+  };
+  useDone(state1, done(state1));
+  useDone(state2, done(state2));
+  // Serienbrief: "MIETER:<objekt>" bzw. "EIGENTUEMER:<objekt>"
+  const [audience, propertyId] = personId.includes(":") ? personId.split(":") : ["", ""];
 
   function pickPerson(id: string) {
     setPersonId(id);
+    if (id.includes(":")) return;
     const r = recipients.find((x) => x.id === id);
     if (r) setRecipient(r.address.join("\n"));
   }
@@ -155,12 +167,27 @@ export function LetterDialog({
         </DialogHeader>
         {/* Standard-Absenden = Vorschau (PDF in neuem Tab); Erstellen/Senden über die Server-Action */}
         <form method="post" action="/api/letters/preview" target="_blank" className="space-y-4">
-          <input type="hidden" name="personId" value={personId} />
+          {audience ? (
+            <>
+              <input type="hidden" name="audience" value={audience} />
+              <input type="hidden" name="propertyId" value={propertyId} />
+            </>
+          ) : (
+            <input type="hidden" name="personId" value={personId} />
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="lPerson">{t("recipientPick")}</Label>
               <select id="lPerson" value={personId} onChange={(e) => pickPerson(e.target.value)} className={cn(fieldCls, "h-9")}>
                 <option value="">—</option>
+                {properties.length > 0 && (
+                  <optgroup label={t("serial")}>
+                    {properties.flatMap((p) => [
+                      <option key={`M${p.value}`} value={`MIETER:${p.value}`}>{t("serialRenters", { name: p.label })}</option>,
+                      <option key={`E${p.value}`} value={`EIGENTUEMER:${p.value}`}>{t("serialOwners", { name: p.label })}</option>,
+                    ])}
+                  </optgroup>
+                )}
                 {recipients.map((r) => (
                   <option key={r.id} value={r.id}>{r.label}</option>
                 ))}
@@ -178,6 +205,9 @@ export function LetterDialog({
               </div>
             )}
           </div>
+          {audience ? (
+            <p className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">{t(audience === "MIETER" ? "serialHintRenters" : "serialHintOwners")}</p>
+          ) : (
           <div className="space-y-1.5">
             <Label htmlFor="lRecipient">{t("recipient")}</Label>
             <textarea
@@ -192,6 +222,7 @@ export function LetterDialog({
             />
             <p className="text-xs text-muted-foreground">{t("recipientHint")}</p>
           </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="lPlace">{t("place")}</Label>
@@ -239,7 +270,7 @@ export function LetterDialog({
             <Button type="submit" variant="outline">
               <Eye className="size-4" /> {t("preview")}
             </Button>
-            <Button type="submit" formAction={action} disabled={pending}>
+            <Button type="submit" formAction={audience ? bulkAction : action} onClick={() => setLast(audience ? "bulk" : "one")} disabled={pending}>
               {provider ? <Send className="size-4" /> : <FileText className="size-4" />}
               {pending ? t("working") : provider ? t("createSend") : t("create")}
             </Button>
@@ -302,5 +333,52 @@ export function LetterRefreshButton() {
         <RefreshCw className={cn("size-4", pending && "animate-spin")} /> {t("refresh")}
       </Button>
     </form>
+  );
+}
+
+/** Betriebskostenabrechnung per Post an die Mieter: Versandweg wählen oder nur als Brief-Entwurf anlegen. */
+export function StatementLetterDialog({ propertyId, year, providers }: { propertyId: string; year: number; providers: ProviderInfo[] }) {
+  const t = useTranslations("letters");
+  const ts = useTranslations("statements");
+  const tc = useTranslations("common");
+  const tRoot = useTranslations();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [provider, setProvider] = useState("");
+  const [state, action, pending] = useActionState<ActionState, FormData>(safe(letterStatementToTenants, tc("actionFailed")), {});
+  useDone(state, () => {
+    setOpen(false);
+    outboxToast(tRoot, state.notice, t(provider ? "sent" : "created"));
+    if (state.info) toast.warning(state.info);
+    router.refresh();
+  });
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button size="sm" variant="outline" />}>
+        <Mailbox className="size-4" /> {ts("letterTenants")}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{ts("letterTenants")}</DialogTitle>
+        </DialogHeader>
+        <form action={action} className="space-y-4">
+          <input type="hidden" name="propertyId" value={propertyId} />
+          <input type="hidden" name="year" value={year} />
+          <p className="text-sm text-muted-foreground">{ts("letterTenantsHint")}</p>
+          <ShippingFields providers={providers} allowNone onProvider={setProvider} />
+          {state.error && (
+            <p className="flex items-center gap-1 text-sm text-destructive">
+              <TriangleAlert className="size-4" /> {state.error}
+            </p>
+          )}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              {provider ? <Send className="size-4" /> : <FileText className="size-4" />}
+              {pending ? t("working") : provider ? t("createSend") : t("create")}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

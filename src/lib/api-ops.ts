@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import type { ApiPrincipal } from "@/lib/api-auth";
-import { ApiWriteError, patchTicket } from "@/lib/api-write";
+import { ApiWriteError, actorOf, patchTicket } from "@/lib/api-write";
 import { saveFile } from "@/lib/storage";
 import { deliverEmail } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
@@ -13,6 +13,8 @@ import { editPayment } from "@/lib/payment-edit";
 import { assignSubcommunityUnits } from "@/lib/subcommunity";
 import { exchangeMeter } from "@/lib/meter-exchange";
 import { DOCUMENT_CATEGORIES } from "@/lib/schemas";
+import { DocumentFileError, replaceDocumentFile } from "@/lib/document-file";
+import { audit } from "@/lib/audit";
 
 // Dedizierte Operationen (kein reines CRUD) für REST-API + MCP.
 // Fachlogik gespiegelt aus den Server Actions, aber Bearer-Auth statt Session.
@@ -86,6 +88,7 @@ export async function generateLeaseCharges(tenantId: string, first: Date, last: 
     where: { tenantId, startDate: { lte: last }, OR: [{ endDate: null }, { endDate: { gte: first } }] },
     include: {
       components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+      adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true } }, // Staffel zum Datum (#151)
       charges: {
         where: { period: first, OR: [{ type: "MIETE" }, { type: "NEBENKOSTEN", description: { startsWith: NK_PREPAYMENT_DESC } }] },
         select: { id: true },
@@ -103,6 +106,14 @@ export async function generateLeaseCharges(tenantId: string, first: Date, last: 
   return created;
 }
 
+/** Sollstellungslauf eines Monats (m = 1..12): Verträge und Teilflächen, fällig am 3. Bereits vorhandene bleiben. */
+export async function chargeMonth(tenantId: string, y: number, m: number): Promise<number> {
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const last = new Date(Date.UTC(y, m, 0));
+  const due = new Date(Date.UTC(y, m - 1, 3));
+  return (await generateLeaseCharges(tenantId, first, last, due)) + (await generateAreaCharges(tenantId, first, due, last));
+}
+
 export const OPERATIONS: Record<string, Op> = {
   run_charge_generation: {
     description: "Sollstellungslauf: erzeugt für alle aktiven Mietverträge die Miet-Sollstellung des Monats, bei Ein-/Auszug im Monat anteilig nach Tagen; mit der Einstellung \"Kaltmiete und Nebenkosten getrennt\" zwei Posten (MIETE, NEBENKOSTEN). Bereits vorhandene bleiben. month = YYYY-MM.",
@@ -112,12 +123,7 @@ export const OPERATIONS: Record<string, Op> = {
       const month = String(need(a, "month"));
       if (!/^\d{4}-\d{2}$/.test(month)) throw new ApiWriteError("month muss YYYY-MM sein", 400);
       const [y, m] = month.split("-").map(Number);
-      const first = new Date(Date.UTC(y, m - 1, 1));
-      const last = new Date(Date.UTC(y, m, 0));
-      const due = new Date(Date.UTC(y, m - 1, 3));
-      let created = await generateLeaseCharges(p.tenantId, first, last, due);
-      created += await generateAreaCharges(p.tenantId, first, due, last);
-      return { created };
+      return { created: await chargeMonth(p.tenantId, y, m) };
     },
   },
 
@@ -335,6 +341,24 @@ export const OPERATIONS: Record<string, Op> = {
         },
       });
       return { id: doc.id, eInvoice, invoiceNo: doc.invoiceNo };
+    },
+  },
+
+  replace_document_file: {
+    description: "Datei eines Dokuments ersetzen (#148), z. B. durch eine OCR-Fassung einer gescannten PDF. id, Kategorie und Verknüpfungen bleiben. Große Dateien besser per PUT /api/v1/documents/{id}/content.",
+    params: { id: "Dokument-ID", contentBase64: "neuer Dateiinhalt Base64", name: "optional: neuer Dateiname", mime: "optional: MIME-Typ (Standard: bisheriger)" },
+    required: ["id", "contentBase64"],
+    run: async (p, a) => {
+      const id = String(need(a, "id"));
+      try {
+        const doc = await replaceDocumentFile(p.tenantId, id, Buffer.from(String(need(a, "contentBase64")), "base64"), { name: s(a.name), mime: s(a.mime) });
+        if (!doc) throw new ApiWriteError("Dokument nicht gefunden", 404);
+        await audit(actorOf(p), "UPDATE", "Document", id, "API: Datei ersetzt");
+        return doc;
+      } catch (e) {
+        if (e instanceof DocumentFileError) throw new ApiWriteError(e.message, 400);
+        throw e;
+      }
     },
   },
 

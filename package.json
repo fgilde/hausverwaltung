@@ -1,6 +1,6 @@
 {
   "name": "havewa",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
@@ -31,6 +31,7 @@
     "clsx": "^2.1.1",
     "fast-xml-parser": "^5.10.0",
     "imapflow": "^2.1.0",
+    "jose": "^6.3.0",
     "lucide-react": "^1.24.0",
     "mailparser": "^3.9.29",
     "next": "16.2.10",

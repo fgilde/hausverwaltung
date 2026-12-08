@@ -236,3 +236,47 @@ export async function letterRecipients(tenantId: string, personIds?: string[]) {
     return { id: p.id, label: `${p.lastName}, ${p.firstName}`, address: [name, ...address] };
   });
 }
+
+type Addressee = { label: string; address: string[] };
+
+/**
+ * Serienbrief: je Gruppe (Mieter eines Vertrags bzw. ein Eigentümer) ein Brief an die Anschrift
+ * der ersten Person; alle Namen in der Namenszeile, solange sie ins Anschriftfeld passt.
+ * Ohne vollständige Anschrift (Name, Straße, PLZ Ort) landet die Gruppe in `skipped`.
+ */
+export function serialLetters(groups: string[][], addressees: Map<string, Addressee>) {
+  const letters: { personId: string; recipient: string[] }[] = [];
+  const skipped: string[] = [];
+  const seen = new Set<string>();
+  for (const g of groups) {
+    const ids = g.filter((id) => addressees.has(id) && !seen.has(id));
+    if (ids.length === 0) continue;
+    ids.forEach((id) => seen.add(id));
+    const first = addressees.get(ids[0])!;
+    if (first.address.length < 3) {
+      skipped.push(first.label);
+      continue;
+    }
+    const names = ids.map((id) => addressees.get(id)!.address[0]).join(", ");
+    letters.push({ personId: ids[0], recipient: [names.length <= 50 ? names : first.address[0], ...first.address.slice(1)].slice(0, MAX_RECIPIENT_LINES) });
+  }
+  return { letters, skipped };
+}
+
+/** Empfänger eines Serienbriefs: Mieter je laufendem Vertrag oder jeder Eigentümer eines Objekts. */
+export async function serialLetterRecipients(tenantId: string, propertyId: string, audience: "MIETER" | "EIGENTUEMER") {
+  const now = new Date();
+  const groups =
+    audience === "EIGENTUEMER"
+      ? (await prisma.owner.findMany({ where: { tenantId, unit: { building: { propertyId } } }, select: { personId: true } })).map((o) => [o.personId])
+      : (
+          await prisma.lease.findMany({
+            where: { tenantId, unit: { building: { propertyId } }, startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: now } }] },
+            select: { renters: { select: { personId: true } } },
+            orderBy: { unit: { label: "asc" } },
+          })
+        ).map((l) => l.renters.map((r) => r.personId));
+  const ids = [...new Set(groups.flat())];
+  const addressees = new Map((await letterRecipients(tenantId, ids)).map((r) => [r.id, r]));
+  return serialLetters(groups, addressees);
+}

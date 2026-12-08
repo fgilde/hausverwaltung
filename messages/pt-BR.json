@@ -929,7 +929,11 @@
     "splitCharges": "Cobranças: aluguel e despesas separados",
     "splitChargesHint": "A geração de cobranças cria dois itens por contrato (aluguel e adiantamento de despesas ou taxa fixa), por exemplo quando vão para contas diferentes.",
     "paidPrepayments": "Prestação de contas: adiantamentos efetivamente pagos",
-    "paidPrepaymentsHint": "A prestação de contas usa os pagamentos atribuídos às cobranças do ano em vez dos adiantamentos combinados. Se o adiantamento faz parte do aluguel, conta na proporção do aluguel pago."
+    "paidPrepaymentsHint": "A prestação de contas usa os pagamentos atribuídos às cobranças do ano em vez dos adiantamentos combinados. Se o adiantamento faz parte do aluguel, conta na proporção do aluguel pago.",
+    "letterTenants": "Enviar aos inquilinos por correio",
+    "letterTenantsHint": "Para cada contrato, a prestação de contas individual é criada como carta (já tem campo de endereço e data) e arquivada como documento. Com um serviço de envio, segue pela caixa de saída para a Pingen ou a Deutsche Post.",
+    "autoCharges": "Criar cobranças mensalmente",
+    "autoChargesHint": "Cria as cobranças de aluguel do mês no primeiro dia (como a geração de cobranças), uma vez por mês. Os aumentos escalonados valem a partir da sua data."
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",
@@ -1074,7 +1078,9 @@
     "linkMaintenance": "Contrato de manutenção",
     "linkInsurance": "Seguro",
     "linkCost": "Custos",
-    "linkNote": "Nota"
+    "linkNote": "Nota",
+    "replaceFile": "Substituir arquivo (opcional)",
+    "replaceFileHint": "Nova versão, por exemplo após reconhecimento de texto (OCR). Os vínculos são mantidos, o arquivo antigo é excluído."
   },
   "documentCategory": {
     "VERTRAG": "Contrato",
@@ -1412,7 +1418,12 @@
     "ekp": "EKP (número de cliente)",
     "password": "Senha",
     "secret": "Secret",
-    "epostTest": "Modo de teste (testFlag: nada é impresso, PDF de controle por e-mail)"
+    "epostTest": "Modo de teste (testFlag: nada é impresso, PDF de controle por e-mail)",
+    "serial": "Carta em série",
+    "serialRenters": "Todos os inquilinos · {name}",
+    "serialOwners": "Todos os proprietários · {name}",
+    "serialHintRenters": "Uma carta por contrato ativo, endereçada a todos os inquilinos do contrato. Endereço do contato ou, se não houver, do imóvel. Os marcadores são preenchidos por destinatário; a pré-visualização mostra a primeira carta.",
+    "serialHintOwners": "Uma carta por proprietário, com o endereço cadastrado no contato. Os marcadores são preenchidos por destinatário; a pré-visualização mostra a primeira carta."
   },
   "letterStatus": {
     "ENTWURF": "Criada",
@@ -1469,7 +1480,9 @@
     "kind_INBOUND_EMAIL": "E-mails recebidos",
     "kindHint_INBOUND_EMAIL": "Novos e-mails na caixa de entrada (IMAP)",
     "kind_TICKET_REPORTER": "Inquilinos sobre seus chamados",
-    "kindHint_TICKET_REPORTER": "Quem reportou recebe por e-mail mudanças de status, visitas e mensagens da administração"
+    "kindHint_TICKET_REPORTER": "Quem reportou recebe por e-mail mudanças de status, visitas e mensagens da administração",
+    "kind_RENT_CHANGED": "Inquilinos antes de um aumento escalonado",
+    "kindHint_RENT_CHANGED": "Os inquilinos recebem um e-mail com o novo valor 14 dias antes do aumento (ajustar a ordem permanente ou aviso sobre o débito automático)"
   },
   "notes": {
     "title": "Notas",
@@ -1513,6 +1526,7 @@
     "noteNoAfa": "Sem depreciação: informe base e início no imóvel em “Impostos (depreciação)”.",
     "noteUnassigned": "Não contabilizado: {count, plural, one {# entrada não vinculada} other {# entradas não vinculadas}} no ano (todos os imóveis).",
     "noteDisclaimer": "Resumo para preparação, não é consultoria tributária. Os números de linha da Anlage V mudam todo ano e por isso não aparecem.",
-    "noProperty": "Nenhum imóvel cadastrado."
+    "noProperty": "Nenhum imóvel cadastrado.",
+    "tabAnlageV": "Anexo V (Anlage V)"
   }
 }

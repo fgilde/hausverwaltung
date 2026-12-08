@@ -4,6 +4,7 @@ import { apiCreate, apiUpdate, apiDelete, listEntities, ENTITIES } from "@/lib/a
 import { runOperation, listOperations, OPERATION_NAMES } from "@/lib/api-ops";
 import { computeStatement } from "@/server/statements";
 import { getDocumentText } from "@/lib/document-text";
+import { documentFile } from "@/lib/document-file";
 
 // MCP-Server (Model Context Protocol) über Streamable HTTP / JSON-RPC.
 // Auth: Bearer-Token (persönlicher API-Token). Der Agent (Claude, ChatGPT,
@@ -151,12 +152,24 @@ const TOOLS: Tool[] = [
   {
     name: "get_document_text",
     description:
-      "Text eines Dokuments lesen (nur lesen), z. B. Teilungserklärung mit Gemeinschaftsordnung (Kategorie TEILUNGSERKLAERUNG), Vertrag oder Protokoll. id aus list_documents. Liefert pages [{page, text}] aus dem Textlayer der PDF bzw. der Textdatei; gescannte PDFs ohne Textlayer liefern pages [] und einen Hinweis (kein OCR). maxChars begrenzt die Gesamtlänge (truncated: true).",
+      "Text eines Dokuments lesen (nur lesen), z. B. Teilungserklärung mit Gemeinschaftsordnung (Kategorie TEILUNGSERKLAERUNG), Vertrag oder Protokoll. id aus list_documents. Liefert pages [{page, text}] aus dem Textlayer der PDF bzw. der Textdatei; gescannte PDFs ohne Textlayer liefern pages [] und einen Hinweis (kein OCR; extern erkennen: get_document_content, dann run_operation replace_document_file). maxChars begrenzt die Gesamtlänge (truncated: true).",
     inputSchema: obj({ id: str, maxChars: int }, ["id"]),
     run: async (p, a) => {
       const r = await getDocumentText(p.tenantId, String(a.id), Number(a.maxChars) || undefined);
       if (!r) throw new Error("Dokument nicht gefunden");
       return r;
+    },
+  },
+  {
+    name: "get_document_content",
+    description:
+      "Datei eines Dokuments als Base64 laden (nur lesen, max. 10 MB), z. B. um eine gescannte PDF extern per OCR zu erkennen und mit run_operation replace_document_file zurückzuschreiben. Größere Dateien per GET /api/v1/documents/{id}/content.",
+    inputSchema: obj({ id: str }, ["id"]),
+    run: async (p, a) => {
+      const f = await documentFile(p.tenantId, String(a.id));
+      if (!f) throw new Error("Dokument nicht gefunden");
+      if (f.data.length > 10 * 1024 * 1024) throw new Error(`Datei zu groß für MCP (${Math.round(f.data.length / 1048576)} MB): GET /api/v1/documents/${a.id}/content verwenden`);
+      return { id: String(a.id), name: f.filename, mime: f.mime, size: f.data.length, contentBase64: f.data.toString("base64") };
     },
   },
   {

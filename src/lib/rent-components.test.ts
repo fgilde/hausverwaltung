@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, recurringComponentAmountAt } from "./rent-components";
+import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, recurringComponentAmountAt, rentColdAt } from "./rent-components";
 
 const d = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const c = (type: string, amount: number, effectiveDate: string | null = null, endDate: string | null = null) => ({
@@ -112,5 +112,26 @@ describe("paid prepayments (#113)", () => {
 
   it("pro-rata move-in month uses the pro-rata prepayment", () => {
     expect(paid(d("2026-08-15"), [{ type: "MIETE", dueDate: due(7), amount: 290.65, paid: 290.65 }])).toBe(54.84);
+  });
+});
+
+describe("Staffelmiete zum Datum (#151)", () => {
+  const adj = (date: string, rent: number, type = "STAFFEL", applied = false) => ({ type, effectiveDate: new Date(date), newRentCold: rent, applied });
+  const l = { rentCold: 500, startDate: new Date("2025-01-01"), endDate: null, components: [], adjustments: [adj("2026-03-01", 550), adj("2027-03-01", 600)] };
+
+  it("vor der Staffel die alte, ab dem Monat der Staffel die neue Kaltmiete, auch nicht angewandt", () => {
+    expect(monthCharges(l, 2026, 1, false)[0].amount).toBe(500);
+    expect(monthCharges(l, 2026, 2, false)[0].amount).toBe(550);
+    expect(monthCharges(l, 2027, 5, false)[0].amount).toBe(600);
+  });
+
+  it("Indexanpassung erst, wenn angewandt", () => {
+    expect(rentColdAt(500, [adj("2026-01-01", 520, "INDEX")], new Date("2026-06-01"))).toBe(500);
+    expect(rentColdAt(520, [adj("2026-01-01", 520, "INDEX", true)], new Date("2026-06-01"))).toBe(520);
+  });
+
+  it("Staffel zur Monatsmitte gilt ab dem Folgemonat", () => {
+    expect(rentColdAt(500, [adj("2026-03-15", 550)], new Date("2026-03-01"))).toBe(500);
+    expect(rentColdAt(500, [adj("2026-03-15", 550)], new Date("2026-04-01"))).toBe(550);
   });
 });

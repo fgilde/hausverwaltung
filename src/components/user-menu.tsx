@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { LogOut, KeyRound } from "lucide-react";
-import { signOut } from "next-auth/react";
+import { logout } from "@/server/actions/account";
 import { useLocale, useTranslations } from "next-intl";
 import { ChangePasswordDialog } from "@/components/change-password-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -62,7 +62,7 @@ export function UserMenu({
           <KeyRound className="size-4" />
           {t("account.changePassword")}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => signOut({ callbackUrl: `/${locale}/login` })}>
+        <DropdownMenuItem onClick={() => logout(locale)}>
           <LogOut className="size-4" />
           {t("common.logout")}
         </DropdownMenuItem>
