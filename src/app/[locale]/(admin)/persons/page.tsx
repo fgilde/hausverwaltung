@@ -20,20 +20,31 @@ import { deletePerson } from "@/server/actions/persons";
 import { PhoneLink } from "@/components/phone-link";
 
 const GROUPS = ["MIETER", "EIGENTUEMER", "INTERESSENT", "HANDWERKER", "MAKLER", "BANK", "SONSTIGE"] as const;
+const TENANT_STATUS = ["active", "ended"] as const;
 
 export default async function PersonsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string }>;
+  searchParams: Promise<{ type?: string; status?: string }>;
 }) {
   const sp = await searchParams;
   const user = await requireUser();
   const t = await getTranslations();
   const active = GROUPS.includes(sp.type as (typeof GROUPS)[number]) ? sp.type : undefined;
+  // Mieter nach Mietverhältnis: aktiv = läuft heute; beendet = hatte eines, aber kein laufendes oder künftiges.
+  const status = active === "MIETER" ? TENANT_STATUS.find((s) => s === sp.status) : undefined;
+  const now = new Date();
+  const notEnded = { OR: [{ endDate: null }, { endDate: { gte: now } }] };
+  const statusWhere =
+    status === "active"
+      ? { renters: { some: { lease: { startDate: { lte: now }, ...notEnded } } } }
+      : status === "ended"
+        ? { renters: { some: {}, none: { lease: notEnded } } }
+        : {};
 
   const [persons, customDefs] = await Promise.all([
     prisma.person.findMany({
-      where: { tenantId: user.tenantId, ...(active ? { type: active as (typeof GROUPS)[number] } : {}) },
+      where: { tenantId: user.tenantId, ...(active ? { type: active as (typeof GROUPS)[number] } : {}), ...statusWhere },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
     prisma.customFieldDef.findMany({
@@ -82,6 +93,23 @@ export default async function PersonsPage({
           </Button>
         ))}
       </div>
+
+      {/* Mieter: alle, aktive oder beendete Mietverhältnisse */}
+      {active === "MIETER" && (
+        <div className="flex flex-wrap gap-2">
+          {[undefined, ...TENANT_STATUS].map((s) => (
+            <Button
+              key={s ?? "all"}
+              size="sm"
+              variant={status === s ? "secondary" : "ghost"}
+              aria-current={status === s ? "true" : undefined}
+              render={<Link href={{ pathname: "/persons", query: { type: "MIETER", ...(s ? { status: s } : {}) } }} />}
+            >
+              {s ? t(`leases.${s}`) : t("persons.allGroups")}
+            </Button>
+          ))}
+        </div>
+      )}
 
       <Card>
         <CardContent className="p-0">
