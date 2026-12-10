@@ -1,7 +1,7 @@
 import { matchesLedgerCurrency } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { prisma } from "@/lib/prisma";
-import { openCharges, takeCharge } from "@/lib/bank-booking";
+import { createMatchedPayment, openCharges, takeCharges } from "@/lib/bank-booking";
 import { decryptSecret } from "@/lib/crypto";
 import * as eb from "@/lib/adapters/enablebanking";
 
@@ -58,15 +58,17 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
       }
       continue;
     }
-    const chargeId = takeCharge(open, m);
-    if (chargeId) matched++;
-    await prisma.payment.create({
-      data: {
-        tenantId, accountId: link.accountId, chargeId, date: new Date(m.date), amount: m.amount,
+    // Sammelzahlung (z. B. Kaltmiete + NK getrennt) wird auf die Sollstellungen aufgeteilt (#106)
+    const hits = takeCharges(open, m);
+    if (hits) matched++;
+    await createMatchedPayment(
+      {
+        tenantId, accountId: link.accountId, date: new Date(m.date), amount: m.amount,
         direction: m.direction, reference: m.reference, externalId: m.externalId,
         counterparty: m.counterparty, counterpartyIban: m.counterpartyIban,
       },
-    });
+      hits,
+    );
     imported++;
   }
   await prisma.bankLink.update({ where: { id: link.id }, data: { lastSyncAt: new Date() } });

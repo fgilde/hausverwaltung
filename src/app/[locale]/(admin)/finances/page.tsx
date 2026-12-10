@@ -90,6 +90,9 @@ export default async function FinancesPage({
         // Mieter der Sollstellung als Gegenseite für manuell erfasste Zahlungen (#60)
         charge: { select: { type: true, lease: { select: { renters: { select: { person: { select: { firstName: true, lastName: true } } } } } } } },
         documents: { select: { id: true, name: true } },
+        // Aufteilung (#106): alle Teile der ursprünglichen Buchung für die Zuordnung im Dialog
+        splits: { select: { amount: true, chargeId: true } },
+        splitFrom: { select: { amount: true, chargeId: true, splits: { select: { amount: true, chargeId: true } } } },
       },
       orderBy: { date: "desc" },
       skip: tab === "payments" ? (page - 1) * PAGE_SIZE : 0,
@@ -172,10 +175,25 @@ export default async function FinancesPage({
       t(`chargeType.${c.type}`),
       money(Number(c.amount), locale, currency),
     ].filter(Boolean).join(" · ");
-  const openChargeOpts = rows.filter((r) => r.status !== "PAID").map((r) => ({ value: r.c.id, label: chargeLabel(r.c) }));
-  const chargeOptsFor = (chargeId: string | null) => {
-    const current = chargeId && !openChargeOpts.some((o) => o.value === chargeId) ? charges.find((c) => c.id === chargeId) : undefined;
-    return current ? [{ value: current.id, label: chargeLabel(current) }, ...openChargeOpts] : openChargeOpts;
+  // Zuordnung einer Buchung (#106): alle Teile der ursprünglichen Buchung; offener Betrag je
+  // Sollstellung ohne den Anteil dieser Buchung, damit er beim Bearbeiten wieder verfügbar ist.
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const familyOf = (p: (typeof payments)[number]) => {
+    const parts = p.splitFrom ? [p.splitFrom, ...p.splitFrom.splits] : [p, ...p.splits];
+    const byCharge = new Map<string, number>();
+    for (const x of parts) if (x.chargeId) byCharge.set(x.chargeId, (byCharge.get(x.chargeId) ?? 0) + Number(x.amount));
+    return {
+      total: r2(parts.reduce((s, x) => s + Number(x.amount), 0)),
+      allocations: [...byCharge].map(([chargeId, amount]) => ({ chargeId, amount: r2(amount) })),
+    };
+  };
+  const chargeTargetsFor = (allocations: { chargeId: string; amount: number }[]) => {
+    const mine = new Map(allocations.map((a) => [a.chargeId, a.amount]));
+    return rows
+      .filter((r) => r.status !== "PAID" || mine.has(r.c.id))
+      // bereits zugeordnete zuerst, dann älteste Fälligkeit
+      .sort((a, b) => Number(mine.has(b.c.id)) - Number(mine.has(a.c.id)) || a.c.dueDate.getTime() - b.c.dueDate.getTime())
+      .map((r) => ({ value: r.c.id, label: chargeLabel(r.c), open: r2(Math.max(0, r.open) + (mine.get(r.c.id) ?? 0)) }));
   };
 
   const filterCls = "flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30";
@@ -478,9 +496,10 @@ export default async function FinancesPage({
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
                         <PaymentEditDialog
-                          payment={{ id: p.id, note: p.note, documentIds: p.documents.map((d) => d.id), chargeId: p.chargeId }}
+                          payment={{ id: p.id, note: p.note, documentIds: p.documents.map((d) => d.id), ...familyOf(p) }}
                           documents={allDocuments}
-                          charges={p.direction === "EINGANG" ? chargeOptsFor(p.chargeId) : undefined}
+                          charges={p.direction === "EINGANG" ? chargeTargetsFor(familyOf(p).allocations) : undefined}
+                          currency={currency}
                         />
                         <DeleteButton action={deletePayment} id={p.id} />
                       </div>

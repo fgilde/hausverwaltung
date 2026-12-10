@@ -97,6 +97,50 @@ describe("Zahlung zuordnen und aufteilen (#131)", () => {
     expect(db.payment.create).toHaveBeenCalledWith({ data: expect.objectContaining({ tenantId: "t1", chargeId: "c2", amount: 100, splitFromId: "p1" }), select: { id: true } });
     await expect(runOperation(p, "split_payment", { id: "p1", amount: 900, chargeId: "c2" })).rejects.toThrow(/kleiner/);
   });
+
+  it("assign_payment: eine Buchung auf Kaltmiete und NK verteilen (#106)", async () => {
+    db.payment.findFirst
+      .mockResolvedValueOnce({ id: "p1", splitFromId: null })
+      .mockResolvedValueOnce({ ...pay, id: "p1", amount: 800, chargeId: null, accountId: "a1", date: new Date("2026-11-03"), reference: "VS 1203", counterparty: null, counterpartyIban: null, splits: [] });
+    db.charge.count.mockResolvedValue(2);
+    db.payment.update.mockResolvedValue({});
+    db.payment.create.mockResolvedValue({ id: "p2" });
+    expect(await runOperation(p, "assign_payment", { id: "p1", allocations: [{ chargeId: "c1", amount: 650 }, { chargeId: "c2", amount: 150 }] }))
+      .toEqual({ id: "p1", paymentIds: ["p1", "p2"] });
+    expect(db.payment.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { chargeId: "c1", amount: 650 } });
+    expect(db.payment.create).toHaveBeenCalledWith({ data: expect.objectContaining({ chargeId: "c2", amount: 150, splitFromId: "p1" }), select: { id: true } });
+    expect(db.payment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("assignToCharge: Buchung 800 an Sollstellung mit 650 offen wird aufgeteilt (#106)", async () => {
+    const { assignToCharge } = await import("./payment-edit");
+    db.payment.findFirst.mockResolvedValue({ ...pay, amount: 800 });
+    db.charge.findFirst.mockResolvedValue({ id: "c1", amount: 650, payments: [] });
+    db.payment.update.mockResolvedValue({});
+    db.payment.create.mockResolvedValue({ id: "p2" });
+    expect(await assignToCharge("t1", "p1", "c1")).toEqual({ restId: "p2" });
+    expect(db.payment.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { chargeId: "c1", amount: 650 } });
+    expect(db.payment.create).toHaveBeenCalledWith({ data: expect.objectContaining({ chargeId: null, amount: 150, splitFromId: "p1" }), select: { id: true } });
+  });
+
+  it("assignToCharge: passender Betrag ohne Aufteilung, bezahlte Sollstellung abgelehnt", async () => {
+    const { assignToCharge } = await import("./payment-edit");
+    db.payment.findFirst.mockResolvedValue({ ...pay, amount: 650 });
+    db.charge.findFirst.mockResolvedValueOnce({ id: "c1", amount: 650, payments: [] });
+    db.payment.update.mockResolvedValue({});
+    expect(await assignToCharge("t1", "p1", "c1")).toEqual({});
+    expect(db.payment.create).not.toHaveBeenCalled();
+    db.charge.findFirst.mockResolvedValueOnce({ id: "c1", amount: 650, payments: [{ id: "px", amount: 650 }] });
+    expect(await assignToCharge("t1", "p1", "c1")).toEqual({ error: expect.stringMatching(/bezahlt/) });
+  });
+
+  it("assign_payment: Summe über dem Betrag wird abgelehnt", async () => {
+    db.payment.findFirst
+      .mockResolvedValueOnce({ id: "p1", splitFromId: null })
+      .mockResolvedValueOnce({ ...pay, id: "p1", amount: 800, splits: [] });
+    await expect(runOperation(p, "assign_payment", { id: "p1", allocations: [{ chargeId: "c1", amount: 900 }] })).rejects.toThrow(/übersteigen/);
+    expect(db.payment.update).not.toHaveBeenCalled();
+  });
 });
 
 describe("Teilbetrag löschen (#131)", () => {

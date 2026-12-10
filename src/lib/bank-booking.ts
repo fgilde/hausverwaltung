@@ -1,5 +1,6 @@
 import { matchesLedgerCurrency } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseCamt053, type BankEntry } from "@/lib/adapters/bankImport";
 
@@ -66,7 +67,14 @@ export function payerMatches(p: Payer, counterparty?: string | null, counterpart
   return has(p.accountHolder) || has(p.lastName);
 }
 
-export type OpenCharge = { id: string; open: number; payers: Payer[]; paymentReference?: string | null };
+export type OpenCharge = {
+  id: string;
+  open: number;
+  payers: Payer[];
+  paymentReference?: string | null;
+  /** Vertrag + Monat: Sollstellungen derselben Gruppe (z. B. Kaltmiete + NK) dürfen gemeinsam bezahlt werden */
+  group?: string | null;
+};
 
 // Führende Nullen sind beim tschechischen VS bedeutungslos („0001203“ = „1203“)
 const refTokens = (s: string) =>
@@ -99,6 +107,66 @@ export function takeCharge(
   return hit.id;
 }
 
+export type ChargeHit = { id: string; amount: number };
+
+/**
+ * Wie takeCharge, zusätzlich Sammelzahlungen (#106): Passt keine einzelne Sollstellung, werden
+ * die offenen Sollstellungen eines Vertrags und Monats (z. B. Kaltmiete + Nebenkosten getrennt)
+ * zusammen genommen, wenn ihre Summe dem Betrag entspricht. Älteste Gruppe zuerst; wird verbraucht.
+ */
+export function takeCharges(open: OpenCharge[], e: Parameters<typeof takeCharge>[1]): ChargeHit[] | null {
+  if (e.direction !== "EINGANG") return null;
+  const id = takeCharge(open, e); // einzelne Sollstellung mit genau diesem Betrag hat Vorrang
+  if (id) return [{ id, amount: e.amount }];
+  const byRef = (o: OpenCharge) => referenceMatches(o.paymentReference, e.reference);
+  const byPayer = (o: OpenCharge) => o.payers.some((p) => payerMatches(p, e.counterparty, e.counterpartyIban));
+  for (const fits of [byRef, byPayer]) {
+    const groups = new Map<string, OpenCharge[]>();
+    for (const o of open) {
+      if (!o.group || !(o.open > 0) || !fits(o)) continue;
+      groups.set(o.group, [...(groups.get(o.group) ?? []), o]);
+    }
+    for (const g of groups.values()) {
+      if (g.length < 2) continue;
+      const sum = g.reduce((s, o) => s + o.open, 0);
+      if (Math.abs(sum - e.amount) >= 0.005) continue;
+      const hits = g.map((o) => ({ id: o.id, amount: Math.round(o.open * 100) / 100 }));
+      for (const o of g) o.open = 0;
+      return hits;
+    }
+  }
+  return null;
+}
+
+/**
+ * Bankbuchung anlegen und den Treffern zuordnen: erste Sollstellung an der Buchung selbst,
+ * weitere als Teilbuchungen (#106). Summe der Teile = Betrag laut Bank.
+ */
+export async function createMatchedPayment(
+  data: Omit<Prisma.PaymentUncheckedCreateInput, "chargeId" | "splitFromId">,
+  hits: ChargeHit[] | null,
+): Promise<void> {
+  if (!hits || hits.length < 2) {
+    await prisma.payment.create({ data: { ...data, chargeId: hits?.[0]?.id ?? null } });
+    return;
+  }
+  const total = Number(data.amount);
+  const rest = hits.slice(1);
+  const first = Math.round((total - rest.reduce((s, h) => s + h.amount, 0)) * 100) / 100;
+  await prisma.$transaction(async (tx) => {
+    const p = await tx.payment.create({ data: { ...data, chargeId: hits[0].id, amount: first }, select: { id: true } });
+    for (const h of rest) {
+      await tx.payment.create({
+        data: {
+          tenantId: data.tenantId, accountId: data.accountId, date: data.date, direction: data.direction,
+          reference: data.reference, counterparty: data.counterparty, counterpartyIban: data.counterpartyIban,
+          chargeId: h.id, amount: h.amount, splitFromId: p.id,
+        },
+      });
+    }
+  });
+}
+
 const payerSelect = { select: { firstName: true, lastName: true, iban: true, accountHolder: true } } as const;
 
 export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
@@ -108,7 +176,7 @@ export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
     include: {
       payments: { select: { amount: true } },
       lease: { select: { paymentReference: true, renters: { select: { person: payerSelect } } } },
-      areaAllocation: { select: { person: payerSelect, lease: { select: { paymentReference: true, renters: { select: { person: payerSelect } } } } } },
+      areaAllocation: { select: { leaseId: true, person: payerSelect, lease: { select: { paymentReference: true, renters: { select: { person: payerSelect } } } } } },
     },
   });
   return charges
@@ -166,14 +234,15 @@ export async function importCamtStatement(
   let matched = 0;
   // ponytail: kein Lock; zwei gleichzeitige Importe derselben Datei können doppeln.
   for (const e of fresh) {
-    const chargeId = takeCharge(open, e);
-    if (chargeId) matched++;
-    await prisma.payment.create({
-      data: {
-        tenantId, accountId, chargeId, date: new Date(e.date), amount: e.amount, direction: e.direction,
+    const hits = takeCharges(open, e);
+    if (hits) matched++;
+    await createMatchedPayment(
+      {
+        tenantId, accountId, date: new Date(e.date), amount: e.amount, direction: e.direction,
         reference: e.reference, counterparty: e.counterparty, counterpartyIban: e.counterpartyIban, externalId: e.ref,
       },
-    });
+      hits,
+    );
   }
   return { imported: fresh.length, skipped: entries.length - fresh.length, matched };
 }

@@ -9,7 +9,7 @@ import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erech
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { monthCharges, NK_PREPAYMENT_DESC } from "@/lib/rent-components";
 import { DUNNING_FEE } from "@/lib/dunning";
-import { editPayment } from "@/lib/payment-edit";
+import { assignPayment, editPayment } from "@/lib/payment-edit";
 import { assignSubcommunityUnits } from "@/lib/subcommunity";
 import { exchangeMeter } from "@/lib/meter-exchange";
 import { recordReading, type ReadingInput } from "@/lib/meter-readings";
@@ -239,7 +239,7 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   split_payment: {
-    description: "Zahlung aufteilen (#131), z. B. Überzahlung: amount (kleiner als der Betrag der Zahlung) wird als eigene Buchung der Sollstellung chargeId zugeordnet, der Rest bleibt an der Zahlung. Nur Eingänge. Löschen des Teilbetrags (delete_record payment) gibt ihn an die Zahlung zurück. Zuordnung ändern/lösen: update_record payment {chargeId} bzw. {chargeId: null}.",
+    description: "Zahlung aufteilen (#131), z. B. Überzahlung: amount (kleiner als der Betrag der Zahlung) wird als eigene Buchung der Sollstellung chargeId zugeordnet, der Rest bleibt an der Zahlung. Nur Eingänge. Löschen des Teilbetrags (delete_record payment) gibt ihn an die Zahlung zurück. Zuordnung ändern/lösen: update_record payment {chargeId} bzw. {chargeId: null}; mehrere Sollstellungen auf einmal: assign_payment.",
     params: { id: "Payment-ID", amount: "Teilbetrag", chargeId: "Sollstellung für den Teilbetrag" },
     required: ["id", "amount", "chargeId"],
     run: async (p, a) => {
@@ -247,6 +247,23 @@ export const OPERATIONS: Record<string, Op> = {
       const r = await editPayment(p.tenantId, id, { split: { amount: Number(need(a, "amount")), chargeId: String(need(a, "chargeId")) } });
       if ("error" in r) throw new ApiWriteError(r.error, r.error === "Buchung nicht gefunden" ? 404 : 400);
       return { id, splitId: r.splitId };
+    },
+  },
+
+  assign_payment: {
+    description: "Zahlung einer oder mehreren Sollstellungen zuordnen (#106), z. B. eine Überweisung für Kaltmiete und Nebenkosten: allocations = [{chargeId, amount}], Summe höchstens der Betrag laut Bank. Je Sollstellung entsteht eine Teilbuchung, ein Rest bleibt als Teilbuchung ohne Sollstellung. Ersetzt bestehende Zuordnungen und Teilbeträge der Zahlung; leeres Array löst alle. Nur Eingänge.",
+    params: { id: "Payment-ID (auch eine Teilbuchung)", allocations: "Array von {chargeId, amount}" },
+    required: ["id", "allocations"],
+    run: async (p, a) => {
+      const id = String(need(a, "id"));
+      if (!Array.isArray(a.allocations)) throw new ApiWriteError("allocations: Array erwartet", 400);
+      const allocations = (a.allocations as unknown[]).map((x) => {
+        const o = (x ?? {}) as Record<string, unknown>;
+        return { chargeId: String(o.chargeId ?? ""), amount: Number(o.amount) };
+      });
+      const r = await assignPayment(p.tenantId, id, allocations);
+      if ("error" in r) throw new ApiWriteError(r.error, r.error === "Buchung nicht gefunden" ? 404 : 400);
+      return { id, paymentIds: r.ids };
     },
   },
 
