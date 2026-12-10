@@ -253,8 +253,10 @@ on first start (turn off by removing `SEED_DEMO` in the compose).
 
 *App Store → Add source* with
 `https://github.com/fgilde/hausverwaltung/releases/download/store/casaos-appstore.zip`. The archive
-is rebuilt from [`store/casaos/`](store/casaos/) on every push. It brings its own Postgres; replace
-`AUTH_SECRET` in the install dialog, because the one in the package is public.
+is rebuilt from [`store/casaos/`](store/casaos/) on every push. It brings its own Postgres. Leave
+`AUTH_SECRET` empty and the container creates a random one on first start (kept in the storage
+directory), or set your own. Installations that kept the value an older package shipped with
+should set a new one: that value was public.
 
 ### Cosmos
 

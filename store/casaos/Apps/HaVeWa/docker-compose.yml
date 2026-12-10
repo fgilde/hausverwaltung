@@ -11,7 +11,7 @@ services:
     environment:
       TZ: $TZ
       DATABASE_URL: postgresql://havewa:eqbsn6sscj4dmx256dcr@havewa-db:5432/havewa?schema=public
-      AUTH_SECRET: ezn9ife4ho05wehv7ljwwbd3pg59tx4p
+      AUTH_SECRET: ""
       AUTH_TRUST_HOST: "true"
       SEED_DEMO: ""
       ADMIN_EMAIL: ""
@@ -36,7 +36,7 @@ services:
             en_US: "Connection to the PostgreSQL container that comes with this app."
         - container: AUTH_SECRET
           description:
-            en_US: "Signs the sessions. Replace it: openssl rand -base64 32."
+            en_US: "Signs the sessions. Leave empty and the container creates a random one in the storage directory on first start, or set your own: openssl rand -base64 32."
         - container: AUTH_TRUST_HOST
           description:
             en_US: "Leave at true behind a reverse proxy or on a local network."
@@ -115,8 +115,8 @@ x-casaos:
       the same permissions a person has.
 
       The first start opens a setup wizard that creates the administrator and the management
-      company. Set AUTH_SECRET to a value of your own before that: it signs the sessions, and
-      the one in this package is public. Set SEED_DEMO to true instead if you want the demo
+      company. AUTH_SECRET signs the sessions; left empty, the container creates a random one
+      on first start and keeps it in the storage directory. Set SEED_DEMO to true instead if you want the demo
       data set with its known admin account, which is worth having on a machine nobody else can
       reach and nowhere else.
     de_DE: |
@@ -134,15 +134,15 @@ x-casaos:
       lesen und verwalten kann wie ein Mensch.
 
       Beim ersten Start fuehrt ein Assistent durch das Anlegen von Administrator und Verwaltung.
-      Vorher AUTH_SECRET auf einen eigenen Wert setzen: es signiert die Sitzungen, und der Wert
-      in diesem Paket ist oeffentlich. Wer stattdessen den Demo-Datensatz mit seinem bekannten
+      AUTH_SECRET signiert die Sitzungen; bleibt es leer, erzeugt der Container beim ersten Start
+      ein zufaelliges und legt es im Storage-Verzeichnis ab. Wer stattdessen den Demo-Datensatz mit seinem bekannten
       Admin-Konto will, setzt SEED_DEMO auf true - auf einer Maschine, an die sonst niemand
       herankommt, und sonst nirgends.
   tips:
     before_install:
       en_US: |
-        Replace AUTH_SECRET below with a value of your own (openssl rand -base64 32): it signs
-        the sessions, and the value in this package is readable by everyone. The first start opens
+        AUTH_SECRET can stay empty: the container then creates a random one on first start and
+        keeps it in the storage directory (back that directory up). The first start opens
         a setup wizard for the administrator account; SEED_DEMO=true installs the demo data set
         with a known admin login instead. The storage directory holds documents and the logo, the
         db directory holds the database.
