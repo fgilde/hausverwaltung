@@ -859,14 +859,17 @@
     "dunLetter": "Enviar por correio",
     "existingPayment": "Atribuir movimento existente",
     "newPayment": "— registrar novo pagamento —",
-    "existingPaymentHint": "Atribua aqui um recebimento já importado ou sincronizado com o banco, em vez de lançá-lo duas vezes. Valores correspondentes aparecem primeiro.",
+    "existingPaymentHint": "Atribua aqui um recebimento já importado ou sincronizado com o banco, em vez de lançá-lo duas vezes. Valores correspondentes aparecem primeiro. Se o recebimento for maior que o valor em aberto, ele é dividido; o restante fica livre para outras cobranças.",
     "assignedCharge": "Cobrança",
     "noCharge": "— nenhuma (não atribuído) —",
-    "splitTitle": "Dividir valor",
-    "splitAmount": "Valor parcial",
-    "splitCharge": "Atribuir valor parcial a",
-    "splitHint": "Por exemplo, em caso de pagamento a maior: o valor parcial vira um lançamento próprio atribuído à cobrança escolhida, este fica com o restante. Excluir o valor parcial o devolve.",
-    "editCharge": "Editar cobrança"
+    "editCharge": "Editar cobrança",
+    "assignCharges": "Atribuir a cobranças",
+    "noOpenCharges": "Nenhuma cobrança em aberto.",
+    "openAmount": "em aberto",
+    "assignedAmount": "Valor atribuído",
+    "assignedSum": "Atribuído",
+    "remaining": "Restante",
+    "assignHint": "Um pagamento pode quitar várias cobranças, p. ex. aluguel e despesas. Cada cobrança recebe um lançamento parcial; o restante não atribuído fica como lançamento separado sem cobrança."
   },
   "accountType": {
     "BANK": "Conta bancária",

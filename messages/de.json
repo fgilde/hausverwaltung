@@ -859,14 +859,17 @@
     "dunLetter": "Per Brief senden",
     "existingPayment": "Vorhandene Kontobewegung zuordnen",
     "newPayment": "— neue Zahlung erfassen —",
-    "existingPaymentHint": "Bereits per Bank-Sync oder Import vorhandene Eingänge hier zuordnen, statt sie doppelt zu buchen. Passende Beträge stehen oben.",
+    "existingPaymentHint": "Bereits per Bank-Sync oder Import vorhandene Eingänge hier zuordnen, statt sie doppelt zu buchen. Passende Beträge stehen oben. Ist die Buchung größer als der offene Betrag, wird sie aufgeteilt; der Rest bleibt für weitere Sollstellungen frei.",
     "assignedCharge": "Sollstellung",
     "noCharge": "— keine (nicht zugeordnet) —",
-    "splitTitle": "Teilbetrag aufteilen",
-    "splitAmount": "Teilbetrag",
-    "splitCharge": "Teilbetrag zuordnen zu",
-    "splitHint": "Z. B. bei Überzahlung: Der Teilbetrag wird als eigene Buchung der gewählten Sollstellung zugeordnet, diese Buchung behält den Rest. Löschen des Teilbetrags führt ihn wieder zurück.",
-    "editCharge": "Sollstellung bearbeiten"
+    "editCharge": "Sollstellung bearbeiten",
+    "assignCharges": "Zuordnung zu Sollstellungen",
+    "noOpenCharges": "Keine offenen Sollstellungen.",
+    "openAmount": "offen",
+    "assignedAmount": "Zugeordneter Betrag",
+    "assignedSum": "Zugeordnet",
+    "remaining": "Rest",
+    "assignHint": "Eine Zahlung kann mehrere Sollstellungen begleichen, z. B. Kaltmiete und Nebenkosten. Je Sollstellung entsteht eine Teilbuchung; ein nicht zugeordneter Rest bleibt als eigene Buchung ohne Sollstellung."
   },
   "accountType": {
     "BANK": "Bankkonto",

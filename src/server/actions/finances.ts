@@ -13,7 +13,7 @@ import {
   type ActionState,
 } from "@/lib/schemas";
 import { importCamtStatement } from "@/lib/bank-booking";
-import { editPayment, deletePayment as removePayment } from "@/lib/payment-edit";
+import { assignPayment, assignToCharge, editPayment, deletePayment as removePayment } from "@/lib/payment-edit";
 import { ensureDefaultAccounts } from "@/lib/accounts";
 import { chargeMonth } from "@/lib/api-ops";
 import { audit } from "@/lib/audit";
@@ -133,14 +133,9 @@ export async function createPayment(_p: ActionState, fd: FormData): Promise<Acti
   // Vorhandene Kontobewegung (Bank-Sync/Import) der Sollstellung zuordnen statt doppelt zu buchen (#106).
   const existingId = String(fd.get("existingPaymentId") ?? "");
   if (existingId) {
-    const chargeId = String(fd.get("chargeId") ?? "");
-    const [p, c] = await Promise.all([
-      prisma.payment.findFirst({ where: { id: existingId, tenantId: user.tenantId, direction: "EINGANG" }, select: { id: true } }),
-      prisma.charge.findFirst({ where: { id: chargeId, tenantId: user.tenantId }, select: { id: true } }),
-    ]);
-    if (!p) return fail("Kontobewegung nicht gefunden");
-    if (!c) return fail("Sollstellung nicht gefunden");
-    await prisma.payment.update({ where: { id: p.id }, data: { chargeId: c.id } });
+    // Größere Buchung: nur der offene Betrag geht an die Sollstellung, der Rest bleibt frei (#106).
+    const r = await assignToCharge(user.tenantId, existingId, String(fd.get("chargeId") ?? ""));
+    if ("error" in r) return fail(r.error);
     return done();
   }
   const r = paymentSchema.safeParse(Object.fromEntries(fd));
@@ -164,14 +159,20 @@ export async function deletePayment(fd: FormData): Promise<void> {
 // Überzahlung als Teilbetrag einer weiteren Sollstellung zuordnen (#106). Gleiche Regeln wie die API (#131).
 export async function updatePaymentDetails(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  const splitAmount = Number(String(fd.get("splitAmount") ?? "").replace(",", ".")) || 0;
-  const r = await editPayment(user.tenantId, String(fd.get("id") ?? ""), {
+  const id = String(fd.get("id") ?? "");
+  const r = await editPayment(user.tenantId, id, {
     note: String(fd.get("note") ?? "").trim() || null,
     documentIds: [...new Set(fd.getAll("documentIds").map(String).filter(Boolean))],
-    chargeId: fd.has("chargeId") ? String(fd.get("chargeId") ?? "") || null : undefined,
-    ...(splitAmount ? { split: { amount: splitAmount, chargeId: String(fd.get("splitChargeId") ?? "") } } : {}),
   });
   if ("error" in r) return fail(r.error);
+  // Zuordnung zu einer oder mehreren Sollstellungen (#106): Felder alloc.<chargeId> = Betrag
+  if (fd.get("assign") === "1") {
+    const allocations = [...fd.entries()]
+      .filter(([k]) => k.startsWith("alloc."))
+      .map(([k, v]) => ({ chargeId: k.slice("alloc.".length), amount: Number(String(v).replace(",", ".")) }));
+    const a = await assignPayment(user.tenantId, id, allocations);
+    if ("error" in a) return fail(a.error);
+  }
   return done();
 }
 

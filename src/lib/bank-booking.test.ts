@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { foldText, newBookings, payerMatches, referenceMatches, takeCharge, type OpenCharge, type Payer } from "./bank-booking";
+import { foldText, newBookings, payerMatches, referenceMatches, takeCharge, takeCharges, type OpenCharge, type Payer } from "./bank-booking";
 
 vi.mock("server-only", () => ({}));
 
@@ -142,5 +142,44 @@ describe("Bankreferenz (#136)", () => {
   });
   it("zwei gleiche im Auszug, eine ohne Referenz schon da: die zweite kommt dazu", () => {
     expect(newBookings([r("A1"), r("A2")], [b("2026-12-01", 50, "Spende")])).toEqual([r("A2")]);
+  });
+});
+
+describe("takeCharges: Sammelzahlung Kaltmiete + NK (#106)", () => {
+  const split = (): OpenCharge[] => [
+    { id: "m-nov-kalt", open: 650, payers: [mueller], paymentReference: "1203", group: "L1:2026-11" },
+    { id: "m-nov-nk", open: 150, payers: [mueller], paymentReference: "1203", group: "L1:2026-11" },
+    { id: "m-dez-kalt", open: 650, payers: [mueller], paymentReference: "1203", group: "L1:2026-12" },
+    { id: "m-dez-nk", open: 150, payers: [mueller], paymentReference: "1203", group: "L1:2026-12" },
+    { id: "x-nov-kalt", open: 650, payers: [meier], group: "L2:2026-11" },
+    { id: "x-nov-nk", open: 150, payers: [meier], group: "L2:2026-11" },
+  ];
+  const e = (amount: number, x: Partial<{ reference: string; counterparty: string }> = {}) => ({ amount, direction: "EINGANG", ...x });
+
+  it("Summe passt per Zahlungskennung: ältester Monat, beide Posten, werden verbraucht", () => {
+    const o = split();
+    expect(takeCharges(o, e(800, { reference: "VS 1203" }))).toEqual([{ id: "m-nov-kalt", amount: 650 }, { id: "m-nov-nk", amount: 150 }]);
+    expect(takeCharges(o, e(800, { reference: "VS 1203" }))).toEqual([{ id: "m-dez-kalt", amount: 650 }, { id: "m-dez-nk", amount: 150 }]);
+    expect(takeCharges(o, e(800, { reference: "VS 1203" }))).toBeNull();
+  });
+
+  it("Summe passt per Zahler, nicht über Verträge hinweg", () => {
+    expect(takeCharges(split(), e(800, { counterparty: "Tom Meier" }))).toEqual([{ id: "x-nov-kalt", amount: 650 }, { id: "x-nov-nk", amount: 150 }]);
+    expect(takeCharges(split(), e(800, { counterparty: "Stadtwerke" }))).toBeNull();
+  });
+
+  it("einzelne Sollstellung mit genau dem Betrag hat Vorrang", () => {
+    expect(takeCharges(split(), e(150, { reference: "VS 1203" }))).toEqual([{ id: "m-nov-nk", amount: 150 }]);
+  });
+
+  it("Betrag passt zu keiner Gruppe: bleibt unzugeordnet; Monate werden nicht gemischt", () => {
+    expect(takeCharges(split(), e(799.99, { reference: "VS 1203" }))).toBeNull();
+    expect(takeCharges(split(), e(1600, { reference: "VS 1203" }))).toBeNull();
+    expect(takeCharges(split(), { amount: 800, direction: "AUSGANG", reference: "VS 1203" })).toBeNull();
+  });
+
+  it("ohne Gruppe (z. B. ohne Vertrag) keine Sammelzuordnung", () => {
+    const o = split().map((c) => ({ ...c, group: null }));
+    expect(takeCharges(o, e(800, { reference: "VS 1203" }))).toBeNull();
   });
 });

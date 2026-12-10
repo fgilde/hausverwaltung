@@ -859,14 +859,17 @@
     "dunLetter": "Send by post",
     "existingPayment": "Assign existing transaction",
     "newPayment": "— record a new payment —",
-    "existingPaymentHint": "Assign a receipt that already came in through bank sync or import instead of booking it twice. Matching amounts are listed first.",
+    "existingPaymentHint": "Assign a receipt that already came in through bank sync or import instead of booking it twice. Matching amounts are listed first. If the receipt is larger than the open amount, it is split; the remainder stays free for other charges.",
     "assignedCharge": "Charge",
     "noCharge": "— none (unassigned) —",
-    "splitTitle": "Split amount",
-    "splitAmount": "Partial amount",
-    "splitCharge": "Assign partial amount to",
-    "splitHint": "E.g. for an overpayment: the partial amount becomes its own transaction assigned to the selected charge, this one keeps the rest. Deleting the partial amount merges it back.",
-    "editCharge": "Edit charge"
+    "editCharge": "Edit charge",
+    "assignCharges": "Assign to charges",
+    "noOpenCharges": "No open charges.",
+    "openAmount": "open",
+    "assignedAmount": "Assigned amount",
+    "assignedSum": "Assigned",
+    "remaining": "Remaining",
+    "assignHint": "One payment can settle several charges, e.g. base rent and service charges. Each charge gets a partial booking; an unassigned remainder stays as a separate booking without a charge."
   },
   "accountType": {
     "BANK": "Bank account",
