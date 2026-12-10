@@ -17,6 +17,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/storage", () => ({ deleteFile: vi.fn() }));
 vi.mock("@/lib/notify", () => ({ notifyUsers, notifyByEmail }));
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (k: string) => `L:${k}` }));
+vi.mock("server-only", () => ({}));
 const { apiCreate, apiUpdate, apiDelete, ENTITIES } = await import("./api-write");
 
 const p = { userId: "u1", tenantId: "t1", role: "ADMIN" as const, name: "API Bot" };

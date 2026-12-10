@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 import { routing, localeLabels } from "@/i18n/routing";
 import { SOURCE_SYSTEMS, type SourceSystem } from "@/lib/migrate-fields";
 import { SYSTEM_NAMES } from "@/components/migration-assistant";
@@ -60,7 +61,7 @@ export function SetupWizard() {
   const last = steps.length - 1;
 
   const accountValid =
-    f.tenantName.trim() !== "" && f.name.trim() !== "" && /.+@.+\..+/.test(f.email) && f.password.length >= 6;
+    f.tenantName.trim() !== "" && f.name.trim() !== "" && /.+@.+\..+/.test(f.email) && f.password.length >= MIN_PASSWORD_LENGTH;
   const canNext = step === 1 ? accountValid : true;
 
   return (
@@ -119,7 +120,7 @@ export function SetupWizard() {
           <div className="space-y-2">
             <Label htmlFor="password">{t("login.password")}</Label>
             <Input id="password" name="password" type="password" value={f.password} onChange={set("password")} />
-            <p className="text-xs text-muted-foreground">{t("setup.passwordHint")}</p>
+            <p className="text-xs text-muted-foreground">{t("setup.passwordHint", { min: MIN_PASSWORD_LENGTH })}</p>
           </div>
         </div>
 

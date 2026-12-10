@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 import { normalizePostalAddress, postalAddressError } from "@/lib/postal-address";
 import { parseSalutation } from "@/lib/greeting";
 
@@ -484,7 +485,7 @@ export const setupSchema = z.object({
   tenantName: z.string().trim().min(1),
   name: z.string().trim().min(1),
   email: z.string().trim().email(),
-  password: z.string().min(6),
+  password: z.string().min(MIN_PASSWORD_LENGTH),
   locale: z.enum(routing.locales),
   brandColor: optionalStr,
   // optionales erstes Objekt
@@ -571,7 +572,7 @@ const roleEnum = z.enum(["ADMIN", "VERWALTER", "BUCHHALTUNG", "BEIRAT", "EIGENTU
 export const userCreateSchema = z.object({
   name: z.string().trim().min(1),
   email: z.string().trim().email(),
-  password: z.string().min(6),
+  password: z.string().min(MIN_PASSWORD_LENGTH),
   role: roleEnum,
   personId: optionalStr,
 });
