@@ -63,7 +63,8 @@ export default async function DocumentsPage({
     prisma.document.findMany({
       where: {
         tenantId,
-        ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
+        // Name oder Textinhalt (#157)
+        ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { content: { contains: q, mode: "insensitive" } }] } : {}),
         ...(cat ? { category: cat as never } : {}),
         ...(propId ? { propertyId: propId } : {}),
         ...(unitId ? { unitId } : {}),

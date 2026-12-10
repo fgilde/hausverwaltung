@@ -12,7 +12,7 @@ describe("Zeilen der Einzelabrechnung (#94)", () => {
 
   it("Fläche mit Basis und Monatsanteil", () => {
     expect(statementRows([item({})], costs, label, "12/12")[0]).toEqual({
-      label: "Grundsteuer", total: 1800, key: "Wohnfläche", basis: "62,50 m² von 211,00 m²", share: "12/12", amount: 533.18,
+      label: "Grundsteuer", total: 1800, key: "Wohnfläche", basis: "62,50 von 211,00 m²", share: "12/12", amount: 533.18,
     });
   });
   it("Heizkosten getrennt, Notiz im Namen, Verbrauchsanteil in %", () => {

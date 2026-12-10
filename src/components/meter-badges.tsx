@@ -1,4 +1,6 @@
-import { getTranslations } from "next-intl/server";
+import { getTranslations, getLocale } from "next-intl/server";
+import { date as fmtDate } from "@/lib/format";
+import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
 
 /** Eichfrist (#145): abgelaufen bzw. läuft in den nächsten 180 Tagen ab. */
@@ -12,7 +14,7 @@ export async function CalibrationBadge({ until }: { until: Date | null }) {
   const status = calibrationStatus(until);
   if (!status || !until) return null;
   const t = await getTranslations("meters");
-  const date = until.toISOString().slice(0, 10);
+  const date = fmtDate(until, await getDateLocale(await getLocale())); // wie die übrige Anzeige (#162)
   return status === "expired" ? (
     <Badge variant="destructive">{t("calibrationExpired", { date })}</Badge>
   ) : (

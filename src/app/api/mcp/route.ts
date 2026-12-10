@@ -90,7 +90,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_meters",
     description:
-      "Zähler (Strom/Wasser/Wärme …) mit unitId/propertyId, Funk-ID (radioId), Eichfrist (calibratedUntil), letztem Stand und Ablesehistorie (readings mit reason/note, neueste zuerst). Zählerwechsel: active, installedAt, removedAt, replacesId/replacedById verknüpfen alten und neuen Zähler. Optional: meterId, since/until (YYYY-MM-DD), limit je Zähler. Wechsel erfassen: run_operation exchange_meter; Stände per Zählernummer/Funk-ID: run_operation record_readings.",
+      "Zähler (Strom/Wasser/Wärme …) mit unitId/propertyId (Haupt-/Allgemeinzähler: unitId null, nur propertyId), Einbauort (location), Schlagworten (tags), Funk-ID (radioId), Eichfrist (calibratedUntil), letztem Stand und Ablesehistorie (readings mit reason/note, neueste zuerst). Zählerwechsel: active, installedAt, removedAt, replacesId/replacedById verknüpfen alten und neuen Zähler. Optional: meterId, since/until (YYYY-MM-DD), limit je Zähler. Wechsel erfassen: run_operation exchange_meter; Stände per Zählernummer/Funk-ID: run_operation record_readings.",
     inputSchema: obj({ meterId: str, since: str, until: str, limit: int }),
     run: (p, a) =>
       data.listMeters(p.tenantId, {
@@ -145,9 +145,9 @@ const TOOLS: Tool[] = [
   },
   {
     name: "list_documents",
-    description: "Alle Dokumente (Verträge, Rechnungen, Protokolle, Abrechnungen, Teilungserklärung …) mit Kategorie, propertyId/unitId und E-Rechnungs-Daten.",
-    inputSchema: obj({}),
-    run: (p) => data.listDocuments(p.tenantId),
+    description: "Alle Dokumente (Verträge, Rechnungen, Protokolle, Abrechnungen, Teilungserklärung …) mit Kategorie, propertyId/unitId und E-Rechnungs-Daten. Optional q: Volltextsuche in Name und Textinhalt (auch nach Texterkennung), Treffer mit snippet.",
+    inputSchema: obj({ q: str }),
+    run: (p, a) => data.listDocuments(p.tenantId, { q: typeof a.q === "string" ? a.q : undefined }),
   },
   {
     name: "get_document_text",

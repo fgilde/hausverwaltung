@@ -10,12 +10,13 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { monthCharges, NK_PREPAYMENT_DESC } from "@/lib/rent-components";
 import { DUNNING_FEE } from "@/lib/dunning";
 import { assignPayment, editPayment } from "@/lib/payment-edit";
+import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
 import { assignSubcommunityUnits } from "@/lib/subcommunity";
 import { exchangeMeter } from "@/lib/meter-exchange";
 import { recordReading, type ReadingInput } from "@/lib/meter-readings";
 import { fetchUrl, UrlFetchError } from "@/lib/url-fetch";
 import { ocrDocument, OcrError, queueOcr } from "@/lib/ocr";
-import { DOCUMENT_CATEGORIES } from "@/lib/schemas";
+import { DOCUMENT_CATEGORIES, rentIncreaseSchema } from "@/lib/schemas";
 import { DocumentFileError, replaceDocumentFile } from "@/lib/document-file";
 import { audit } from "@/lib/audit";
 
@@ -91,7 +92,7 @@ export async function generateLeaseCharges(tenantId: string, first: Date, last: 
     where: { tenantId, startDate: { lte: last }, OR: [{ endDate: null }, { endDate: { gte: first } }] },
     include: {
       components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
-      adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true } }, // Staffel zum Datum (#151)
+      adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } }, // Staffel zum Datum (#151)
       charges: {
         where: { period: first, OR: [{ type: "MIETE" }, { type: "NEBENKOSTEN", description: { startsWith: NK_PREPAYMENT_DESC } }] },
         select: { id: true },
@@ -158,18 +159,51 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   apply_adjustment: {
-    description: "Mietanpassung (Staffel/Index) anwenden: setzt die Kaltmiete des Vertrags auf den neuen Wert und markiert die Anpassung als angewandt. id = RentAdjustment-ID.",
+    description: "Mietanpassung (Staffel/Index) anwenden: setzt die Kaltmiete des Vertrags auf den neuen Wert und markiert die Anpassung als angewandt. id = RentAdjustment-ID. Mieterhöhung mit Zustimmung (ZUSTIMMUNG) erst nach Zustimmung.",
     params: { id: "RentAdjustment-ID" },
     required: ["id"],
     run: async (p, a) => {
       const id = String(need(a, "id"));
       const adj = await prisma.rentAdjustment.findFirst({ where: { id, tenantId: p.tenantId } });
       if (!adj) throw new ApiWriteError("Anpassung nicht gefunden", 404);
+      if (adj.type === "ZUSTIMMUNG" && adj.status !== "ZUGESTIMMT") throw new ApiWriteError("Mieterhöhung erst nach Zustimmung anwenden (answer_rent_increase)", 400);
       await prisma.$transaction([
         prisma.lease.update({ where: { id: adj.leaseId }, data: { rentCold: adj.newRentCold } }),
         prisma.rentAdjustment.update({ where: { id: adj.id }, data: { applied: true } }),
       ]);
       return { id, applied: true, newRentCold: Number(adj.newRentCold) };
+    },
+  },
+
+  create_rent_increase: {
+    description:
+      "Mieterhöhung bis zur ortsüblichen Vergleichsmiete mit Zustimmung des Mieters anlegen (#155, § 558 BGB), Status ENTWURF. Prüft Sperrfrist (Miete zum effectiveDate seit 15 Monaten unverändert) und Kappungsgrenze (Objekt: rentCapPercent 20 bzw. 15 % gegenüber der Miete drei Jahre vorher; capBase = diese Miete, sonst aus den erfassten Anpassungen). Anfrage per E-Mail/Brief in der Oberfläche am Vertrag; Antwort mit answer_rent_increase.",
+    params: { leaseId: "Lease-ID", effectiveDate: "geplant ab YYYY-MM-DD", newRentCold: "neue Kaltmiete", reason: "Begründung, z. B. Mietspiegel", capBase: "optional: Kaltmiete drei Jahre vorher", note: "optional" },
+    required: ["leaseId", "effectiveDate", "newRentCold", "reason"],
+    run: async (p, a) => {
+      const s = (v: unknown) => (v == null ? undefined : String(v));
+      const r = rentIncreaseSchema.safeParse({ leaseId: s(a.leaseId), effectiveDate: s(a.effectiveDate), newRentCold: s(a.newRentCold), reason: s(a.reason), capBase: s(a.capBase), note: s(a.note) });
+      if (!r.success) throw new ApiWriteError(r.error.issues[0]?.message ?? "Ungültige Eingabe", 400);
+      const c = await createRentIncrease(p.tenantId, r.data);
+      if ("error" in c) throw new ApiWriteError(c.error, c.error === "Vertrag nicht gefunden" ? 404 : 400);
+      return { id: c.id, status: "ENTWURF" };
+    },
+  },
+
+  answer_rent_increase: {
+    description:
+      "Stand einer Mieterhöhung mit Zustimmung setzen (#155): status ANGEFRAGT (Verlangen ging außerhalb raus), ZUGESTIMMT oder ABGELEHNT; receivedAt = Zugang beim Mieter (YYYY-MM-DD, sonst aus E-Mail-Versand bzw. Briefzustellung). Bei ZUGESTIMMT gilt die neue Miete ab Beginn des dritten Kalendermonats nach Zugang (§ 558b BGB) und wird dann automatisch angewandt.",
+    params: { id: "RentAdjustment-ID", status: "ANGEFRAGT | ZUGESTIMMT | ABGELEHNT", receivedAt: "optional YYYY-MM-DD" },
+    required: ["id", "status"],
+    run: async (p, a) => {
+      const status = String(need(a, "status"));
+      if (status !== "ANGEFRAGT" && status !== "ZUGESTIMMT" && status !== "ABGELEHNT") throw new ApiWriteError("status: ANGEFRAGT, ZUGESTIMMT oder ABGELEHNT", 400);
+      const receivedAt = a.receivedAt ? new Date(String(a.receivedAt)) : undefined;
+      if (receivedAt && Number.isNaN(receivedAt.getTime())) throw new ApiWriteError("receivedAt: ungültiges Datum", 400);
+      const r = await answerRentIncrease(p.tenantId, String(need(a, "id")), { status, receivedAt });
+      if ("error" in r) throw new ApiWriteError(r.error, r.error === "Mieterhöhung nicht gefunden" ? 404 : 400);
+      const adj = await prisma.rentAdjustment.findUnique({ where: { id: String(a.id) }, select: { status: true, effectiveDate: true } });
+      return { id: String(a.id), status: adj?.status, effectiveDate: adj?.effectiveDate.toISOString().slice(0, 10) };
     },
   },
 
@@ -228,7 +262,7 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   import_camt: {
-    description: "Bank-Import camt.053: XML-Kontoauszug einlesen und Buchungen anlegen. Schon vorhandene Buchungen werden übersprungen: gleiche Bankreferenz (AcctSvcrRef) oder gleicher Tag, Betrag und Verwendungszweck auf demselben Konto, wobei Umlaut-Schreibweisen (ö/oe/o, ß/ss), Groß-/Kleinschreibung und Leerraum egal sind; Eingänge werden einer offenen Sollstellung nur zugeordnet, wenn Betrag und Zahler (IBAN oder Name des Mieters) passen. xml = Dateiinhalt, accountId optional.",
+    description: "Bank-Import camt.053: XML-Kontoauszug einlesen und Buchungen anlegen. Schon vorhandene Buchungen werden übersprungen: gleiche Bankreferenz (AcctSvcrRef) oder gleicher Tag, Betrag und Verwendungszweck auf demselben Konto, wobei Umlaut-Schreibweisen (ö/oe/o, ß/ss), Groß-/Kleinschreibung und Leerraum egal sind; Eingänge werden einer offenen Sollstellung nur zugeordnet, wenn Betrag und Zahler (IBAN oder Name des Mieters) bzw. Zahlungskennung passen; passt keine einzelne, werden die offenen Sollstellungen desselben Vertrags und Monats (z. B. Kaltmiete + Nebenkosten getrennt) gemeinsam zugeordnet, wenn ihre Summe dem Betrag entspricht (#167). xml = Dateiinhalt, accountId optional.",
     params: { xml: "camt.053 XML-Inhalt", accountId: "optional: Zielkonto-ID" },
     required: ["xml"],
     run: async (p, a) => {

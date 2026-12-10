@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { contentSnippet } from "@/lib/search-snippet";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 
 // Geteilte, mandanten-gescopte Datenschicht für REST-API und MCP-Server.
@@ -267,6 +268,7 @@ export async function listMeters(tenantId: string, f: { meterId?: string; since?
     where: { tenantId, ...(f.meterId ? { id: f.meterId } : {}) },
     include: {
       unit: { include: { building: { include: { property: { select: { name: true } } } } } },
+      property: { select: { id: true, name: true } },
       readings: { where: Object.keys(date).length ? { date } : {}, orderBy: { date: "desc" }, ...(f.limit ? { take: f.limit } : {}) },
       replacedBy: { select: { id: true } },
     },
@@ -279,10 +281,13 @@ export async function listMeters(tenantId: string, f: { meterId?: string; since?
     serialNo: m.serialNo,
     radioId: m.radioId,
     calibratedUntil: day(m.calibratedUntil),
+    // Haupt-/Allgemeinzähler hängen ohne Einheit direkt am Objekt (#162)
     unitId: m.unitId,
-    unit: m.unit.label,
-    propertyId: m.unit.building.propertyId,
-    property: m.unit.building.property.name,
+    unit: m.unit?.label ?? null,
+    propertyId: m.propertyId ?? m.unit?.building.propertyId ?? null,
+    property: m.property?.name ?? m.unit?.building.property.name ?? null,
+    location: m.location,
+    tags: m.tags,
     createdAt: m.createdAt.toISOString(),
     installedAt: day(m.installedAt),
     removedAt: day(m.removedAt),
@@ -384,10 +389,14 @@ export async function listPayments(tenantId: string) {
   }));
 }
 
-export async function listDocuments(tenantId: string) {
+/** q (#157): Suche in Name und Textinhalt (auch nach Texterkennung), Treffer mit Textausschnitt. */
+export async function listDocuments(tenantId: string, f: { q?: string } = {}) {
+  const q = f.q?.trim();
+  const like = { contains: q, mode: "insensitive" as const };
   const rows = await prisma.document.findMany({
-    where: { tenantId },
+    where: { tenantId, ...(q ? { OR: [{ name: like }, { content: like }] } : {}) },
     include: propSel,
+    omit: { content: !q },
     orderBy: { createdAt: "desc" },
   });
   return rows.map((d) => ({
@@ -404,6 +413,7 @@ export async function listDocuments(tenantId: string) {
     property: d.property?.name ?? null,
     unitId: d.unitId,
     createdAt: day(d.createdAt),
+    ...(q ? { snippet: contentSnippet((d as { content?: string | null }).content, q) } : {}),
   }));
 }
 

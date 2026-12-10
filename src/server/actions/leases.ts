@@ -1,9 +1,11 @@
 "use server";
 
+import type { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { pickCustom } from "@/lib/custom";
+import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
 import {
   leaseCreateSchema,
   leaseUpdateSchema,
@@ -12,6 +14,8 @@ import {
   rentAdjustmentSchema,
   depositSchema,
   renterSchema,
+  personSchema,
+  rentIncreaseSchema,
   type ActionState,
 } from "@/lib/schemas";
 
@@ -32,7 +36,15 @@ export async function createLease(_p: ActionState, fd: FormData): Promise<Action
 
   // Mehrere Mieter möglich (personIds als Mehrfachfeld); Duplikate entfernen.
   const personIds = [...new Set(fd.getAll("personIds").map(String).filter(Boolean))];
-  if (personIds.length === 0) return fail("Mindestens eine Person wählen");
+  // Neue Mieter direkt im Vertragsdialog (#156): Zeilen newPerson.*, gleiche Prüfung wie „Neue Person“
+  const col = (k: string) => fd.getAll(`newPerson.${k}`).map(String);
+  const newPersons: z.infer<typeof personSchema>[] = [];
+  for (const [i, firstName] of col("firstName").entries()) {
+    const p = personSchema.safeParse({ firstName, lastName: col("lastName")[i] ?? "", email: col("email")[i], phone: col("phone")[i], type: "MIETER" });
+    if (!p.success) return fail(p.error.issues[0]?.message);
+    newPersons.push(p.data);
+  }
+  if (personIds.length + newPersons.length === 0) return fail("Mindestens eine Person wählen");
 
   const [unit, persons] = await Promise.all([
     prisma.unit.findFirst({ where: { id: r.data.unitId, tenantId: user.tenantId }, select: { id: true } }),
@@ -44,14 +56,20 @@ export async function createLease(_p: ActionState, fd: FormData): Promise<Action
   // personId (API-Feld) hier verwerfen — das Web-Formular nutzt personIds.
   const { unitId, personId: _ignored, ...data } = r.data;
   void _ignored;
-  await prisma.lease.create({
-    data: {
-      ...data,
-      custom: pickCustom(entries),
-      tenantId: user.tenantId,
-      unitId,
-      renters: { create: personIds.map((personId) => ({ tenantId: user.tenantId, personId })) },
-    },
+  await prisma.$transaction(async (tx) => {
+    for (const p of newPersons) {
+      const created = await tx.person.create({ data: { ...p, tenantId: user.tenantId }, select: { id: true } });
+      personIds.push(created.id);
+    }
+    await tx.lease.create({
+      data: {
+        ...data,
+        custom: pickCustom(entries),
+        tenantId: user.tenantId,
+        unitId,
+        renters: { create: personIds.map((personId) => ({ tenantId: user.tenantId, personId })) },
+      },
+    });
   });
   return done();
 }
@@ -166,6 +184,13 @@ export async function deleteComponent(fd: FormData): Promise<void> {
 // --- RentAdjustment ---
 export async function createAdjustment(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
+  // Mieterhöhung mit Zustimmung (#155): Begründung, Sperrfrist und Kappungsgrenze prüfen
+  if (fd.get("type") === "ZUSTIMMUNG") {
+    const z = rentIncreaseSchema.safeParse(Object.fromEntries(fd));
+    if (!z.success) return fail(z.error.issues[0]?.message);
+    const c = await createRentIncrease(user.tenantId, z.data);
+    return "error" in c ? fail(c.error) : done();
+  }
   const r = rentAdjustmentSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
   if (!(await assertLease(user.tenantId, r.data.leaseId))) return fail("Vertrag nicht gefunden");
@@ -181,13 +206,26 @@ export async function applyAdjustment(fd: FormData): Promise<void> {
     where: { id, tenantId: user.tenantId },
     include: { lease: { select: { id: true, tenantId: true } } },
   });
-  if (adj && adj.lease.tenantId === user.tenantId) {
+  // Mieterhöhung mit Zustimmung erst nach Zustimmung (#155)
+  if (adj && adj.lease.tenantId === user.tenantId && (adj.type !== "ZUSTIMMUNG" || adj.status === "ZUGESTIMMT")) {
     await prisma.$transaction([
       prisma.lease.update({ where: { id: adj.leaseId }, data: { rentCold: adj.newRentCold } }),
       prisma.rentAdjustment.update({ where: { id: adj.id }, data: { applied: true } }),
     ]);
   }
   revalidatePath("/", "layout");
+}
+
+// Antwort auf ein Mieterhöhungsverlangen bzw. Zugang erfassen (#155)
+export async function answerRentIncreaseAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const status = String(fd.get("status") ?? "");
+  if (status !== "ANGEFRAGT" && status !== "ZUGESTIMMT" && status !== "ABGELEHNT") return fail("Status wählen");
+  const raw = String(fd.get("receivedAt") ?? "").trim();
+  const receivedAt = raw ? new Date(raw) : null;
+  if (receivedAt && Number.isNaN(receivedAt.getTime())) return fail("Ungültiges Datum");
+  const r = await answerRentIncrease(user.tenantId, String(fd.get("id") ?? ""), { status, receivedAt });
+  return "error" in r ? fail(r.error) : done();
 }
 
 export async function deleteAdjustment(fd: FormData): Promise<void> {

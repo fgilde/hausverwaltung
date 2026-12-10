@@ -77,10 +77,10 @@ async function announceRentSteps(now: Date) {
   }
 }
 
-/** Fällige Staffeln anwenden: Kaltmiete am Vertrag setzen (wie „Anwenden“ von Hand). */
+/** Fällige Staffeln und zugestimmte Mieterhöhungen (#155) anwenden: Kaltmiete am Vertrag setzen (wie „Anwenden“ von Hand). */
 async function applyRentSteps(now: Date) {
   const due = await prisma.rentAdjustment.findMany({
-    where: { type: "STAFFEL", applied: false, effectiveDate: { lte: now } },
+    where: { OR: [{ type: "STAFFEL" }, { type: "ZUSTIMMUNG", status: "ZUGESTIMMT" }], applied: false, effectiveDate: { lte: now } },
     orderBy: { effectiveDate: "asc" }, // mehrere fällige: die jüngste gilt zuletzt
   });
   for (const a of due) {
@@ -88,7 +88,8 @@ async function applyRentSteps(now: Date) {
       prisma.lease.update({ where: { id: a.leaseId }, data: { rentCold: a.newRentCold } }),
       prisma.rentAdjustment.update({ where: { id: a.id }, data: { applied: true } }),
     ]);
-    await systemLog(a.tenantId, "Lease", a.leaseId, `Staffelmiete ab ${date(a.effectiveDate, "de")} angewandt: ${Number(a.newRentCold)}`);
+    const what = a.type === "ZUSTIMMUNG" ? "Mieterhöhung (Zustimmung)" : "Staffelmiete";
+    await systemLog(a.tenantId, "Lease", a.leaseId, `${what} ab ${date(a.effectiveDate, "de")} angewandt: ${Number(a.newRentCold)}`);
   }
 }
 

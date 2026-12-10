@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { outboxToast } from "@/components/outbox-toast";
@@ -24,6 +24,7 @@ export function CrudDialog({
   action,
   submitLabel,
   extraActions,
+  defaultOpen,
   children,
 }: {
   trigger: React.ReactElement;
@@ -31,12 +32,13 @@ export function CrudDialog({
   action: Action;
   submitLabel?: string;
   extraActions?: React.ReactNode; // weitere Submit-Buttons, z. B. „Als Entwurf speichern“
+  defaultOpen?: boolean; // beim Laden offen, z. B. E-Mail an Kontakt aus der Personenliste (#159)
   children: React.ReactNode;
 }) {
   const t = useTranslations("common");
   const tRoot = useTranslations();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!defaultOpen);
   // Wirft die Server-Action (statt {error} zurückzugeben), blieb der Dialog
   // sonst offen ohne Hinweis. Fehler abfangen und anzeigen; echte Redirects
   // (NEXT_REDIRECT, z. B. Login-Guard) müssen durchgereicht werden.
@@ -73,8 +75,18 @@ export function CrudDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        {/* key remountet Formular je Öffnung → frische Felder */}
-        <form action={formAction} key={open ? "open" : "closed"} className="space-y-4">
+        {/* key remountet Formular je Öffnung → frische Felder. Absenden per onSubmit statt action={…}:
+            React setzt sonst nach jeder Action alle Felder zurück, auch wenn sie mit Fehler endet. */}
+        <form
+          key={open ? "open" : "closed"}
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            // submitter mitnehmen: weitere Submit-Knöpfe mit name/value (z. B. „Als Entwurf speichern“)
+            const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+            startTransition(() => formAction(fd));
+          }}
+        >
           {children}
           {!state.ok && state.error && <p className="text-sm text-destructive">{state.error}</p>}
           <DialogFooter>

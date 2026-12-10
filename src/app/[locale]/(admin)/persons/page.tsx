@@ -25,7 +25,7 @@ const TENANT_STATUS = ["active", "ended"] as const;
 export default async function PersonsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; status?: string }>;
+  searchParams: Promise<{ type?: string; status?: string; propertyId?: string }>;
 }) {
   const sp = await searchParams;
   const user = await requireUser();
@@ -41,13 +41,20 @@ export default async function PersonsPage({
       : status === "ended"
         ? { renters: { some: {}, none: { lease: notEnded } } }
         : {};
+  // Objektfilter (#158): Mieter, Eigentümer und Vermieter (Objekt-Eigentümer) des Objekts
+  const propertyId = sp.propertyId || undefined;
+  const inProperty = { unit: { building: { propertyId } } };
+  const propertyWhere = propertyId
+    ? { OR: [{ renters: { some: { lease: inProperty } } }, { owners: { some: inProperty } }, { landlordOf: { some: { id: propertyId } } }] }
+    : {};
+  const keep = propertyId ? { propertyId } : {};
   const unitSelect = {
     select: { id: true, label: true, building: { select: { property: { select: { id: true, name: true } } } } },
   } as const;
 
-  const [persons, customDefs] = await Promise.all([
+  const [persons, customDefs, properties] = await Promise.all([
     prisma.person.findMany({
-      where: { tenantId: user.tenantId, ...(active ? { type: active as (typeof GROUPS)[number] } : {}), ...statusWhere },
+      where: { tenantId: user.tenantId, ...(active ? { type: active as (typeof GROUPS)[number] } : {}), ...statusWhere, ...propertyWhere },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       include: {
         renters: {
@@ -63,6 +70,7 @@ export default async function PersonsPage({
       orderBy: { createdAt: "asc" },
       select: { key: true, label: true },
     }),
+    prisma.property.findMany({ where: { tenantId: user.tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const importPresets = (
     await prisma.importPreset.findMany({ where: { tenantId: user.tenantId, entity: "person" }, orderBy: { createdAt: "asc" } })
@@ -107,7 +115,7 @@ export default async function PersonsPage({
         <Button
           size="sm"
           variant={!active ? "default" : "outline"}
-          render={<Link href="/persons" />}
+          render={<Link href={{ pathname: "/persons", query: keep }} />}
         >
           {t("persons.allGroups")}
         </Button>
@@ -116,11 +124,28 @@ export default async function PersonsPage({
             key={g}
             size="sm"
             variant={active === g ? "default" : "outline"}
-            render={<Link href={{ pathname: "/persons", query: { type: g } }} />}
+            render={<Link href={{ pathname: "/persons", query: { type: g, ...keep } }} />}
           >
             {t(`personType.${g}`)}
           </Button>
         ))}
+        {/* Objektfilter (#158), behält Gruppe und Mieterstatus */}
+        {properties.length > 0 && (
+          <form className="ml-auto flex items-center gap-2">
+            {active && <input type="hidden" name="type" value={active} />}
+            {status && <input type="hidden" name="status" value={status} />}
+            <select
+              name="propertyId"
+              defaultValue={propertyId ?? ""}
+              aria-label={t("units.property")}
+              className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
+            >
+              <option value="">{t("units.property")}: {t("common.all")}</option>
+              {properties.map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
+            </select>
+            <Button type="submit" size="sm" variant="outline">{t("common.search")}</Button>
+          </form>
+        )}
       </div>
 
       {/* Mieter: alle, aktive oder beendete Mietverhältnisse */}
@@ -132,7 +157,7 @@ export default async function PersonsPage({
               size="sm"
               variant={status === s ? "secondary" : "ghost"}
               aria-current={status === s ? "true" : undefined}
-              render={<Link href={{ pathname: "/persons", query: { type: "MIETER", ...(s ? { status: s } : {}) } }} />}
+              render={<Link href={{ pathname: "/persons", query: { type: "MIETER", ...(s ? { status: s } : {}), ...keep } }} />}
             >
               {s ? t(`leases.${s}`) : t("persons.allGroups")}
             </Button>
@@ -182,7 +207,11 @@ export default async function PersonsPage({
                       ))}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {p.email ?? t("common.none")}
+                      {p.email ? (
+                        <Link href={{ pathname: "/communication", query: { to: p.email } }} className="hover:underline">{p.email}</Link>
+                      ) : (
+                        t("common.none")
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {p.phone ? <PhoneLink phone={p.phone} /> : t("common.none")}

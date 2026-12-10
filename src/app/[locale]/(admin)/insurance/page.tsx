@@ -93,6 +93,7 @@ export default async function InsurancePage() {
                         ) : null}
                         {/* Police, Beitragsrechnungen, Schadenschriftverkehr (#99) */}
                         <LinkedDocs link={`insurance:${i.id}`} count={i._count.documents} preset={{ propertyId: i.propertyId, category: "VERTRAG" }} />
+                        <InsuranceDialog properties={propertyOpts} insurance={{ ...i, premium: Number(i.premium) }} />
                         <DeleteButton action={deleteInsurance} id={i.id} />
                       </div>
                     </TableCell>

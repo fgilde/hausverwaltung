@@ -4,14 +4,14 @@ export type MeterExchange = { date: Date; finalValue: number; serialNo: string; 
 
 /**
  * Zählerwechsel (#141): Endstand am alten Zähler ablesen und ihn ausbauen, neuen Zähler gleicher
- * Art an derselben Einheit mit Anfangsstand einbauen und verknüpfen. Die Abrechnung zählt beide
+ * Art an derselben Einheit (bzw. am Objekt) mit Anfangsstand einbauen und verknüpfen. Die Abrechnung zählt beide
  * Teile zusammen (meterConsumption). Fehler als Text für Dialog bzw. API.
  */
 export async function exchangeMeter(tenantId: string, meterId: string, e: MeterExchange): Promise<{ error: string } | { id: string }> {
   if (!e.serialNo.trim()) return { error: "Zählernummer des neuen Zählers fehlt" };
   if (![e.finalValue, e.initialValue].every((v) => Number.isFinite(v) && v >= 0)) return { error: "Ungültiger Zählerstand" };
   if (Number.isNaN(e.date.getTime())) return { error: "Ungültiges Datum" };
-  const old = await prisma.meter.findFirst({ where: { id: meterId, tenantId }, select: { id: true, unitId: true, type: true, removedAt: true } });
+  const old = await prisma.meter.findFirst({ where: { id: meterId, tenantId }, select: { id: true, unitId: true, propertyId: true, type: true, removedAt: true, location: true, tags: true } });
   if (!old) return { error: "Zähler nicht gefunden" };
   if (old.removedAt) return { error: "Zähler ist schon ausgebaut" };
   const created = await prisma.$transaction(async (tx) => {
@@ -19,7 +19,9 @@ export async function exchangeMeter(tenantId: string, meterId: string, e: MeterE
     await tx.meter.update({ where: { id: old.id }, data: { removedAt: e.date } });
     return tx.meter.create({
       data: {
-        tenantId, unitId: old.unitId, type: old.type, serialNo: e.serialNo.trim(), installedAt: e.date, replacesId: old.id,
+        // Einbauort und Schlagworte gehen auf den neuen Zähler über (#162)
+        tenantId, unitId: old.unitId, propertyId: old.propertyId, type: old.type, location: old.location, tags: old.tags,
+        serialNo: e.serialNo.trim(), installedAt: e.date, replacesId: old.id,
         readings: { create: { tenantId, date: e.date, value: e.initialValue, reason: "ZAEHLERTAUSCH" } },
       },
       select: { id: true },

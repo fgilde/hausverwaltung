@@ -20,6 +20,17 @@ type Doc = ReturnType<typeof openLetter>["doc"];
 const LEFT = 25;
 const BOTTOM = 270; // mm, darunter neue Seite (Platz für die Seitenzahl)
 
+/**
+ * Block der Höhe h (pt) zusammenhalten (#163): passt er nicht mehr auf die Seite, neue Seite.
+ * Ohne das legt pdfkit beim Schreiben über den Rand selbst eine Seite an und der Rest des
+ * Blocks (an fester y-Position) landet auf der falschen Seite.
+ */
+function keep(doc: Doc, h: number) {
+  if (doc.y + h <= mm(BOTTOM)) return;
+  doc.addPage();
+  doc.y = mm(20);
+}
+
 /** Tabelle mit festen Spalten (mm); Zeilenhöhe = höchste Zelle, Umbruch auf neue Seite mit Kopf. */
 function table(doc: Doc, cols: { w: number; align?: "left" | "right" }[], head: string[], rows: string[][], bold: (i: number) => boolean = () => false) {
   const draw = (cells: string[], font: "R" | "B", size: number) => {
@@ -54,11 +65,8 @@ function table(doc: Doc, cols: { w: number; align?: "left" | "right" }[], head: 
 
 /** Summenblock rechtsbündig: Bezeichnung links, Betrag rechts. */
 function sums(doc: Doc, lines: { label: string; value: string; bold?: boolean }[]) {
+  keep(doc, lines.length * mm(5.5)); // Summe, Vorauszahlungen und Ergebnis auf einer Seite (#163)
   for (const l of lines) {
-    if (doc.y > mm(BOTTOM)) {
-      doc.addPage();
-      doc.y = mm(20);
-    }
     const y = doc.y;
     doc.font(l.bold ? "B" : "R").fontSize(10);
     doc.text(l.label, mm(LEFT + 70), y, { width: mm(70) });
@@ -131,6 +139,7 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
   if (s.notes.length) {
     doc.moveDown(1);
     doc.font("R").fontSize(8);
+    keep(doc, s.notes.reduce((h, n) => h + doc.heightOfString(n, { width: mm(165) }) + doc.currentLineHeight() * 0.3, 0));
     for (const n of s.notes) doc.text(n, mm(LEFT), doc.y, { width: mm(165) }).moveDown(0.3);
   }
   return finish();

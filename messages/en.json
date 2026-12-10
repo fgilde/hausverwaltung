@@ -478,7 +478,8 @@
     "occupancyHint": "E.g. when someone moves in or out. The statement uses the number valid on each day.",
     "occupancyStart": "from lease start ({date})",
     "occupancyFromDate": "from {date}",
-    "persons": "{count, plural, =1 {1 person} other {# persons}}"
+    "persons": "{count, plural, =1 {1 person} other {# persons}}",
+    "newPerson": "Create new person"
   },
   "rentComponent": {
     "title": "Rent components",
@@ -533,7 +534,8 @@
   },
   "adjustmentType": {
     "STAFFEL": "Stepped rent",
-    "INDEX": "Index rent"
+    "INDEX": "Index rent",
+    "ZUSTIMMUNG": "Rent increase (consent)"
   },
   "depositType": {
     "BAR": "Cash deposit",
@@ -595,7 +597,8 @@
     "policyNo": "Policy no.",
     "premium": "Annual premium",
     "start": "Start",
-    "end": "Expiry"
+    "end": "Expiry",
+    "edit": "Edit policy"
   },
   "insuranceType": {
     "GEBAEUDE": "Building insurance",
@@ -1080,7 +1083,7 @@
     "preview": "Preview",
     "edit": "Edit document",
     "linkedTo": "Linked to",
-    "searchPlaceholder": "Search name…",
+    "searchPlaceholder": "Search name or content…",
     "link": "Linked to",
     "uploadHere": "Attach document here",
     "linkedCount": "Show {count, plural, =1 {1 document} other {# documents}}",
@@ -1544,7 +1547,7 @@
   },
   "meters": {
     "title": "Meters",
-    "subtitle": "All meters of this property's units with calibration and last reading.",
+    "subtitle": "All meters of this property's units and its main and common meters with calibration and last reading.",
     "edit": "Edit meter",
     "radioId": "Radio ID",
     "installedAt": "Installed on",
@@ -1554,13 +1557,18 @@
     "reason": "Reason",
     "lastReading": "Last reading",
     "readingCount": "{count, plural, one {# reading} other {# readings}}",
-    "unit": "Unit",
+    "unit": "Unit / location",
     "empty": "No meters in this view.",
     "filter": {
       "active": "Active",
       "removed": "Removed",
       "all": "All"
-    }
+    },
+    "location": "Location",
+    "tags": "Tags (comma-separated)",
+    "calibrationYear": "Calibration year (sets the date)",
+    "newPropertyMeter": "Main/common meter",
+    "propertyLevel": "Property (common)"
   },
   "readingReason": {
     "JAHRESABLESUNG": "Annual reading",
@@ -1586,5 +1594,34 @@
     "run": "Recognise text (OCR)",
     "done": "Text recognised: {pages} pages",
     "badge": "OCR"
+  },
+  "rentIncrease": {
+    "new": "Rent increase (§ 558)",
+    "reason": "Justification",
+    "reasonHint": "Required in the request, e.g. reference to the rent index (field, range) or three comparable flats.",
+    "plannedFrom": "Planned from",
+    "planned": "planned, applies from the 3rd month after receipt",
+    "capBase": "Net rent 3 years ago (cap {cap} %)",
+    "checksHint": "Checks the waiting period (rent unchanged for 15 months when the increase takes effect) and the cap ({cap} % within three years, set per property).",
+    "capPercent": "Rent increase cap",
+    "cap15": "15 % (designated area)",
+    "request": "Request",
+    "requestSubmit": "Create request",
+    "channel": "Delivery",
+    "channelEmail": "by email",
+    "channelLetter": "by letter",
+    "requestHint": "Email to all tenants with an address via the outbox; letter as a draft (PDF) to review and send under Communication › Letters. The receipt date is taken from the email or letter delivery.",
+    "answer": "Record answer",
+    "receivedAt": "Received by tenant",
+    "answerHint": "Leave empty to take the receipt date from the email or letter. With consent the new rent applies from the start of the third month after receipt and is then applied automatically.",
+    "deadlines": "Received {received} · deadline {until} · from {from}",
+    "openDraft": "Open draft",
+    "state": {
+      "ENTWURF": "Draft",
+      "ANGEFRAGT": "Requested",
+      "ZUGESTIMMT": "Agreed",
+      "ABGELEHNT": "Declined",
+      "KEINE_ANTWORT": "No answer (deadline passed)"
+    }
   }
 }

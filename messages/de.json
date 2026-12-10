@@ -478,7 +478,8 @@
     "occupancyHint": "Z. B. wenn jemand ein- oder auszieht. Die Abrechnung rechnet tagesgenau mit der jeweils gültigen Personenzahl.",
     "occupancyStart": "ab Vertragsbeginn ({date})",
     "occupancyFromDate": "ab {date}",
-    "persons": "{count, plural, =1 {1 Person} other {# Personen}}"
+    "persons": "{count, plural, =1 {1 Person} other {# Personen}}",
+    "newPerson": "Neue Person anlegen"
   },
   "rentComponent": {
     "title": "Miet-Bestandteile",
@@ -533,7 +534,8 @@
   },
   "adjustmentType": {
     "STAFFEL": "Staffelmiete",
-    "INDEX": "Indexmiete"
+    "INDEX": "Indexmiete",
+    "ZUSTIMMUNG": "Mieterhöhung (Zustimmung)"
   },
   "depositType": {
     "BAR": "Barkaution",
@@ -595,7 +597,8 @@
     "policyNo": "Policennummer",
     "premium": "Jahresprämie",
     "start": "Beginn",
-    "end": "Ablauf"
+    "end": "Ablauf",
+    "edit": "Police bearbeiten"
   },
   "insuranceType": {
     "GEBAEUDE": "Gebäudeversicherung",
@@ -1080,7 +1083,7 @@
     "preview": "Vorschau",
     "edit": "Dokument bearbeiten",
     "linkedTo": "Verknüpft mit",
-    "searchPlaceholder": "Name suchen…",
+    "searchPlaceholder": "Name oder Inhalt suchen…",
     "link": "Vorgang",
     "uploadHere": "Dokument hier hinterlegen",
     "linkedCount": "{count, plural, =1 {1 Dokument} other {# Dokumente}} anzeigen",
@@ -1544,7 +1547,7 @@
   },
   "meters": {
     "title": "Zähler",
-    "subtitle": "Alle Zähler der Einheiten dieses Objekts mit Eichfrist und letzter Ablesung.",
+    "subtitle": "Alle Zähler der Einheiten und die Haupt- und Allgemeinzähler dieses Objekts mit Eichfrist und letzter Ablesung.",
     "edit": "Zähler bearbeiten",
     "radioId": "Funk-ID",
     "installedAt": "Einbaudatum",
@@ -1554,13 +1557,18 @@
     "reason": "Ablesegrund",
     "lastReading": "Letzte Ablesung",
     "readingCount": "{count, plural, one {# Ablesung} other {# Ablesungen}}",
-    "unit": "Einheit",
+    "unit": "Einheit / Ort",
     "empty": "Keine Zähler in dieser Ansicht.",
     "filter": {
       "active": "Aktiv",
       "removed": "Ausgebaut",
       "all": "Alle"
-    }
+    },
+    "location": "Einbauort",
+    "tags": "Schlagworte (kommagetrennt)",
+    "calibrationYear": "Eichjahr (berechnet die Eichfrist)",
+    "newPropertyMeter": "Haupt-/Allgemeinzähler",
+    "propertyLevel": "Objekt (allgemein)"
   },
   "readingReason": {
     "JAHRESABLESUNG": "Jahresablesung",
@@ -1586,5 +1594,34 @@
     "run": "Text erkennen (OCR)",
     "done": "Text erkannt: {pages} Seiten",
     "badge": "OCR"
+  },
+  "rentIncrease": {
+    "new": "Mieterhöhung (§ 558)",
+    "reason": "Begründung",
+    "reasonHint": "Pflichtangabe im Erhöhungsverlangen, z. B. Verweis auf den Mietspiegel (Feld, Spanne) oder drei Vergleichswohnungen.",
+    "plannedFrom": "Geplant ab",
+    "planned": "geplant, gilt ab 3. Monat nach Zugang",
+    "capBase": "Kaltmiete vor 3 Jahren (Kappung {cap} %)",
+    "checksHint": "Geprüft werden die Sperrfrist (Miete zum Wirksamwerden seit 15 Monaten unverändert) und die Kappungsgrenze ({cap} % in drei Jahren, einstellbar am Objekt).",
+    "capPercent": "Kappungsgrenze Mieterhöhung",
+    "cap15": "15 % (Gebiet mit Verordnung)",
+    "request": "Anfragen",
+    "requestSubmit": "Anfrage erstellen",
+    "channel": "Versand",
+    "channelEmail": "per E-Mail",
+    "channelLetter": "per Brief",
+    "requestHint": "E-Mail an alle Mieter mit Adresse über den Postausgang; Brief als Entwurf (PDF) zum Prüfen und Versenden unter Kommunikation › Briefe. Der Zugang wird aus dem E-Mail-Versand bzw. der Briefzustellung übernommen.",
+    "answer": "Antwort erfassen",
+    "receivedAt": "Zugang beim Mieter",
+    "answerHint": "Leer lassen, um den Zugang aus E-Mail bzw. Brief zu übernehmen. Bei Zustimmung gilt die neue Miete ab Beginn des dritten Monats nach Zugang und wird dann automatisch angewandt.",
+    "deadlines": "Zugang {received} · Frist bis {until} · ab {from}",
+    "openDraft": "Entwurf öffnen",
+    "state": {
+      "ENTWURF": "Entwurf",
+      "ANGEFRAGT": "Angefragt",
+      "ZUGESTIMMT": "Zugestimmt",
+      "ABGELEHNT": "Abgelehnt",
+      "KEINE_ANTWORT": "Keine Antwort (Frist abgelaufen)"
+    }
   }
 }

@@ -162,7 +162,8 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
             <Badge variant="outline">{t(`personType.${person.type}`)}</Badge>
             {person.email && (
               <span className="flex items-center gap-1">
-                <Mail className="size-3.5" /> {person.email}
+                <Mail className="size-3.5" />
+                <Link href={{ pathname: "/communication", query: { to: person.email } }} className="hover:underline">{person.email}</Link>
               </span>
             )}
             {person.phone && (

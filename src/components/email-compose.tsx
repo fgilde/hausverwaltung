@@ -29,6 +29,7 @@ export function EmailCompose({
   triggerLabel,
   trigger,
   replyTo,
+  defaultOpen,
 }: {
   persons: Person[];
   documents: Doc[];
@@ -39,6 +40,7 @@ export function EmailCompose({
   triggerLabel?: string;
   trigger?: ReactElement; // eigener Auslöser, z. B. Antworten-Icon im Posteingang (#43)
   replyTo?: { kind: "in" | "out"; id: string }; // Vorgänger → gleiche Unterhaltung
+  defaultOpen?: boolean;
 }) {
   const t = useTranslations();
   const [to, setTo] = useState(defaultTo ?? "");
@@ -76,6 +78,7 @@ export function EmailCompose({
       title={triggerLabel ?? t("email.compose")}
       action={createEmail}
       submitLabel={t("email.send")}
+      defaultOpen={defaultOpen}
       extraActions={
         <Button type="submit" variant="outline" name="intent" value="draft">
           {t("email.saveDraft")}

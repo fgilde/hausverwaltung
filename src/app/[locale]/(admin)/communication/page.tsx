@@ -37,8 +37,8 @@ import { configuredProviders, letterRecipients, senderLines } from "@/server/let
 
 // Kommunikation (#43): Unterhaltungen (Threads), Posteingang (IMAP-Import),
 // Postausgang und Briefe (#58) auf einer Seite.
-export default async function EmailPage({ searchParams }: { searchParams: Promise<{ box?: string }> }) {
-  const sp = (await searchParams).box;
+export default async function EmailPage({ searchParams }: { searchParams: Promise<{ box?: string; to?: string }> }) {
+  const { box: sp, to: composeTo } = await searchParams;
   const box = sp === "out" || sp === "in" || sp === "letters" ? sp : "threads";
   const user = await requireUser();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
@@ -171,7 +171,8 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
               today={date(new Date(), df)}
             />
           )}
-          <EmailCompose persons={personOpts} documents={documents} templates={templates} />
+          {/* ?to=… (Klick auf E-Mail-Adresse in Personen, #159): Entwurf mit Empfänger öffnen */}
+          <EmailCompose persons={personOpts} documents={documents} templates={templates} defaultTo={composeTo} defaultOpen={!!composeTo && canWrite} />
         </div>
       </div>
 

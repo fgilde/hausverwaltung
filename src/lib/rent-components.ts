@@ -102,18 +102,19 @@ export function paidPrepaymentForLeaseYear(
   return Math.round(total * 100) / 100;
 }
 
-export type RentAdjustmentLike = { type: string; effectiveDate: Date; newRentCold: unknown; applied: boolean };
+export type RentAdjustmentLike = { type: string; effectiveDate: Date; newRentCold: unknown; applied: boolean; status?: string | null };
 
 /**
  * Kaltmiete im Monat von `at` (#151): eine Staffel gilt ab ihrem Datum automatisch (wie ein
- * Bestandteil: zählt, wenn sie am Monatsersten gilt), eine Indexanpassung erst, wenn sie angewandt ist.
+ * Bestandteil: zählt, wenn sie am Monatsersten gilt), ebenso eine zugestimmte Mieterhöhung (#155);
+ * eine Indexanpassung erst, wenn sie angewandt ist.
  * ponytail: vor der ersten angewandten Anpassung ist die alte Kaltmiete nicht gespeichert; rückwirkende
  * Sollstellungen davor nutzen die aktuelle. Alte Miete an der Anpassung merken, falls das stört.
  */
 export function rentColdAt(rentCold: unknown, adjustments: RentAdjustmentLike[], at: Date): number {
   const m = monthStart(at);
   const due = adjustments
-    .filter((a) => (a.type === "STAFFEL" || a.applied) && a.effectiveDate <= m)
+    .filter((a) => (a.type === "STAFFEL" || (a.type === "ZUSTIMMUNG" && a.status === "ZUGESTIMMT") || a.applied) && a.effectiveDate <= m)
     .sort((a, b) => b.effectiveDate.getTime() - a.effectiveDate.getTime())[0];
   return Number(due ? due.newRentCold : rentCold);
 }

@@ -43,7 +43,7 @@ const spec = {
       get: {
         ...listOp("Einheiten", "Zähler mit Ablesehistorie und Zählerwechsel"),
         description:
-          "Je Zähler unitId, propertyId, createdAt, lastReading und readings [{id, date, value}] (neueste zuerst). Zählerwechsel: active, installedAt, removedAt, " +
+          "Je Zähler unitId, propertyId (Haupt-/Allgemeinzähler am Objekt: unitId null), location, tags, createdAt, lastReading und readings [{id, date, value}] (neueste zuerst). Zählerwechsel: active, installedAt, removedAt, " +
           "replacesId/replacedById. Wechsel erfassen: POST /api/v1/operations/exchange_meter {meterId, date, finalValue, serialNo, initialValue}.",
         parameters: [
           { name: "meterId", in: "query", required: false, schema: { type: "string" } },
@@ -81,7 +81,13 @@ const spec = {
           "aufteilen: POST /api/v1/operations/split_payment {id, amount, chargeId}.",
       },
     },
-    "/api/v1/documents": { get: listOp("Dokumente", "Dokumente auflisten") },
+    "/api/v1/documents": {
+      get: {
+        ...listOp("Dokumente", "Dokumente auflisten"),
+        description: "Optional q: Suche in Dateiname und Textinhalt (PDF-Textlayer, auch nach Texterkennung), Treffer mit snippet.",
+        parameters: [{ name: "q", in: "query", required: false, schema: { type: "string" } }],
+      },
+    },
     "/api/v1/documents/{id}/content": {
       get: {
         tags: ["Dokumente"],

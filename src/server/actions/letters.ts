@@ -24,6 +24,10 @@ import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
 import { deliverLetter, queueLetter, type QueueResult } from "@/server/outbox";
 import { computeStatement } from "@/server/statements";
 import { statementPdfFor } from "@/server/statement-pdf";
+import { money } from "@/lib/format";
+import { getTenantCurrency } from "@/lib/tenant-currency";
+import { queueEmails } from "@/server/outbox";
+import { lastRentChange, rentIncreaseText, requestTooEarly } from "@/lib/rent-increase";
 
 // Briefe (#58): erstellen (PDF, DIN 5008), ablegen und per Pingen oder Deutscher Post versenden.
 
@@ -368,4 +372,69 @@ export async function testLetterConfig(_p: ActionState, fd: FormData): Promise<A
   } catch (e) {
     return { error: errMsg(e) };
   }
+}
+
+/**
+ * Mieterhöhungsverlangen (#155) an die Mieter: per E-Mail über den Postausgang (verzögert, anhaltbar)
+ * oder als Brief-Entwurf (PDF, Versand unter Kommunikation › Briefe). Die Erhöhung merkt sich E-Mail
+ * bzw. Brief; Versand und Zugang ergeben sich daraus.
+ */
+export async function requestRentIncrease(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const channel = str(fd.get("channel")) === "LETTER" ? "LETTER" : "EMAIL";
+  const adj = await prisma.rentAdjustment.findFirst({
+    where: { id: str(fd.get("id")), tenantId: user.tenantId, type: "ZUSTIMMUNG" },
+    include: {
+      lease: {
+        include: {
+          unit: { include: { building: { include: { property: true } } } },
+          renters: { include: { person: { select: { id: true, firstName: true, lastName: true, email: true } } } },
+          adjustments: { where: { OR: [{ applied: true }, { type: "ZUSTIMMUNG", status: "ZUGESTIMMT" }] }, select: { id: true, effectiveDate: true, newRentCold: true } },
+        },
+      },
+    },
+  });
+  if (!adj) return { error: "Mieterhöhung nicht gefunden" };
+  if (adj.emailId || adj.letterId || adj.status !== "ENTWURF") return { error: "Für diese Erhöhung ist schon angefragt" };
+  const { lease } = adj;
+  const steps = lease.adjustments.filter((x) => x.id !== adj.id).map((x) => ({ effectiveDate: x.effectiveDate, newRentCold: Number(x.newRentCold) }));
+  const now = new Date();
+  const early = requestTooEarly(lastRentChange(lease.startDate, steps, now), now);
+  if (early) return { error: `Frühestens ab ${date(early, "de")} anfragen: ein Jahr nach der letzten Mieterhöhung (§ 558 Abs. 1 BGB)` };
+  const property = lease.unit.building.property;
+  const currency = await getTenantCurrency(user.tenantId);
+  const renters = lease.renters.map((r) => r.person);
+  const text = rentIncreaseText({
+    names: renters.map((p) => `${p.firstName} ${p.lastName}`.trim()).join(", "),
+    unit: lease.unit.label,
+    property: `${property.name}, ${property.street}, ${property.zip} ${property.city}`,
+    oldRent: money(Number(lease.rentCold), "de", currency, true),
+    newRent: money(Number(adj.newRentCold), "de", currency, true),
+    reason: adj.reason ?? "",
+  });
+  const tenantName = (await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } }))?.name ?? "";
+  const body = [...text.paragraphs.slice(0, -1), `${text.paragraphs.at(-1)}\n${tenantName}`].join("\n\n");
+
+  if (channel === "EMAIL") {
+    const to = [...new Set(renters.map((p) => p.email?.trim()).filter(Boolean))].join(", ");
+    if (!to) return { error: "Kein Mieter mit E-Mail-Adresse hinterlegt" };
+    const msg = await prisma.emailMessage.create({ data: { tenantId: user.tenantId, toAddress: to, subject: text.subject, body, status: "ENTWURF" } });
+    await audit(user, "CREATE", "EmailMessage", msg.id, text.subject);
+    await prisma.rentAdjustment.update({ where: { id: adj.id }, data: { emailId: msg.id, requestedAt: now } });
+    const notice = await queueEmails(user.tenantId, [msg.id], user);
+    revalidatePath("/", "layout");
+    return { ok: true, notice };
+  }
+  const { letters, skipped } = serialLetters(
+    [renters.map((p) => p.id)],
+    new Map((await letterRecipients(user.tenantId, renters.map((p) => p.id))).map((r) => [r.id, r])),
+  );
+  if (!letters.length) return { error: `Keine vollständige Anschrift hinterlegt${skipped.length ? `: ${skipped.join(", ")}` : ""}` };
+  const letter = await storeLetter(user, {
+    personId: letters[0].personId, propertyId: property.id, recipient: letters[0].recipient, subject: text.subject, body,
+    ...(await placeAndDate(user.tenantId)), attachmentIds: [],
+  });
+  await prisma.rentAdjustment.update({ where: { id: adj.id }, data: { letterId: letter.id, requestedAt: now } });
+  revalidatePath("/", "layout");
+  return { ok: true, error: "Brief als Entwurf angelegt: unter Kommunikation › Briefe prüfen und versenden" }; // ok + error = Hinweis-Toast (CrudDialog)
 }

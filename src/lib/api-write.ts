@@ -76,7 +76,7 @@ export const REGISTRY: Record<string, Def> = {
   building: { model: "building", create: S.buildingSchema, update: S.buildingSchema, relations: { propertyId: "property" } },
   unit: { model: "unit", create: S.unitSchema, update: S.unitSchema, relations: { buildingId: "building" }, custom: true },
   // Zählernummer/Art und Ablesungen korrigieren (#139); Zählerwechsel über die Operation exchange_meter (#141)
-  meter: { model: "meter", create: S.meterSchema, update: S.meterSchema.omit({ unitId: true }), relations: { unitId: "unit" } },
+  meter: { model: "meter", create: S.meterCreateSchema, update: S.meterUpdateSchema, relations: { unitId: "unit", propertyId: "property" } },
   reading: { model: "meterReading", create: S.readingSchema, update: S.readingSchema.omit({ meterId: true }), relations: { meterId: "meter" } },
   person: { model: "person", create: S.personSchema, update: S.personSchema, custom: true },
   owner: { model: "owner", create: S.ownerSchema, relations: { personId: "person", unitId: "unit" } },

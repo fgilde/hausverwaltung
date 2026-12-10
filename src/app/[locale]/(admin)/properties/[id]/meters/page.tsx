@@ -1,5 +1,7 @@
 import { ArrowLeft, Gauge } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, getLocale } from "next-intl/server";
+import { date } from "@/lib/format";
+import { getDateLocale } from "@/lib/date-locale";
 import { notFound } from "next/navigation";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
@@ -15,7 +17,10 @@ import { ImportDialog } from "@/components/import-dialog";
 
 const FILTERS = ["active", "removed", "all"] as const;
 
-/** Zählerübersicht je Objekt (#145): alle Zähler der Einheiten, aktiv/ausgebaut, Eichfrist, letzte Ablesung. */
+/**
+ * Zählerübersicht je Objekt (#145): alle Zähler der Einheiten und die Haupt-/Allgemeinzähler direkt am
+ * Objekt (#162), aktiv/ausgebaut, Einbauort, Schlagworte, Eichfrist, letzte Ablesung.
+ */
 export default async function PropertyMetersPage({
   params,
   searchParams,
@@ -29,6 +34,7 @@ export default async function PropertyMetersPage({
   const user = await requireUser();
   const t = await getTranslations();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
+  const df = await getDateLocale(await getLocale());
 
   const property = await prisma.property.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true, name: true } });
   if (!property) notFound();
@@ -36,7 +42,7 @@ export default async function PropertyMetersPage({
   const meters = await prisma.meter.findMany({
     where: {
       tenantId: user.tenantId,
-      unit: { building: { propertyId: id } },
+      OR: [{ propertyId: id }, { unit: { building: { propertyId: id } } }],
       ...(status === "active" ? { removedAt: null } : status === "removed" ? { removedAt: { not: null } } : {}),
     },
     include: {
@@ -44,14 +50,16 @@ export default async function PropertyMetersPage({
       readings: { orderBy: { date: "desc" }, take: 1 },
       _count: { select: { readings: true } },
     },
-    orderBy: [{ unit: { label: "asc" } }, { type: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ type: "asc" }, { createdAt: "asc" }],
   });
+  // Objektzähler (ohne Einheit) zuerst, dann nach Einheit; Prisma sortiert optionale Relationen nicht mit nulls first
+  meters.sort((a, b) => (a.unit?.label ?? "").localeCompare(b.unit?.label ?? "", "de", { numeric: true }));
   const presets = canWrite
     ? (await prisma.importPreset.findMany({ where: { tenantId: user.tenantId, entity: "reading" }, orderBy: { createdAt: "asc" } })).map((p) => ({
         id: p.id, name: p.name, mapping: p.mapping as Record<string, number>,
       }))
     : [];
-  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const day = (d: Date) => date(d, df); // Anzeige im Format der Sprache (#162)
 
   return (
     <div className="space-y-6">
@@ -67,7 +75,12 @@ export default async function PropertyMetersPage({
           </h1>
           <p className="text-sm text-muted-foreground">{t("meters.subtitle")}</p>
         </div>
-        {canWrite && <ImportDialog entity="reading" presets={presets} propertyId={id} />}
+        {canWrite && (
+          <div className="flex items-center gap-2">
+            <MeterDialog propertyId={id} triggerLabel={t("meters.newPropertyMeter")} />
+            <ImportDialog entity="reading" presets={presets} propertyId={id} />
+          </div>
+        )}
       </div>
 
       <div className="flex gap-1 border-b">
@@ -107,16 +120,28 @@ export default async function PropertyMetersPage({
                   return (
                     <TableRow key={m.id}>
                       <TableCell>
-                        <Link href={`/units/${m.unit.id}`} className="font-medium hover:underline">
-                          {m.unit.label}
-                        </Link>
-                        <div className="text-xs text-muted-foreground">{m.unit.building.name}</div>
+                        {m.unit ? (
+                          <>
+                            <Link href={`/units/${m.unit.id}`} className="font-medium hover:underline">
+                              {m.unit.label}
+                            </Link>
+                            <div className="text-xs text-muted-foreground">{m.unit.building.name}</div>
+                          </>
+                        ) : (
+                          <span className="font-medium">{t("meters.propertyLevel")}</span>
+                        )}
+                        {m.location && <div className="text-xs text-muted-foreground">{m.location}</div>}
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary">{t(`meterType.${m.type}`)}</Badge>
                       </TableCell>
                       <TableCell>
                         <div>{m.serialNo}</div>
+                        {m.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 py-0.5">
+                            {m.tags.map((tag) => (<Badge key={tag} variant="outline">{tag}</Badge>))}
+                          </div>
+                        )}
                         {m.radioId && <div className="text-xs text-muted-foreground">{t("meters.radioId")}: {m.radioId}</div>}
                         {m.removedAt && <Badge variant="outline">{t("unitDetail.removedOn", { date: day(m.removedAt) })}</Badge>}
                       </TableCell>
@@ -145,7 +170,7 @@ export default async function PropertyMetersPage({
                       {canWrite && (
                         <TableCell>
                           <div className="flex justify-end gap-1">
-                            {!m.removedAt && <ReadingDialog meterId={m.id} />}
+                            {!m.removedAt && <ReadingDialog meterId={m.id} meter={m} />}
                             {!m.removedAt && <MeterExchangeDialog meterId={m.id} />}
                             <MeterDialog meter={m} />
                           </div>

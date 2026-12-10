@@ -478,7 +478,8 @@
     "occupancyHint": "Ex.: quando alguém entra ou sai. O acerto usa, dia a dia, o número válido.",
     "occupancyStart": "desde o início do contrato ({date})",
     "occupancyFromDate": "a partir de {date}",
-    "persons": "{count, plural, =1 {1 pessoa} other {# pessoas}}"
+    "persons": "{count, plural, =1 {1 pessoa} other {# pessoas}}",
+    "newPerson": "Criar nova pessoa"
   },
   "rentComponent": {
     "title": "Componentes do aluguel",
@@ -533,7 +534,8 @@
   },
   "adjustmentType": {
     "STAFFEL": "Aluguel escalonado",
-    "INDEX": "Aluguel indexado"
+    "INDEX": "Aluguel indexado",
+    "ZUSTIMMUNG": "Aumento de aluguel (consentimento)"
   },
   "depositType": {
     "BAR": "Caução em dinheiro",
@@ -595,7 +597,8 @@
     "policyNo": "Nº da apólice",
     "premium": "Prêmio anual",
     "start": "Início",
-    "end": "Vencimento"
+    "end": "Vencimento",
+    "edit": "Editar apólice"
   },
   "insuranceType": {
     "GEBAEUDE": "Seguro predial",
@@ -1080,7 +1083,7 @@
     "preview": "Visualizar",
     "edit": "Editar documento",
     "linkedTo": "Vinculado a",
-    "searchPlaceholder": "Pesquisar por nome…",
+    "searchPlaceholder": "Buscar nome ou conteúdo…",
     "link": "Vinculado a",
     "uploadHere": "Anexar documento aqui",
     "linkedCount": "Mostrar {count, plural, =1 {1 documento} other {# documentos}}",
@@ -1544,7 +1547,7 @@
   },
   "meters": {
     "title": "Medidores",
-    "subtitle": "Todos os medidores das unidades deste imóvel com aferição e última leitura.",
+    "subtitle": "Todos os medidores das unidades e os medidores gerais e comuns deste imóvel com aferição e última leitura.",
     "edit": "Editar medidor",
     "radioId": "ID de rádio",
     "installedAt": "Instalado em",
@@ -1554,13 +1557,18 @@
     "reason": "Motivo",
     "lastReading": "Última leitura",
     "readingCount": "{count, plural, one {# leitura} other {# leituras}}",
-    "unit": "Unidade",
+    "unit": "Unidade / local",
     "empty": "Nenhum medidor nesta visão.",
     "filter": {
       "active": "Ativos",
       "removed": "Removidos",
       "all": "Todos"
-    }
+    },
+    "location": "Local de instalação",
+    "tags": "Etiquetas (separadas por vírgula)",
+    "calibrationYear": "Ano de aferição (calcula a data)",
+    "newPropertyMeter": "Medidor geral/comum",
+    "propertyLevel": "Imóvel (geral)"
   },
   "readingReason": {
     "JAHRESABLESUNG": "Leitura anual",
@@ -1586,5 +1594,34 @@
     "run": "Reconhecer texto (OCR)",
     "done": "Texto reconhecido: {pages} páginas",
     "badge": "OCR"
+  },
+  "rentIncrease": {
+    "new": "Aumento de aluguel (§ 558)",
+    "reason": "Justificativa",
+    "reasonHint": "Obrigatória no pedido, p. ex. referência à tabela de aluguéis (campo, faixa) ou três imóveis comparáveis.",
+    "plannedFrom": "Previsto a partir de",
+    "planned": "previsto, vale a partir do 3º mês após o recebimento",
+    "capBase": "Aluguel líquido há 3 anos (limite {cap} %)",
+    "checksHint": "Verifica o prazo de carência (aluguel inalterado há 15 meses na data de vigência) e o limite ({cap} % em três anos, definido por imóvel).",
+    "capPercent": "Limite de aumento de aluguel",
+    "cap15": "15 % (área com regulamentação)",
+    "request": "Solicitar",
+    "requestSubmit": "Criar solicitação",
+    "channel": "Envio",
+    "channelEmail": "por e-mail",
+    "channelLetter": "por carta",
+    "requestHint": "E-mail para todos os inquilinos com endereço pela caixa de saída; carta como rascunho (PDF) para revisar e enviar em Comunicação › Cartas. A data de recebimento vem do envio do e-mail ou da entrega da carta.",
+    "answer": "Registrar resposta",
+    "receivedAt": "Recebido pelo inquilino",
+    "answerHint": "Deixe vazio para usar a data do e-mail ou da carta. Com consentimento, o novo aluguel vale a partir do início do terceiro mês após o recebimento e é aplicado automaticamente.",
+    "deadlines": "Recebido {received} · prazo até {until} · a partir de {from}",
+    "openDraft": "Abrir rascunho",
+    "state": {
+      "ENTWURF": "Rascunho",
+      "ANGEFRAGT": "Solicitado",
+      "ZUGESTIMMT": "Aceito",
+      "ABGELEHNT": "Recusado",
+      "KEINE_ANTWORT": "Sem resposta (prazo vencido)"
+    }
   }
 }

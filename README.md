@@ -11,9 +11,9 @@ Multi-tenant, role-based, bilingual (DE/EN).
 
 ## Features
 
-Properties/units/people · meters (overview per property, calibration expiry, reading reason, CSV
-import, consumption split by interim reading on tenant change) · rental management (leases, stepped/index rent,
-deposits) · finances (charges, payments, open items, SEPA mandates, dunning +
+Properties/units/people · meters (overview per property, main/common meters, location, calibration expiry,
+reading reason, CSV import, consumption split by interim reading on tenant change) · rental management (leases,
+stepped/index rent, rent increase with tenant consent under § 558 BGB, deposits) · full-text search in documents · finances (charges, payments, open items, SEPA mandates, dunning +
 portfolio-wide dunning dashboard) · service-charge statements (BetrKV, allocation
 engine) · HOA (co-ownership shares, economic plan, HOA fees, annual statement,
 reserves, asset report) · owners' meetings (agenda, voting, §24 resolution
@@ -309,7 +309,8 @@ Server, restic …): a backup on the same disk is not a backup.
 ## Known simplifications
 
 Marked with `ponytail:` comments in the code: consumption allocation without meter readings
-falls back to area, meters exist only on units (no main/common meters) · DATEV export is simplified CSV · the
+falls back to area, main/common meters are recorded but not used in statements (no reconciliation with unit
+meters) · DATEV export is simplified CSV · the
 time-based area model (`docs/flaechenmodell.md`) is specified as a draft but not yet
 implemented.
 

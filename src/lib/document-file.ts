@@ -37,7 +37,7 @@ export async function replaceDocumentFile(tenantId: string, id: string, data: Bu
   const doc = await prisma.document.update({
     where: { id },
     data: {
-      name, mime, size: data.length, storageKey, eInvoice, ocrAt: null,
+      name, mime, size: data.length, storageKey, eInvoice, ocrAt: null, content: null, contentAt: null, // neu lesen (#157)
       invoiceNo: parsed?.invoiceNumber ?? null, invoiceTotal: parsed?.total ?? null, invoiceCurrency: invoiceCurrency(parsed),
     },
     select: { id: true, name: true, mime: true, size: true },

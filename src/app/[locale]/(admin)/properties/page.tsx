@@ -109,6 +109,7 @@ export default async function PropertiesPage() {
                             management: p.management,
                             meaTotal: p.meaTotal,
                             landlordId: p.landlordId,
+                            rentCapPercent: p.rentCapPercent,
                             feeType: p.feeType,
                             feeValue: String(p.feeValue),
                             areaModel: p.areaModel,

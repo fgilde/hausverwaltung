@@ -12,7 +12,8 @@ import {
   buildingUpdateSchema,
   unitSchema,
   unitUpdateSchema,
-  meterSchema,
+  meterCreateSchema,
+  meterUpdateSchema,
   readingSchema,
   parseDecimal,
   type ActionState,
@@ -157,20 +158,19 @@ export async function deleteUnit(fd: FormData): Promise<void> {
 // --- Meter ---
 export async function createMeter(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  const r = meterSchema.safeParse(Object.fromEntries(fd));
+  const r = meterCreateSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  const u = await prisma.unit.findFirst({
-    where: { id: r.data.unitId, tenantId: user.tenantId },
-    select: { id: true },
-  });
-  if (!u) return fail("Einheit nicht gefunden");
+  const ok = r.data.unitId
+    ? await prisma.unit.count({ where: { id: r.data.unitId, tenantId: user.tenantId } })
+    : await prisma.property.count({ where: { id: r.data.propertyId, tenantId: user.tenantId } });
+  if (!ok) return fail(r.data.unitId ? "Einheit nicht gefunden" : "Objekt nicht gefunden");
   await prisma.meter.create({ data: { ...r.data, tenantId: user.tenantId } });
   return done();
 }
 
 export async function updateMeter(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  const r = meterSchema.omit({ unitId: true }).safeParse(Object.fromEntries(fd));
+  const r = meterUpdateSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
   const n = await prisma.meter.updateMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId }, data: r.data });
   if (!n.count) return fail("Zähler nicht gefunden");

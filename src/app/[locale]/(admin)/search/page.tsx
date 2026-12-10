@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { contentSnippet } from "@/lib/search-snippet";
 
 export default async function SearchPage({
   searchParams,
@@ -52,6 +53,7 @@ export default async function SearchPage({
               { property: { name: like } },
               { unit: { label: like } },
               { person: { OR: [{ firstName: like }, { lastName: like }] } },
+              { content: like }, // Volltext (#157), auch nach Texterkennung
             ],
           },
           include: {
@@ -59,6 +61,7 @@ export default async function SearchPage({
             unit: { select: { label: true } },
             person: { select: { firstName: true, lastName: true } },
           },
+          omit: { content: false },
           take: 20,
         }),
       ])
@@ -96,6 +99,7 @@ export default async function SearchPage({
         sub: [d.property?.name, d.unit?.label, d.person ? `${d.person.firstName} ${d.person.lastName}` : null]
           .filter(Boolean)
           .join(" · "),
+        snippet: contentSnippet(d.content, q),
         href: `/api/documents/${d.id}?inline=1`,
         raw: true, // externer API-Pfad → normaler <a> ohne Locale-Präfix
       })),
@@ -125,10 +129,21 @@ export default async function SearchPage({
             <CardContent className="space-y-1">
               {g.items.map((it) => {
                 const cls = "flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-muted";
+                const snippet = "snippet" in it ? (it.snippet as string | null) : null;
                 const inner = (
                   <>
-                    <span className="font-medium">{it.label}</span>
-                    {it.sub && <span className="text-xs text-muted-foreground">{it.sub}</span>}
+                    <span className="min-w-0">
+                      <span className="font-medium">{it.label}</span>
+                      {snippet && (
+                        <span className="line-clamp-2 block text-xs text-muted-foreground">
+                          {/* Treffer hervorheben (#157) */}
+                          {snippet.split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "i")).map((part, i) =>
+                            i % 2 ? <mark key={i} className="rounded bg-amber-200 px-0.5 text-foreground dark:bg-amber-500/40">{part}</mark> : part,
+                          )}
+                        </span>
+                      )}
+                    </span>
+                    {it.sub && <span className="shrink-0 text-xs text-muted-foreground">{it.sub}</span>}
                   </>
                 );
                 return "raw" in it && it.raw ? (

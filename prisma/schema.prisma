@@ -307,6 +307,9 @@ model Property {
   maintenance   MaintenanceContract[]
   appointments  Appointment[]
   insurances    Insurance[]
+  meters        Meter[] // Haupt- und Allgemeinzähler (#162)
+  // Kappungsgrenze § 558 Abs. 3 BGB in % (#155): 20, in Gebieten mit Verordnung 15
+  rentCapPercent Int           @default(20)
   propertyTax   PropertyTax?
   noteEntries Note[] // Notizen (#89)
   createdAt     DateTime       @default(now())
@@ -393,8 +396,11 @@ model Unit {
 model Meter {
   id        String         @id @default(cuid())
   tenantId  String
-  unitId    String
-  unit      Unit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  // Einheit oder, für Haupt- und Allgemeinzähler, direkt das Objekt (#162)
+  unitId    String?
+  unit      Unit?          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  propertyId String?
+  property   Property?     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   type      MeterType
   serialNo  String
   readings  MeterReading[]
@@ -407,10 +413,14 @@ model Meter {
   // Zählerübersicht (#145): Eichfrist bis; Funk-ID für Gateways (#146), Zuordnung auch über serialNo
   calibratedUntil DateTime?
   radioId         String?
+  // Einbauort und Schlagworte (#162), z. B. „Waschkeller“, „Gartenwasser“
+  location        String?
+  tags            String[]  @default([])
   createdAt DateTime       @default(now())
 
   @@index([tenantId])
   @@index([unitId])
+  @@index([propertyId])
 }
 
 model MeterReading {
@@ -634,6 +644,15 @@ model RentComponent {
 enum AdjustmentType {
   STAFFEL
   INDEX
+  ZUSTIMMUNG // Mieterhöhung bis zur ortsüblichen Vergleichsmiete, § 558 BGB (#155)
+}
+
+// Ablauf einer Mieterhöhung mit Zustimmung (#155); „keine Antwort“ ergibt sich aus der Frist
+enum RentIncreaseStatus {
+  ENTWURF
+  ANGEFRAGT
+  ZUGESTIMMT
+  ABGELEHNT
 }
 
 // Staffel-/Indexmiete: geplante oder erfolgte Kaltmieten-Anpassung.
@@ -650,6 +669,14 @@ model RentAdjustment {
   applied       Boolean        @default(false)
   notifiedAt    DateTime? // Mieter über die Staffel informiert (#151)
   note          String?
+  // Mieterhöhung mit Zustimmung (#155): Begründung, Versand, Zugang beim Mieter
+  status        RentIncreaseStatus?
+  reason        String?
+  capBase       Decimal?       @db.Decimal(10, 2) // Kaltmiete drei Jahre vor Wirksamwerden (Kappungsgrenze)
+  requestedAt   DateTime?
+  receivedAt    DateTime? // Zugang von Hand; sonst aus E-Mail bzw. Brief
+  emailId       String? // Anfrage per E-Mail bzw. Brief, Zugang daraus (#155)
+  letterId      String?
 
   @@index([tenantId])
   @@index([leaseId])
@@ -1032,6 +1059,8 @@ model Document {
   invoiceCurrency String?
   invoiceTotal Decimal?       @db.Decimal(12, 2) // aus E-Rechnung extrahiert
   ocrAt      DateTime? // Texterkennung gelaufen (#148): Text kann Erkennungsfehler enthalten
+  content    String? // Textinhalt für die Volltextsuche (#157), im Hintergrund aus der Datei gelesen
+  contentAt  DateTime? // null = noch nicht gelesen (neu oder Datei ersetzt)
   emailAttachments EmailAttachment[]
   inboundAttachments InboundEmailAttachment[]
   payments   Payment[] // als Beleg verknüpfte Kontobewegungen (#23)

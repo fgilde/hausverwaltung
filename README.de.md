@@ -9,9 +9,9 @@ Mandantenfähig, rollenbasiert, zweisprachig (DE/EN).
 
 ## Funktionsumfang
 
-Objekte/Einheiten/Personen · Zähler (Übersicht je Objekt, Eichfrist, Ablesegrund, CSV-Import,
-Verbrauch nach Zwischenablesung bei Mieterwechsel) · Mietverwaltung (Verträge, Staffel-/Indexmiete,
-Kaution) · Finanzen (Sollstellung, Zahlungen, offene Posten, SEPA-Mandate,
+Objekte/Einheiten/Personen · Zähler (Übersicht je Objekt, Haupt-/Allgemeinzähler, Einbauort, Eichfrist,
+Ablesegrund, CSV-Import, Verbrauch nach Zwischenablesung bei Mieterwechsel) · Mietverwaltung (Verträge,
+Staffel-/Indexmiete, Mieterhöhung mit Zustimmung nach § 558 BGB, Kaution) · Volltextsuche in Dokumenten · Finanzen (Sollstellung, Zahlungen, offene Posten, SEPA-Mandate,
 Mahnwesen, objektübergreifendes Mahn-Dashboard) · Betriebskostenabrechnung
 (BetrKV, Verteilerschlüssel-Engine) · WEG (MEA, Wirtschaftsplan, Hausgeld,
 Jahresabrechnung, Rücklagen, Vermögensbericht) · Eigentümerversammlung (Agenda,
@@ -282,7 +282,8 @@ Server, restic …): ein Backup auf derselben Platte ist kein Backup.
 ## Bekannte Vereinfachungen
 
 `ponytail:`-Kommentare im Code: Verbrauchsumlage ohne Zählerstände fällt auf Fläche zurück,
-Zähler gibt es nur an Einheiten (keine Haupt-/Allgemeinzähler) · DATEV-Export ist vereinfachtes CSV · das
+Haupt-/Allgemeinzähler werden erfasst, fließen aber nicht in die Abrechnung ein (kein Abgleich mit den
+Einheitenzählern) · DATEV-Export ist vereinfachtes CSV · das
 zeitabhängige Flächenmodell (`docs/flaechenmodell.md`) ist als Entwurf spezifiziert,
 aber noch nicht implementiert.
 

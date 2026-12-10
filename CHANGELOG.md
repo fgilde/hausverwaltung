@@ -3,6 +3,42 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.4.10 – 2026-12-10
+
+### Update-Hinweise
+- Vor dem Update sichern (`deploy/backup.sh`). Zwei neue Migrationen laufen beim Start automatisch.
+- Volltextsuche: Nach dem Start liest HaVeWa den Text aller vorhandenen Dokumente einmal im Hintergrund ein
+  (PDF-Textlayer und Textdateien). Bei vielen Dokumenten dauert das ein paar Minuten, die Suche findet sie danach (#157).
+- Zähler können jetzt auch direkt am Objekt hängen (`unitId` leer, `propertyId` gesetzt). Wer die API nutzt: `list_meters`
+  liefert für diese Zähler `unit: null` (#162).
+
+### Neu
+- Mieterhöhung mit Zustimmung (§ 558 BGB) am Mietvertrag: Begründung Pflicht, Prüfung von Sperrfrist (15 Monate) und
+  Kappungsgrenze (20 %, je Objekt auf 15 % umstellbar), Anfrage per E-Mail oder Brief, Zugang aus E-Mail-Versand bzw.
+  Briefzustellung oder von Hand, Überlegungsfrist und Beginn der neuen Miete berechnet, Status Entwurf/angefragt/
+  zugestimmt/abgelehnt/keine Antwort; nach Zustimmung gilt die neue Miete automatisch ab dem berechneten Tag.
+  API/MCP: `create_rent_increase`, `answer_rent_increase` (#155)
+- Personen direkt im Vertragsdialog anlegen, sie werden als Mieter zugeordnet (#156)
+- Volltextsuche in Dokumenten (auch nach Texterkennung): globale Suche mit Textausschnitt, Dokumentenliste,
+  API `GET /api/v1/documents?q=` und MCP `list_documents {q}` (#157)
+- Personen nach Objekt filtern (#158); Mieter nach aktiven/beendeten Verträgen filtern und Spalte Objekt/Einheit
+  (PR #166 von @ronetix)
+- Klick auf eine E-Mail-Adresse in Personen öffnet unter Kommunikation eine neue Nachricht an diese Adresse (#159)
+- Versicherungen bearbeiten (#160)
+- Haupt- und Allgemeinzähler direkt am Objekt; Einbauort (mit Vorschlägen) und Schlagworte je Zähler, beim Tausch
+  übernommen; Eichfrist aus dem Eichjahr berechnen (31.12. des Ablaufjahres, Frist je Zählerart als Vorschlag);
+  Ablesedialog zeigt Ort und Zählernummer (#162)
+- Eine Zahlung mehreren Sollstellungen zuordnen, z. B. Kaltmiete und Nebenkosten getrennt; Zuordnung aus der
+  Sollstellung teilt größere Buchungen auf; camt.053-Import und Bank-Sync ordnen Sammelzahlungen eines Vertrags
+  und Monats zu; API `assign_payment` (#167, PR #168 von @Antiheld86)
+- Anschrift einzeilig eingeben („Musterstraße 1, 12345 Musterort“), wird in Zeilen aufgeteilt gespeichert (#164)
+
+### Behoben
+- Betriebskostenabrechnung (PDF): Summenblock wird nicht mehr über zwei Seiten getrennt, keine fast leeren Seiten
+  mehr; Schlüsseltext kürzer („MEA: 61,32 von 1.000,00“), damit Zeilen seltener umbrechen (#163)
+- Zähler-Seiten zeigen Datumsangaben im eingestellten Format statt JJJJ-MM-TT (#162)
+- Dialoge behalten bei einer Fehlermeldung die Eingaben, vorher waren alle Felder danach leer
+
 ## 0.4.9 – 2026-12-08
 
 ### Update-Hinweise

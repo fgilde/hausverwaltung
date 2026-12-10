@@ -21,7 +21,7 @@ const KEY: Record<string, string> = {
   UNITS: "Einheiten",
   PERSONS: "Personen",
   CONSUMPTION: "Verbrauch (Zähler)",
-  MEA: "Miteigentumsanteile",
+  MEA: "MEA", // kurz, sonst bricht die Schlüsselspalte im PDF um (#163)
   CUSTOM: "Festanteil",
 };
 
@@ -30,7 +30,7 @@ type CostRef = { id: string; type: string; note: string | null; externalProvider
 function basisText(i: StatementItem): string {
   switch (i.method) {
     case "AREA":
-      return `${num(i.unitBasis)} m² von ${num(i.totalBasis)} m²`;
+      return `${num(i.unitBasis)} von ${num(i.totalBasis)} m²`;
     case "UNITS":
       return `${num(i.unitBasis, 0)} von ${num(i.totalBasis, 0)} Einheiten`;
     case "PERSONS":
@@ -41,7 +41,7 @@ function basisText(i: StatementItem): string {
     case "CONSUMPTION":
       return `${num(i.unitBasis)} von ${num(i.totalBasis)}`;
     case "MEA":
-      return `${num(i.unitBasis)} von ${num(i.totalBasis)} MEA`;
+      return `${num(i.unitBasis)} von ${num(i.totalBasis)}`;
     case "CUSTOM":
       return `${num(i.unitBasis)} von ${num(i.totalBasis)}`;
     default:

@@ -70,6 +70,8 @@ export const propertySchema = z.object({
     .enum(["true", "false"])
     .optional()
     .transform((v) => v === "true"),
+  // Kappungsgrenze § 558 Abs. 3 BGB (#155): 20 %, in Gebieten mit Verordnung 15 %
+  rentCapPercent: z.union([z.literal("20"), z.literal("15"), z.literal(20), z.literal(15)]).optional().transform((v) => (v === undefined ? undefined : Number(v))),
 });
 
 export const buildingSchema = z.object({
@@ -146,14 +148,24 @@ const nullableDate = z
   .refine((v) => !(v instanceof Date) || !Number.isNaN(v.getTime()), "Ungültiges Datum");
 
 export const meterSchema = z.object({
-  unitId: z.string().min(1),
+  // Einheit oder, für Haupt- und Allgemeinzähler, das Objekt (#162)
+  unitId: optionalStr,
+  propertyId: optionalStr,
   type: z.enum(["STROM", "GAS", "WASSER_KALT", "WASSER_WARM", "WAERME"]),
   serialNo: z.string().trim().min(1),
   // Funk-ID für Gateways (#146), Einbaudatum und Eichfrist (#145)
   radioId: nullableStr,
   installedAt: nullableDate,
   calibratedUntil: nullableDate,
+  // Einbauort und Schlagworte (#162); Schlagworte als Liste oder kommagetrennt
+  location: nullableStr,
+  tags: z
+    .union([z.string(), z.array(z.string())])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : [...new Set((Array.isArray(v) ? v : v.split(",")).map((x) => x.trim()).filter(Boolean))])),
 });
+export const meterCreateSchema = meterSchema.refine((m) => !!m.unitId !== !!m.propertyId, "Zähler gehört entweder zu einer Einheit oder direkt zum Objekt");
+export const meterUpdateSchema = meterSchema.omit({ unitId: true, propertyId: true });
 
 export const READING_REASONS = ["JAHRESABLESUNG", "MIETERWECHSEL", "EIGENTUEMERWECHSEL", "ZAEHLERTAUSCH", "ZWISCHENABLESUNG"] as const;
 
@@ -211,6 +223,16 @@ export const rentAdjustmentSchema = z.object({
   newRentCold: z.coerce.number().nonnegative(),
   indexBase: optionalNum,
   indexNew: optionalNum,
+  note: optionalStr,
+});
+
+// Mieterhöhung mit Zustimmung (#155): Begründung Pflicht, Bezugsmiete für die Kappungsgrenze optional
+export const rentIncreaseSchema = z.object({
+  leaseId: z.string().min(1),
+  effectiveDate: z.coerce.date(),
+  newRentCold: z.coerce.number().positive(),
+  reason: z.string().trim().min(1, "Begründung fehlt (z. B. Verweis auf den Mietspiegel)"),
+  capBase: optionalNum,
   note: optionalStr,
 });
 

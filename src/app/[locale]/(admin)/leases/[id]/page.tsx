@@ -25,6 +25,9 @@ import {
   ComponentDialog,
   ComponentAdjustDialog,
   AdjustmentDialog,
+  RentIncreaseDialog,
+  RentIncreaseRequestDialog,
+  RentIncreaseAnswerDialog,
   DepositDialog,
   RenterDialog,
   OccupancyDialog,
@@ -33,6 +36,8 @@ import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
 import { WohnungsgeberDialog } from "@/components/wohnungsgeber-dialog";
 import { configuredProviders } from "@/server/letters";
+import { capBaseFor, initialRent, requestInfo } from "@/lib/rent-increase-db";
+import { consentDeadlines } from "@/lib/rent-increase";
 import {
   deleteLease,
   deleteRenter,
@@ -95,6 +100,17 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
   const accountOpts = kautionAccounts.map((a) => ({ value: a.id, label: a.name }));
 
   const warm = Number(lease.rentCold) + recurringComponentAmountAt(lease.components, new Date());
+
+  // Mieterhöhung mit Zustimmung (#155): Versandstand/Zugang je Erhöhung, Vorschläge für den Dialog
+  const increases = new Map(
+    (await requestInfo(lease.adjustments)).map((info, i) => [lease.adjustments[i].id, info] as const),
+  );
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const effectiveGuess = consentDeadlines(new Date(Date.now() + 3 * 86_400_000)).effectiveFrom;
+  const rentSteps = lease.adjustments
+    .filter((a) => a.applied || (a.type === "ZUSTIMMUNG" && a.status === "ZUGESTIMMT"))
+    .map((a) => ({ effectiveDate: a.effectiveDate, newRentCold: Number(a.newRentCold) }));
+  const capBaseGuess = capBaseFor(effectiveGuess, rentSteps, initialRent(Number(lease.rentCold), lease.adjustments));
 
   return (
     <div className="space-y-6">
@@ -303,7 +319,15 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base">{t("adjustment.title")}</CardTitle>
-          <AdjustmentDialog leaseId={lease.id} />
+          <div className="flex flex-wrap gap-2">
+            <RentIncreaseDialog
+              leaseId={lease.id}
+              effectiveGuess={iso(effectiveGuess)}
+              capBase={capBaseGuess}
+              capPercent={lease.unit.building.property.rentCapPercent}
+            />
+            <AdjustmentDialog leaseId={lease.id} />
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {lease.adjustments.length === 0 ? (
@@ -320,19 +344,55 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {lease.adjustments.map((a) => (
+                {lease.adjustments.map((a) => {
+                  const inc = a.type === "ZUSTIMMUNG" ? increases.get(a.id) : undefined;
+                  return (
                   <TableRow key={a.id}>
-                    <TableCell>{t(`adjustmentType.${a.type}`)}</TableCell>
-                    <TableCell>{date(a.effectiveDate, df)}</TableCell>
-                    <TableCell className="text-right">{money(Number(a.newRentCold), locale, currency)}</TableCell>
-                    <TableCell>
-                      <Badge variant={a.applied ? "secondary" : "outline"}>
-                        {a.applied ? t("adjustment.applied") : t("adjustment.planned")}
-                      </Badge>
+                    <TableCell className="whitespace-normal">
+                      {t(`adjustmentType.${a.type}`)}
+                      {a.reason && <div className="max-w-64 truncate text-xs text-muted-foreground" title={a.reason}>{a.reason}</div>}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        {!a.applied && (
+                      {/* vor der Zustimmung: aus dem Zugang berechnet, sonst der geplante Tag */}
+                      {date(inc?.deadlines && inc.state !== "ZUGESTIMMT" ? inc.deadlines.effectiveFrom : a.effectiveDate, df)}
+                      {inc && !inc.deadlines && <div className="text-xs text-muted-foreground">{t("rentIncrease.planned")}</div>}
+                    </TableCell>
+                    <TableCell className="text-right">{money(Number(a.newRentCold), locale, currency)}</TableCell>
+                    <TableCell className="whitespace-normal">
+                      {inc ? (
+                        <div className="space-y-0.5">
+                          <Badge variant={inc.state === "ABGELEHNT" || inc.state === "KEINE_ANTWORT" ? "destructive" : inc.state === "ZUGESTIMMT" ? "secondary" : "outline"}>
+                            {a.applied ? t("adjustment.applied") : t(`rentIncrease.state.${inc.state}`)}
+                          </Badge>
+                          {inc.channel && <div className="text-xs text-muted-foreground">{t(inc.channel === "EMAIL" ? "rentIncrease.channelEmail" : "rentIncrease.channelLetter")}</div>}
+                          {inc.receivedAt && inc.deadlines && (
+                            <div className="text-xs text-muted-foreground">
+                              {t("rentIncrease.deadlines", {
+                                received: date(inc.receivedAt, df),
+                                until: date(inc.deadlines.considerUntil, df),
+                                from: date(inc.deadlines.effectiveFrom, df),
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <Badge variant={a.applied ? "secondary" : "outline"}>
+                          {a.applied ? t("adjustment.applied") : t("adjustment.planned")}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center justify-end gap-1">
+                        {inc && inc.state === "ENTWURF" && !inc.channel && <RentIncreaseRequestDialog id={a.id} />}
+                        {inc && !a.applied && (inc.state !== "ENTWURF" || !inc.channel) && (
+                          <RentIncreaseAnswerDialog id={a.id} receivedAt={inc.receivedAt ? iso(inc.receivedAt) : undefined} />
+                        )}
+                        {inc && inc.state === "ENTWURF" && inc.channel && (
+                          <Button variant="ghost" size="sm" render={<Link href={inc.channel === "EMAIL" ? "/communication?box=out" : "/communication?box=letters"} />}>
+                            {t("rentIncrease.openDraft")}
+                          </Button>
+                        )}
+                        {!a.applied && (!inc || inc.state === "ZUGESTIMMT") && (
                           <form action={applyAdjustment}>
                             <input type="hidden" name="id" value={a.id} />
                             <Button type="submit" variant="ghost" size="icon" aria-label={t("adjustment.apply")}>
@@ -344,7 +404,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}

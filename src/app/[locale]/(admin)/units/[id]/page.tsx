@@ -168,24 +168,26 @@ export default async function UnitDetailPage({
                   <div className="flex items-center gap-2">
                     <Badge variant="secondary">{t(`meterType.${m.type}`)}</Badge>
                     <span className="text-sm font-medium">{m.serialNo}</span>
+                    {m.location && <span className="text-sm text-muted-foreground">{m.location}</span>}
+                    {m.tags.map((tag) => (<Badge key={tag} variant="outline">{tag}</Badge>))}
                     {m.radioId && <span className="text-xs text-muted-foreground">{t("meters.radioId")}: {m.radioId}</span>}
                     {!m.removedAt && <CalibrationBadge until={m.calibratedUntil} />}
                     {/* Zählerwechsel (#141) */}
                     {m.removedAt && (
                       <Badge variant="outline">
-                        {t("unitDetail.removedOn", { date: m.removedAt.toISOString().slice(0, 10) })}
+                        {t("unitDetail.removedOn", { date: date(m.removedAt, df) })}
                         {m.replacedBy ? ` → ${m.replacedBy.serialNo}` : ""}
                       </Badge>
                     )}
                     {m.replaces && (
                       <span className="text-xs text-muted-foreground">
-                        {t("unitDetail.replaces", { serialNo: m.replaces.serialNo, date: m.installedAt?.toISOString().slice(0, 10) ?? "" })}
+                        {t("unitDetail.replaces", { serialNo: m.replaces.serialNo, date: m.installedAt ? date(m.installedAt, df) : "" })}
                       </span>
                     )}
                   </div>
                   <div className="flex items-center gap-1">
                     {!m.removedAt && <MeterExchangeDialog meterId={m.id} />}
-                    <ReadingDialog meterId={m.id} />
+                    <ReadingDialog meterId={m.id} meter={m} />
                     <MeterDialog meter={m} />
                     <DeleteButton action={deleteMeter} id={m.id} />
                   </div>

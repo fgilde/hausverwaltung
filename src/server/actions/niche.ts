@@ -74,6 +74,22 @@ export async function createInsurance(_p: ActionState, fd: FormData): Promise<Ac
   return { ok: true };
 }
 
+// Police nachträglich bearbeiten (#160); leere optionale Felder werden gelöscht.
+export async function updateInsurance(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const r = insuranceSchema.safeParse(Object.fromEntries(fd));
+  if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
+  if (!(await assertProperty(user.tenantId, r.data.propertyId))) return { error: "Objekt nicht gefunden" };
+  const { policyNo, startDate, endDate, note, ...rest } = r.data;
+  const n = await prisma.insurance.updateMany({
+    where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
+    data: { ...rest, policyNo: policyNo ?? null, startDate: startDate ?? null, endDate: endDate ?? null, note: note ?? null },
+  });
+  if (!n.count) return { error: "Versicherung nicht gefunden" };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export async function deleteInsurance(fd: FormData): Promise<void> {
   const user = await requireWriter();
   await prisma.insurance.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });

@@ -7,7 +7,12 @@ export const MAX_ADDRESS_LINES = 3;
 
 /** Zeilen trimmen, Mehrfach-Leerzeichen und Leerzeilen entfernen, „D-12345“ → „12345“, Inland ohne Länderzeile. */
 export function normalizePostalAddress(raw: string): string[] {
-  const lines = raw.split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  let lines = raw.split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  // Einzeilig (#164): „Musterstraße 1, 12345 Musterort“ an Kommas trennen, ohne Komma vor der PLZ
+  if (lines.length === 1) {
+    lines = lines[0].split(",").map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 1) lines = lines[0].replace(/^(.*\S) ((?:D-)?\d{5} \S.*)$/i, "$1\n$2").split("\n");
+  }
   if (lines.length > 1 && /^(deutschland|germany|de|d)$/i.test(lines[lines.length - 1])) lines.pop();
   const last = lines.length - 1;
   if (last >= 0) lines[last] = lines[last].replace(/^D-(\d{5})\b/i, "$1");

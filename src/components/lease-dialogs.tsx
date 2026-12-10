@@ -2,7 +2,8 @@ import { Plus, Pencil, CalendarClock } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
-import { TextField, SelectField, MultiSelectField, CustomFields } from "@/components/form-fields";
+import { TextField, TextAreaField, SelectField, MultiSelectField, CustomFields } from "@/components/form-fields";
+import { NewPersonRows } from "@/components/new-person-rows";
 import {
   createLease,
   updateLease,
@@ -12,7 +13,9 @@ import {
   upsertDeposit,
   addRenter,
   addOccupancy,
+  answerRentIncreaseAction,
 } from "@/server/actions/leases";
+import { requestRentIncrease } from "@/server/actions/letters";
 
 type Opt = { value: string; label: string };
 const iso = (d?: Date | null) => (d ? d.toISOString().slice(0, 10) : undefined);
@@ -97,7 +100,10 @@ export async function LeaseDialog({
         (presetPersonId ? (
           <input type="hidden" name="personIds" value={presetPersonId} />
         ) : (
-          <MultiSelectField name="personIds" label={t("leases.selectPersons")} options={persons ?? []} />
+          <>
+            <MultiSelectField name="personIds" label={t("leases.selectPersons")} options={persons ?? []} />
+            <NewPersonRows />
+          </>
         ))}
       <div className="grid grid-cols-2 gap-4">
         <TextField name="startDate" label={t("leases.start")} type="date" defaultValue={iso(lease?.startDate)} />
@@ -319,6 +325,83 @@ export async function RenterDialog({ leaseId, persons }: { leaseId: string; pers
     >
       <input type="hidden" name="leaseId" value={leaseId} />
       <SelectField name="personId" label={t("leases.selectPerson")} options={persons} />
+    </CrudDialog>
+  );
+}
+
+/** Mieterhöhung mit Zustimmung anlegen (#155): Begründung Pflicht, Kappungsgrenze aus dem Objekt. */
+export async function RentIncreaseDialog({
+  leaseId,
+  effectiveGuess,
+  capBase,
+  capPercent,
+}: {
+  leaseId: string;
+  effectiveGuess: string; // Schätzung: Beginn des dritten Monats nach Zugang in ein paar Tagen
+  capBase?: number | null;
+  capPercent: number;
+}) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog trigger={<CreateTrigger label={t("rentIncrease.new")} variant="outline" />} title={t("rentIncrease.new")} action={createAdjustment} submitLabel={t("common.create")}>
+      <input type="hidden" name="leaseId" value={leaseId} />
+      <input type="hidden" name="type" value="ZUSTIMMUNG" />
+      <TextField name="newRentCold" label={t("adjustment.newRent")} type="number" step="0.01" />
+      <TextAreaField name="reason" label={t("rentIncrease.reason")} required rows={3} />
+      <p className="text-xs text-muted-foreground">{t("rentIncrease.reasonHint")}</p>
+      <div className="grid grid-cols-2 gap-4">
+        <TextField name="effectiveDate" label={t("rentIncrease.plannedFrom")} type="date" defaultValue={effectiveGuess} />
+        <TextField name="capBase" label={t("rentIncrease.capBase", { cap: capPercent })} type="number" step="0.01" required={false} defaultValue={capBase ?? undefined} />
+      </div>
+      <p className="text-xs text-muted-foreground">{t("rentIncrease.checksHint", { cap: capPercent })}</p>
+    </CrudDialog>
+  );
+}
+
+/** Verlangen per E-Mail (über den Postausgang) oder als Brief-Entwurf (#155). */
+export async function RentIncreaseRequestDialog({ id }: { id: string }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={<Button variant="outline" size="sm">{t("rentIncrease.request")}</Button>}
+      title={t("rentIncrease.request")}
+      action={requestRentIncrease}
+      submitLabel={t("rentIncrease.requestSubmit")}
+    >
+      <input type="hidden" name="id" value={id} />
+      <SelectField
+        name="channel"
+        label={t("rentIncrease.channel")}
+        defaultValue="EMAIL"
+        options={[
+          { value: "EMAIL", label: t("rentIncrease.channelEmail") },
+          { value: "LETTER", label: t("rentIncrease.channelLetter") },
+        ]}
+      />
+      <p className="text-xs text-muted-foreground">{t("rentIncrease.requestHint")}</p>
+    </CrudDialog>
+  );
+}
+
+/** Antwort des Mieters bzw. Zugang erfassen (#155). */
+export async function RentIncreaseAnswerDialog({ id, receivedAt }: { id: string; receivedAt?: string }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={<Button variant="outline" size="sm">{t("rentIncrease.answer")}</Button>}
+      title={t("rentIncrease.answer")}
+      action={answerRentIncreaseAction}
+      submitLabel={t("common.save")}
+    >
+      <input type="hidden" name="id" value={id} />
+      <SelectField
+        name="status"
+        label={t("leases.status")}
+        defaultValue="ZUGESTIMMT"
+        options={["ZUGESTIMMT", "ABGELEHNT", "ANGEFRAGT"].map((s) => ({ value: s, label: t(`rentIncrease.state.${s}`) }))}
+      />
+      <TextField name="receivedAt" label={t("rentIncrease.receivedAt")} type="date" required={false} defaultValue={receivedAt} />
+      <p className="text-xs text-muted-foreground">{t("rentIncrease.answerHint")}</p>
     </CrudDialog>
   );
 }

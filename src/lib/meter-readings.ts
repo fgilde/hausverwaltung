@@ -48,8 +48,9 @@ export async function findMeters(tenantId: string, number: string, date: Date, p
       AND: [
         { OR: [{ installedAt: null }, { installedAt: { lte: date } }] },
         { OR: [{ removedAt: null }, { removedAt: { gte: date } }] },
+        // Zähler der Einheiten oder direkt am Objekt (#162)
+        ...(propertyId ? [{ OR: [{ propertyId }, { unit: { building: { propertyId } } }] }] : []),
       ],
-      ...(propertyId ? { unit: { building: { propertyId } } } : {}),
     },
     select: { id: true },
     take: 2,

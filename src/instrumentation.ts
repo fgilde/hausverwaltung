@@ -13,4 +13,6 @@ export async function register() {
   startOutboxScheduler();
   const { startNotifyScheduler } = await import("./lib/notify-scheduler");
   startNotifyScheduler();
+  const { startDocumentIndexScheduler } = await import("./lib/document-index");
+  startDocumentIndexScheduler();
 }
