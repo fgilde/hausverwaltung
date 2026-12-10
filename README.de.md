@@ -224,7 +224,9 @@ entfernt wird).
 *App Store → Add source* mit
 `https://github.com/fgilde/hausverwaltung/releases/download/store/casaos-appstore.zip`. Das Archiv
 wird bei jedem Push aus [`store/casaos/`](store/casaos/) neu gebaut. Die App bringt ihre eigene
-Postgres mit; `AUTH_SECRET` im Installationsdialog ersetzen, denn der Wert im Paket ist öffentlich.
+Postgres mit. `AUTH_SECRET` leer lassen, dann erzeugt der Container beim ersten Start ein
+zufälliges (im Storage-Verzeichnis abgelegt), oder einen eigenen Wert setzen. Installationen mit dem
+Wert aus einem älteren Paket sollten einen neuen setzen: der war öffentlich.
 
 ### Cosmos
 
