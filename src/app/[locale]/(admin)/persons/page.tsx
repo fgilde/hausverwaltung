@@ -20,21 +20,43 @@ import { deletePerson } from "@/server/actions/persons";
 import { PhoneLink } from "@/components/phone-link";
 
 const GROUPS = ["MIETER", "EIGENTUEMER", "INTERESSENT", "HANDWERKER", "MAKLER", "BANK", "SONSTIGE"] as const;
+const TENANT_STATUS = ["active", "ended"] as const;
 
 export default async function PersonsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string }>;
+  searchParams: Promise<{ type?: string; status?: string }>;
 }) {
   const sp = await searchParams;
   const user = await requireUser();
   const t = await getTranslations();
   const active = GROUPS.includes(sp.type as (typeof GROUPS)[number]) ? sp.type : undefined;
+  // Mieter nach Mietverhältnis: aktiv = läuft heute; beendet = hatte eines, aber kein laufendes oder künftiges.
+  const status = active === "MIETER" ? TENANT_STATUS.find((s) => s === sp.status) : undefined;
+  const now = new Date();
+  const notEnded = { OR: [{ endDate: null }, { endDate: { gte: now } }] };
+  const statusWhere =
+    status === "active"
+      ? { renters: { some: { lease: { startDate: { lte: now }, ...notEnded } } } }
+      : status === "ended"
+        ? { renters: { some: {}, none: { lease: notEnded } } }
+        : {};
+  const unitSelect = {
+    select: { id: true, label: true, building: { select: { property: { select: { id: true, name: true } } } } },
+  } as const;
 
   const [persons, customDefs] = await Promise.all([
     prisma.person.findMany({
-      where: { tenantId: user.tenantId, ...(active ? { type: active as (typeof GROUPS)[number] } : {}) },
+      where: { tenantId: user.tenantId, ...(active ? { type: active as (typeof GROUPS)[number] } : {}), ...statusWhere },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      include: {
+        renters: {
+          select: { lease: { select: { endDate: true, unit: unitSelect } } },
+          orderBy: { lease: { startDate: "desc" } },
+        },
+        owners: { select: { unit: unitSelect } },
+        landlordOf: { select: { id: true, name: true }, orderBy: { name: "asc" } },
+      },
     }),
     prisma.customFieldDef.findMany({
       where: { tenantId: user.tenantId, entity: "PERSON" },
@@ -45,6 +67,24 @@ export default async function PersonsPage({
   const importPresets = (
     await prisma.importPreset.findMany({ where: { tenantId: user.tenantId, entity: "person" }, orderBy: { createdAt: "asc" } })
   ).map((p) => ({ id: p.id, name: p.name, mapping: p.mapping as Record<string, number> }));
+
+  // Objekt und Einheit je Person: gemietete Einheiten (beendete nur, wenn kein Vertrag mehr läuft),
+  // eigene Einheiten und Objekte als Vermieter ohne dort schon genannte Einheit.
+  const placesOf = (p: (typeof persons)[number]) => {
+    const leases = p.renters.map((r) => r.lease);
+    const current = leases.filter((l) => !l.endDate || l.endDate >= now);
+    const ended = current.length === 0;
+    const units = new Map([
+      ...(ended ? leases : current).map((l) => [l.unit.id, { unit: l.unit, ended }] as const),
+      ...p.owners.map((o) => [o.unit.id, { unit: o.unit, ended: false }] as const),
+    ]);
+    const places = [...units.values()].map(({ unit, ended }) => ({ property: unit.building.property, unit, ended }));
+    const listed = new Set(places.map((x) => x.property.id));
+    return [
+      ...places,
+      ...p.landlordOf.filter((x) => !listed.has(x.id)).map((property) => ({ property, unit: null, ended: false })),
+    ];
+  };
 
   return (
     <div className="space-y-6">
@@ -83,6 +123,23 @@ export default async function PersonsPage({
         ))}
       </div>
 
+      {/* Mieter: alle, aktive oder beendete Mietverhältnisse */}
+      {active === "MIETER" && (
+        <div className="flex flex-wrap gap-2">
+          {[undefined, ...TENANT_STATUS].map((s) => (
+            <Button
+              key={s ?? "all"}
+              size="sm"
+              variant={status === s ? "secondary" : "ghost"}
+              aria-current={status === s ? "true" : undefined}
+              render={<Link href={{ pathname: "/persons", query: { type: "MIETER", ...(s ? { status: s } : {}) } }} />}
+            >
+              {s ? t(`leases.${s}`) : t("persons.allGroups")}
+            </Button>
+          ))}
+        </div>
+      )}
+
       <Card>
         <CardContent className="p-0">
           {persons.length === 0 ? (
@@ -94,13 +151,16 @@ export default async function PersonsPage({
                   <TableHead>{t("fields.lastName")}</TableHead>
                   <TableHead>{t("fields.firstName")}</TableHead>
                   <TableHead>{t("persons.group")}</TableHead>
+                  <TableHead>{t("units.property")} / {t("leases.unit")}</TableHead>
                   <TableHead>{t("fields.email")}</TableHead>
                   <TableHead>{t("fields.phone")}</TableHead>
                   <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {persons.map((p) => (
+                {persons.map((p) => {
+                  const places = placesOf(p);
+                  return (
                   <TableRow key={p.id}>
                     <TableCell className="font-medium">
                       <Link href={`/persons/${p.id}`} className="hover:underline">
@@ -110,6 +170,16 @@ export default async function PersonsPage({
                     <TableCell>{p.firstName}</TableCell>
                     <TableCell>
                       <Badge variant="outline">{t(`personType.${p.type}`)}</Badge>
+                    </TableCell>
+                    <TableCell className="min-w-48 whitespace-normal">
+                      {places.length === 0 && <span className="text-muted-foreground">{t("common.none")}</span>}
+                      {places.map(({ property, unit, ended }) => (
+                        <div key={unit?.id ?? property.id} className={ended ? "text-muted-foreground" : undefined}>
+                          <Link href={`/properties/${property.id}`} className="hover:underline">{property.name}</Link>
+                          {unit && <> · <Link href={`/units/${unit.id}`} className="hover:underline">{unit.label}</Link></>}
+                          {ended && ` (${t("leases.ended")})`}
+                        </div>
+                      ))}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {p.email ?? t("common.none")}
@@ -139,7 +209,8 @@ export default async function PersonsPage({
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}
