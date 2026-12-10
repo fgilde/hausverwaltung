@@ -172,6 +172,8 @@ export async function PaymentDialog({
       )}
       <TextField name="date" label={t("fields.date")} type="date" defaultValue={today()} />
       <TextField
+        // offener Betrag ändert sich nach einer Zuordnung: Feld neu anlegen statt defaultValue zu ändern
+        key={defaultAmount.toFixed(2)}
         name="amount"
         label={t("fields.amount")}
         type="number"

@@ -63,7 +63,7 @@ export function PaymentEditDialog({
     >
       <input type="hidden" name="id" value={payment.id} />
       {charges && (
-        <fieldset className="space-y-2 rounded-lg border p-2">
+        <fieldset className="min-w-0 space-y-2 rounded-lg border p-2">
           <input type="hidden" name="assign" value="1" />
           <legend className="px-1 text-sm font-medium">{t("finances.assignCharges")}</legend>
           {charges.length === 0 ? (
@@ -82,7 +82,7 @@ export function PaymentEditDialog({
                       aria-label={c.label}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate">{c.label}</span>
+                      <span className="block break-words">{c.label}</span>
                       <span className="text-xs text-muted-foreground">
                         {t("finances.openAmount")}: {fmt(c.open)}
                       </span>
