@@ -167,6 +167,11 @@ export async function createMatchedPayment(
   });
 }
 
+/** Vertrag + Abrechnungsmonat einer Sollstellung, z. B. Kaltmiete und NK getrennt; ohne Vertrag keine Gruppe. */
+export function chargeGroup(leaseId: string | null | undefined, period: Date): string | null {
+  return leaseId ? `${leaseId}:${period.toISOString().slice(0, 7)}` : null;
+}
+
 const payerSelect = { select: { firstName: true, lastName: true, iban: true, accountHolder: true } } as const;
 
 export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
@@ -189,6 +194,8 @@ export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
         ...(c.areaAllocation?.lease?.renters.map((r) => r.person) ?? []),
       ],
       paymentReference: c.lease?.paymentReference ?? c.areaAllocation?.lease?.paymentReference ?? null,
+      // Sammelzahlung (#167): Sollstellungen desselben Vertrags und Monats
+      group: chargeGroup(c.leaseId ?? c.areaAllocation?.leaseId, c.period),
     }))
     .filter((c) => c.open > 0);
 }

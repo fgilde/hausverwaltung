@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { foldText, newBookings, payerMatches, referenceMatches, takeCharge, takeCharges, type OpenCharge, type Payer } from "./bank-booking";
+import { chargeGroup, foldText, newBookings, payerMatches, referenceMatches, takeCharge, takeCharges, type OpenCharge, type Payer } from "./bank-booking";
 
 vi.mock("server-only", () => ({}));
 
@@ -181,5 +181,12 @@ describe("takeCharges: Sammelzahlung Kaltmiete + NK (#106)", () => {
   it("ohne Gruppe (z. B. ohne Vertrag) keine Sammelzuordnung", () => {
     const o = split().map((c) => ({ ...c, group: null }));
     expect(takeCharges(o, e(800, { reference: "VS 1203" }))).toBeNull();
+  });
+});
+
+describe("chargeGroup (#167)", () => {
+  it("Vertrag + Monat, ohne Vertrag keine Gruppe", () => {
+    expect(chargeGroup("L1", new Date("2026-11-01T00:00:00Z"))).toBe("L1:2026-11");
+    expect(chargeGroup(null, new Date("2026-11-01T00:00:00Z"))).toBeNull();
   });
 });

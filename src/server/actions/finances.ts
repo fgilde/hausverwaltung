@@ -10,6 +10,7 @@ import {
   paymentSchema,
   mandateSchema,
   generateSchema,
+  parseDecimal,
   type ActionState,
 } from "@/lib/schemas";
 import { importCamtStatement } from "@/lib/bank-booking";
@@ -169,7 +170,7 @@ export async function updatePaymentDetails(_p: ActionState, fd: FormData): Promi
   if (fd.get("assign") === "1") {
     const allocations = [...fd.entries()]
       .filter(([k]) => k.startsWith("alloc."))
-      .map(([k, v]) => ({ chargeId: k.slice("alloc.".length), amount: Number(String(v).replace(",", ".")) }));
+      .map(([k, v]) => ({ chargeId: k.slice("alloc.".length), amount: parseDecimal(String(v)) }));
     const a = await assignPayment(user.tenantId, id, allocations);
     if ("error" in a) return fail(a.error);
   }
