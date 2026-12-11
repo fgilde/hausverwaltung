@@ -298,7 +298,7 @@ export function LetterDialog({
               )}
               {greetPreview && greetPreview.sample && (
                 <p className="w-full text-sm">
-                  <span className="text-muted-foreground">{tRoot("greeting.example")}:</span> {greetPreview.sample},
+                  <span className="text-muted-foreground">{t(greetPreview.letters > 1 ? "greetingPreviewFirst" : "greetingPreview")}:</span> {greetPreview.sample},
                 </p>
               )}
               {greetPreview && greetPreview.missing.length > 0 && (

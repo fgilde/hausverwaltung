@@ -1444,7 +1444,9 @@
     "autoGreeting": "Begrüßung automatisch einfügen",
     "greetingStyle": "Begrüßung",
     "greetingHint": "Die Begrüßung steht als erster Absatz vor dem Text, bei mehreren Mietern eines Vertrags für alle. Im Text ersetzt '{{'mieter.anrede'}}' dieselbe Begrüßung.",
-    "greetingMissing": "Ohne Anrede (Frau/Herr) hinterlegt: {names}. Für sie gilt die Form ohne Anrede. Anrede unter Personen ergänzen."
+    "greetingMissing": "Ohne Anrede (Frau/Herr) hinterlegt: {names}. Für sie gilt die Form ohne Anrede. Anrede unter Personen ergänzen.",
+    "greetingPreview": "Im Brief",
+    "greetingPreviewFirst": "Im ersten Brief"
   },
   "letterStatus": {
     "ENTWURF": "Erstellt",

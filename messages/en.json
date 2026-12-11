@@ -1444,7 +1444,9 @@
     "autoGreeting": "Insert greeting automatically",
     "greetingStyle": "Greeting",
     "greetingHint": "The greeting is the first paragraph before the text, for all tenants of a lease. In the text, '{{'mieter.anrede'}}' is replaced with the same greeting.",
-    "greetingMissing": "No salutation (Frau/Herr) set for: {names}. The form without salutation is used for them. Add the salutation under Persons."
+    "greetingMissing": "No salutation (Frau/Herr) set for: {names}. The form without salutation is used for them. Add the salutation under Persons.",
+    "greetingPreview": "In the letter",
+    "greetingPreviewFirst": "In the first letter"
   },
   "letterStatus": {
     "ENTWURF": "Created",

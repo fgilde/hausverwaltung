@@ -1444,7 +1444,9 @@
     "autoGreeting": "Inserir saudação automaticamente",
     "greetingStyle": "Saudação",
     "greetingHint": "A saudação é o primeiro parágrafo antes do texto, para todos os inquilinos do contrato. No texto, '{{'mieter.anrede'}}' é substituído pela mesma saudação.",
-    "greetingMissing": "Sem tratamento (Frau/Herr) cadastrado: {names}. Para eles vale a forma sem tratamento. Adicione o tratamento em Pessoas."
+    "greetingMissing": "Sem tratamento (Frau/Herr) cadastrado: {names}. Para eles vale a forma sem tratamento. Adicione o tratamento em Pessoas.",
+    "greetingPreview": "Na carta",
+    "greetingPreviewFirst": "Na primeira carta"
   },
   "letterStatus": {
     "ENTWURF": "Criada",
