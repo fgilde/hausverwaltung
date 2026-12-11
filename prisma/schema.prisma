@@ -119,6 +119,7 @@ model Tenant {
   name       String
   address    String? // Anschrift der Verwaltung (z. B. Wohnungsgeberbestätigung, #41)
   phone      String? // optionale Telefonnummer, auf Briefen und Dokumenten (#76)
+  email      String? // Kontakt-E-Mail auf Briefen und Dokumenten; leer = SMTP-Absenderadresse
   createdAt  DateTime   @default(now())
   users      User[]
   properties Property[]

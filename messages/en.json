@@ -159,7 +159,9 @@
     "tenantAddressPlaceholder": "e.g. 1 Sample Street, 12345 Sample City",
     "tenantPhone": "Phone (optional)",
     "tenantPhonePlaceholder": "e.g. +49 30 1234567",
-    "tenantAddressHint": "Address and phone number appear in the letterhead and on generated documents (e.g. landlord confirmation, dunning letter).",
+    "tenantEmail": "Contact email (optional)",
+    "tenantEmailPlaceholder": "e.g. info@property-management.com",
+    "tenantAddressHint": "Address, phone number and contact email appear in the letterhead and on generated documents (e.g. landlord confirmation, dunning letter). Without a contact email the sender address from the email settings is used.",
     "tabBank": "Bank",
     "tabLetters": "Letters"
   },
@@ -643,6 +645,7 @@
     "title": "Tenants",
     "subtitle": "Create, switch and manage the tenants on this instance",
     "new": "Create tenant",
+    "edit": "Edit tenant",
     "name": "Tenant name",
     "adminName": "Admin name",
     "adminEmail": "Admin email",

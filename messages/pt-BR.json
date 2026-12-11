@@ -159,7 +159,9 @@
     "tenantAddressPlaceholder": "ex.: Rua Exemplo, 1, 12345 Cidade Exemplo",
     "tenantPhone": "Telefone (opcional)",
     "tenantPhonePlaceholder": "ex.: +49 30 1234567",
-    "tenantAddressHint": "Endereço e telefone aparecem no cabeçalho das cartas e nos documentos gerados.",
+    "tenantEmail": "E-mail de contato (opcional)",
+    "tenantEmailPlaceholder": "ex.: contato@administradora.com.br",
+    "tenantAddressHint": "Endereço, telefone e e-mail de contato aparecem no cabeçalho das cartas e nos documentos gerados. Sem e-mail de contato, é usado o remetente das configurações de e-mail.",
     "tabBank": "Banco",
     "tabLetters": "Cartas"
   },
@@ -643,6 +645,7 @@
     "title": "Organizações",
     "subtitle": "Crie, alterne e gerencie as organizações desta instância",
     "new": "Criar organização",
+    "edit": "Editar organização",
     "name": "Nome da organização",
     "adminName": "Nome do administrador",
     "adminEmail": "E-mail do administrador",
