@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const db = vi.hoisted(() => ({ person: { findFirst: vi.fn(), findMany: vi.fn() }, tenant: { findUnique: vi.fn() } }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
-const { fillPersonPlaceholders, greetingPreview } = await import("./letters");
+const { fillPersonPlaceholders, greetingPreview, tenantGreeting } = await import("./letters");
 
 const anna = {
   firstName: "Anna", lastName: "Alt", salutation: "FRAU",
@@ -55,5 +55,20 @@ describe("greetingPreview – Beispiel und fehlende Anrede im Dialog", () => {
   it("ohne Auswahl keine Abfrage", async () => {
     expect(await greetingPreview("t1", {}, { style: "FORMAL" })).toEqual({ sample: "", letters: 0, missing: [] });
     expect(db.person.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("tenantGreeting – feste Texte (Mahnung, Mieterhöhung, Wohnungsgeberbestätigung)", () => {
+  it("Form des Mandanten, mit Anrede ohne Vornamen", async () => {
+    db.tenant.findUnique.mockResolvedValue({ greetingStyle: "FORMAL", greetingCustom: null });
+    expect(await tenantGreeting("t1", [
+      { firstName: "Erika", lastName: "Mustermann", salutation: "FRAU" },
+      { firstName: "Max", lastName: "Schneider", salutation: null },
+    ])).toBe("Sehr geehrte Frau Mustermann, guten Tag Max Schneider");
+  });
+
+  it("ohne Mieter neutral ohne Namen und ohne Abfrage", async () => {
+    expect(await tenantGreeting("t1", [])).toBe("Guten Tag");
+    expect(db.tenant.findUnique).not.toHaveBeenCalled();
   });
 });

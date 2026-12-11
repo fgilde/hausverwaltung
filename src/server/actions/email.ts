@@ -12,6 +12,7 @@ import { greeting, parseGreetingStyle } from "@/lib/greeting";
 import { sanitizeMailHtml, isEmptyHtml } from "@/server/mail-sanitize";
 import { htmlToText, escapeHtml, textToHtml } from "@/lib/mail-html";
 import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
+import { tenantGreeting } from "@/server/letters";
 import { refIds, threadKey } from "@/lib/inbound";
 import { threadWhere } from "@/lib/threads";
 
@@ -204,9 +205,8 @@ export async function sendWohnungsgeber(_p: ActionState, fd: FormData): Promise<
   if (renters.length === 0) return { error: "Kein Mieter mit E-Mail-Adresse hinterlegt" };
 
   const doc = await fileWohnungsgeber(user.tenantId, res);
-  const names = renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ");
   const text =
-    `Guten Tag ${names},\n\nanbei erhalten Sie die Wohnungsgeberbestätigung für Ihre Wohnung ` +
+    `${await tenantGreeting(user.tenantId, renters.map((r) => r.person))},\n\nanbei erhalten Sie die Wohnungsgeberbestätigung für Ihre Wohnung ` +
     `${property.street}, ${property.zip} ${property.city} (${lease.unit.label}). ` +
     `Bitte legen Sie sie bei der Anmeldung beim Bürgeramt vor.\n\nMit freundlichen Grüßen\n${property.tenant.name}`;
   const msg = await prisma.emailMessage.create({

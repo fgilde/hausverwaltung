@@ -10,7 +10,7 @@ import { epostSend, epostStatus, mapEpostStatus, splitAddress, type EpostConfig,
 import { letterPdf, MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import { renderTemplate, templateContext } from "@/lib/template";
 import { escapeHtml } from "@/lib/mail-html";
-import { greeting, missingSalutation, parseGreetingStyle, type GreetingStyle } from "@/lib/greeting";
+import { greeting, missingSalutation, parseGreetingStyle, type GreetingPerson, type GreetingStyle } from "@/lib/greeting";
 
 // Briefe (#58): PDF erzeugen und über den gewählten Anbieter versenden.
 
@@ -111,6 +111,16 @@ export async function fillPersonPlaceholders(
   });
   const html = Object.fromEntries(Object.entries(ctx).map(([k, v]) => [k, escapeHtml(v)]));
   return { subject: renderTemplate(subject, ctx), body: renderTemplate(body, html), greeting: greet };
+}
+
+/**
+ * Begrüßung für feste Texte (Mahnung, Mieterhöhung, Wohnungsgeberbestätigung) in der Form des
+ * Mandanten (#170): mit Anrede „Frau/Herr Nachname“, sonst Vor- und Nachname.
+ */
+export async function tenantGreeting(tenantId: string, persons: GreetingPerson[]): Promise<string> {
+  if (persons.length === 0) return "Guten Tag";
+  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { greetingStyle: true, greetingCustom: true } });
+  return greeting(persons, { style: parseGreetingStyle(t?.greetingStyle), custom: t?.greetingCustom });
 }
 
 /**

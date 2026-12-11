@@ -6,6 +6,8 @@ export interface DunningInput {
   propertyName: string;
   unitLabel: string;
   renterName: string;
+  /** Begrüßung aller Mieter nach Anrede (#170), sonst „Guten Tag renterName“ */
+  greeting?: string;
   tenantName: string; // Vermieter/Verwaltung (Mandant)
   tenantContact?: string[]; // Telefon/E-Mail der Verwaltung (#76)
   chargeTypeLabel: string;
@@ -72,7 +74,7 @@ export function dunningLetterBody(input: DunningInput): string {
     `Offener Gesamtbetrag: ${money(total, "de", input.currency, true)}`,
   ];
   return [
-    `Guten Tag ${input.renterName},`,
+    `${input.greeting || `Guten Tag ${input.renterName}`},`,
     `für ${input.propertyName} · ${input.unitLabel} ist bei uns folgender Betrag offen:`,
     items.join("\n"),
     "Wir bitten um Ausgleich innerhalb von 14 Tagen" +
