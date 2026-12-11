@@ -11,7 +11,7 @@ export type GreetingStyle = (typeof GREETING_STYLES)[number];
 export type GreetingPerson = { firstName: string; lastName: string; salutation?: Salutation | null };
 export type GreetingOptions = { style?: GreetingStyle | null; custom?: string | null };
 
-/** Unbekannte oder leere Werte → NEUTRAL (bisheriges Verhalten „Guten Tag Vorname Nachname“). */
+/** Unbekannte oder leere Werte → NEUTRAL (ohne Anrede an der Person wie bisher „Guten Tag Vorname Nachname“). */
 export function parseGreetingStyle(v: unknown): GreetingStyle {
   const s = String(v ?? "").toUpperCase();
   return (GREETING_STYLES as readonly string[]).includes(s) ? (s as GreetingStyle) : "NEUTRAL";
@@ -35,18 +35,13 @@ const fullName = (p: GreetingPerson) => `${p.firstName} ${p.lastName}`.trim();
 function part(p: GreetingPerson, o: GreetingOptions): Part {
   if (p.salutation === "FIRMA") return { prefix: "Sehr geehrte Damen und Herren", name: "" };
   const style = parseGreetingStyle(o.style);
-  const neutral: Part = { prefix: "Guten Tag", name: fullName(p) };
-  if (style === "FORMAL") {
-    if (p.salutation === "FRAU") return { prefix: "Sehr geehrte", name: `Frau ${p.lastName}`.trim() };
-    if (p.salutation === "HERR") return { prefix: "Sehr geehrter", name: `Herr ${p.lastName}`.trim() };
-    return neutral;
-  }
-  if (style === "PERSONAL") {
-    // immer mit Nachnamen: „Liebe Frau Müller“, ohne Frau/Herr „Hallo Erika Müller“
-    if (p.salutation === "FRAU") return { prefix: "Liebe", name: `Frau ${p.lastName}`.trim() };
-    if (p.salutation === "HERR") return { prefix: "Lieber", name: `Herr ${p.lastName}`.trim() };
-    return { prefix: "Hallo", name: fullName(p) };
-  }
+  // Mit Frau/Herr nie der Vorname („Frau Müller“); ohne Anrede (auch divers) Vor- und Nachname
+  const female = p.salutation === "FRAU";
+  const titled = female || p.salutation === "HERR";
+  const name = titled ? `${female ? "Frau" : "Herr"} ${p.lastName}`.trim() : fullName(p);
+  const neutral: Part = { prefix: "Guten Tag", name };
+  if (style === "FORMAL") return titled ? { prefix: female ? "Sehr geehrte" : "Sehr geehrter", name } : neutral;
+  if (style === "PERSONAL") return { prefix: titled ? (female ? "Liebe" : "Lieber") : "Hallo", name };
   if (style === "CUSTOM" && o.custom?.trim()) {
     const anrede = p.salutation === "FRAU" ? "Frau" : p.salutation === "HERR" ? "Herr" : "";
     const text = o.custom
@@ -62,13 +57,13 @@ function part(p: GreetingPerson, o: GreetingOptions): Part {
 }
 
 /**
- * Braucht die Form die Anrede Frau/Herr? (förmlich, persönlich, eigene Form mit {anrede})
- * Ohne Anrede an der Person gilt dann ein Rückfall – der Dialog weist darauf hin.
+ * Braucht die Form die Anrede Frau/Herr? Alle festen Formen (mit Anrede „Frau/Herr Nachname“),
+ * eigene Formen nur mit {anrede}. Ohne Anrede gilt ein Rückfall – der Dialog weist darauf hin.
  */
 export function needsSalutation(o: GreetingOptions): boolean {
   const style = parseGreetingStyle(o.style);
-  if (style === "FORMAL" || style === "PERSONAL") return true;
-  return style === "CUSTOM" && /\{\s*anrede\s*\}/i.test(o.custom ?? "");
+  if (style !== "CUSTOM" || !o.custom?.trim()) return true;
+  return /\{\s*anrede\s*\}/i.test(o.custom);
 }
 
 /** Personen ohne Anrede (Frau/Herr/divers/Firma) – nur relevant, wenn die Form sie braucht. */

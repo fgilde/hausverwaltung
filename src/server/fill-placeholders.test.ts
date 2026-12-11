@@ -46,10 +46,10 @@ describe("greetingPreview – Beispiel und fehlende Anrede im Dialog", () => {
     expect(db.person.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ["max"] }, tenantId: "t1" } }));
   });
 
-  it("ohne Form je Brief gilt der Mandanten-Standard; neutral meldet nichts", async () => {
+  it("ohne Form je Brief gilt der Mandanten-Standard, auch neutral meldet fehlende Anrede", async () => {
     db.person.findMany.mockResolvedValue([{ id: "max", firstName: "Max", lastName: "Schneider", salutation: null }]);
     db.tenant.findUnique.mockResolvedValue({ greetingStyle: "NEUTRAL", greetingCustom: null });
-    expect(await greetingPreview("t1", { personId: "max" }, { style: null })).toEqual({ sample: "Guten Tag Max Schneider", letters: 1, missing: [] });
+    expect(await greetingPreview("t1", { personId: "max" }, { style: null })).toEqual({ sample: "Guten Tag Max Schneider", letters: 1, missing: ["Max Schneider"] });
   });
 
   it("ohne Auswahl keine Abfrage", async () => {

@@ -1640,15 +1640,15 @@
   },
   "greeting": {
     "title": "Begrüßung in Briefen und Mails",
-    "hint": "Form der automatischen Begrüßung und des Platzhalters '{{'mieter.anrede'}}'. Ohne Anrede an der Person: förmlich „Guten Tag Vorname Nachname“, persönlich „Hallo Vorname Nachname“; bei Firmen „Sehr geehrte Damen und Herren“.",
+    "hint": "Form der automatischen Begrüßung und des Platzhalters '{{'mieter.anrede'}}'. Mit Anrede an der Person immer „Frau/Herr Nachname“ ohne Vornamen. Ohne Anrede: neutral und förmlich „Guten Tag Vorname Nachname“, persönlich „Hallo Vorname Nachname“; bei Firmen „Sehr geehrte Damen und Herren“.",
     "style": "Begrüßungsform",
-    "style_NEUTRAL": "Neutral: Guten Tag Vorname Nachname",
+    "style_NEUTRAL": "Neutral: Guten Tag Frau / Herr Nachname",
     "style_FORMAL": "Förmlich: Sehr geehrte Frau / Sehr geehrter Herr Nachname",
     "style_PERSONAL": "Persönlich: Liebe Frau / Lieber Herr Nachname (ohne Anrede: Hallo Vorname Nachname)",
     "style_CUSTOM": "Eigene Form",
     "custom": "Eigene Form",
     "customHint": "Platzhalter: '{'anrede'}' (Frau/Herr), '{'vorname'}', '{'nachname'}'.",
-    "example": "Beispiel für Anna und Bert Alt",
+    "example": "Beispiel für Frau Anna Alt und Herrn Bert Alt",
     "save": "Speichern",
     "saved": "Gespeichert"
   }

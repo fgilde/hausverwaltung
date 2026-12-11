@@ -1640,15 +1640,15 @@
   },
   "greeting": {
     "title": "Saudação em cartas e e-mails",
-    "hint": "Forma da saudação automática e do marcador '{{'mieter.anrede'}}'. Sem tratamento: formal “Guten Tag nome sobrenome”, pessoal “Hallo nome sobrenome”; para empresas, “Sehr geehrte Damen und Herren”. As cartas são escritas em alemão.",
+    "hint": "Forma da saudação automática e do marcador '{{'mieter.anrede'}}'. Com tratamento sempre “Frau/Herr sobrenome”, sem o nome. Sem tratamento: neutra e formal “Guten Tag nome sobrenome”, pessoal “Hallo nome sobrenome”; para empresas, “Sehr geehrte Damen und Herren”. As cartas são escritas em alemão.",
     "style": "Forma da saudação",
-    "style_NEUTRAL": "Neutra: Guten Tag nome sobrenome",
+    "style_NEUTRAL": "Neutra: Guten Tag Frau / Herr sobrenome",
     "style_FORMAL": "Formal: Sehr geehrte Frau / Sehr geehrter Herr sobrenome",
     "style_PERSONAL": "Pessoal: Liebe Frau / Lieber Herr sobrenome (sem tratamento: Hallo nome sobrenome)",
     "style_CUSTOM": "Personalizada",
     "custom": "Forma personalizada",
     "customHint": "Marcadores: '{'anrede'}' (Frau/Herr), '{'vorname'}', '{'nachname'}'.",
-    "example": "Exemplo para Anna e Bert Alt",
+    "example": "Exemplo para Sra. Anna Alt e Sr. Bert Alt",
     "save": "Salvar",
     "saved": "Salvo"
   }

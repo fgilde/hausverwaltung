@@ -8,8 +8,9 @@ const kim = { firstName: "Kim", lastName: "Kurz", salutation: null };
 const firma = { firstName: "", lastName: "Muster GmbH", salutation: "FIRMA" as const };
 
 describe("greeting", () => {
-  it("neutral wie bisher: Guten Tag Vorname Nachname", () => {
-    expect(greeting([anna])).toBe("Guten Tag Anna Alt");
+  it("neutral: mit Anrede ohne Vornamen, ohne Anrede wie bisher Vor- und Nachname", () => {
+    expect(greeting([anna])).toBe("Guten Tag Frau Alt");
+    expect(greeting([bert], { style: "NEUTRAL" })).toBe("Guten Tag Herr Alt");
     expect(greeting([kim], { style: "NEUTRAL" })).toBe("Guten Tag Kim Kurz");
   });
 
@@ -39,7 +40,7 @@ describe("greeting", () => {
   it("mehrere Mieter: alle begrüßt, gleiche Einleitung zusammengefasst", () => {
     expect(greeting([anna, bert], { style: "FORMAL" })).toBe("Sehr geehrte Frau Alt, sehr geehrter Herr Alt");
     expect(greeting([bert, carl], { style: "FORMAL" })).toBe("Sehr geehrter Herr Alt und Herr Berg");
-    expect(greeting([anna, bert, kim])).toBe("Guten Tag Anna Alt, Bert Alt und Kim Kurz");
+    expect(greeting([anna, bert, kim])).toBe("Guten Tag Frau Alt, Herr Alt und Kim Kurz");
     expect(greeting([anna, bert], { style: "PERSONAL" })).toBe("Liebe Frau Alt, lieber Herr Alt");
     expect(greeting([anna, anna], { style: "FORMAL" })).toBe("Sehr geehrte Frau Alt");
     expect(greeting([firma, firma])).toBe("Sehr geehrte Damen und Herren");
@@ -50,13 +51,13 @@ describe("greeting", () => {
     expect(greeting([kim], { style: "CUSTOM", custom: "Moin { vorname }" })).toBe("Moin Kim");
     expect(greeting([kim], { style: "CUSTOM", custom: "Hallo {anrede} {nachname}" })).toBe("Hallo Kurz");
     expect(greeting([anna, bert], { style: "CUSTOM", custom: "Hallo {vorname}" })).toBe("Hallo Anna, hallo Bert");
-    expect(greeting([anna], { style: "CUSTOM", custom: "  " })).toBe("Guten Tag Anna Alt");
+    expect(greeting([anna], { style: "CUSTOM", custom: "  " })).toBe("Guten Tag Frau Alt");
   });
 });
 
 describe("needsSalutation / missingSalutation", () => {
-  it("nur förmlich, persönlich und eigene Form mit {anrede} brauchen die Anrede", () => {
-    expect(needsSalutation({ style: "NEUTRAL" })).toBe(false);
+  it("alle festen Formen brauchen die Anrede, eigene Formen nur mit {anrede}", () => {
+    expect(needsSalutation({ style: "NEUTRAL" })).toBe(true);
     expect(needsSalutation({ style: "FORMAL" })).toBe(true);
     expect(needsSalutation({ style: "PERSONAL" })).toBe(true);
     expect(needsSalutation({ style: "CUSTOM", custom: "Hallo { Anrede } {nachname}" })).toBe(true);
@@ -66,7 +67,8 @@ describe("needsSalutation / missingSalutation", () => {
   it("listet Personen ohne Anrede; divers und Firma gelten als angegeben", () => {
     const all = [anna, kim, firma, { ...kim, firstName: "Lu", salutation: "DIVERS" as const }];
     expect(missingSalutation(all, { style: "PERSONAL" })).toEqual([kim]);
-    expect(missingSalutation(all, { style: "NEUTRAL" })).toEqual([]);
+    expect(missingSalutation(all, { style: "NEUTRAL" })).toEqual([kim]);
+    expect(missingSalutation(all, { style: "CUSTOM", custom: "Moin {vorname}" })).toEqual([]);
   });
 });
 
