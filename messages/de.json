@@ -384,7 +384,8 @@
     "letter": "Brief",
     "noCommunication": "Noch keine E-Mails mit diesem Kontakt.",
     "newMessage": "Neue Nachricht",
-    "received": "Empfangen"
+    "received": "Empfangen",
+    "salutation": "Anrede"
   },
   "personType": {
     "MIETER": "Mieter",
@@ -1439,7 +1440,10 @@
     "serialRenters": "Alle Mieter · {name}",
     "serialOwners": "Alle Eigentümer · {name}",
     "serialHintRenters": "Ein Brief je laufendem Mietvertrag, an alle Mieter des Vertrags. Anschrift aus dem Kontakt, sonst die des Objekts. Platzhalter werden je Empfänger gefüllt; die Vorschau zeigt den ersten Brief.",
-    "serialHintOwners": "Ein Brief je Eigentümer, mit der im Kontakt hinterlegten Anschrift. Platzhalter werden je Empfänger gefüllt; die Vorschau zeigt den ersten Brief."
+    "serialHintOwners": "Ein Brief je Eigentümer, mit der im Kontakt hinterlegten Anschrift. Platzhalter werden je Empfänger gefüllt; die Vorschau zeigt den ersten Brief.",
+    "autoGreeting": "Begrüßung automatisch einfügen",
+    "greetingStyle": "Begrüßung",
+    "greetingHint": "Die Begrüßung steht als erster Absatz vor dem Text, bei mehreren Mietern eines Vertrags für alle. Im Text ersetzt '{{'mieter.anrede'}}' dieselbe Begrüßung."
   },
   "letterStatus": {
     "ENTWURF": "Erstellt",
@@ -1623,5 +1627,26 @@
       "ABGELEHNT": "Abgelehnt",
       "KEINE_ANTWORT": "Keine Antwort (Frist abgelaufen)"
     }
+  },
+  "salutation": {
+    "none": "— keine Angabe —",
+    "FRAU": "Frau",
+    "HERR": "Herr",
+    "DIVERS": "divers",
+    "FIRMA": "Firma"
+  },
+  "greeting": {
+    "title": "Begrüßung in Briefen und Mails",
+    "hint": "Form der automatischen Begrüßung und des Platzhalters '{{'mieter.anrede'}}'. Ohne Anrede an der Person gilt die neutrale Form, bei Firmen „Sehr geehrte Damen und Herren“.",
+    "style": "Begrüßungsform",
+    "style_NEUTRAL": "Neutral: Guten Tag Vorname Nachname",
+    "style_FORMAL": "Förmlich: Sehr geehrte Frau / Sehr geehrter Herr Nachname",
+    "style_PERSONAL": "Persönlich: Liebe / Lieber Vorname",
+    "style_CUSTOM": "Eigene Form",
+    "custom": "Eigene Form",
+    "customHint": "Platzhalter: '{'anrede'}' (Frau/Herr), '{'vorname'}', '{'nachname'}'.",
+    "example": "Beispiel für Anna und Bert Alt",
+    "save": "Speichern",
+    "saved": "Gespeichert"
   }
 }

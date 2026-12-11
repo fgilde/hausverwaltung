@@ -10,6 +10,7 @@ import { epostSend, epostStatus, mapEpostStatus, splitAddress, type EpostConfig,
 import { letterPdf, MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import { renderTemplate, templateContext } from "@/lib/template";
 import { escapeHtml } from "@/lib/mail-html";
+import { greeting, parseGreetingStyle, type GreetingStyle } from "@/lib/greeting";
 
 // Briefe (#58): PDF erzeugen und über den gewählten Anbieter versenden.
 
@@ -70,12 +71,19 @@ export async function paymentAccount(tenantId: string) {
  * Vorlagen-Platzhalter für eine Person füllen (#130): Betreff als Text, Body als HTML (Werte maskiert).
  * Vertrag: aktueller bzw. letzter als Mieter, sonst die erste Eigentumseinheit.
  */
-export async function fillPersonPlaceholders(tenantId: string, personId: string | null, subject: string, body: string) {
-  if (!personId) return { subject, body };
+export async function fillPersonPlaceholders(
+  tenantId: string,
+  personId: string | null,
+  subject: string,
+  body: string,
+  /** Begrüßung (#170): alle Empfänger des Briefs (z. B. Mieter eines Vertrags), Form je Brief statt Mandanten-Standard */
+  opts: { personIds?: string[]; style?: GreetingStyle | null; custom?: string | null } = {},
+) {
+  if (!personId) return { subject, body, greeting: "" };
   const person = await prisma.person.findFirst({
     where: { id: personId, tenantId },
     select: {
-      firstName: true, lastName: true, tenant: { select: { currency: true } },
+      firstName: true, lastName: true, salutation: true, tenant: { select: { currency: true, greetingStyle: true, greetingCustom: true } },
       renters: {
         select: { lease: { select: { rentCold: true, startDate: true, unit: { select: { label: true, building: { select: { property: { select: { name: true } } } } } } } } },
         orderBy: { lease: { startDate: "desc" } },
@@ -84,15 +92,40 @@ export async function fillPersonPlaceholders(tenantId: string, personId: string 
       owners: { select: { unit: { select: { label: true, building: { select: { property: { select: { name: true } } } } } } }, take: 1 },
     },
   });
-  if (!person) return { subject, body };
+  if (!person) return { subject, body, greeting: "" };
   const lease = person.renters[0]?.lease;
   const unit = lease?.unit ?? person.owners[0]?.unit;
+  // weitere Empfänger desselben Briefs, Reihenfolge wie übergeben
+  const others = (opts.personIds ?? []).filter((id) => id !== personId);
+  const more = others.length
+    ? await prisma.person.findMany({ where: { id: { in: others }, tenantId }, select: { id: true, firstName: true, lastName: true, salutation: true } })
+    : [];
+  const all = [person, ...others.map((id) => more.find((m) => m.id === id)).filter((m) => m !== undefined)];
+  const greet = greeting(all, {
+    style: opts.style ?? parseGreetingStyle(person.tenant.greetingStyle),
+    custom: opts.style ? opts.custom : person.tenant.greetingCustom,
+  });
   const ctx = templateContext({
-    person, date: new Date(), currency: person.tenant.currency,
+    person, greeting: greet, date: new Date(), currency: person.tenant.currency,
     lease: unit ? { unitLabel: unit.label, propertyName: unit.building.property.name, rentCold: lease ? Number(lease.rentCold) : null } : null,
   });
   const html = Object.fromEntries(Object.entries(ctx).map(([k, v]) => [k, escapeHtml(v)]));
-  return { subject: renderTemplate(subject, ctx), body: renderTemplate(body, html) };
+  return { subject: renderTemplate(subject, ctx), body: renderTemplate(body, html), greeting: greet };
+}
+
+/** Begrüßung als ersten Absatz vor den Brieftext setzen (#170). */
+export function withGreeting(body: string, greet: string): string {
+  return greet ? `<p>${escapeHtml(greet)},</p>${body}` : body;
+}
+
+/** Begrüßungs-Einstellungen aus dem Brief-Dialog: automatisch einfügen, Form für diesen Brief. */
+export function greetingFromForm(fd: FormData) {
+  const style = String(fd.get("greetingStyle") ?? "");
+  return {
+    auto: fd.get("autoGreeting") === "on",
+    style: style ? parseGreetingStyle(style) : null,
+    custom: String(fd.get("greetingCustom") ?? "").trim() || null,
+  };
 }
 
 export type LetterDraft = { recipient: string[]; subject: string; body: string; place: string; date: string };
@@ -245,7 +278,8 @@ type Addressee = { label: string; address: string[] };
  * Ohne vollständige Anschrift (Name, Straße, PLZ Ort) landet die Gruppe in `skipped`.
  */
 export function serialLetters(groups: string[][], addressees: Map<string, Addressee>) {
-  const letters: { personId: string; recipient: string[] }[] = [];
+  // personIds: alle Empfänger des Briefs (für die Begrüßung, #170), personId = der erste
+  const letters: { personId: string; personIds: string[]; recipient: string[] }[] = [];
   const skipped: string[] = [];
   const seen = new Set<string>();
   for (const g of groups) {
@@ -258,7 +292,7 @@ export function serialLetters(groups: string[][], addressees: Map<string, Addres
       continue;
     }
     const names = ids.map((id) => addressees.get(id)!.address[0]).join(", ");
-    letters.push({ personId: ids[0], recipient: [names.length <= 50 ? names : first.address[0], ...first.address.slice(1)].slice(0, MAX_RECIPIENT_LINES) });
+    letters.push({ personId: ids[0], personIds: ids, recipient: [names.length <= 50 ? names : first.address[0], ...first.address.slice(1)].slice(0, MAX_RECIPIENT_LINES) });
   }
   return { letters, skipped };
 }

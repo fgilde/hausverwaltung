@@ -321,6 +321,7 @@ type PersonData = {
   id: string;
   firstName: string;
   lastName: string;
+  salutation?: string | null;
   email?: string | null;
   phone?: string | null;
   type?: string;
@@ -348,6 +349,12 @@ export async function PersonDialog({
       submitLabel={edit ? t("common.save") : t("common.create")}
     >
       {edit && <input type="hidden" name="id" value={person!.id} />}
+      <SelectField
+        name="salutation"
+        label={t("persons.salutation")}
+        defaultValue={person?.salutation ?? ""}
+        options={[{ value: "", label: t("salutation.none") }, ...(await opts("salutation", ["FRAU", "HERR", "DIVERS", "FIRMA"]))]}
+      />
       <div className="grid grid-cols-2 gap-4">
         <TextField name="firstName" label={t("fields.firstName")} defaultValue={person?.firstName} />
         <TextField name="lastName" label={t("fields.lastName")} defaultValue={person?.lastName} />

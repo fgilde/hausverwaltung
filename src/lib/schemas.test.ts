@@ -65,6 +65,19 @@ describe("Dezimalzahlen / MEA (#40)", () => {
   });
 });
 
+describe("personSchema Anrede (#170)", () => {
+  const base = { firstName: "A", lastName: "B", type: "SONSTIGE" };
+  it("Frau/Herr/Firma auch englisch, leer = keine Angabe", () => {
+    expect(personSchema.parse({ ...base, salutation: "Frau" }).salutation).toBe("FRAU");
+    expect(personSchema.parse({ ...base, salutation: "Mr." }).salutation).toBe("HERR");
+    expect(personSchema.parse({ ...base, salutation: "FIRMA" }).salutation).toBe("FIRMA");
+    expect(personSchema.parse({ ...base, salutation: "" }).salutation).toBeUndefined();
+  });
+  it("unbekannte Anrede wird abgelehnt", () => {
+    expect(personSchema.safeParse({ ...base, salutation: "Dr." }).success).toBe(false);
+  });
+});
+
 describe("personSchema IBAN (#45)", () => {
   const base = { firstName: "A", lastName: "B", type: "SONSTIGE" };
   it("gültige IBAN wird normalisiert", () => {

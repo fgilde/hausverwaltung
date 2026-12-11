@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { deliverEmail, queueEmails } from "@/server/outbox";
 import { emailSchema, type ActionState } from "@/lib/schemas";
 import { renderTemplate, templateContext } from "@/lib/template";
+import { greeting, parseGreetingStyle } from "@/lib/greeting";
 import { sanitizeMailHtml, isEmptyHtml } from "@/server/mail-sanitize";
 import { htmlToText, escapeHtml, textToHtml } from "@/lib/mail-html";
 import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
@@ -108,29 +109,32 @@ export async function bulkEmail(_p: ActionState, fd: FormData): Promise<ActionSt
   const objektName = prop?.name ?? "";
   const currency = await getTenantCurrency(user.tenantId);
   const now = new Date();
+  // {{mieter.anrede}} / {{eigentuemer.anrede}} nach Anrede und Begrüßungsform des Mandanten (#170)
+  const t = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { greetingStyle: true, greetingCustom: true } });
+  const greetOpts = { style: parseGreetingStyle(t?.greetingStyle), custom: t?.greetingCustom };
 
   // Empfänger mit Kontext einsammeln (dedupliziert je E-Mail); Einheit/Kaltmiete für die Platzhalter (#130).
   const recips = new Map<string, Record<string, string>>();
   if (audience === "EIGENTUEMER") {
     const owners = await prisma.owner.findMany({
       where: { tenantId: user.tenantId, unit: { building: { propertyId } } },
-      include: { person: { select: { email: true, firstName: true, lastName: true } }, unit: { select: { label: true } } },
+      include: { person: { select: { email: true, firstName: true, lastName: true, salutation: true } }, unit: { select: { label: true } } },
     });
     owners.forEach((o) => {
       if (o.person.email)
-        recips.set(o.person.email, templateContext({ person: o.person, date: now, currency, lease: { unitLabel: o.unit.label, propertyName: objektName } }));
+        recips.set(o.person.email, templateContext({ person: o.person, greeting: greeting([o.person], greetOpts), date: now, currency, lease: { unitLabel: o.unit.label, propertyName: objektName } }));
     });
   } else {
     const renters = await prisma.renter.findMany({
       // ältere Verträge zuerst, damit bei mehreren der aktuelle gewinnt
       where: { tenantId: user.tenantId, lease: { unit: { building: { propertyId } } } },
-      include: { person: { select: { email: true, firstName: true, lastName: true } }, lease: { select: { rentCold: true, unit: { select: { label: true } } } } },
+      include: { person: { select: { email: true, firstName: true, lastName: true, salutation: true } }, lease: { select: { rentCold: true, unit: { select: { label: true } } } } },
       orderBy: { lease: { startDate: "asc" } },
     });
     renters.forEach((r) => {
       if (r.person.email)
         recips.set(r.person.email, templateContext({
-          person: r.person, date: now, currency,
+          person: r.person, greeting: greeting([r.person], greetOpts), date: now, currency,
           lease: { unitLabel: r.lease.unit.label, propertyName: objektName, rentCold: Number(r.lease.rentCold) },
         }));
     });

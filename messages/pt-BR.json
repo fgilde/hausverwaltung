@@ -384,7 +384,8 @@
     "letter": "Carta",
     "noCommunication": "Nenhum e-mail com este contato ainda.",
     "newMessage": "Nova mensagem",
-    "received": "Recebido"
+    "received": "Recebido",
+    "salutation": "Tratamento"
   },
   "personType": {
     "MIETER": "Inquilino",
@@ -1439,7 +1440,10 @@
     "serialRenters": "Todos os inquilinos · {name}",
     "serialOwners": "Todos os proprietários · {name}",
     "serialHintRenters": "Uma carta por contrato ativo, endereçada a todos os inquilinos do contrato. Endereço do contato ou, se não houver, do imóvel. Os marcadores são preenchidos por destinatário; a pré-visualização mostra a primeira carta.",
-    "serialHintOwners": "Uma carta por proprietário, com o endereço cadastrado no contato. Os marcadores são preenchidos por destinatário; a pré-visualização mostra a primeira carta."
+    "serialHintOwners": "Uma carta por proprietário, com o endereço cadastrado no contato. Os marcadores são preenchidos por destinatário; a pré-visualização mostra a primeira carta.",
+    "autoGreeting": "Inserir saudação automaticamente",
+    "greetingStyle": "Saudação",
+    "greetingHint": "A saudação é o primeiro parágrafo antes do texto, para todos os inquilinos do contrato. No texto, '{{'mieter.anrede'}}' é substituído pela mesma saudação."
   },
   "letterStatus": {
     "ENTWURF": "Criada",
@@ -1623,5 +1627,26 @@
       "ABGELEHNT": "Recusado",
       "KEINE_ANTWORT": "Sem resposta (prazo vencido)"
     }
+  },
+  "salutation": {
+    "none": "— não informado —",
+    "FRAU": "Sra.",
+    "HERR": "Sr.",
+    "DIVERS": "diverso",
+    "FIRMA": "Empresa"
+  },
+  "greeting": {
+    "title": "Saudação em cartas e e-mails",
+    "hint": "Forma da saudação automática e do marcador '{{'mieter.anrede'}}'. Sem tratamento é usada a forma neutra; para empresas, “Sehr geehrte Damen und Herren”. As cartas são escritas em alemão.",
+    "style": "Forma da saudação",
+    "style_NEUTRAL": "Neutra: Guten Tag nome sobrenome",
+    "style_FORMAL": "Formal: Sehr geehrte Frau / Sehr geehrter Herr sobrenome",
+    "style_PERSONAL": "Pessoal: Liebe / Lieber nome",
+    "style_CUSTOM": "Personalizada",
+    "custom": "Forma personalizada",
+    "customHint": "Marcadores: '{'anrede'}' (Frau/Herr), '{'vorname'}', '{'nachname'}'.",
+    "example": "Exemplo para Anna e Bert Alt",
+    "save": "Salvar",
+    "saved": "Salvo"
   }
 }

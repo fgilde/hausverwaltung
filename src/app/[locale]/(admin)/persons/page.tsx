@@ -224,6 +224,7 @@ export default async function PersonsPage({
                             id: p.id,
                             firstName: p.firstName,
                             lastName: p.lastName,
+                            salutation: p.salutation,
                             email: p.email,
                             phone: p.phone,
                             type: p.type,

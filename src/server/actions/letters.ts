@@ -12,7 +12,7 @@ import { pingenPing } from "@/lib/adapters/pingen";
 import { epostPing } from "@/lib/adapters/epost";
 import { MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import {
-  buildLetterPdf, fillPersonPlaceholders, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients, senderLines,
+  buildLetterPdf, fillPersonPlaceholders, greetingFromForm, withGreeting, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients, senderLines,
   serialLetterRecipients, serialLetters, type LetterProvider, type LetterOptions,
 } from "@/server/letters";
 import { getLocale } from "next-intl/server";
@@ -163,9 +163,11 @@ export async function createLetter(_p: ActionState, fd: FormData): Promise<Actio
 
   const attachments = await letterAttachmentDocs(user.tenantId, fd.getAll("documentIds").map(String));
   // Vorlagen-Platzhalter für die gewählte Person füllen (#130)
-  const filled = await fillPersonPlaceholders(user.tenantId, personId, subject, body);
+  // Begrüßung (#170): Form je Brief, optional automatisch als erster Absatz
+  const greet = greetingFromForm(fd);
+  const filled = await fillPersonPlaceholders(user.tenantId, personId, subject, body, greet);
   const letter = await storeLetter(user, {
-    personId, recipient, subject: filled.subject, body: filled.body, place: str(fd.get("place")), date: str(fd.get("date")), attachmentIds: attachments.map((a) => a.id),
+    personId, recipient, subject: filled.subject, body: greet.auto ? withGreeting(filled.body, filled.greeting) : filled.body, place: str(fd.get("place")), date: str(fd.get("date")), attachmentIds: attachments.map((a) => a.id),
   });
 
   const out = await queueFromForm(user, letter.id, fd);
@@ -209,10 +211,13 @@ export async function bulkLetter(_p: ActionState, fd: FormData): Promise<ActionS
 
   const attachments = await letterAttachmentDocs(user.tenantId, fd.getAll("documentIds").map(String));
   const ids: string[] = [];
+  const greet = greetingFromForm(fd);
   for (const l of letters) {
-    const filled = await fillPersonPlaceholders(user.tenantId, l.personId, subject, body);
+    // Begrüßung für alle Empfänger des Briefs, z. B. alle Mieter eines Vertrags (#170)
+    const filled = await fillPersonPlaceholders(user.tenantId, l.personId, subject, body, { ...greet, personIds: l.personIds });
     const letter = await storeLetter(user, {
-      personId: l.personId, propertyId: prop.id, recipient: l.recipient, subject: filled.subject, body: filled.body,
+      personId: l.personId, propertyId: prop.id, recipient: l.recipient, subject: filled.subject,
+      body: greet.auto ? withGreeting(filled.body, filled.greeting) : filled.body,
       place: str(fd.get("place")), date: str(fd.get("date")), attachmentIds: attachments.map((a) => a.id),
     });
     ids.push(letter.id);

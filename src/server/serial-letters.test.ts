@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
-const { serialLetters } = await import("./letters");
+const { serialLetters, withGreeting, greetingFromForm } = await import("./letters");
 
 const a = (name: string, ...lines: string[]) => ({ label: name, address: [name, ...lines] });
 const book = new Map([
@@ -15,7 +15,7 @@ const book = new Map([
 describe("serialLetters (Serienbrief)", () => {
   it("ein Brief je Vertrag, alle Mieter in der Namenszeile", () => {
     const r = serialLetters([["anna", "bert"]], book);
-    expect(r.letters).toEqual([{ personId: "anna", recipient: ["Anna Alt, Bert Alt", "Hauptstr. 1", "12345 Ort"] }]);
+    expect(r.letters).toEqual([{ personId: "anna", personIds: ["anna", "bert"], recipient: ["Anna Alt, Bert Alt", "Hauptstr. 1", "12345 Ort"] }]);
   });
 
   it("ohne vollständige Anschrift übersprungen und gemeldet", () => {
@@ -35,5 +35,20 @@ describe("serialLetters (Serienbrief)", () => {
       ["y", a("Friedrich-Wilhelm Mustermann-Langname", "Str. 1", "12345 Ort")],
     ]);
     expect(serialLetters([["x", "y"]], long).letters[0].recipient[0]).toBe("Maximiliane Mustermann-Langname");
+  });
+});
+
+describe("Begrüßung im Brief (#170)", () => {
+  it("als erster Absatz mit Komma, Namen maskiert", () => {
+    expect(withGreeting("<p>Text</p>", "Sehr geehrte Frau <b>Alt</b>")).toBe("<p>Sehr geehrte Frau &lt;b&gt;Alt&lt;/b&gt;,</p><p>Text</p>");
+    expect(withGreeting("<p>Text</p>", "")).toBe("<p>Text</p>");
+  });
+
+  it("Einstellungen aus dem Dialog", () => {
+    const fd = new FormData();
+    fd.set("autoGreeting", "on");
+    fd.set("greetingStyle", "formal");
+    expect(greetingFromForm(fd)).toEqual({ auto: true, style: "FORMAL", custom: null });
+    expect(greetingFromForm(new FormData())).toEqual({ auto: false, style: null, custom: null });
   });
 });
