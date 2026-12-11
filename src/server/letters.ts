@@ -2,7 +2,8 @@ import "server-only";
 import type { LetterStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decryptSecret } from "@/lib/crypto";
-import { readFile } from "@/lib/storage";
+import { deleteFile, readFile, saveFile } from "@/lib/storage";
+import { letterPdfName } from "@/lib/letter-draft";
 import { mergeLetterPdf } from "@/lib/pdf-merge";
 import { toPdfA1b } from "@/server/pdfa";
 import { pingenSend, pingenStatus, mapPingenStatus, type PingenConfig, type PingenOptions } from "@/lib/adapters/pingen";
@@ -131,7 +132,61 @@ export async function withAttachments(letterPdf: Buffer, attachments: { storageK
   }
 }
 
+/**
+ * Brief-PDF ablegen und mit dem Brief verknüpfen; ein vorheriges Brief-PDF wird gelöscht
+ * (Dokument und Datei), damit beim Bearbeiten keine veralteten Fassungen liegen bleiben.
+ */
+export async function saveLetterPdf(
+  tenantId: string,
+  letterId: string,
+  pdf: Buffer,
+  doc: { name: string; category?: "BRIEF" | "ABRECHNUNG"; personId: string | null; propertyId?: string | null },
+) {
+  const old = await prisma.letter.findFirst({ where: { id: letterId, tenantId }, select: { document: { select: { id: true, storageKey: true, propertyId: true } } } });
+  const storageKey = await saveFile(pdf, ".pdf");
+  const created = await prisma.document.create({
+    data: {
+      tenantId, personId: doc.personId, propertyId: doc.propertyId ?? old?.document?.propertyId ?? null, category: doc.category ?? "BRIEF",
+      mime: "application/pdf", size: pdf.length, storageKey, name: doc.name,
+    },
+  });
+  await prisma.letter.update({ where: { id: letterId }, data: { documentId: created.id } });
+  if (old?.document) await removeDocument(old.document);
+  return created;
+}
+
+async function removeDocument(d: { id: string; storageKey: string }) {
+  await prisma.document.delete({ where: { id: d.id } }).catch(() => {});
+  await deleteFile(d.storageKey).catch(() => {});
+}
+
+/** Brief-PDF aus den gespeicherten Feldern (neu) erzeugen. Nicht für Briefe mit festem PDF. */
+export async function renderLetterPdf(tenantId: string, letterId: string, propertyId?: string | null) {
+  const l = await prisma.letter.findFirst({ where: { id: letterId, tenantId } });
+  if (!l) throw new Error("Brief nicht gefunden");
+  if (l.fixedPdf) throw new Error("Das PDF dieses Briefs lässt sich nicht neu erzeugen");
+  const pdf = await buildLetterPdf(tenantId, {
+    recipient: l.recipient.split("\n"), subject: l.subject, body: l.body, place: l.place ?? "", date: l.letterDate ?? "",
+  });
+  return saveLetterPdf(tenantId, letterId, pdf, { name: letterPdfName(l.subject), personId: l.personId, propertyId });
+}
+
+/** Entwurf ohne PDF: ein vorhandenes Brief-PDF entfernen (nach dem Bearbeiten wäre es veraltet). */
+export async function dropLetterPdf(tenantId: string, letterId: string) {
+  const l = await prisma.letter.findFirst({ where: { id: letterId, tenantId }, select: { fixedPdf: true, document: { select: { id: true, storageKey: true } } } });
+  if (!l?.document || l.fixedPdf) return;
+  await prisma.letter.update({ where: { id: letterId }, data: { documentId: null } });
+  await removeDocument(l.document);
+}
+
+/** Vor dem Versand: Entwürfe ohne PDF bekommen jetzt eins. */
+export async function ensureLetterPdf(tenantId: string, letterId: string) {
+  const l = await prisma.letter.findFirst({ where: { id: letterId, tenantId }, select: { documentId: true, fixedPdf: true } });
+  if (l && !l.documentId && !l.fixedPdf) await renderLetterPdf(tenantId, letterId);
+}
+
 export async function submitLetter(tenantId: string, letterId: string, provider: LetterProvider, o: LetterOptions, testEmail?: string) {
+  await ensureLetterPdf(tenantId, letterId);
   const letter = await prisma.letter.findFirst({
     where: { id: letterId, tenantId },
     include: { document: true, attachments: { select: { storageKey: true } } },

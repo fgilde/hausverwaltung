@@ -5,16 +5,17 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, requireWriter, type SessionUser } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { encryptSecret } from "@/lib/crypto";
-import { deleteFile, saveFile } from "@/lib/storage";
+import { deleteFile } from "@/lib/storage";
 import { isEmptyHtml } from "@/server/mail-sanitize";
 import type { ActionState } from "@/lib/schemas";
 import { pingenPing } from "@/lib/adapters/pingen";
 import { epostPing } from "@/lib/adapters/epost";
 import { MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import {
-  buildLetterPdf, fillPersonPlaceholders, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients, senderLines,
-  serialLetterRecipients, serialLetters, type LetterProvider, type LetterOptions,
+  dropLetterPdf, fillPersonPlaceholders, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients, senderLines,
+  renderLetterPdf, saveLetterPdf, serialLetterRecipients, serialLetters, type LetterProvider, type LetterOptions,
 } from "@/server/letters";
+import { letterEditable } from "@/lib/letter-draft";
 import { getLocale } from "next-intl/server";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -51,32 +52,47 @@ function optionsOf(fd: FormData, provider: LetterProvider): LetterOptions {
   };
 }
 
-/** Brief-PDF erzeugen, als Dokument ablegen und den Brief (Entwurf) anlegen. */
+/**
+ * Brief (Status Entwurf) anlegen und das PDF erzeugen und ablegen. Mit draft bleibt es beim
+ * gespeicherten Entwurf ohne PDF; das PDF entsteht beim Erstellen bzw. spätestens beim Versand.
+ */
 async function storeLetter(
   user: SessionUser,
   l: {
     personId: string | null; recipient: string[]; subject: string; body: string; place: string; date: string; attachmentIds: string[]; propertyId?: string;
     pdf?: { data: Buffer; name: string; category: "ABRECHNUNG" }; // fertiges Brief-PDF statt aus dem Text (Abrechnung per Post)
   },
+  opts: { draft?: boolean } = {},
 ) {
-  const pdf = l.pdf?.data ?? (await buildLetterPdf(user.tenantId, l));
-  const storageKey = await saveFile(pdf, ".pdf");
-  const doc = await prisma.document.create({
-    data: {
-      tenantId: user.tenantId, personId: l.personId, propertyId: l.propertyId ?? null, category: l.pdf?.category ?? "BRIEF", mime: "application/pdf", size: pdf.length, storageKey,
-      name: l.pdf?.name ?? `Brief ${l.subject.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80)}.pdf`,
-    },
-  });
   const letter = await prisma.letter.create({
     data: {
-      tenantId: user.tenantId, personId: l.personId, recipient: l.recipient.join("\n"), subject: l.subject, body: l.body, documentId: doc.id, sentById: user.id,
+      tenantId: user.tenantId, personId: l.personId, recipient: l.recipient.join("\n"), subject: l.subject, body: l.body, sentById: user.id,
+      place: l.place || null, letterDate: l.date || null, fixedPdf: !!l.pdf,
       statusEvents: { create: { status: "ENTWURF" } },
       attachments: { connect: l.attachmentIds.map((id) => ({ id })) },
     },
   });
-  await audit(user, "CREATE", "Letter", letter.id, l.subject);
+  if (l.pdf) {
+    await saveLetterPdf(user.tenantId, letter.id, l.pdf.data, { name: l.pdf.name, category: l.pdf.category, personId: l.personId, propertyId: l.propertyId });
+  } else if (!opts.draft) {
+    await renderLetterPdf(user.tenantId, letter.id, l.propertyId);
+  }
+  await audit(user, "CREATE", "Letter", letter.id, opts.draft ? `Entwurf: ${l.subject}` : l.subject);
   return letter;
 }
+
+/** Empfänger, Betreff und Text aus dem Brief-Formular prüfen (Anlegen und Bearbeiten). */
+function letterFields(fd: FormData): { recipient: string[]; subject: string; body: string } | { error: string } {
+  const recipient = str(fd.get("recipient")).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const subject = str(fd.get("subject"));
+  const body = str(fd.get("body"));
+  if (recipient.length < 2) return { error: "Bitte die vollständige Anschrift angeben (Name, Straße, PLZ Ort)" };
+  if (recipient.length > MAX_RECIPIENT_LINES) return { error: `Die Anschrift darf höchstens ${MAX_RECIPIENT_LINES} Zeilen haben` };
+  if (!subject || isEmptyHtml(body)) return { error: "Betreff und Text sind Pflicht" };
+  return { recipient, subject, body };
+}
+
+const isDraft = (fd: FormData) => fd.get("draft") === "1";
 
 const letterError = async (id: string) =>
   (await prisma.letter.findUnique({ where: { id }, select: { statusText: true } }))?.statusText ?? "Versand fehlgeschlagen";
@@ -152,23 +168,53 @@ export async function letterWohnungsgeber(_p: ActionState, fd: FormData): Promis
 
 export async function createLetter(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  const recipient = str(fd.get("recipient")).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const subject = str(fd.get("subject"));
-  const body = str(fd.get("body"));
-  if (recipient.length < 2) return { error: "Bitte die vollständige Anschrift angeben (Name, Straße, PLZ Ort)" };
-  if (recipient.length > MAX_RECIPIENT_LINES) return { error: `Die Anschrift darf höchstens ${MAX_RECIPIENT_LINES} Zeilen haben` };
-  if (!subject || isEmptyHtml(body)) return { error: "Betreff und Text sind Pflicht" };
+  const fields = letterFields(fd);
+  if ("error" in fields) return fields;
+  const { recipient, subject, body } = fields;
   let personId: string | null = str(fd.get("personId")) || null;
   if (personId && !(await prisma.person.findFirst({ where: { id: personId, tenantId: user.tenantId }, select: { id: true } }))) personId = null;
 
   const attachments = await letterAttachmentDocs(user.tenantId, fd.getAll("documentIds").map(String));
   // Vorlagen-Platzhalter für die gewählte Person füllen (#130)
   const filled = await fillPersonPlaceholders(user.tenantId, personId, subject, body);
+  const draft = isDraft(fd);
   const letter = await storeLetter(user, {
     personId, recipient, subject: filled.subject, body: filled.body, place: str(fd.get("place")), date: str(fd.get("date")), attachmentIds: attachments.map((a) => a.id),
-  });
+  }, { draft });
 
-  const out = await queueFromForm(user, letter.id, fd);
+  const out = draft ? { ok: true } : await queueFromForm(user, letter.id, fd);
+  revalidatePath("/", "layout");
+  return out;
+}
+
+/**
+ * Brief bearbeiten, solange er nicht eingereicht ist (Entwurf oder fehlgeschlagen). Mit draft
+ * bleibt er Entwurf ohne PDF (ein altes PDF entfällt), sonst wird das PDF neu erzeugt und der
+ * Brief mit Versandweg eingeplant.
+ */
+export async function updateLetter(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const id = str(fd.get("id"));
+  const letter = await prisma.letter.findFirst({ where: { id, tenantId: user.tenantId }, select: { status: true, fixedPdf: true, personId: true } });
+  if (!letter) return { error: "Brief nicht gefunden" };
+  if (!letterEditable(letter)) return { error: "Der Brief wurde bereits eingereicht und lässt sich nicht mehr bearbeiten" };
+  const fields = letterFields(fd);
+  if ("error" in fields) return fields;
+  const attachments = await letterAttachmentDocs(user.tenantId, fd.getAll("documentIds").map(String));
+  const filled = await fillPersonPlaceholders(user.tenantId, letter.personId, fields.subject, fields.body);
+  // nur solange noch nicht eingereicht (Postausgang oder Versand könnten parallel zugreifen)
+  const { count } = await prisma.letter.updateMany({
+    where: { id, tenantId: user.tenantId, status: { in: ["ENTWURF", "FEHLER"] }, fixedPdf: false },
+    data: { recipient: fields.recipient.join("\n"), subject: filled.subject, body: filled.body, place: str(fd.get("place")) || null, letterDate: str(fd.get("date")) || null },
+  });
+  if (!count) return { error: "Der Brief wurde bereits eingereicht und lässt sich nicht mehr bearbeiten" };
+  await prisma.letter.update({ where: { id }, data: { attachments: { set: attachments.map((a) => ({ id: a.id })) } } });
+  if (letter.status === "FEHLER") await setLetterStatus(id, "ENTWURF", "bearbeitet");
+  const draft = isDraft(fd);
+  if (draft) await dropLetterPdf(user.tenantId, id);
+  else await renderLetterPdf(user.tenantId, id);
+  await audit(user, "UPDATE", "Letter", id, draft ? `Entwurf bearbeitet: ${filled.subject}` : `bearbeitet: ${filled.subject}`);
+  const out = draft ? { ok: true } : await queueFromForm(user, id, fd);
   revalidatePath("/", "layout");
   return out;
 }
@@ -208,14 +254,19 @@ export async function bulkLetter(_p: ActionState, fd: FormData): Promise<ActionS
   if (letters.length === 0) return { error: skipped.length ? `Keine vollständige Anschrift hinterlegt: ${skipped.join(", ")}` : "Keine Empfänger gefunden" };
 
   const attachments = await letterAttachmentDocs(user.tenantId, fd.getAll("documentIds").map(String));
+  const draft = isDraft(fd);
   const ids: string[] = [];
   for (const l of letters) {
     const filled = await fillPersonPlaceholders(user.tenantId, l.personId, subject, body);
     const letter = await storeLetter(user, {
       personId: l.personId, propertyId: prop.id, recipient: l.recipient, subject: filled.subject, body: filled.body,
       place: str(fd.get("place")), date: str(fd.get("date")), attachmentIds: attachments.map((a) => a.id),
-    });
+    }, { draft });
     ids.push(letter.id);
+  }
+  if (draft) {
+    revalidatePath("/", "layout");
+    return { ok: true, info: skipped.length ? `Ohne vollständige Anschrift übersprungen: ${skipped.join(", ")}` : undefined };
   }
   return queueMany(user, ids, fd, skipped);
 }
