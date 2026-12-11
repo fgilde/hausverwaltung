@@ -20,13 +20,14 @@ describe("greeting", () => {
     expect(greeting([{ ...kim, salutation: "DIVERS" }], { style: "FORMAL" })).toBe("Guten Tag Kim Kurz");
   });
 
-  it("persönlich mit Vornamen, ohne Anrede „Hallo Vorname“", () => {
-    expect(greeting([anna], { style: "PERSONAL" })).toBe("Liebe Anna");
-    expect(greeting([bert], { style: "PERSONAL" })).toBe("Lieber Bert");
-    expect(greeting([kim], { style: "PERSONAL" })).toBe("Hallo Kim");
-    expect(greeting([{ ...kim, salutation: "DIVERS" }], { style: "PERSONAL" })).toBe("Hallo Kim");
+  it("persönlich immer mit Nachnamen, ohne Anrede „Hallo Vorname Nachname“", () => {
+    expect(greeting([anna], { style: "PERSONAL" })).toBe("Liebe Frau Alt");
+    expect(greeting([bert], { style: "PERSONAL" })).toBe("Lieber Herr Alt");
+    expect(greeting([kim], { style: "PERSONAL" })).toBe("Hallo Kim Kurz");
+    expect(greeting([{ ...kim, salutation: "DIVERS" }], { style: "PERSONAL" })).toBe("Hallo Kim Kurz");
     expect(greeting([{ ...kim, firstName: "" }], { style: "PERSONAL" })).toBe("Hallo Kurz");
-    expect(greeting([anna, kim], { style: "PERSONAL" })).toBe("Liebe Anna, hallo Kim");
+    expect(greeting([anna, kim], { style: "PERSONAL" })).toBe("Liebe Frau Alt, hallo Kim Kurz");
+    expect(greeting([bert, carl], { style: "PERSONAL" })).toBe("Lieber Herr Alt und Herr Berg");
   });
 
   it("Firma immer „Sehr geehrte Damen und Herren“", () => {
@@ -39,7 +40,7 @@ describe("greeting", () => {
     expect(greeting([anna, bert], { style: "FORMAL" })).toBe("Sehr geehrte Frau Alt, sehr geehrter Herr Alt");
     expect(greeting([bert, carl], { style: "FORMAL" })).toBe("Sehr geehrter Herr Alt und Herr Berg");
     expect(greeting([anna, bert, kim])).toBe("Guten Tag Anna Alt, Bert Alt und Kim Kurz");
-    expect(greeting([anna, bert], { style: "PERSONAL" })).toBe("Liebe Anna, lieber Bert");
+    expect(greeting([anna, bert], { style: "PERSONAL" })).toBe("Liebe Frau Alt, lieber Herr Alt");
     expect(greeting([anna, anna], { style: "FORMAL" })).toBe("Sehr geehrte Frau Alt");
     expect(greeting([firma, firma])).toBe("Sehr geehrte Damen und Herren");
   });

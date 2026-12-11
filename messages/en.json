@@ -1640,11 +1640,11 @@
   },
   "greeting": {
     "title": "Greeting in letters and emails",
-    "hint": "Form of the automatic greeting and of the '{{'mieter.anrede'}}' placeholder. Without a salutation: formal “Guten Tag first name last name”, personal “Hallo first name”; for companies “Sehr geehrte Damen und Herren”. Letters are written in German.",
+    "hint": "Form of the automatic greeting and of the '{{'mieter.anrede'}}' placeholder. Without a salutation: formal “Guten Tag first name last name”, personal “Hallo first name last name”; for companies “Sehr geehrte Damen und Herren”. Letters are written in German.",
     "style": "Greeting form",
     "style_NEUTRAL": "Neutral: Guten Tag first name last name",
     "style_FORMAL": "Formal: Sehr geehrte Frau / Sehr geehrter Herr last name",
-    "style_PERSONAL": "Personal: Liebe / Lieber first name (without salutation: Hallo first name)",
+    "style_PERSONAL": "Personal: Liebe Frau / Lieber Herr last name (without salutation: Hallo first name last name)",
     "style_CUSTOM": "Custom",
     "custom": "Custom form",
     "customHint": "Placeholders: '{'anrede'}' (Frau/Herr), '{'vorname'}', '{'nachname'}'.",

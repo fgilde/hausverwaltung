@@ -28,7 +28,7 @@ describe("fillPersonPlaceholders – Begrüßung", () => {
 
   it("Form je Brief überschreibt den Mandanten-Standard, eine Person ohne weitere Abfrage", async () => {
     const r = await fillPersonPlaceholders("t1", "anna", "S", "<p>x</p>", { style: "PERSONAL" });
-    expect(r.greeting).toBe("Liebe Anna");
+    expect(r.greeting).toBe("Liebe Frau Alt");
     expect(db.person.findMany).not.toHaveBeenCalled();
   });
 
@@ -38,11 +38,11 @@ describe("fillPersonPlaceholders – Begrüßung", () => {
 });
 
 describe("greetingPreview – Beispiel und fehlende Anrede im Dialog", () => {
-  it("persönlich ohne Anrede: „Hallo Vorname“ und die Person als fehlend gemeldet", async () => {
+  it("persönlich ohne Anrede: „Hallo Vorname Nachname“ und die Person als fehlend gemeldet", async () => {
     db.person.findMany.mockResolvedValue([{ id: "max", firstName: "Max", lastName: "Schneider", salutation: null }]);
     db.tenant.findUnique.mockResolvedValue({ greetingStyle: "NEUTRAL", greetingCustom: null });
     const r = await greetingPreview("t1", { personId: "max" }, { style: "PERSONAL" });
-    expect(r).toEqual({ sample: "Hallo Max", letters: 1, missing: ["Max Schneider"] });
+    expect(r).toEqual({ sample: "Hallo Max Schneider", letters: 1, missing: ["Max Schneider"] });
     expect(db.person.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ["max"] }, tenantId: "t1" } }));
   });
 

@@ -42,10 +42,10 @@ function part(p: GreetingPerson, o: GreetingOptions): Part {
     return neutral;
   }
   if (style === "PERSONAL") {
-    if (p.salutation === "FRAU") return { prefix: "Liebe", name: p.firstName || fullName(p) };
-    if (p.salutation === "HERR") return { prefix: "Lieber", name: p.firstName || fullName(p) };
-    // ohne Frau/Herr bleibt es persönlich, aber ohne Geschlecht
-    return { prefix: "Hallo", name: p.firstName || fullName(p) };
+    // immer mit Nachnamen: „Liebe Frau Müller“, ohne Frau/Herr „Hallo Erika Müller“
+    if (p.salutation === "FRAU") return { prefix: "Liebe", name: `Frau ${p.lastName}`.trim() };
+    if (p.salutation === "HERR") return { prefix: "Lieber", name: `Herr ${p.lastName}`.trim() };
+    return { prefix: "Hallo", name: fullName(p) };
   }
   if (style === "CUSTOM" && o.custom?.trim()) {
     const anrede = p.salutation === "FRAU" ? "Frau" : p.salutation === "HERR" ? "Herr" : "";
