@@ -165,6 +165,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
           {propertyOpts.length > 0 && <BulkEmailDialog properties={propertyOpts} templates={templates} documents={documents} />}
           {canWrite && (
             <LetterDialog
+              key={senderLines(tenant?.address).city}
               recipients={recipients}
               properties={propertyOpts}
               templates={templates}
@@ -550,6 +551,8 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             )}
                             {canWrite && letterEditable(l) && (
                               <LetterDialog
+                                // nach dem Speichern neu aufbauen: Felder und State aus dem geänderten Brief
+                                key={`${l.id}:${l.updatedAt.getTime()}`}
                                 letter={{
                                   id: l.id, personId: l.personId, recipient: l.recipient, place: l.place, letterDate: l.letterDate,
                                   subject: l.subject, body: l.body, attachmentIds: l.attachments.map((a) => a.id),
