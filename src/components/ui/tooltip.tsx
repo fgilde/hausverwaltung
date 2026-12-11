@@ -1,6 +1,7 @@
 "use client"
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
+import { triggerSlot } from "@/components/ui/trigger-slot"
 
 import { cn } from "@/lib/utils"
 
@@ -22,7 +23,7 @@ function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
 }
 
 function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+  return <TooltipPrimitive.Trigger {...triggerSlot(props, "tooltip-trigger")} />
 }
 
 function TooltipContent({
