@@ -99,6 +99,39 @@ export function ShippingFields({ providers, allowNone, onProvider }: { providers
   );
 }
 
+type GreetingPreview = { sample: string; letters: number; missing: string[] };
+
+/** Begrüßung im Dialog (#170): Beispiel und Empfänger ohne Anrede vom Server, kurz entprellt. */
+function useGreetingPreview(personId: string, style: GreetingStyle, custom: string) {
+  const [result, setResult] = useState<{ key: string; data: GreetingPreview } | null>(null);
+  const key = [personId, style, style === "CUSTOM" ? custom : ""].join("|");
+  useEffect(() => {
+    if (!personId) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      const fd = new FormData();
+      const [audience, propertyId] = personId.includes(":") ? personId.split(":") : ["", ""];
+      if (audience) {
+        fd.set("audience", audience);
+        fd.set("propertyId", propertyId);
+      } else fd.set("personId", personId);
+      fd.set("greetingStyle", style);
+      fd.set("greetingCustom", custom);
+      try {
+        const res = await fetch("/api/letters/greeting", { method: "POST", body: fd, signal: ctrl.signal });
+        if (res.ok) setResult({ key, data: (await res.json()) as GreetingPreview });
+      } catch {
+        // abgebrochen oder offline: keine Vorschau
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [key, personId, style, custom]);
+  return result?.key === key ? result.data : null;
+}
+
 export function LetterDialog({
   recipients,
   properties = [],
@@ -134,6 +167,7 @@ export function LetterDialog({
   const [autoGreeting, setAutoGreeting] = useState(false);
   const [greetStyle, setGreetStyle] = useState<GreetingStyle>(greeting.style);
   const [greetCustom, setGreetCustom] = useState(greeting.custom ?? "");
+  const greetPreview = useGreetingPreview(personId, greetStyle, greetCustom);
   const [state1, action, pending1] = useActionState<ActionState, FormData>(safe(createLetter, tc("actionFailed")), {});
   const [state2, bulkAction, pending2] = useActionState<ActionState, FormData>(safe(bulkLetter, tc("actionFailed")), {});
   const [last, setLast] = useState<"one" | "bulk">("one");
@@ -261,6 +295,21 @@ export function LetterDialog({
                   <Label htmlFor="lGreetCustom">{tRoot("greeting.custom")}</Label>
                   <Input id="lGreetCustom" name="greetingCustom" value={greetCustom} onChange={(e) => setGreetCustom(e.target.value)} placeholder="Hallo {anrede} {nachname}" />
                 </div>
+              )}
+              {greetPreview && greetPreview.sample && (
+                <p className="w-full text-sm">
+                  <span className="text-muted-foreground">{tRoot("greeting.example")}:</span> {greetPreview.sample},
+                </p>
+              )}
+              {greetPreview && greetPreview.missing.length > 0 && (
+                <p className="flex w-full items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                  <TriangleAlert className="mt-px size-3.5 shrink-0" />
+                  <span>
+                    {t("greetingMissing", {
+                      names: greetPreview.missing.slice(0, 5).join(", ") + (greetPreview.missing.length > 5 ? " …" : ""),
+                    })}
+                  </span>
+                </p>
               )}
               <p className="w-full text-xs text-muted-foreground">{t("greetingHint")}</p>
             </div>

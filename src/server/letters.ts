@@ -10,7 +10,7 @@ import { epostSend, epostStatus, mapEpostStatus, splitAddress, type EpostConfig,
 import { letterPdf, MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import { renderTemplate, templateContext } from "@/lib/template";
 import { escapeHtml } from "@/lib/mail-html";
-import { greeting, parseGreetingStyle, type GreetingStyle } from "@/lib/greeting";
+import { greeting, missingSalutation, parseGreetingStyle, type GreetingStyle } from "@/lib/greeting";
 
 // Briefe (#58): PDF erzeugen und über den gewählten Anbieter versenden.
 
@@ -111,6 +111,36 @@ export async function fillPersonPlaceholders(
   });
   const html = Object.fromEntries(Object.entries(ctx).map(([k, v]) => [k, escapeHtml(v)]));
   return { subject: renderTemplate(subject, ctx), body: renderTemplate(body, html), greeting: greet };
+}
+
+/**
+ * Begrüßung für den Brief-Dialog (#170): Beispiel für den ersten Brief und alle Empfänger ohne
+ * Anrede, falls die gewählte Form sie braucht (sonst stünde dort still der Rückfall).
+ * Serienbrief: alle Briefe des Objekts; Einzelbrief: die gewählte Person.
+ */
+export async function greetingPreview(
+  tenantId: string,
+  sel: { personId?: string | null; propertyId?: string | null; audience?: "MIETER" | "EIGENTUEMER" | null },
+  opts: { style?: GreetingStyle | null; custom?: string | null },
+) {
+  const groups = sel.audience && sel.propertyId
+    ? (await serialLetterRecipients(tenantId, sel.propertyId, sel.audience)).letters.map((l) => l.personIds)
+    : sel.personId ? [[sel.personId]] : [];
+  const ids = [...new Set(groups.flat())];
+  if (ids.length === 0) return { sample: "", letters: 0, missing: [] as string[] };
+  const [persons, tenant] = await Promise.all([
+    prisma.person.findMany({ where: { id: { in: ids }, tenantId }, select: { id: true, firstName: true, lastName: true, salutation: true } }),
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { greetingStyle: true, greetingCustom: true } }),
+  ]);
+  // wie fillPersonPlaceholders: Form je Brief, sonst Mandanten-Standard
+  const o = { style: opts.style ?? parseGreetingStyle(tenant?.greetingStyle), custom: opts.style ? opts.custom : tenant?.greetingCustom };
+  const byId = new Map(persons.map((p) => [p.id, p]));
+  const first = groups[0].map((id) => byId.get(id)).filter((p) => p !== undefined);
+  return {
+    sample: greeting(first, o),
+    letters: groups.length,
+    missing: missingSalutation(ids.map((id) => byId.get(id)).filter((p) => p !== undefined), o).map((p) => `${p.firstName} ${p.lastName}`.trim()),
+  };
 }
 
 /** Begrüßung als ersten Absatz vor den Brieftext setzen (#170). */

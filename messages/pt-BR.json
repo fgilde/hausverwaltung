@@ -1443,7 +1443,8 @@
     "serialHintOwners": "Uma carta por proprietário, com o endereço cadastrado no contato. Os marcadores são preenchidos por destinatário; a pré-visualização mostra a primeira carta.",
     "autoGreeting": "Inserir saudação automaticamente",
     "greetingStyle": "Saudação",
-    "greetingHint": "A saudação é o primeiro parágrafo antes do texto, para todos os inquilinos do contrato. No texto, '{{'mieter.anrede'}}' é substituído pela mesma saudação."
+    "greetingHint": "A saudação é o primeiro parágrafo antes do texto, para todos os inquilinos do contrato. No texto, '{{'mieter.anrede'}}' é substituído pela mesma saudação.",
+    "greetingMissing": "Sem tratamento (Frau/Herr) cadastrado: {names}. Para eles vale a forma sem tratamento. Adicione o tratamento em Pessoas."
   },
   "letterStatus": {
     "ENTWURF": "Criada",
@@ -1637,11 +1638,11 @@
   },
   "greeting": {
     "title": "Saudação em cartas e e-mails",
-    "hint": "Forma da saudação automática e do marcador '{{'mieter.anrede'}}'. Sem tratamento é usada a forma neutra; para empresas, “Sehr geehrte Damen und Herren”. As cartas são escritas em alemão.",
+    "hint": "Forma da saudação automática e do marcador '{{'mieter.anrede'}}'. Sem tratamento: formal “Guten Tag nome sobrenome”, pessoal “Hallo nome”; para empresas, “Sehr geehrte Damen und Herren”. As cartas são escritas em alemão.",
     "style": "Forma da saudação",
     "style_NEUTRAL": "Neutra: Guten Tag nome sobrenome",
     "style_FORMAL": "Formal: Sehr geehrte Frau / Sehr geehrter Herr sobrenome",
-    "style_PERSONAL": "Pessoal: Liebe / Lieber nome",
+    "style_PERSONAL": "Pessoal: Liebe / Lieber nome (sem tratamento: Hallo nome)",
     "style_CUSTOM": "Personalizada",
     "custom": "Forma personalizada",
     "customHint": "Marcadores: '{'anrede'}' (Frau/Herr), '{'vorname'}', '{'nachname'}'.",

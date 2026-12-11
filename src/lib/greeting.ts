@@ -44,7 +44,8 @@ function part(p: GreetingPerson, o: GreetingOptions): Part {
   if (style === "PERSONAL") {
     if (p.salutation === "FRAU") return { prefix: "Liebe", name: p.firstName || fullName(p) };
     if (p.salutation === "HERR") return { prefix: "Lieber", name: p.firstName || fullName(p) };
-    return neutral;
+    // ohne Frau/Herr bleibt es persönlich, aber ohne Geschlecht
+    return { prefix: "Hallo", name: p.firstName || fullName(p) };
   }
   if (style === "CUSTOM" && o.custom?.trim()) {
     const anrede = p.salutation === "FRAU" ? "Frau" : p.salutation === "HERR" ? "Herr" : "";
@@ -58,6 +59,21 @@ function part(p: GreetingPerson, o: GreetingOptions): Part {
     return { prefix: text, name: "" };
   }
   return neutral;
+}
+
+/**
+ * Braucht die Form die Anrede Frau/Herr? (förmlich, persönlich, eigene Form mit {anrede})
+ * Ohne Anrede an der Person gilt dann ein Rückfall – der Dialog weist darauf hin.
+ */
+export function needsSalutation(o: GreetingOptions): boolean {
+  const style = parseGreetingStyle(o.style);
+  if (style === "FORMAL" || style === "PERSONAL") return true;
+  return style === "CUSTOM" && /\{\s*anrede\s*\}/i.test(o.custom ?? "");
+}
+
+/** Personen ohne Anrede (Frau/Herr/divers/Firma) – nur relevant, wenn die Form sie braucht. */
+export function missingSalutation<P extends GreetingPerson>(persons: P[], o: GreetingOptions): P[] {
+  return needsSalutation(o) ? persons.filter((p) => !p.salutation) : [];
 }
 
 const listNames = (names: string[]) =>

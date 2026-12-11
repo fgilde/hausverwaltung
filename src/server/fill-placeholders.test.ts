@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Platzhalter je Brief (#130) mit Begrüßung für alle Empfänger und Form des Mandanten (#170)
-const db = vi.hoisted(() => ({ person: { findFirst: vi.fn(), findMany: vi.fn() } }));
+const db = vi.hoisted(() => ({ person: { findFirst: vi.fn(), findMany: vi.fn() }, tenant: { findUnique: vi.fn() } }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
-const { fillPersonPlaceholders } = await import("./letters");
+const { fillPersonPlaceholders, greetingPreview } = await import("./letters");
 
 const anna = {
   firstName: "Anna", lastName: "Alt", salutation: "FRAU",
@@ -34,5 +34,26 @@ describe("fillPersonPlaceholders – Begrüßung", () => {
 
   it("ohne Person keine Begrüßung", async () => {
     expect(await fillPersonPlaceholders("t1", null, "S", "B")).toEqual({ subject: "S", body: "B", greeting: "" });
+  });
+});
+
+describe("greetingPreview – Beispiel und fehlende Anrede im Dialog", () => {
+  it("persönlich ohne Anrede: „Hallo Vorname“ und die Person als fehlend gemeldet", async () => {
+    db.person.findMany.mockResolvedValue([{ id: "max", firstName: "Max", lastName: "Schneider", salutation: null }]);
+    db.tenant.findUnique.mockResolvedValue({ greetingStyle: "NEUTRAL", greetingCustom: null });
+    const r = await greetingPreview("t1", { personId: "max" }, { style: "PERSONAL" });
+    expect(r).toEqual({ sample: "Hallo Max", letters: 1, missing: ["Max Schneider"] });
+    expect(db.person.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ["max"] }, tenantId: "t1" } }));
+  });
+
+  it("ohne Form je Brief gilt der Mandanten-Standard; neutral meldet nichts", async () => {
+    db.person.findMany.mockResolvedValue([{ id: "max", firstName: "Max", lastName: "Schneider", salutation: null }]);
+    db.tenant.findUnique.mockResolvedValue({ greetingStyle: "NEUTRAL", greetingCustom: null });
+    expect(await greetingPreview("t1", { personId: "max" }, { style: null })).toEqual({ sample: "Guten Tag Max Schneider", letters: 1, missing: [] });
+  });
+
+  it("ohne Auswahl keine Abfrage", async () => {
+    expect(await greetingPreview("t1", {}, { style: "FORMAL" })).toEqual({ sample: "", letters: 0, missing: [] });
+    expect(db.person.findMany).not.toHaveBeenCalled();
   });
 });
