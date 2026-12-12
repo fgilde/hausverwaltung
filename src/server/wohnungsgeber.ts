@@ -39,7 +39,7 @@ export async function wohnungsgeberPdf(tenantId: string, leaseId: string, opt: W
             include: {
               property: {
                 include: {
-                  tenant: { select: { name: true, address: true, phone: true, smtpFrom: true } },
+                  tenant: { select: { name: true, address: true, phone: true, email: true, smtpFrom: true } },
                   landlord: { select: { firstName: true, lastName: true, address: true } },
                 },
               },

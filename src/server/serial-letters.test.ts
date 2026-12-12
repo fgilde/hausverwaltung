@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
-const { serialLetters } = await import("./letters");
+const { serialLetters, tenantContact } = await import("./letters");
 
 const a = (name: string, ...lines: string[]) => ({ label: name, address: [name, ...lines] });
 const book = new Map([
@@ -35,5 +35,17 @@ describe("serialLetters (Serienbrief)", () => {
       ["y", a("Friedrich-Wilhelm Mustermann-Langname", "Str. 1", "12345 Ort")],
     ]);
     expect(serialLetters([["x", "y"]], long).letters[0].recipient[0]).toBe("Maximiliane Mustermann-Langname");
+  });
+});
+
+describe("tenantContact (Briefkopf)", () => {
+  it("Kontakt-E-Mail des Mandanten vor der SMTP-Absenderadresse", () => {
+    expect(tenantContact({ phone: "030 1", email: "info@hv.de", smtpFrom: "noreply@hv.de" })).toEqual(["Tel. 030 1", "info@hv.de"]);
+  });
+
+  it("ohne Kontakt-E-Mail die SMTP-Absenderadresse, keine leeren Zeilen", () => {
+    expect(tenantContact({ email: null, smtpFrom: "noreply@hv.de" })).toEqual(["noreply@hv.de"]);
+    expect(tenantContact({ email: "", smtpFrom: null })).toEqual([]);
+    expect(tenantContact(null)).toEqual([]);
   });
 });

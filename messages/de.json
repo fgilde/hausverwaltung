@@ -159,7 +159,9 @@
     "tenantAddressPlaceholder": "z. B. Musterstraße 1, 12345 Musterstadt",
     "tenantPhone": "Telefon (optional)",
     "tenantPhonePlaceholder": "z. B. 030 1234567",
-    "tenantAddressHint": "Anschrift und Telefonnummer erscheinen im Briefkopf und auf erzeugten Dokumenten (z. B. Wohnungsgeberbestätigung, Mahnung).",
+    "tenantEmail": "Kontakt-E-Mail (optional)",
+    "tenantEmailPlaceholder": "z. B. info@hausverwaltung.de",
+    "tenantAddressHint": "Anschrift, Telefonnummer und Kontakt-E-Mail erscheinen im Briefkopf und auf erzeugten Dokumenten (z. B. Wohnungsgeberbestätigung, Mahnung). Ohne Kontakt-E-Mail steht dort die Absenderadresse aus den E-Mail-Einstellungen.",
     "tabBank": "Bank",
     "tabLetters": "Briefversand"
   },
@@ -643,6 +645,7 @@
     "title": "Mandanten",
     "subtitle": "Mandanten dieser Instanz anlegen, wechseln und verwalten",
     "new": "Mandant anlegen",
+    "edit": "Mandant bearbeiten",
     "name": "Mandantenname",
     "adminName": "Name des Admins",
     "adminEmail": "E-Mail des Admins",

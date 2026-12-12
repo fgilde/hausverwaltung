@@ -208,7 +208,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const t = await prisma.tenant.findUnique({
     where: { id: tenantId },
     select: {
-      name: true, address: true, phone: true, smtpFrom: true, heatingConsumptionPct: true, currency: true,
+      name: true, address: true, phone: true, email: true, smtpFrom: true, heatingConsumptionPct: true, currency: true,
       statementTextDue: true, statementTextCredit: true, letterFooter: true,
     },
   });

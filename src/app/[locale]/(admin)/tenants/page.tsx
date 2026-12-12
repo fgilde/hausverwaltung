@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { TenantDialog } from "@/components/tenant-dialog";
+import { TenantDialog, TenantEditDialog } from "@/components/tenant-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { switchTenant, deleteTenant } from "@/server/actions/tenants";
 
@@ -26,7 +26,7 @@ export default async function TenantsPage() {
 
   const tenants = await prisma.tenant.findMany({
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, isDemo: true, createdAt: true, _count: { select: { users: true, properties: true } } },
+    select: { id: true, name: true, email: true, address: true, phone: true, isDemo: true, createdAt: true, _count: { select: { users: true, properties: true } } },
   });
 
   return (
@@ -58,7 +58,7 @@ export default async function TenantsPage() {
                 return (
                   <TableRow key={tn.id}>
                     <TableCell className="font-medium">
-                      {tn.name}
+                      <TenantEditDialog tenant={tn} />
                       {isHome && <Badge variant="outline" className="ml-2">{t("tenants.home")}</Badge>}
                       {tn.isDemo && <Badge variant="outline" className="ml-2">Demo</Badge>}
                     </TableCell>

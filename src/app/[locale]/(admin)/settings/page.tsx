@@ -75,7 +75,7 @@ export default async function SettingsPage() {
 
   const generalContent = (
     <>
-      <TenantNameForm name={tenant?.name ?? ""} address={tenant?.address ?? ""} phone={tenant?.phone ?? ""} editable={isAdmin} />
+      <TenantNameForm name={tenant?.name ?? ""} email={tenant?.email ?? ""} address={tenant?.address ?? ""} phone={tenant?.phone ?? ""} editable={isAdmin} />
       {isAdmin && tenant && <CurrencyConfig key={tenant.currency} currency={tenant.currency} />}
       {isAdmin && <DateFormatConfig dateFormat={tenant?.dateFormat ?? null} />}
       {isAdmin && tenant && <BrandingConfig brandColor={tenant.brandColor} hasLogo={!!tenant.logoKey} />}
