@@ -20,7 +20,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.111.0",
     "@auth/prisma-adapter": "^2.11.2",
-    "@base-ui/react": "^1.6.0",
+    "@base-ui/react": "^1.9.0",
     "@prisma/client": "^6.19.3",
     "@scalar/nextjs-api-reference": "^0.11.11",
     "@tiptap/pm": "^3.31.4",
