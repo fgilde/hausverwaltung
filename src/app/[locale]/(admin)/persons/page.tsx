@@ -21,6 +21,10 @@ import { PhoneLink } from "@/components/phone-link";
 
 const GROUPS = ["MIETER", "EIGENTUEMER", "INTERESSENT", "HANDWERKER", "MAKLER", "BANK", "SONSTIGE"] as const;
 const TENANT_STATUS = ["active", "ended"] as const;
+// Ohne Filter in der Adresse öffnet die Liste mit den aktiven Mietern, die meistgesuchte Gruppe;
+// "Alle" steht jeweils am Ende und ist ausdrücklich als type=ALL bzw. status=all verlinkt.
+const ALL_GROUPS = "ALL";
+const ALL_STATUS = "all";
 
 export default async function PersonsPage({
   searchParams,
@@ -30,9 +34,10 @@ export default async function PersonsPage({
   const sp = await searchParams;
   const user = await requireUser();
   const t = await getTranslations();
-  const active = GROUPS.includes(sp.type as (typeof GROUPS)[number]) ? sp.type : undefined;
+  const type = sp.type ?? "MIETER";
+  const active = GROUPS.includes(type as (typeof GROUPS)[number]) ? type : undefined;
   // Mieter nach Mietverhältnis: aktiv = läuft heute; beendet = hatte eines, aber kein laufendes oder künftiges.
-  const status = active === "MIETER" ? TENANT_STATUS.find((s) => s === sp.status) : undefined;
+  const status = active === "MIETER" ? TENANT_STATUS.find((s) => s === (sp.status ?? "active")) : undefined;
   const now = new Date();
   const notEnded = { OR: [{ endDate: null }, { endDate: { gte: now } }] };
   const statusWhere =
@@ -112,13 +117,6 @@ export default async function PersonsPage({
 
       {/* Adressbuch-Gruppenfilter */}
       <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant={!active ? "default" : "outline"}
-          render={<Link href={{ pathname: "/persons", query: keep }} />}
-        >
-          {t("persons.allGroups")}
-        </Button>
         {GROUPS.map((g) => (
           <Button
             key={g}
@@ -129,11 +127,18 @@ export default async function PersonsPage({
             {t(`personType.${g}`)}
           </Button>
         ))}
+        <Button
+          size="sm"
+          variant={!active ? "default" : "outline"}
+          render={<Link href={{ pathname: "/persons", query: { type: ALL_GROUPS, ...keep } }} />}
+        >
+          {t("persons.allGroups")}
+        </Button>
         {/* Objektfilter (#158), behält Gruppe und Mieterstatus */}
         {properties.length > 0 && (
           <form className="ml-auto flex items-center gap-2">
-            {active && <input type="hidden" name="type" value={active} />}
-            {status && <input type="hidden" name="status" value={status} />}
+            <input type="hidden" name="type" value={active ?? ALL_GROUPS} />
+            {active === "MIETER" && <input type="hidden" name="status" value={status ?? ALL_STATUS} />}
             <select
               name="propertyId"
               defaultValue={propertyId ?? ""}
@@ -148,16 +153,16 @@ export default async function PersonsPage({
         )}
       </div>
 
-      {/* Mieter: alle, aktive oder beendete Mietverhältnisse */}
+      {/* Mieter: aktive, beendete oder alle Mietverhältnisse */}
       {active === "MIETER" && (
         <div className="flex flex-wrap gap-2">
-          {[undefined, ...TENANT_STATUS].map((s) => (
+          {[...TENANT_STATUS, undefined].map((s) => (
             <Button
-              key={s ?? "all"}
+              key={s ?? ALL_STATUS}
               size="sm"
               variant={status === s ? "secondary" : "ghost"}
               aria-current={status === s ? "true" : undefined}
-              render={<Link href={{ pathname: "/persons", query: { type: "MIETER", ...(s ? { status: s } : {}), ...keep } }} />}
+              render={<Link href={{ pathname: "/persons", query: { type: "MIETER", status: s ?? ALL_STATUS, ...keep } }} />}
             >
               {s ? t(`leases.${s}`) : t("persons.allGroups")}
             </Button>
