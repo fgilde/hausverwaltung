@@ -1286,7 +1286,10 @@ model Letter {
   recipient  String // Anschrift, Zeilen durch \n getrennt
   subject    String
   body       String
-  documentId String?
+  place      String? // Ort in der Datumszeile (Entwürfe: PDF wird erst beim Erstellen erzeugt)
+  letterDate String? // Datumszeile wie eingegeben
+  fixedPdf   Boolean      @default(false) // PDF nicht aus dem Brieftext (Abrechnung per Post), Text nicht bearbeitbar
+  documentId String? // Brief-PDF; null = Entwurf ohne PDF
   document   Document?    @relation("LetterPdf", fields: [documentId], references: [id], onDelete: SetNull)
   attachments Document[]  @relation("LetterAttachments") // Anlagen, beim Versand angehängt (#66)
   provider   String? // PINGEN | EPOST, null = nur PDF
