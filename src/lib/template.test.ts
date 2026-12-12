@@ -36,6 +36,10 @@ describe("templateContext (#130)", () => {
     });
     expect(ctx["vertrag.kaltmiete"].replace(/\u00a0/g, " ")).toBe("650,00 €");
   });
+  it("Begrüßung nach Anrede (#170) für Mieter und Eigentümer", () => {
+    const ctx = templateContext({ person, greeting: "Sehr geehrter Herr Muster", date: new Date("2026-12-01T00:00:00Z") });
+    expect(renderTemplate("{{mieter.anrede}}, | {{eigentuemer.anrede}},", ctx)).toBe("Sehr geehrter Herr Muster, | Sehr geehrter Herr Muster,");
+  });
   it("ohne Vertrag bleiben Vertragsplatzhalter offen", () => {
     const ctx = templateContext({ person, date: new Date("2026-12-01T00:00:00Z") });
     expect(renderTemplate("{{mieter.name}} {{vertrag.kaltmiete}}", ctx)).toBe("Max Muster {{vertrag.kaltmiete}}");

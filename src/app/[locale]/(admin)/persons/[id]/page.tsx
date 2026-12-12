@@ -191,6 +191,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
             id: person.id,
             firstName: person.firstName,
             lastName: person.lastName,
+            salutation: person.salutation,
             email: person.email,
             phone: person.phone,
             type: person.type,

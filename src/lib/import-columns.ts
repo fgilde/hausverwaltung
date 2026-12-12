@@ -18,6 +18,7 @@ export function mapColumns(header: string[], spec: ColSpec): Record<string, numb
 export const PERSON_COLS: ColSpec = {
   firstName: ["firstname", "vorname"],
   lastName: ["lastname", "nachname", "name"],
+  salutation: ["salutation", "anrede", "title"],
   email: ["email", "e-mail", "mail"],
   phone: ["phone", "telefon", "tel", "telefonnummer"],
   type: ["type", "typ", "art", "rolle"],
@@ -70,7 +71,7 @@ export const MANAGEMENT_MAP: Record<string, string> = {
 };
 // Zielfelder je Entität (für den Mapping-Assistenten): Pflicht + optional.
 export const ENTITY_FIELDS: Record<string, { required: string[]; optional: string[] }> = {
-  person: { required: ["firstName", "lastName"], optional: ["email", "phone", "type", "note"] },
+  person: { required: ["firstName", "lastName"], optional: ["salutation", "email", "phone", "type", "note"] },
   property: { required: ["name", "street", "zip", "city"], optional: ["type", "management"] },
   unit: { required: ["property", "label"], optional: ["building", "type", "area", "rooms", "mea"] },
   reading: { required: ["meter", "date", "value"], optional: ["reason", "note"] },

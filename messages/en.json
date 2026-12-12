@@ -384,7 +384,8 @@
     "letter": "Letter",
     "noCommunication": "No emails with this contact yet.",
     "newMessage": "New message",
-    "received": "Received"
+    "received": "Received",
+    "salutation": "Salutation"
   },
   "personType": {
     "MIETER": "Tenant",
@@ -1439,7 +1440,13 @@
     "serialRenters": "All renters · {name}",
     "serialOwners": "All owners · {name}",
     "serialHintRenters": "One letter per current lease, addressed to all renters of the lease. Address from the contact, otherwise the property address. Placeholders are filled per recipient; the preview shows the first letter.",
-    "serialHintOwners": "One letter per owner, using the address stored on the contact. Placeholders are filled per recipient; the preview shows the first letter."
+    "serialHintOwners": "One letter per owner, using the address stored on the contact. Placeholders are filled per recipient; the preview shows the first letter.",
+    "autoGreeting": "Insert greeting automatically",
+    "greetingStyle": "Greeting",
+    "greetingHint": "The greeting is the first paragraph before the text, for all tenants of a lease. In the text, '{{'mieter.anrede'}}' is replaced with the same greeting.",
+    "greetingMissing": "No salutation (Frau/Herr) set for: {names}. The form without salutation is used for them. Add the salutation under Persons.",
+    "greetingPreview": "In the letter",
+    "greetingPreviewFirst": "In the first letter"
   },
   "letterStatus": {
     "ENTWURF": "Created",
@@ -1623,5 +1630,26 @@
       "ABGELEHNT": "Declined",
       "KEINE_ANTWORT": "No answer (deadline passed)"
     }
+  },
+  "salutation": {
+    "none": "— not specified —",
+    "FRAU": "Ms",
+    "HERR": "Mr",
+    "DIVERS": "diverse",
+    "FIRMA": "Company"
+  },
+  "greeting": {
+    "title": "Greeting in letters and emails",
+    "hint": "Form of the automatic greeting and of the '{{'mieter.anrede'}}' placeholder. With a salutation always “Frau/Herr last name” without first name. Without a salutation: neutral and formal “Guten Tag first name last name”, personal “Hallo first name last name”; for companies “Sehr geehrte Damen und Herren”. Letters are written in German.",
+    "style": "Greeting form",
+    "style_NEUTRAL": "Neutral: Guten Tag Frau / Herr last name",
+    "style_FORMAL": "Formal: Sehr geehrte Frau / Sehr geehrter Herr last name",
+    "style_PERSONAL": "Personal: Liebe Frau / Lieber Herr last name (without salutation: Hallo first name last name)",
+    "style_CUSTOM": "Custom",
+    "custom": "Custom form",
+    "customHint": "Placeholders: '{'anrede'}' (Frau/Herr), '{'vorname'}', '{'nachname'}'.",
+    "example": "Example for Ms Anna Alt and Mr Bert Alt",
+    "save": "Save",
+    "saved": "Saved"
   }
 }

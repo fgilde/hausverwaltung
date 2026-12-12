@@ -39,6 +39,7 @@ export async function runPersonImport(rows: string[][], cols: Cols, tenantId: st
     const raw = {
       firstName: at(r, cols.firstName) ?? "",
       lastName: at(r, cols.lastName) ?? "",
+      salutation: at(r, cols.salutation),
       email: at(r, cols.email),
       phone: at(r, cols.phone),
       note: at(r, cols.note),

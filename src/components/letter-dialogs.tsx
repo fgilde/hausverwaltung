@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { templateHtml } from "@/lib/mail-html";
+import { GREETING_STYLES, type GreetingStyle } from "@/lib/greeting";
 
 export type ProviderInfo = { id: "PINGEN" | "EPOST"; test: boolean };
 type Recipient = { id: string; label: string; address: string[] };
@@ -98,6 +99,39 @@ export function ShippingFields({ providers, allowNone, onProvider }: { providers
   );
 }
 
+type GreetingPreview = { sample: string; letters: number; missing: string[] };
+
+/** Begrüßung im Dialog (#170): Beispiel und Empfänger ohne Anrede vom Server, kurz entprellt. */
+function useGreetingPreview(personId: string, style: GreetingStyle, custom: string) {
+  const [result, setResult] = useState<{ key: string; data: GreetingPreview } | null>(null);
+  const key = [personId, style, style === "CUSTOM" ? custom : ""].join("|");
+  useEffect(() => {
+    if (!personId) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      const fd = new FormData();
+      const [audience, propertyId] = personId.includes(":") ? personId.split(":") : ["", ""];
+      if (audience) {
+        fd.set("audience", audience);
+        fd.set("propertyId", propertyId);
+      } else fd.set("personId", personId);
+      fd.set("greetingStyle", style);
+      fd.set("greetingCustom", custom);
+      try {
+        const res = await fetch("/api/letters/greeting", { method: "POST", body: fd, signal: ctrl.signal });
+        if (res.ok) setResult({ key, data: (await res.json()) as GreetingPreview });
+      } catch {
+        // abgebrochen oder offline: keine Vorschau
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [key, personId, style, custom]);
+  return result?.key === key ? result.data : null;
+}
+
 export function LetterDialog({
   recipients,
   properties = [],
@@ -106,7 +140,10 @@ export function LetterDialog({
   documents,
   place,
   today,
+  greeting = { style: "NEUTRAL", custom: null },
 }: {
+  /** Begrüßungsform des Mandanten (#170), im Dialog für diesen Brief änderbar */
+  greeting?: { style: GreetingStyle; custom: string | null };
   recipients: Recipient[];
   properties?: { value: string; label: string }[]; // Serienbrief an Mieter/Eigentümer eines Objekts
   documents: { id: string; name: string }[]; // PDF-Dokumente als Anlagen (#66)
@@ -126,6 +163,11 @@ export function LetterDialog({
   const [initialBody, setInitialBody] = useState("");
   const [editorKey, setEditorKey] = useState(0);
   const [provider, setProvider] = useState("");
+  // Begrüßung (#170): bei Serienbriefen standardmäßig automatisch, Form aus den Einstellungen
+  const [autoGreeting, setAutoGreeting] = useState(false);
+  const [greetStyle, setGreetStyle] = useState<GreetingStyle>(greeting.style);
+  const [greetCustom, setGreetCustom] = useState(greeting.custom ?? "");
+  const greetPreview = useGreetingPreview(personId, greetStyle, greetCustom);
   const [state1, action, pending1] = useActionState<ActionState, FormData>(safe(createLetter, tc("actionFailed")), {});
   const [state2, bulkAction, pending2] = useActionState<ActionState, FormData>(safe(bulkLetter, tc("actionFailed")), {});
   const [last, setLast] = useState<"one" | "bulk">("one");
@@ -144,6 +186,7 @@ export function LetterDialog({
 
   function pickPerson(id: string) {
     setPersonId(id);
+    setAutoGreeting(id.includes(":"));
     if (id.includes(":")) return;
     const r = recipients.find((x) => x.id === id);
     if (r) setRecipient(r.address.join("\n"));
@@ -233,6 +276,44 @@ export function LetterDialog({
               <Input id="lDate" name="date" defaultValue={today} />
             </div>
           </div>
+          {personId && (
+            <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-muted/30 p-3">
+              <label className="flex h-9 items-center gap-2 text-sm">
+                <input type="checkbox" name="autoGreeting" checked={autoGreeting} onChange={(e) => setAutoGreeting(e.target.checked)} className="size-4" />
+                {t("autoGreeting")}
+              </label>
+              <div className="min-w-44 flex-1 space-y-1.5">
+                <Label htmlFor="lGreetStyle">{t("greetingStyle")}</Label>
+                <select id="lGreetStyle" name="greetingStyle" value={greetStyle} onChange={(e) => setGreetStyle(e.target.value as GreetingStyle)} className={cn(fieldCls, "h-9")}>
+                  {GREETING_STYLES.map((s) => (
+                    <option key={s} value={s}>{tRoot(`greeting.style_${s}`)}</option>
+                  ))}
+                </select>
+              </div>
+              {greetStyle === "CUSTOM" && (
+                <div className="min-w-44 flex-1 space-y-1.5">
+                  <Label htmlFor="lGreetCustom">{tRoot("greeting.custom")}</Label>
+                  <Input id="lGreetCustom" name="greetingCustom" value={greetCustom} onChange={(e) => setGreetCustom(e.target.value)} placeholder="Hallo {anrede} {nachname}" />
+                </div>
+              )}
+              {greetPreview && greetPreview.sample && (
+                <p className="w-full text-sm">
+                  <span className="text-muted-foreground">{t(greetPreview.letters > 1 ? "greetingPreviewFirst" : "greetingPreview")}:</span> {greetPreview.sample},
+                </p>
+              )}
+              {greetPreview && greetPreview.missing.length > 0 && (
+                <p className="flex w-full items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                  <TriangleAlert className="mt-px size-3.5 shrink-0" />
+                  <span>
+                    {t("greetingMissing", {
+                      names: greetPreview.missing.slice(0, 5).join(", ") + (greetPreview.missing.length > 5 ? " …" : ""),
+                    })}
+                  </span>
+                </p>
+              )}
+              <p className="w-full text-xs text-muted-foreground">{t("greetingHint")}</p>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="lSubject">{t("subject")}</Label>
             <Input id="lSubject" name="subject" required value={subject} onChange={(e) => setSubject(e.target.value)} />

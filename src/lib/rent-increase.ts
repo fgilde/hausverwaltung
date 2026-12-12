@@ -73,11 +73,20 @@ export function rentIncreaseState(status: string | null, sent: boolean, received
 }
 
 /** Text des Erhöhungsverlangens (Textform, § 558a BGB); Absätze als Klartext, für E-Mail und Brief. */
-export function rentIncreaseText(o: { names: string; unit: string; property: string; oldRent: string; newRent: string; reason: string }) {
+export function rentIncreaseText(o: {
+  names: string;
+  /** Begrüßung aller Mieter nach Anrede (#170), sonst „Guten Tag names“ */
+  greeting?: string;
+  unit: string;
+  property: string;
+  oldRent: string;
+  newRent: string;
+  reason: string;
+}) {
   return {
     subject: `Mieterhöhungsverlangen nach § 558 BGB – ${o.unit}, ${o.property}`,
     paragraphs: [
-      `Guten Tag ${o.names},`,
+      `${o.greeting || `Guten Tag ${o.names}`},`,
       `für die von Ihnen gemietete Einheit ${o.unit} (${o.property}) beträgt die Nettokaltmiete derzeit ${o.oldRent} monatlich. ` +
         `Wir bitten Sie, einer Erhöhung der Nettokaltmiete auf ${o.newRent} monatlich nach § 558 BGB zuzustimmen.`,
       `Begründung: ${o.reason}`,

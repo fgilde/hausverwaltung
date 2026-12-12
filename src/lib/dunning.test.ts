@@ -44,6 +44,8 @@ describe("dunningDocument (#28)", () => {
   it("Brieftext für den Postversand (#78)", () => {
     const body = dunningLetterBody({ ...base, level: 2 });
     expect(body.startsWith("Guten Tag Max Mustermann,")).toBe(true);
+    // Begrüßung nach Anrede (#170) statt Vor- und Nachname
+    expect(dunningLetterBody({ ...base, level: 2, greeting: "Sehr geehrter Herr Mustermann" }).startsWith("Sehr geehrter Herr Mustermann,\n\n")).toBe(true);
     expect(body).toContain("Haus A · EG Links");
     expect(body).toContain("Mahngebühr");
     expect(body).toMatch(/Offener Gesamtbetrag: 805,00\s€/);

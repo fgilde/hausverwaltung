@@ -27,6 +27,7 @@ export const TEMPLATE_PLACEHOLDERS = [
   "mieter.name",
   "mieter.anrede",
   "eigentuemer.name",
+  "eigentuemer.anrede",
   "objekt.name",
   "einheit.bezeichnung",
   "vertrag.kaltmiete",
@@ -40,6 +41,8 @@ export const TEMPLATE_PLACEHOLDERS = [
  */
 export function templateContext(c: {
   person: { firstName: string; lastName: string };
+  /** Begrüßung nach Anrede und Begrüßungsform (#170); ohne: „Guten Tag Vorname Nachname“ */
+  greeting?: string;
   date: Date;
   currency?: Currency;
   lease?: { rentCold?: number | null; unitLabel: string; propertyName: string } | null;
@@ -48,7 +51,8 @@ export function templateContext(c: {
   const ctx: Record<string, string> = {
     "mieter.name": name,
     "eigentuemer.name": name,
-    "mieter.anrede": `Guten Tag ${name}`,
+    "mieter.anrede": c.greeting ?? `Guten Tag ${name}`,
+    "eigentuemer.anrede": c.greeting ?? `Guten Tag ${name}`,
     datum: c.date.toLocaleDateString("de-DE", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }),
   };
   if (c.lease) {

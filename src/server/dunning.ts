@@ -2,7 +2,7 @@ import "server-only";
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { dunningDocument, dunningLetterBody } from "@/lib/dunning";
-import { buildLetterPdf, letterRecipients, paymentAccount, senderLines, tenantContact } from "@/server/letters";
+import { buildLetterPdf, letterRecipients, paymentAccount, senderLines, tenantContact, tenantGreeting } from "@/server/letters";
 
 /**
  * Mahnung / Zahlungserinnerung zu einer Sollstellung (zuletzt erstellte Stufe):
@@ -37,6 +37,7 @@ export async function dunningFor(tenantId: string, chargeId: string) {
     propertyName: property.name,
     unitLabel: lease.unit.label,
     renterName: renter ? `${renter.firstName} ${renter.lastName}` : "",
+    greeting: await tenantGreeting(tenantId, lease.renters.map((r) => r.person)),
     tenantName: property.tenant.name,
     currency: property.tenant.currency,
     tenantContact: tenantContact(property.tenant),

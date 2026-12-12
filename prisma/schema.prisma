@@ -200,6 +200,10 @@ model Tenant {
   statementTextCredit String?
   // Pflichtangaben im Brieffuß (#122), z. B. Registergericht, HRB, Geschäftsführer (§ 35a GmbHG)
   letterFooter        String?
+  // Begrüßung in Briefen und Mails (#170): NEUTRAL | FORMAL | PERSONAL | CUSTOM (null = NEUTRAL);
+  // greetingCustom = eigene Form mit {anrede}, {vorname}, {nachname}
+  greetingStyle       String?
+  greetingCustom      String?
 
   // true bei geseedeten Demo-Daten → öffentliche Marketing-Seite als Fallback
   isDemo Boolean @default(false)
@@ -463,6 +467,7 @@ model Person {
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   firstName String
   lastName  String
+  salutation Salutation? // Anrede für die Begrüßung in Briefen und Mails (#170); leer = neutral
   email     String?
   phone     String?
   type      PersonType @default(SONSTIGE) // Kontaktgruppe (Adressbuch)
@@ -1267,6 +1272,14 @@ model AuditLog {
 }
 
 // ---------- E-Mail-Postausgang ----------
+
+// Anrede einer Person (#170)
+enum Salutation {
+  FRAU
+  HERR
+  DIVERS
+  FIRMA
+}
 
 enum LetterStatus {
   ENTWURF // nur PDF erstellt
