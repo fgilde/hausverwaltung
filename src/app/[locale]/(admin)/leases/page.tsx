@@ -22,7 +22,17 @@ import { LeaseDialog } from "@/components/lease-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteLease } from "@/server/actions/leases";
 
-export default async function LeasesPage() {
+// Filter wie bei Personen: Aktiv zuerst und vorausgewählt, "Alle" am Ende. Aktiv = nicht beendet,
+// also auch künftige Verträge, damit ein unterschriebener Vertrag bis zum Einzug nicht verschwindet.
+const LEASE_FILTERS = ["active", "ended", "all"] as const;
+
+export default async function LeasesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const sp = await searchParams;
+  const filter = LEASE_FILTERS.find((f) => f === sp.status) ?? "active";
   const user = await requireUser();
   const t = await getTranslations();
   const locale = await getLocale();
@@ -67,6 +77,7 @@ export default async function LeasesPage() {
     if (l.endDate && l.endDate < now) return { key: "ended", variant: "outline" as const };
     return { key: "active", variant: "secondary" as const };
   };
+  const shown = leases.filter((l) => filter === "all" || (statusOf(l).key === "ended") === (filter === "ended"));
   const warm = (l: (typeof leases)[number]) =>
     Number(l.rentCold) + recurringComponentAmountAt(l.components, now);
 
@@ -86,9 +97,23 @@ export default async function LeasesPage() {
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        {LEASE_FILTERS.map((f) => (
+          <Button
+            key={f}
+            size="sm"
+            variant={filter === f ? "secondary" : "ghost"}
+            aria-current={filter === f ? "true" : undefined}
+            render={<Link href={{ pathname: "/leases", query: { status: f } }} />}
+          >
+            {f === "all" ? t("common.all") : t(`leases.${f}`)}
+          </Button>
+        ))}
+      </div>
+
       <Card>
         <CardContent className="p-0">
-          {leases.length === 0 ? (
+          {shown.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("leases.empty")}</p>
           ) : (
             <Table>
@@ -104,10 +129,10 @@ export default async function LeasesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {leases.map((l) => {
+                {shown.map((l) => {
                   const st = statusOf(l);
                   return (
-                    <TableRow key={l.id}>
+                    <TableRow key={l.id} className={st.key === "ended" ? "text-muted-foreground" : undefined}>
                       <TableCell className="font-medium">
                         <Link href={`/leases/${l.id}`} className="hover:underline">
                           {l.unit.building.property.name} · {l.unit.label}
