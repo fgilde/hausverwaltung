@@ -1246,7 +1246,8 @@
     "empty": "No appointments this month.",
     "legendAppointment": "Appointment",
     "legendMaintenance": "Maintenance",
-    "legendMeeting": "Meeting"
+    "legendMeeting": "Meeting",
+    "legendDeadline": "Deadline"
   },
   "appointmentType": {
     "BESICHTIGUNG": "Viewing",
@@ -1623,5 +1624,28 @@
       "ABGELEHNT": "Declined",
       "KEINE_ANTWORT": "No answer (deadline passed)"
     }
+  },
+  "deadline": {
+    "title": "Deadlines this month",
+    "empty": "No deadlines this month.",
+    "LEASE_END": "Lease ends: {unit} · {property}",
+    "RENT_STEP": "Graduated rent: new base rent {unit} · {property}",
+    "RENT_INCREASE": "Rent increase possible (§ 558 BGB): {unit} · {property}",
+    "STATEMENT_DUE": "Utility statement deadline {year}: {property}",
+    "INSURANCE_END": "Insurance ends: {insurer} · {property}",
+    "TASK_DUE": "Task due: {title}",
+    "MAINTENANCE": "Maintenance: {title} · {property}"
+  },
+  "calendarFeed": {
+    "title": "Subscribe to calendar",
+    "subtitle": "Show appointments, meetings and deadlines in Outlook, Google, Apple or Thunderbird.",
+    "create": "Create subscription link",
+    "renew": "Create new link",
+    "revoke": "End subscription",
+    "copy": "Copy link",
+    "created": "Your subscription link:",
+    "onceHint": "The link is only shown now. Anyone with it can see the events; a new link invalidates the old one.",
+    "activeHint": "A subscription is active. For security the link is only shown when it is created.",
+    "howto": "In your calendar app choose “Subscribe to calendar” or “From URL” and paste the link. Google Calendar fetches the link from its servers, so HaVeWa must be reachable from the internet."
   }
 }

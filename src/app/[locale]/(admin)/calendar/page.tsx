@@ -1,6 +1,8 @@
 import { getTranslations, getLocale } from "next-intl/server";
-import { ChevronLeft, ChevronRight, Wrench, Gavel, CalendarDays, FileText, User } from "lucide-react";
-import { requireUser } from "@/lib/rbac";
+import { ChevronLeft, ChevronRight, Wrench, Gavel, CalendarDays, FileText, User, AlarmClock } from "lucide-react";
+import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { loadDeadlines } from "@/server/deadlines";
+import { CalendarFeedCard } from "@/components/calendar-feed-card";
 import { prisma } from "@/lib/prisma";
 import { date, intlLocale } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -12,7 +14,7 @@ import { AppointmentDialog } from "@/components/appointment-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteAppointment } from "@/server/actions/appointments";
 
-type CalEvent = { day: number; label: string; kind: "appointment" | "maintenance" | "meeting"; id?: string };
+type CalEvent = { day: number; label: string; kind: "appointment" | "maintenance" | "meeting" | "deadline"; id?: string };
 
 export default async function CalendarPage({
   searchParams,
@@ -33,7 +35,8 @@ export default async function CalendarPage({
   const last = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59));
   const daysInMonth = last.getUTCDate();
 
-  const [appointments, maintenance, meetings, properties, persons, documents] = await Promise.all([
+  const writer = roleAllows(user.role, WRITE_ROLES);
+  const [appointments, maintenance, meetings, properties, persons, documents, allDeadlines, feedUser] = await Promise.all([
     prisma.appointment.findMany({
       where: { tenantId, start: { gte: first, lte: last } },
       include: {
@@ -54,7 +57,11 @@ export default async function CalendarPage({
     prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.person.findMany({ where: { tenantId }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], select: { id: true, firstName: true, lastName: true } }),
     prisma.document.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 500, select: { id: true, name: true } }),
+    loadDeadlines(tenantId, first, last),
+    prisma.user.findUnique({ where: { id: user.id }, select: { calendarTokenHash: true } }),
   ]);
+  // Wartungen stehen schon als eigene Einträge im Kalender
+  const deadlines = allDeadlines.filter((d) => d.kind !== "MAINTENANCE");
   const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
   const documentOpts = documents.map((d) => ({ value: d.id, label: d.name }));
 
@@ -76,6 +83,11 @@ export default async function CalendarPage({
       day: new Date(m.date).getUTCDate(),
       label: `${t("appointmentType.VERSAMMLUNG")}: ${m.title}`,
       kind: "meeting" as const,
+    })),
+    ...deadlines.map((d) => ({
+      day: d.date.getUTCDate(),
+      label: t(`deadline.${d.kind}`, d.params),
+      kind: "deadline" as const,
     })),
   ];
   const byDay = new Map<number, CalEvent[]>();
@@ -101,7 +113,7 @@ export default async function CalendarPage({
       : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   const kindDot = (k: CalEvent["kind"]) =>
-    k === "maintenance" ? "bg-amber-500" : k === "meeting" ? "bg-violet-500" : "bg-primary";
+    k === "maintenance" ? "bg-amber-500" : k === "meeting" ? "bg-violet-500" : k === "deadline" ? "bg-red-500" : "bg-primary";
 
   const isToday = (d: number) =>
     now.getUTCFullYear() === year && now.getUTCMonth() === month && now.getUTCDate() === d;
@@ -167,6 +179,26 @@ export default async function CalendarPage({
               </div>
             ))}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Fristen dieses Monats */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("deadline.title")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {deadlines.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("deadline.empty")}</p>
+          ) : (
+            deadlines.map((d) => (
+              <Link key={d.id} href={d.href} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted/50">
+                <AlarmClock className="size-4 text-red-500" />
+                <span className="w-24 shrink-0 text-muted-foreground">{date(d.date, df)}</span>
+                <span>{t(`deadline.${d.kind}`, d.params)}</span>
+              </Link>
+            ))
+          )}
         </CardContent>
       </Card>
 
@@ -239,7 +271,10 @@ export default async function CalendarPage({
         <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary" /> {t("calendar.legendAppointment")}</span>
         <span className="flex items-center gap-1"><Wrench className="size-3" /> <span className="size-2 rounded-full bg-amber-500" /> {t("calendar.legendMaintenance")}</span>
         <span className="flex items-center gap-1"><Gavel className="size-3" /> <span className="size-2 rounded-full bg-violet-500" /> {t("calendar.legendMeeting")}</span>
+        <span className="flex items-center gap-1"><AlarmClock className="size-3" /> <span className="size-2 rounded-full bg-red-500" /> {t("calendar.legendDeadline")}</span>
       </div>
+
+      {writer && <CalendarFeedCard active={!!feedUser?.calendarTokenHash} />}
     </div>
   );
 }

@@ -1246,7 +1246,8 @@
     "empty": "Keine Termine in diesem Monat.",
     "legendAppointment": "Termin",
     "legendMaintenance": "Wartung",
-    "legendMeeting": "Versammlung"
+    "legendMeeting": "Versammlung",
+    "legendDeadline": "Frist"
   },
   "appointmentType": {
     "BESICHTIGUNG": "Besichtigung",
@@ -1623,5 +1624,28 @@
       "ABGELEHNT": "Abgelehnt",
       "KEINE_ANTWORT": "Keine Antwort (Frist abgelaufen)"
     }
+  },
+  "deadline": {
+    "title": "Fristen dieses Monats",
+    "empty": "Keine Fristen in diesem Monat.",
+    "LEASE_END": "Vertragsende: {unit} · {property}",
+    "RENT_STEP": "Staffelmiete: neue Kaltmiete {unit} · {property}",
+    "RENT_INCREASE": "Mieterhöhung möglich (§ 558 BGB): {unit} · {property}",
+    "STATEMENT_DUE": "Abrechnungsfrist Nebenkosten {year}: {property}",
+    "INSURANCE_END": "Versicherung endet: {insurer} · {property}",
+    "TASK_DUE": "Aufgabe fällig: {title}",
+    "MAINTENANCE": "Wartung: {title} · {property}"
+  },
+  "calendarFeed": {
+    "title": "Kalender abonnieren",
+    "subtitle": "Termine, Versammlungen und Fristen in Outlook, Google, Apple oder Thunderbird anzeigen.",
+    "create": "Abo-Link erstellen",
+    "renew": "Neuen Link erstellen",
+    "revoke": "Abo beenden",
+    "copy": "Link kopieren",
+    "created": "Dein Abo-Link:",
+    "onceHint": "Der Link wird nur jetzt angezeigt. Wer ihn kennt, sieht die Termine; ein neuer Link macht den alten ungültig.",
+    "activeHint": "Ein Abo ist aktiv. Den Link gibt es aus Sicherheitsgründen nur beim Erstellen.",
+    "howto": "Im Kalenderprogramm „Kalender abonnieren“ bzw. „Aus dem Internet hinzufügen“ wählen und den Link einfügen. Google Kalender ruft den Link von seinen Servern ab, dafür muss HaVeWa aus dem Internet erreichbar sein."
   }
 }
