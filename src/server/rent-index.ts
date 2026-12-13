@@ -74,14 +74,16 @@ const loadLease = (tenantId: string, id: string) =>
 
 /**
  * Prüfung einer Mieterhöhung nach § 558 BGB für einen Vertrag: aktuelle Miete, Vergleichsmiete laut
- * Mietspiegel, Sperrfristen, Kappungsgrenze und Vorschlag. Null bei Staffel-/Indexmiete (§ 557a/b).
+ * Mietspiegel, Sperrfristen, Kappungsgrenze und Vorschlag. Null bei Indexmiete (§ 557b) und während einer
+ * laufenden Staffelmiete (§ 557a Abs. 2); nach der letzten Staffelstufe ist § 558 wieder möglich, die Stufen
+ * zählen dann für Sperrfrist und Kappungsgrenze.
  */
 function evaluate(
   l: LeaseRow,
   index: Awaited<ReturnType<typeof rentIndexFor>>,
   now: Date,
 ) {
-  if (l.adjustments.some((a) => a.type === "STAFFEL" || a.type === "INDEX"))
+  if (l.adjustments.some((a) => a.type === "INDEX" || (a.type === "STAFFEL" && a.effectiveDate > now)))
     return null;
   const p = l.unit.building.property;
   const area = Number(l.unit.area);
@@ -89,7 +91,7 @@ function evaluate(
   const steps: RentStep[] = l.adjustments
     .filter(
       (a) =>
-        a.applied || (a.type === "ZUSTIMMUNG" && a.status === "ZUGESTIMMT"),
+        a.applied || a.type === "STAFFEL" || (a.type === "ZUSTIMMUNG" && a.status === "ZUGESTIMMT"),
     )
     .map((a) => ({
       effectiveDate: a.effectiveDate,

@@ -1909,7 +1909,7 @@
     "indexes": "Rent indexes",
     "emptyIndexes": "No rent index yet. It is matched to properties by city.",
     "candidates": "Flats",
-    "emptyCandidates": "No running residential leases without graduated or index rent.",
+    "emptyCandidates": "No leases eligible for an increase under § 558 BGB.",
     "lease": "Lease",
     "current": "Current base rent",
     "perM2": "€/m²",
