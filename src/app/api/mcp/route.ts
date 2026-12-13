@@ -298,11 +298,11 @@ const TOOLS: Tool[] = [
     description: "Neue Person/Kontakt anlegen (z. B. Interessent).",
     inputSchema: obj(
       { firstName: str, lastName: str, email: str, phone: str, type: str },
-      ["firstName", "lastName"],
+      ["lastName"],
     ),
     run: (p, a) =>
       data.createPerson(p.tenantId, {
-        firstName: String(a.firstName),
+        firstName: a.firstName ? String(a.firstName) : "",
         lastName: String(a.lastName),
         email: a.email ? String(a.email) : undefined,
         phone: a.phone ? String(a.phone) : undefined,

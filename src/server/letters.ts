@@ -233,7 +233,7 @@ export async function letterRecipients(tenantId: string, personIds?: string[]) {
     const prop = p.renters[0]?.lease.unit.building.property;
     const own = (p.address ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const address = own.length ? own : prop ? [prop.street, `${prop.zip} ${prop.city}`] : [];
-    return { id: p.id, label: `${p.lastName}, ${p.firstName}`, address: [name, ...address] };
+    return { id: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}`, address: [name, ...address] };
   });
 }
 

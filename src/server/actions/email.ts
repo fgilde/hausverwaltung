@@ -200,7 +200,7 @@ export async function sendWohnungsgeber(_p: ActionState, fd: FormData): Promise<
   if (renters.length === 0) return { error: "Kein Mieter mit E-Mail-Adresse hinterlegt" };
 
   const doc = await fileWohnungsgeber(user.tenantId, res);
-  const names = renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ");
+  const names = renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ");
   const text =
     `Guten Tag ${names},\n\nanbei erhalten Sie die Wohnungsgeberbestätigung für Ihre Wohnung ` +
     `${property.street}, ${property.zip} ${property.city} (${lease.unit.label}). ` +

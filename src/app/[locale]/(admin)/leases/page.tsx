@@ -59,7 +59,7 @@ export default async function LeasesPage() {
     value: u.id,
     label: `${u.building.property.name} · ${u.building.name} · ${u.label}`,
   }));
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
 
   const now = new Date();
   const statusOf = (l: (typeof leases)[number]) => {
@@ -114,7 +114,7 @@ export default async function LeasesPage() {
                         </Link>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") ||
+                        {l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") ||
                           t("common.none")}
                       </TableCell>
                       <TableCell className="text-right">{money(Number(l.rentCold), locale, currency)}</TableCell>

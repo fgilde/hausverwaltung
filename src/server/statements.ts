@@ -185,7 +185,7 @@ export async function computeStatement(
   const units: StatementUnit[] = lines.map((line) => {
     const lease = line.leaseId ? leaseById.get(line.leaseId) : undefined;
     const renters = lease?.renters ?? [];
-    const names = renters.map((r) => `${r.person.firstName} ${r.person.lastName}`);
+    const names = renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim());
     // Bei Mieterwechsel Einheit mit Mieter/Zeitraum kennzeichnen, sonst nur Label.
     const multi = (leaseCountByUnit.get(line.unitId) ?? 0) > 1;
     const baseLabel = unitLabelById.get(line.unitId) ?? line.label;

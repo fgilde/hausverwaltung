@@ -45,7 +45,7 @@ export default async function NotesPage({
   const options = {
     properties: properties.map((p) => ({ value: p.id, label: p.name })),
     units: units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` })),
-    persons: persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` })),
+    persons: persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` })),
   };
   const filterCls = "flex h-9 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30";
 
@@ -84,7 +84,7 @@ export default async function NotesPage({
             notes={notes.map((n) => ({
               ...n,
               documentCount: n._count.documents,
-              linked: [n.property?.name, n.unit?.label, n.person ? `${n.person.firstName} ${n.person.lastName}` : null]
+              linked: [n.property?.name, n.unit?.label, n.person ? `${n.person.firstName} ${n.person.lastName}`.trim() : null]
                 .filter(Boolean)
                 .join(" · "),
             }))}

@@ -79,7 +79,7 @@ export default async function WegPage({
   const scopeLabel = (id: string | null) => (id ? (subName.get(id) ?? "—") : t("weg.wholeCommunity"));
   const unitOpts = units.map((u) => ({ value: u.id, label: u.label }));
   const subOpts = subcommunities.map((s) => ({ value: s.id, label: s.name }));
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
   const unitById = new Map(units.map((u) => [u.id, u]));
 
   return (
@@ -265,7 +265,7 @@ export default async function WegPage({
             value: owner.id,
             unitId: owner.unitId,
             personId: owner.personId,
-            label: `${owner.unit.label} · ${owner.person.firstName} ${owner.person.lastName}`,
+            label: `${owner.unit.label} · ${`${owner.person.firstName} ${owner.person.lastName}`.trim()}`,
           }))} />
       )}
 

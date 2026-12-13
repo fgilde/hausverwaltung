@@ -132,7 +132,7 @@ export async function letterWohnungsgeber(_p: ActionState, fd: FormData): Promis
   if (!first) return { error: "Kein Mieter am Vertrag hinterlegt" };
   const address = await postalAddress(user.tenantId, first.id);
   if (address.length < 3) return { error: "Für den Mieter ist keine Anschrift hinterlegt" };
-  const names = lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ");
+  const names = lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ");
   const doc = await fileWohnungsgeber(user.tenantId, res);
   const letter = await storeLetter(user, {
     personId: first.id, propertyId: property.id,

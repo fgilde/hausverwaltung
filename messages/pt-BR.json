@@ -522,7 +522,13 @@
   "renter": {
     "title": "Inquilinos",
     "add": "Adicionar inquilino",
-    "empty": "Nenhum inquilino atribuído."
+    "empty": "Nenhum inquilino atribuído.",
+    "moveIn": "Entrada em",
+    "moveOut": "Saída em",
+    "movedIn": "entrou em {date}",
+    "movedOut": "saiu em {date}",
+    "editDates": "Alterar entrada/saída",
+    "datesHint": "Preencha apenas se o inquilino entrou após o início ou saiu antes do fim do contrato."
   },
   "rentComponentType": {
     "NEBENKOSTEN": "Adiantamento de encargos",

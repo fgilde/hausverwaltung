@@ -158,7 +158,7 @@ export default async function FinancesPage({
     value: l.id,
     label: `${l.unit.building.property.name} · ${l.unit.label}`,
   }));
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
   // Je Sollstellung: passende Beträge zuerst, sonst neueste zuerst (#106).
   const unassignedFor = (open: number) =>
     [...unassigned]
@@ -319,7 +319,7 @@ export default async function FinancesPage({
                           </Link>
                           {c.lease.renters.length > 0 && (
                             <Link href={`/leases/${c.leaseId}`} className="text-xs hover:underline">
-                              {c.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ")}
+                              {c.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")}
                             </Link>
                           )}
                         </div>
@@ -344,7 +344,7 @@ export default async function FinancesPage({
                             chargeId={c.id}
                             renterName={
                               c.lease?.renters[0]
-                                ? `${c.lease.renters[0].person.firstName} ${c.lease.renters[0].person.lastName}`
+                                ? `${c.lease.renters[0].person.firstName} ${c.lease.renters[0].person.lastName}`.trim()
                                 : ""
                             }
                             hasEmail={!!c.lease?.renters[0]?.person.email}
@@ -457,7 +457,7 @@ export default async function FinancesPage({
                     <TableCell className="text-muted-foreground">{p.account?.name ?? t("common.none")}</TableCell>
                     <TableCell className="max-w-56 whitespace-normal break-words">
                       {p.counterparty ||
-                        p.charge?.lease?.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") ||
+                        p.charge?.lease?.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") ||
                         "—"}
                       {p.counterpartyIban && (
                         <span className="block font-mono text-xs text-muted-foreground">{p.counterpartyIban}</span>

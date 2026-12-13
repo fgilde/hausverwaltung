@@ -44,7 +44,7 @@ export async function listThreads(tenantId: string): Promise<ThreadSummary[]> {
       select: { email: true, firstName: true, lastName: true },
     }),
   ]);
-  const nameByEmail = new Map(persons.map((p) => [p.email!.toLowerCase(), `${p.firstName} ${p.lastName}`]));
+  const nameByEmail = new Map(persons.map((p) => [p.email!.toLowerCase(), `${p.firstName} ${p.lastName}`.trim()]));
 
   type Item = { key: string; at: Date; subject: string; counterpart: string; inbound?: { read: boolean; done: boolean } };
   const items: Item[] = [
@@ -57,7 +57,7 @@ export async function listThreads(tenantId: string): Promise<ThreadSummary[]> {
     }),
     ...inbound.map((m) => ({
       key: threadKey(m), at: m.receivedAt, subject: m.subject ?? "(ohne Betreff)",
-      counterpart: m.person ? `${m.person.firstName} ${m.person.lastName}` : m.fromName || m.fromAddress,
+      counterpart: m.person ? `${m.person.firstName} ${m.person.lastName}`.trim() : m.fromName || m.fromAddress,
       inbound: { read: !!m.readAt, done: !!m.doneAt },
     })),
   ];
