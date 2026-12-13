@@ -351,10 +351,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                           <span>{settle.payout >= 0 ? t("deposit.payout") : t("deposit.claim")}</span>
                           <span>{money(Math.abs(settle.payout), locale, currency)}</span>
                         </div>
-                        {settle.retained > 0 && <p className="text-xs text-muted-foreground">{t("deposit.retainHint")}</p>}
                       </>
                     ) : (
-                      <p className="text-xs text-muted-foreground">{t("deposit.settlementHint")}</p>
                     )}
                   </div>
                   </div>

@@ -528,7 +528,6 @@
     "installments": "Pagamento",
     "installments1": "Pagamento único",
     "installmentsN": "{n} parcelas mensais",
-    "installmentsHint": "O inquilino pode pagar em três parcelas mensais iguais: a primeira no início da locação, as outras com os dois aluguéis seguintes (§ 551 (2) BGB). A conciliação bancária atribui os pagamentos como aluguel.",
     "paidOf": "Recebido: {paid} de {due}",
     "paidFull": "completo",
     "installmentsOpen": "{n, plural, one {# parcela em aberto} other {# parcelas em aberto}}",
@@ -537,11 +536,8 @@
     "settlement": "Acerto da caução",
     "addDeduction": "Dedução / retenção",
     "deductionLabel": "Descrição",
-    "deductionHint": "Dedução: definitiva, p. ex. dano ou aluguel em aberto. Retenção: provisória para a prestação de contas pendente, em valor razoável.",
     "payout": "Devolução ao inquilino",
-    "claim": "Valor a cobrar do inquilino",
-    "retainHint": "Acertar a retenção após a prestação de contas e devolver o restante.",
-    "settlementHint": "Na saída, registre deduções e retenções; a devolução é calculada com juros."
+    "claim": "Valor a cobrar do inquilino"
   },
   "renter": {
     "title": "Inquilinos",

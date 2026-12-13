@@ -528,7 +528,6 @@
     "installments": "Payment",
     "installments1": "Single payment",
     "installmentsN": "{n} monthly instalments",
-    "installmentsHint": "The tenant may pay in three equal monthly instalments: the first at the start of the tenancy, the others with the next two rents (§ 551(2) BGB). Bank matching assigns the payments like rent.",
     "paidOf": "Received: {paid} of {due}",
     "paidFull": "complete",
     "installmentsOpen": "{n, plural, one {# instalment open} other {# instalments open}}",
@@ -537,11 +536,8 @@
     "settlement": "Deposit settlement",
     "addDeduction": "Deduction / retention",
     "deductionLabel": "Description",
-    "deductionHint": "Deduction: final, e.g. damage or unpaid rent. Retention: provisional for the pending utility statement, in a reasonable amount.",
     "payout": "Payout to tenant",
-    "claim": "Remaining claim against tenant",
-    "retainHint": "Settle the retention after the utility statement and pay out the rest.",
-    "settlementHint": "At move-out, record deductions and retentions; the payout is calculated including interest."
+    "claim": "Remaining claim against tenant"
   },
   "renter": {
     "title": "Tenants",
