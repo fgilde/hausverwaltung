@@ -3,7 +3,10 @@ import { Download, Building2, DoorOpen, KeyRound, DoorClosed, Coins } from "luci
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
-import { money } from "@/lib/format";
+import { money, date } from "@/lib/format";
+import { getDateLocale } from "@/lib/date-locale";
+import { depositInterest } from "@/lib/deposit";
+import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -23,7 +26,8 @@ export default async function ReportsPage() {
   const tenantId = user.tenantId;
   const now = new Date();
 
-  const [properties, units, charges] = await Promise.all([
+  const df = await getDateLocale(locale);
+  const [properties, units, charges, deposits] = await Promise.all([
     prisma.property.findMany({
       where: { tenantId },
       include: { buildings: { include: { _count: { select: { units: true } } } } },
@@ -37,7 +41,29 @@ export default async function ReportsPage() {
       },
     }),
     prisma.charge.findMany({ where: { tenantId }, include: { payments: { select: { amount: true } } } }),
+    prisma.deposit.findMany({
+      where: { tenantId },
+      include: {
+        account: { select: { name: true } },
+        lease: {
+          select: {
+            id: true,
+            unit: { select: { label: true, building: { select: { property: { select: { name: true } } } } } },
+            renters: { select: { person: { select: { firstName: true, lastName: true } } } },
+          },
+        },
+      },
+    }),
   ]);
+  // Kautionsübersicht: offene zuerst, dann nach Objekt/Einheit
+  const depositRows = deposits
+    .map((d) => {
+      const interest = depositInterest(Number(d.amount), d.interestRate ? Number(d.interestRate) : null, d.receivedDate, d.returnedDate);
+      return { d, interest, total: Number(d.amount) + interest };
+    })
+    .sort((a, b) => Number(!!a.d.returnedDate) - Number(!!b.d.returnedDate) ||
+      `${a.d.lease.unit.building.property.name} ${a.d.lease.unit.label}`.localeCompare(`${b.d.lease.unit.building.property.name} ${b.d.lease.unit.label}`, "de", { numeric: true }));
+  const depositsHeld = depositRows.filter((r) => !r.d.returnedDate).reduce((s, r) => s + r.total, 0);
 
   const occupied = units.filter((u) =>
     u.leases.some((l) => l.startDate <= now && (!l.endDate || l.endDate >= now)),
@@ -158,6 +184,58 @@ export default async function ReportsPage() {
               ))}
             </TableBody>
           </Table>
+        </CardContent>
+      </Card>
+
+      {/* Kautionen */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-base">{t("reports.deposits")}</CardTitle>
+          {depositRows.length > 0 && (
+            <span className="text-sm text-muted-foreground">
+              {t("reports.depositsTotal")} ({t("reports.depositsOpen")}): <span className="font-medium text-foreground">{money(depositsHeld, locale, currency)}</span>
+            </span>
+          )}
+        </CardHeader>
+        <CardContent className="p-0">
+          {depositRows.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">{t("reports.depositsEmpty")}</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("units.property")}</TableHead>
+                  <TableHead>{t("renter.title")}</TableHead>
+                  <TableHead>{t("fields.type")}</TableHead>
+                  <TableHead>{t("deposit.account")}</TableHead>
+                  <TableHead>{t("deposit.receivedDate")}</TableHead>
+                  <TableHead className="text-right">{t("fields.amount")}</TableHead>
+                  <TableHead className="text-right">{t("deposit.interest")}</TableHead>
+                  <TableHead>{t("units.status")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {depositRows.map(({ d, interest }) => (
+                  <TableRow key={d.id}>
+                    <TableCell className="font-medium">
+                      <Link href={`/leases/${d.lease.id}`} className="hover:underline">
+                        {d.lease.unit.building.property.name} · {d.lease.unit.label}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{d.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")}</TableCell>
+                    <TableCell>{t(`depositType.${d.type}`)}</TableCell>
+                    <TableCell className="text-muted-foreground">{d.account?.name ?? "–"}</TableCell>
+                    <TableCell>{d.receivedDate ? date(d.receivedDate, df) : "–"}</TableCell>
+                    <TableCell className="text-right">{money(Number(d.amount), locale, currency)}</TableCell>
+                    <TableCell className="text-right">{interest > 0 ? money(interest, locale, currency) : "–"}</TableCell>
+                    <TableCell>
+                      {d.returnedDate ? `${t("reports.depositsReturned")} ${date(d.returnedDate, df)}` : t("reports.depositsOpen")}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

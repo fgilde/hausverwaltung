@@ -11,6 +11,8 @@ import {
   adjustComponent,
   createAdjustment,
   upsertDeposit,
+  createDepositCharges,
+  addDepositDeduction,
   addRenter,
   addOccupancy,
   answerRentIncreaseAction,
@@ -292,6 +294,59 @@ export async function DepositDialog({
         required={false}
         defaultValue={iso(deposit?.returnedDate)}
       />
+    </CrudDialog>
+  );
+}
+
+/** Kaution als Sollstellung anlegen: Einmalzahlung oder Raten (§ 551 Abs. 2 BGB). */
+export async function DepositChargesDialog({ leaseId }: { leaseId: string }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={<CreateTrigger label={t("deposit.createCharges")} variant="outline" />}
+      title={t("deposit.createCharges")}
+      action={createDepositCharges}
+      submitLabel={t("common.create")}
+    >
+      <input type="hidden" name="leaseId" value={leaseId} />
+      <SelectField
+        name="count"
+        label={t("deposit.installments")}
+        defaultValue="3"
+        options={[
+          { value: "1", label: t("deposit.installments1") },
+          { value: "2", label: t("deposit.installmentsN", { n: 2 }) },
+          { value: "3", label: t("deposit.installmentsN", { n: 3 }) },
+        ]}
+      />
+      <p className="text-xs text-muted-foreground">{t("deposit.installmentsHint")}</p>
+    </CrudDialog>
+  );
+}
+
+/** Position der Kautionsabrechnung: Abzug oder Einbehalt für die ausstehende NK-Abrechnung. */
+export async function DepositDeductionDialog({ depositId }: { depositId: string }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={<CreateTrigger label={t("deposit.addDeduction")} variant="outline" />}
+      title={t("deposit.addDeduction")}
+      action={addDepositDeduction}
+      submitLabel={t("common.add")}
+    >
+      <input type="hidden" name="depositId" value={depositId} />
+      <SelectField
+        name="kind"
+        label={t("fields.type")}
+        defaultValue="ABZUG"
+        options={[
+          { value: "ABZUG", label: t("depositDeduction.ABZUG") },
+          { value: "EINBEHALT", label: t("depositDeduction.EINBEHALT") },
+        ]}
+      />
+      <TextField name="label" label={t("deposit.deductionLabel")} />
+      <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" />
+      <p className="text-xs text-muted-foreground">{t("deposit.deductionHint")}</p>
     </CrudDialog>
   );
 }

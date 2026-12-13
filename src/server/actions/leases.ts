@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { pickCustom } from "@/lib/custom";
 import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
+import { depositInstallments } from "@/lib/deposit";
 import {
   leaseCreateSchema,
   leaseUpdateSchema,
@@ -13,6 +14,7 @@ import {
   componentAdjustSchema,
   rentAdjustmentSchema,
   depositSchema,
+  depositDeductionSchema,
   renterSchema,
   personSchema,
   rentIncreaseSchema,
@@ -248,6 +250,50 @@ export async function upsertDeposit(_p: ActionState, fd: FormData): Promise<Acti
     update: data,
   });
   return done();
+}
+
+/** Kaution als Sollstellung in 1–3 Raten (§ 551 Abs. 2 BGB); danach läuft sie über den Bankabgleich. */
+export async function createDepositCharges(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const leaseId = String(fd.get("leaseId") ?? "");
+  const count = Number(fd.get("count"));
+  if (count !== 1 && count !== 2 && count !== 3) return fail("1 bis 3 Raten");
+  const lease = await prisma.lease.findFirst({
+    where: { id: leaseId, tenantId: user.tenantId },
+    select: { startDate: true, deposit: { select: { amount: true } }, charges: { where: { type: "KAUTION" }, select: { id: true } } },
+  });
+  if (!lease) return fail("Vertrag nicht gefunden");
+  if (!lease.deposit || !(Number(lease.deposit.amount) > 0)) return fail("Erst die Kaution erfassen");
+  if (lease.charges.length) return fail("Für diesen Vertrag gibt es schon Kautions-Sollstellungen");
+  const rates = depositInstallments(Number(lease.deposit.amount), lease.startDate, count);
+  await prisma.charge.createMany({
+    data: rates.map((r) => ({
+      tenantId: user.tenantId,
+      leaseId,
+      type: "KAUTION" as const,
+      period: new Date(Date.UTC(r.dueDate.getUTCFullYear(), r.dueDate.getUTCMonth(), 1)),
+      dueDate: r.dueDate,
+      amount: r.amount,
+      description: r.of > 1 ? `Kaution Rate ${r.no}/${r.of}` : "Kaution",
+    })),
+  });
+  return done();
+}
+
+export async function addDepositDeduction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const r = depositDeductionSchema.safeParse(Object.fromEntries(fd));
+  if (!r.success) return fail(r.error.issues[0]?.message);
+  const dep = await prisma.deposit.findFirst({ where: { id: r.data.depositId, tenantId: user.tenantId }, select: { id: true } });
+  if (!dep) return fail("Kaution nicht gefunden");
+  await prisma.depositDeduction.create({ data: { ...r.data, tenantId: user.tenantId } });
+  return done();
+}
+
+export async function deleteDepositDeduction(fd: FormData): Promise<void> {
+  const user = await requireWriter();
+  await prisma.depositDeduction.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  revalidatePath("/", "layout");
 }
 
 export async function deleteDeposit(fd: FormData): Promise<void> {

@@ -519,7 +519,25 @@
     "interestRate": "Zinssatz % p.a.",
     "interest": "Zinsen",
     "total": "Gesamt inkl. Zinsen",
-    "returnedDate": "Zurückgezahlt am"
+    "returnedDate": "Zurückgezahlt am",
+    "createCharges": "Als Sollstellung anlegen",
+    "installments": "Zahlung",
+    "installments1": "Einmalzahlung",
+    "installmentsN": "{n} Monatsraten",
+    "installmentsHint": "Der Mieter darf in drei gleichen Monatsraten zahlen: die erste zu Beginn des Mietverhältnisses, die weiteren mit den nächsten beiden Mieten (§ 551 Abs. 2 BGB). Die Zahlungen ordnet der Bankabgleich wie Mieten zu.",
+    "paidOf": "Eingegangen: {paid} von {due}",
+    "paidFull": "vollständig",
+    "installmentsOpen": "{n, plural, one {# Rate offen} other {# Raten offen}}",
+    "noCharges": "Noch keine Sollstellung für die Kaution.",
+    "overCap": "Höher als drei Kaltmieten ({cap}); bei Wohnraum ist der Mehrbetrag unwirksam (§ 551 Abs. 1 BGB).",
+    "settlement": "Kautionsabrechnung",
+    "addDeduction": "Abzug / Einbehalt",
+    "deductionLabel": "Bezeichnung",
+    "deductionHint": "Abzug: endgültig verrechnet, z. B. Schaden oder offene Miete. Einbehalt: vorläufig für die noch ausstehende Nebenkostenabrechnung, in angemessener Höhe.",
+    "payout": "Auszahlung an Mieter",
+    "claim": "Restforderung an Mieter",
+    "retainHint": "Den Einbehalt nach der Nebenkostenabrechnung abrechnen und den Rest auszahlen.",
+    "settlementHint": "Beim Auszug Abzüge und Einbehalte erfassen; die Auszahlung wird mit Zinsen berechnet."
   },
   "renter": {
     "title": "Mieter",
@@ -553,7 +571,12 @@
     "exportTenants": "Mieter (CSV)",
     "vacancy": "Leerstand",
     "noVacancy": "Kein Leerstand.",
-    "portfolio": "Objektbestand"
+    "portfolio": "Objektbestand",
+    "deposits": "Kautionen",
+    "depositsTotal": "Summe inkl. Zinsen",
+    "depositsEmpty": "Keine Kautionen erfasst.",
+    "depositsReturned": "zurückgezahlt",
+    "depositsOpen": "offen"
   },
   "customFields": {
     "title": "Benutzerdefinierte Felder",
@@ -1759,5 +1782,9 @@
     "onceHint": "Der Link wird nur jetzt angezeigt. Wer ihn kennt, sieht die Termine; ein neuer Link macht den alten ungültig.",
     "activeHint": "Ein Abo ist aktiv. Den Link gibt es aus Sicherheitsgründen nur beim Erstellen.",
     "howto": "Im Kalenderprogramm „Kalender abonnieren“ bzw. „Aus dem Internet hinzufügen“ wählen und den Link einfügen. Google Kalender ruft den Link von seinen Servern ab, dafür muss HaVeWa aus dem Internet erreichbar sein."
+  },
+  "depositDeduction": {
+    "ABZUG": "Abzug",
+    "EINBEHALT": "Einbehalt NK-Abrechnung"
   }
 }
