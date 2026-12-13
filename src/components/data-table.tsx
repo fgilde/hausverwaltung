@@ -22,9 +22,13 @@ import { cn } from "@/lib/utils";
 import {
   applyTableQuery,
   nextSort,
+  parseSort,
   readTableQuery,
+  sameSort,
   toCsv,
   writeTableQuery,
+  type SortDir,
+  type SortState,
   type SortValue,
   type TableQuery,
   type TableRowData,
@@ -42,7 +46,9 @@ export interface FilterDef {
 }
 
 interface Ctx {
+  /** wirksame Abfrage: ohne sort-Parameter gilt die Standardsortierung der Tabelle */
   query: TableQuery;
+  defaultSort: SortState | null;
   update: (q: Partial<TableQuery>) => void;
   setCounts: (visible: number, total: number) => void;
 }
@@ -60,8 +66,11 @@ export function DataTable({
   filters = [],
   search = true,
   csvName,
+  defaultSort,
   children,
 }: {
+  /** Standardsortierung ohne URL-Parameter, z. B. "start:desc" (neuester Vertrag zuerst) */
+  defaultSort?: string;
   /** URL-Präfix, nötig wenn mehrere Tabellen auf einer Seite stehen */
   id?: string;
   filters?: FilterDef[];
@@ -74,7 +83,11 @@ export function DataTable({
   const t = useTranslations("table");
   const params = useSearchParams();
   const pathname = usePathname();
-  const query = useMemo(() => readTableQuery(new URLSearchParams(params.toString()), id), [params, id]);
+  const def = useMemo(() => parseSort(defaultSort), [defaultSort]);
+  const query = useMemo(() => {
+    const q = readTableQuery(new URLSearchParams(params.toString()), id);
+    return { ...q, sort: q.sort ?? def };
+  }, [params, id, def]);
   const [text, setText] = useState(query.q);
   const [counts, setCountsState] = useState<{ visible: number; total: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -82,10 +95,12 @@ export function DataTable({
   // Ohne Server-Anfrage: Next.js übernimmt history.replaceState in useSearchParams.
   const update = useCallback(
     (q: Partial<TableQuery>) => {
-      const next = writeTableQuery(new URLSearchParams(window.location.search), q, id).toString();
+      // Standardsortierung nicht in die URL schreiben
+      const patch = "sort" in q && sameSort(q.sort ?? null, def) ? { ...q, sort: null } : q;
+      const next = writeTableQuery(new URLSearchParams(window.location.search), patch, id).toString();
       window.history.replaceState(window.history.state, "", next ? `${pathname}?${next}` : pathname);
     },
-    [id, pathname],
+    [id, pathname, def],
   );
 
   // Suche verzögert in die URL schreiben, damit Tippen flüssig bleibt.
@@ -121,7 +136,7 @@ export function DataTable({
   const showToolbar = search || filters.length > 0 || !!csvName;
 
   return (
-    <TableCtx.Provider value={{ query, update, setCounts }}>
+    <TableCtx.Provider value={{ query, defaultSort: def, update, setCounts }}>
       <div ref={box}>
         {showToolbar && (
           <div className="flex flex-wrap items-center gap-2 border-b p-2">
@@ -184,20 +199,25 @@ export function DataTable({
   );
 }
 
-/** Sortierbarer Spaltenkopf. Ohne `col` ein normaler Kopf (z. B. Aktionen). */
+/**
+ * Sortierbarer Spaltenkopf. Ohne `col` ein normaler Kopf (z. B. Aktionen). `firstDir` ist die Richtung beim
+ * ersten Klick: "desc" für Datum und Beträge (neueste bzw. höchste zuerst), sonst "asc".
+ */
 export function SortHead({
   col,
+  firstDir = "asc",
   className,
   csv = true,
   children,
 }: {
   col?: string;
+  firstDir?: SortDir;
   className?: string;
   /** false: Spalte nicht in den CSV-Export (Aktionen) */
   csv?: boolean;
   children?: ReactNode;
 }) {
-  const { query, update } = useTableCtx();
+  const { query, defaultSort, update } = useTableCtx();
   if (!col)
     return (
       <TableHead className={className} data-csv={csv ? undefined : "false"}>
@@ -215,7 +235,7 @@ export function SortHead({
     >
       <button
         type="button"
-        onClick={() => update({ sort: nextSort(query.sort, col) })}
+        onClick={() => update({ sort: nextSort(query.sort, col, firstDir) ?? defaultSort })}
         className={cn(
           "inline-flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
           right && "flex-row-reverse",

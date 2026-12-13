@@ -21,12 +21,19 @@ export function formatSort(s: SortState | null): string | null {
   return s ? `${s.col}:${s.dir}` : null;
 }
 
-/** Klick auf einen Spaltenkopf: aufsteigend → absteigend → aus (Standardsortierung). */
-export function nextSort(current: SortState | null, col: string): SortState | null {
-  if (!current || current.col !== col) return { col, dir: "asc" };
-  if (current.dir === "asc") return { col, dir: "desc" };
+/**
+ * Klick auf einen Spaltenkopf. Eine neue Spalte beginnt mit ihrer ersten Richtung (`firstDir`: Datum und Beträge
+ * sinnvollerweise absteigend, Text aufsteigend), der zweite Klick dreht um, der dritte schaltet zurück auf die
+ * Standardsortierung der Tabelle (null).
+ */
+export function nextSort(current: SortState | null, col: string, firstDir: SortDir = "asc"): SortState | null {
+  if (!current || current.col !== col) return { col, dir: firstDir };
+  if (current.dir === firstDir) return { col, dir: firstDir === "asc" ? "desc" : "asc" };
   return null;
 }
+
+export const sameSort = (a: SortState | null, b: SortState | null) =>
+  a === b || (!!a && !!b && a.col === b.col && a.dir === b.dir);
 
 const collator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
 
@@ -123,6 +130,27 @@ export function writeTableQuery(params: URLSearchParams, query: Partial<TableQue
   if ("q" in query) set(paramName(prefix, "q"), query.q?.trim() ? query.q : null);
   if (query.filters) for (const [col, v] of Object.entries(query.filters)) set(paramName(prefix, `f.${col}`), v || null);
   return out;
+}
+
+/**
+ * Rang einer Etage aus der Einheitenbezeichnung, damit Einheiten in Hausreihenfolge sortieren
+ * (Keller, EG, 1. OG, 2. OG …, DG) statt alphabetisch („1. OG“ < „EG“). Unbekannt → null.
+ */
+export function floorRank(label: string): number | null {
+  const l = label.toLocaleLowerCase("de");
+  if (/\b(kg|ug|keller|souterrain|tiefgarage|tg)\b/.test(l)) return -1;
+  if (/\b(eg|erdgeschoss|hochparterre|hp)\b/.test(l)) return 0;
+  const og = l.match(/(\d+)\s*\.?\s*(og|obergeschoss|etage|stock)/);
+  if (og) return Number(og[1]);
+  if (/\b(dg|dachgeschoss|ds|spitzboden)\b/.test(l)) return 90;
+  return null;
+}
+
+/** Sortierwert für Einheiten: Objekt, dann Etage, dann Bezeichnung (natürlich sortiert). */
+export function unitSortKey(property: string, label: string): string {
+  const r = floorRank(label);
+  const rank = r === null ? "zz" : String(r + 10).padStart(3, "0");
+  return [property, rank, label].join(" | ");
 }
 
 /** Sichtbare Zeilen als CSV (Semikolon, für Excel mit deutscher Einstellung). */

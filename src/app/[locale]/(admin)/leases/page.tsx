@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { LeaseDialog } from "@/components/lease-dialogs";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { unitSortKey } from "@/lib/data-table";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteLease } from "@/server/actions/leases";
 
@@ -87,6 +88,7 @@ export default async function LeasesPage() {
           ) : (
             <DataTable
               csvName={t("leases.title")}
+              defaultSort="start:desc"
               filters={[
                 {
                   col: "status",
@@ -107,9 +109,9 @@ export default async function LeasesPage() {
                 <TableRow>
                   <SortHead col="unit">{t("leases.unit")}</SortHead>
                   <SortHead col="tenant">{t("leases.tenant")}</SortHead>
-                  <SortHead col="cold" className="text-right">{t("leases.coldRent")}</SortHead>
-                  <SortHead col="warm" className="text-right">{t("leases.warmRent")}</SortHead>
-                  <SortHead col="start">{t("leases.start")}</SortHead>
+                  <SortHead col="cold" firstDir="desc" className="text-right">{t("leases.coldRent")}</SortHead>
+                  <SortHead col="warm" firstDir="desc" className="text-right">{t("leases.warmRent")}</SortHead>
+                  <SortHead col="start" firstDir="desc">{t("leases.start")}</SortHead>
                   <SortHead col="status">{t("leases.status")}</SortHead>
                   <SortHead className="w-24 text-right" csv={false}>{t("common.actions")}</SortHead>
                 </TableRow>
@@ -123,7 +125,7 @@ export default async function LeasesPage() {
                     <DataRow
                       key={l.id}
                       sort={{
-                        unit: unitLabel,
+                        unit: unitSortKey(l.unit.building.property.name, l.unit.label),
                         tenant: l.renters.map((r) => `${r.person.lastName} ${r.person.firstName}`).join(", "),
                         cold: Number(l.rentCold),
                         warm: warm(l),

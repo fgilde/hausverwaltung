@@ -6,7 +6,9 @@ import {
   nextSort,
   parseSort,
   readTableQuery,
+  floorRank,
   toCsv,
+  unitSortKey,
   writeTableQuery,
   type TableRowData,
 } from "./data-table";
@@ -17,6 +19,11 @@ describe("parseSort / nextSort", () => {
     expect(parseSort("amount")).toEqual({ col: "amount", dir: "asc" });
     expect(parseSort("")).toBeNull();
     expect(parseSort(null)).toBeNull();
+  });
+  it("erste Richtung je Spalte: Datum/Betrag absteigend → aufsteigend → Standard", () => {
+    expect(nextSort(null, "start", "desc")).toEqual({ col: "start", dir: "desc" });
+    expect(nextSort({ col: "start", dir: "desc" }, "start", "desc")).toEqual({ col: "start", dir: "asc" });
+    expect(nextSort({ col: "start", dir: "asc" }, "start", "desc")).toBeNull();
   });
   it("Klick: auf → ab → aus, andere Spalte beginnt aufsteigend", () => {
     expect(nextSort(null, "a")).toEqual({ col: "a", dir: "asc" });
@@ -98,5 +105,21 @@ describe("URL-Zustand", () => {
 describe("toCsv", () => {
   it("Semikolon, Anführungszeichen nur wenn nötig", () => {
     expect(toCsv(["A", "B"], [["1;2", 'x"y'], ["z", "w"]])).toBe('A;B\r\n"1;2";"x""y"\r\nz;w');
+  });
+});
+
+describe("Etagen", () => {
+  it("Rang aus der Bezeichnung", () => {
+    expect(floorRank("Keller 2")).toBe(-1);
+    expect(floorRank("EG links")).toBe(0);
+    expect(floorRank("1. OG rechts")).toBe(1);
+    expect(floorRank("3.OG rechts hinten")).toBe(3);
+    expect(floorRank("DG")).toBe(90);
+    expect(floorRank("Stellplatz 4")).toBeNull();
+  });
+  it("Einheiten in Hausreihenfolge", () => {
+    const labels = ["2. OG links", "EG rechts", "DG", "1. OG rechts", "Stellplatz 1", "EG links", "10. OG"];
+    const sorted = [...labels].sort((a, b) => compareSortValues(unitSortKey("Haus", a), unitSortKey("Haus", b)));
+    expect(sorted).toEqual(["EG links", "EG rechts", "1. OG rechts", "2. OG links", "10. OG", "DG", "Stellplatz 1"]);
   });
 });
