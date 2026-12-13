@@ -332,8 +332,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                           <span>{money(Math.abs(settle.payout), locale, currency)}</span>
                         </div>
                       </>
-                    ) : (
-                    )}
+                    ) : null}
                   </div>
                   </div>
                 );
