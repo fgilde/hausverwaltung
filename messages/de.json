@@ -547,8 +547,7 @@
     "moveOut": "Ausgezogen am",
     "movedIn": "eingezogen {date}",
     "movedOut": "ausgezogen {date}",
-    "editDates": "Ein-/Auszug ändern",
-    "datesHint": "Nur ausfüllen, wenn der Mieter nach Vertragsbeginn eingezogen bzw. vor Vertragsende ausgezogen ist."
+    "editDates": "Ein-/Auszug ändern"
   },
   "rentComponentType": {
     "NEBENKOSTEN": "Nebenkosten-Vorauszahlung",

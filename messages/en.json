@@ -547,8 +547,7 @@
     "moveOut": "Moved out",
     "movedIn": "moved in {date}",
     "movedOut": "moved out {date}",
-    "editDates": "Edit move-in/out",
-    "datesHint": "Only fill in if the tenant moved in after the lease start or moved out before the lease end."
+    "editDates": "Edit move-in/out"
   },
   "rentComponentType": {
     "NEBENKOSTEN": "Service charge prepayment",
