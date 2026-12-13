@@ -308,6 +308,7 @@ model Property {
   appointments  Appointment[]
   insurances    Insurance[]
   meters        Meter[] // Haupt- und Allgemeinzähler (#162)
+  expenseRules  ExpenseRule[]
   // Kappungsgrenze § 558 Abs. 3 BGB in % (#155): 20, in Gebieten mit Verordnung 15
   rentCapPercent Int           @default(20)
   propertyTax   PropertyTax?
@@ -832,6 +833,10 @@ model Payment {
   splitFrom   Payment?  @relation("PaymentSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
   splits      Payment[] @relation("PaymentSplit")
   documents Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
+  // Wiederkehrende Ausgabe (Issue 03): erkannte Regel und ggf. daraus erfasste Kostenposition
+  expenseRuleId String?
+  expenseRule   ExpenseRule? @relation(fields: [expenseRuleId], references: [id], onDelete: SetNull)
+  costEntry     CostEntry?
   createdAt DateTime         @default(now())
 
   @@unique([tenantId, externalId])
@@ -1408,12 +1413,38 @@ model CostEntry {
   externalProvider String?
   externalDate     DateTime?
   unitShares   CostUnitShare[] // Festanteil je Einheit bei Schlüssel CUSTOM (#120)
+  // aus einer Bankbuchung erfasst (wiederkehrende Ausgabe, Issue 03)
+  paymentId    String?            @unique
+  payment      Payment?           @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   note         String?
   documents    Document[] // hinterlegte Dokumente (#99)
   createdAt    DateTime           @default(now())
 
   @@index([tenantId])
   @@index([propertyId, year])
+}
+
+// Wiederkehrende Ausgabe (Issue 03): erkennt Bankausgänge und erfasst sie als Kosten eines Objekts.
+// Abschläge werden nur verknüpft; die Kosten kommen mit der Jahresrechnung.
+model ExpenseRule {
+  id             String             @id @default(cuid())
+  tenantId       String
+  name           String
+  propertyId     String
+  property       Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  costType       CostType
+  method         AllocationMethodDb @default(AREA)
+  umlagefaehig   Boolean            @default(true)
+  matchIban      String?
+  matchName      String?
+  matchText      String?
+  expectedAmount Decimal?           @db.Decimal(12, 2)
+  provisional    Boolean            @default(false) // Abschlag: Kosten erst mit der Jahresrechnung
+  active         Boolean            @default(true)
+  payments       Payment[]
+  createdAt      DateTime           @default(now())
+
+  @@index([tenantId])
 }
 
 // Festanteil bzw. Direktbetrag einer Einheit an einer Kostenposition (#120). Summe = Kosten → Euro-Beträge.

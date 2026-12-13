@@ -2,6 +2,7 @@ import { matchesLedgerCurrency } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { prisma } from "@/lib/prisma";
 import { createMatchedPayment, openCharges, takeCharges } from "@/lib/bank-booking";
+import { applyExpenseRules } from "@/server/expense-rules";
 import { decryptSecret } from "@/lib/crypto";
 import * as eb from "@/lib/adapters/enablebanking";
 
@@ -27,6 +28,7 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
 
   // Offene Sollstellungen für Auto-Zuordnung (wie camt.053-Import: Betrag und Zahler müssen passen).
   const open = await openCharges(tenantId);
+  const startedAt = new Date();
 
   let imported = 0;
   let matched = 0;
@@ -71,6 +73,7 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
     );
     imported++;
   }
+  await applyExpenseRules(tenantId, startedAt); // wiederkehrende Ausgaben (Issue 03)
   await prisma.bankLink.update({ where: { id: link.id }, data: { lastSyncAt: new Date() } });
   // Kontostand laut Bank (#57); manche Banken liefern keine Salden, dann bleibt der alte Wert.
   try {

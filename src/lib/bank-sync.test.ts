@@ -4,6 +4,7 @@ import { syncLink } from "./bank-sync";
 const db = vi.hoisted(() => ({
   bankLink: { findFirst: vi.fn(), update: vi.fn() },
   charge: { findMany: vi.fn() },
+  expenseRule: { findMany: vi.fn().mockResolvedValue([]) }, // keine wiederkehrenden Ausgaben
   payment: { findFirst: vi.fn(), create: vi.fn() },
 }));
 const getTenantCurrency = vi.hoisted(() => vi.fn());

@@ -29,6 +29,7 @@ import {
   MandateDialog,
   CamtDialog,
 } from "@/components/finance-dialogs";
+import { ExpenseRulesCard } from "@/components/expense-rules";
 import { DeleteButton } from "@/components/delete-button";
 import { DunningDialog } from "@/components/dunning-dialog";
 import { configuredProviders } from "@/server/letters";
@@ -644,6 +645,7 @@ export default async function FinancesPage({
             </Button>
         </CardContent>
       </Card>
+      <ExpenseRulesCard tenantId={tenantId} currency={currency} />
         </>
       )}
     </div>

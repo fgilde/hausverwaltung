@@ -1623,5 +1623,36 @@
       "ABGELEHNT": "Declined",
       "KEINE_ANTWORT": "No answer (deadline passed)"
     }
+  },
+  "expenseRule": {
+    "title": "Recurring expenses",
+    "subtitle": "Record outgoing bank payments as property costs automatically (on import, bank sync or by button).",
+    "new": "New rule",
+    "edit": "Edit rule",
+    "name": "Name",
+    "costType": "Cost type",
+    "method": "Allocation key",
+    "umlagefaehig": "Recoverable",
+    "yes": "Yes",
+    "no": "No",
+    "kind": "Kind",
+    "kindFinal": "Final costs (each payment becomes a cost entry)",
+    "kindProvisional": "Instalment (costs come with the annual invoice)",
+    "matchTitle": "Matching",
+    "matchIban": "Payee IBAN",
+    "matchName": "Payee contains",
+    "matchText": "Reference contains",
+    "expectedAmount": "Expected amount",
+    "active": "Active",
+    "matchHint": "All filled criteria must match, at least one is required. The amount does not affect matching; a deviation of 10 % or more is noted on the cost entry.",
+    "empty": "No rules yet. Example: utility instalment (instalment) or building insurance (final costs).",
+    "provisionalBadge": "Instalment",
+    "notAllocable": "not recoverable",
+    "invoice": "Record annual invoice",
+    "year": "Billing year",
+    "invoiceAmount": "Costs per annual invoice",
+    "invoiceHint": "Suggested is the sum of the year's instalments. The invoice amount is recorded as one cost entry of the property.",
+    "applyNow": "Apply to past payments",
+    "applied": "{n, plural, =0 {No new matches} one {# payment matched} other {# payments matched}}"
   }
 }
