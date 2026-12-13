@@ -72,7 +72,7 @@ export default async function StatementsPage({
   const checkCost = (c: { type: string; amount: number; umlagefaehig: boolean; serviceStart: Date | null; serviceEnd: Date | null }) => ({
     type: c.type, amount: c.amount, umlagefaehig: c.umlagefaehig, serviceStart: c.serviceStart, serviceEnd: c.serviceEnd,
   });
-  const running = !!live && +live.period.end >= Date.now();
+  const running = !!live && +live.period.end >= +new Date();
   const checks: StatementCheck[] = live
     ? statementChecks({
         costs: live.costs.map(checkCost),
