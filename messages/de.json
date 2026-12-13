@@ -1643,7 +1643,7 @@
     "indexes": "Mietspiegel",
     "emptyIndexes": "Noch kein Mietspiegel hinterlegt. Er wird Objekten über den Ort zugeordnet.",
     "candidates": "Wohnungen",
-    "emptyCandidates": "Keine laufenden Wohnraum-Mietverträge ohne Staffel- oder Indexmiete.",
+    "emptyCandidates": "Keine Mietverträge für eine Erhöhung nach § 558 BGB.",
     "lease": "Vertrag",
     "current": "Aktuelle Kaltmiete",
     "perM2": "€/m²",
