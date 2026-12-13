@@ -419,7 +419,8 @@
   "feeType": {
     "PAUSCHAL": "Fixa (mensal)",
     "PRO_EINHEIT": "Por unidade (mensal)",
-    "PROZENT": "Percentual do aluguel"
+    "PROZENT": "Percentual do aluguel",
+    "KEINE": "Sem taxa de administração"
   },
   "unitType": {
     "WOHNUNG": "Apartamento",

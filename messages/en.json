@@ -419,7 +419,8 @@
   "feeType": {
     "PAUSCHAL": "Flat (monthly)",
     "PRO_EINHEIT": "Per unit (monthly)",
-    "PROZENT": "Percent of rent"
+    "PROZENT": "Percent of rent",
+    "KEINE": "No fee"
   },
   "unitType": {
     "WOHNUNG": "Apartment",

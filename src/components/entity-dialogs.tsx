@@ -164,7 +164,7 @@ export async function PropertyDialog({
           name="feeType"
           label={t("fee.type")}
           defaultValue={property?.feeType ?? "PAUSCHAL"}
-          options={await opts("feeType", ["PAUSCHAL", "PRO_EINHEIT", "PROZENT"])}
+          options={await opts("feeType", ["PAUSCHAL", "PRO_EINHEIT", "PROZENT", "KEINE"])}
         />
         <TextField
           name="feeValue"

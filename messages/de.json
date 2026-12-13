@@ -419,7 +419,8 @@
   "feeType": {
     "PAUSCHAL": "Pauschal (monatlich)",
     "PRO_EINHEIT": "Pro Einheit (monatlich)",
-    "PROZENT": "Prozent der Sollmiete"
+    "PROZENT": "Prozent der Sollmiete",
+    "KEINE": "Kein Honorar"
   },
   "unitType": {
     "WOHNUNG": "Wohnung",

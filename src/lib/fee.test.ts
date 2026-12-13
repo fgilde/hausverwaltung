@@ -15,4 +15,8 @@ describe("computeMgmtFee", () => {
   it("PROZENT = Anteil der Sollmiete", () => {
     expect(computeMgmtFee({ feeType: "PROZENT", feeValue: 3.5 }, base)).toBe(105);
   });
+
+  it("KEINE = kein Honorar, auch wenn noch ein Wert hinterlegt ist", () => {
+    expect(computeMgmtFee({ feeType: "KEINE", feeValue: 120 }, base)).toBe(0);
+  });
 });

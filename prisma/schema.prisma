@@ -29,6 +29,7 @@ enum FeeType {
   PAUSCHAL // fester Betrag pro Monat
   PRO_EINHEIT // Betrag je Einheit pro Monat
   PROZENT // Prozent der monatlichen Sollmiete
+  KEINE // kein Verwalterhonorar (Selbstverwaltung)
 }
 
 enum CustomFieldEntity {
