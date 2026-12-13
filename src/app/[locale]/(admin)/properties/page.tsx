@@ -6,14 +6,8 @@ import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { PropertyDialog, propertyTaxData } from "@/components/entity-dialogs";
 import { ImportDialog } from "@/components/import-dialog";
 import { DeleteButton } from "@/components/delete-button";
@@ -64,21 +58,22 @@ export default async function PropertiesPage() {
           {properties.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("properties.empty")}</p>
           ) : (
-            <Table>
+            <DataTable csvName={t("properties.title")} defaultSort="name:asc" filters={[{ col: "mgmt", label: t("fields.management"), options: [...new Set(properties.map((p) => p.management))].map((m) => ({ value: m, label: t(`managementType.${m}`) })) }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.name")}</TableHead>
-                  <TableHead>{t("fields.type")}</TableHead>
-                  <TableHead>{t("fields.management")}</TableHead>
-                  <TableHead>{t("dashboard.location")}</TableHead>
-                  <TableHead className="text-right">{t("properties.buildings")}</TableHead>
-                  <TableHead className="text-right">{t("properties.units")}</TableHead>
-                  <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="name">{t("fields.name")}</SortHead>
+                  <SortHead col="type">{t("fields.type")}</SortHead>
+                  <SortHead col="mgmt">{t("fields.management")}</SortHead>
+                  <SortHead col="loc">{t("dashboard.location")}</SortHead>
+                  <SortHead col="buildings" firstDir="desc" className="text-right">{t("properties.buildings")}</SortHead>
+                  <SortHead col="units" firstDir="desc" className="text-right">{t("properties.units")}</SortHead>
+                  <SortHead csv={false} className="w-24 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={7}>
                 {properties.map((p) => (
-                  <TableRow key={p.id}>
+                  <DataRow key={p.id} sort={{ name: p.name, type: t(`propertyType.${p.type}`), mgmt: p.management, loc: `${p.city ?? ""} ${p.zip ?? ""}`, buildings: p.buildings.length, units: unitCount(p) }} search={`${p.name} ${p.street ?? ""} ${p.zip ?? ""} ${p.city ?? ""} ${t(`propertyType.${p.type}`)}`} filter={{ mgmt: p.management }}>
                     <TableCell className="font-medium">
                       <Link href={`/properties/${p.id}`} className="hover:underline">
                         {p.name}
@@ -122,10 +117,11 @@ export default async function PropertiesPage() {
                         <DeleteButton action={deleteProperty} id={p.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

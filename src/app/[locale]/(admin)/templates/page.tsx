@@ -3,14 +3,8 @@ import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { TemplateDialog } from "@/components/template-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteTemplate } from "@/server/actions/templates";
@@ -54,18 +48,19 @@ export default async function TemplatesPage() {
           {templates.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("templates.empty")}</p>
           ) : (
-            <Table>
+            <DataTable defaultSort="cat:asc" filters={[{ col: "cat", label: t("templates.category"), options: [...new Set(templates.map((x) => x.category))].map((k) => ({ value: k, label: t(`templateCategory.${k}`) })) }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.name")}</TableHead>
-                  <TableHead>{t("templates.category")}</TableHead>
-                  <TableHead>{t("templates.subject")}</TableHead>
-                  <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="name">{t("fields.name")}</SortHead>
+                  <SortHead col="cat">{t("templates.category")}</SortHead>
+                  <SortHead col="subject">{t("templates.subject")}</SortHead>
+                  <SortHead csv={false} className="w-24 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={4}>
                 {templates.map((tpl) => (
-                  <TableRow key={tpl.id}>
+                  <DataRow key={tpl.id} sort={{ name: tpl.name, cat: `${t(`templateCategory.${tpl.category}`)} ${tpl.name}`, subject: tpl.subject }} search={`${tpl.name} ${t(`templateCategory.${tpl.category}`)} ${tpl.subject ?? ""}`} filter={{ cat: tpl.category }}>
                     <TableCell className="font-medium">{tpl.name}</TableCell>
                     <TableCell>
                       <Badge variant="outline">{t(`templateCategory.${tpl.category}`)}</Badge>
@@ -85,10 +80,11 @@ export default async function TemplatesPage() {
                         <DeleteButton action={deleteTemplate} id={tpl.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

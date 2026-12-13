@@ -288,7 +288,8 @@
     "point1": "Betriebskostenabrechnung nach BetrKV & HeizkostenV",
     "point2": "WEG-Jahresabrechnung, Versammlungen & Rücklagen",
     "point3": "Mieter-/Eigentümer-Portale und KI-Assistent",
-    "demoTitle": "Demo-Zugänge"
+    "demoTitle": "Demo-Zugänge",
+    "staleSession": "Ihre Sitzung war nicht mehr gültig, z. B. weil die Datenbank zurückgesetzt wurde. Sie wurden abgemeldet – bitte melden Sie sich neu an."
   },
   "fields": {
     "name": "Name",
@@ -2274,5 +2275,14 @@
         "H": "H"
       }
     }
+  },
+  "table": {
+    "search": "In Tabelle suchen …",
+    "filterAll": "{label}: alle",
+    "reset": "Zurücksetzen",
+    "count": "{total} Einträge",
+    "countFiltered": "{visible} von {total}",
+    "noMatches": "Keine Treffer",
+    "csvHint": "Angezeigte Zeilen als CSV herunterladen"
   }
 }

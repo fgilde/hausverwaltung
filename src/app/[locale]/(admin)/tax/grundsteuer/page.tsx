@@ -4,14 +4,8 @@ import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { PropertyTaxDialog } from "@/components/niche-dialogs";
 import { Button } from "@/components/ui/button";
 import { bookGrundsteuerAsCost } from "@/server/actions/niche";
@@ -46,24 +40,25 @@ export default async function GrundsteuerPage() {
           {properties.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("dashboard.empty")}</p>
           ) : (
-            <Table>
+            <DataTable search={false} defaultSort="name:asc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("units.property")}</TableHead>
-                  <TableHead>{t("grundsteuer.aktenzeichen")}</TableHead>
-                  <TableHead className="text-right">{t("grundsteuer.messbetrag")}</TableHead>
-                  <TableHead className="text-right">{t("grundsteuer.hebesatz")}</TableHead>
-                  <TableHead className="text-right">{t("grundsteuer.yearly")}</TableHead>
-                  <TableHead className="w-16 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="name">{t("units.property")}</SortHead>
+                  <SortHead col="az">{t("grundsteuer.aktenzeichen")}</SortHead>
+                  <SortHead col="mess" firstDir="desc" className="text-right">{t("grundsteuer.messbetrag")}</SortHead>
+                  <SortHead col="hebe" firstDir="desc" className="text-right">{t("grundsteuer.hebesatz")}</SortHead>
+                  <SortHead col="year" firstDir="desc" className="text-right">{t("grundsteuer.yearly")}</SortHead>
+                  <SortHead csv={false} className="w-16 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={6}>
                 {properties.map((p) => {
                   const tax = p.propertyTax;
                   const mess = tax?.messbetrag ? Number(tax.messbetrag) : null;
                   const hebe = tax?.hebesatz ? Number(tax.hebesatz) : null;
                   return (
-                    <TableRow key={p.id}>
+                    <DataRow key={p.id} sort={{ name: p.name, az: tax?.aktenzeichen ?? null, mess, hebe, year: jahr(mess, hebe) }} search={`${p.name} ${tax?.aktenzeichen ?? ""}`}>
                       <TableCell className="font-medium">{p.name}</TableCell>
                       <TableCell className="text-muted-foreground">{tax?.aktenzeichen ?? t("common.none")}</TableCell>
                       <TableCell className="text-right">{mess ? money(mess, locale, currency) : t("common.none")}</TableCell>
@@ -95,11 +90,12 @@ export default async function GrundsteuerPage() {
                           />
                         </div>
                       </TableCell>
-                    </TableRow>
+                    </DataRow>
                   );
                 })}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

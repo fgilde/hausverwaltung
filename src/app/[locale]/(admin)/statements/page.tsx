@@ -17,14 +17,9 @@ import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { unitSortKey } from "@/lib/data-table";
 import { CostDialog } from "@/components/cost-dialog";
 import { LinkedDocs } from "@/components/document-dialog";
 import { DeleteButton } from "@/components/delete-button";
@@ -299,20 +294,21 @@ export default async function StatementsPage({
           {costRows.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("statements.noCosts")}</p>
           ) : (
-            <Table>
+            <DataTable id="costs" csvName={t("statements.costs")} defaultSort="type:asc" filters={[{ col: "umlage", label: t("statements.umlagefaehig"), options: [{ value: "yes", label: t("common.yes") }, { value: "no", label: t("common.no") }] }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.type")}</TableHead>
-                  <TableHead>{t("statements.method")}</TableHead>
-                  <TableHead>{t("statements.umlagefaehig")}</TableHead>
-                  <TableHead className="text-right">{t("fields.amount")}</TableHead>
-                  <TableHead className="text-right">{t("statementRun.prevYear")}</TableHead>
-                  <TableHead className="w-16 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="type">{t("fields.type")}</SortHead>
+                  <SortHead col="method">{t("statements.method")}</SortHead>
+                  <SortHead col="umlage">{t("statements.umlagefaehig")}</SortHead>
+                  <SortHead col="amount" firstDir="desc" className="text-right">{t("fields.amount")}</SortHead>
+                  <SortHead col="prev" firstDir="desc" className="text-right">{t("statementRun.prevYear")}</SortHead>
+                  <SortHead csv={false} className="w-16 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={5}>
                 {costRows.map((c) => (
-                  <TableRow key={c.id}>
+                  <DataRow key={c.id} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
                     <TableCell>
                       {t(`costType.${c.type}`)}
                       {c.note ? ` · ${c.note}` : ""}
@@ -346,10 +342,11 @@ export default async function StatementsPage({
                         <DeleteButton action={deleteCost} id={c.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>
@@ -373,20 +370,21 @@ export default async function StatementsPage({
           {lines.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("statements.noUnits")}</p>
           ) : (
-            <Table>
+            <DataTable id="lines" csvName={t("statements.title")} defaultSort="unit:asc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("leases.unit")}</TableHead>
-                  <TableHead className="text-right">{t("statements.allocated")}</TableHead>
-                  <TableHead className="text-right">{t("statements.prepayment")}</TableHead>
-                  <TableHead className="text-right">{t("statements.balance")}</TableHead>
-                  {run && <TableHead>{t("statementRun.status")}</TableHead>}
-                  <TableHead className="w-20" />
+                  <SortHead col="unit">{t("leases.unit")}</SortHead>
+                  <SortHead col="allocated" firstDir="desc" className="text-right">{t("statements.allocated")}</SortHead>
+                  <SortHead col="prepay" firstDir="desc" className="text-right">{t("statements.prepayment")}</SortHead>
+                  <SortHead col="balance" firstDir="desc" className="text-right">{t("statements.balance")}</SortHead>
+                  {run && <SortHead>{t("statementRun.status")}</SortHead>}
+                  <SortHead csv={false} className="w-20" />
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={5}>
                 {lines.map((l) => (
-                  <TableRow key={l.key}>
+                  <DataRow key={l.key} sort={{ unit: unitSortKey("", l.label), allocated: l.allocated, prepay: l.prepayment, balance: l.flatRate ? null : l.balance }} search={l.label}>
                     <TableCell className="font-medium">{l.label}</TableCell>
                     <TableCell className="text-right">{money(l.allocated, locale, currency)}</TableCell>
                     <TableCell className="text-right">{money(l.prepayment, locale, currency)}</TableCell>
@@ -435,10 +433,11 @@ export default async function StatementsPage({
                       )}
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

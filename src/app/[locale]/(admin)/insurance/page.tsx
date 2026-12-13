@@ -6,14 +6,8 @@ import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { InsuranceDialog } from "@/components/niche-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
@@ -54,21 +48,22 @@ export default async function InsurancePage() {
           {insurances.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("insurance.empty")}</p>
           ) : (
-            <Table>
+            <DataTable csvName={t("insurance.title")} defaultSort="end:asc" filters={[{ col: "type", label: t("fields.type"), options: [...new Set(insurances.map((x) => x.type))].map((k) => ({ value: k, label: t(`insuranceType.${k}`) })) }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("units.property")}</TableHead>
-                  <TableHead>{t("fields.type")}</TableHead>
-                  <TableHead>{t("insurance.insurer")}</TableHead>
-                  <TableHead>{t("insurance.policyNo")}</TableHead>
-                  <TableHead className="text-right">{t("insurance.premium")}</TableHead>
-                  <TableHead>{t("insurance.end")}</TableHead>
-                  <TableHead className="w-16 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="property">{t("units.property")}</SortHead>
+                  <SortHead col="type">{t("fields.type")}</SortHead>
+                  <SortHead col="insurer">{t("insurance.insurer")}</SortHead>
+                  <SortHead col="policy">{t("insurance.policyNo")}</SortHead>
+                  <SortHead col="premium" firstDir="desc" className="text-right">{t("insurance.premium")}</SortHead>
+                  <SortHead col="end">{t("insurance.end")}</SortHead>
+                  <SortHead csv={false} className="w-16 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={7}>
                 {insurances.map((i) => (
-                  <TableRow key={i.id}>
+                  <DataRow key={i.id} sort={{ property: i.property.name, type: t(`insuranceType.${i.type}`), insurer: i.insurer, policy: i.policyNo, premium: Number(i.premium), end: i.endDate?.getTime() ?? null }} search={`${i.property.name} ${t(`insuranceType.${i.type}`)} ${i.insurer} ${i.policyNo ?? ""}`} filter={{ type: i.type }}>
                     <TableCell className="font-medium">{i.property.name}</TableCell>
                     <TableCell>{t(`insuranceType.${i.type}`)}</TableCell>
                     <TableCell>{i.insurer}</TableCell>
@@ -97,10 +92,11 @@ export default async function InsurancePage() {
                         <DeleteButton action={deleteInsurance} id={i.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

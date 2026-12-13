@@ -288,7 +288,8 @@
     "point1": "Service-charge statements per BetrKV & HeizkostenV",
     "point2": "HOA annual statements, meetings & reserves",
     "point3": "Tenant/owner portals and AI assistant",
-    "demoTitle": "Demo logins"
+    "demoTitle": "Demo logins",
+    "staleSession": "Your session was no longer valid, e.g. because the database was reset. You have been signed out – please sign in again."
   },
   "fields": {
     "name": "Name",
@@ -2274,5 +2275,14 @@
         "H": "H"
       }
     }
+  },
+  "table": {
+    "search": "Search table …",
+    "filterAll": "{label}: all",
+    "reset": "Reset",
+    "count": "{total} entries",
+    "countFiltered": "{visible} of {total}",
+    "noMatches": "No matches",
+    "csvHint": "Download the shown rows as CSV"
   }
 }

@@ -5,20 +5,16 @@ import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { BankConnectButton, SyncAllButton } from "@/components/bank-sync";
 import { Pager } from "@/components/pager";
+import type { Prisma } from "@prisma/client";
+import { compareSortValues, parseSort, unitSortKey, type SortValue } from "@/lib/data-table";
 import { cn } from "@/lib/utils";
 import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { Download, Printer } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import {
@@ -45,10 +41,35 @@ const TABS = ["charges", "payments", "accounts", "mandates", "io"] as const;
 type Tab = (typeof TABS)[number];
 const PAGE_SIZE = 50;
 
+// Sortierbare Spalten der Kontobewegungen → Prisma-Sortierung (auf dem Server, über alle Seiten)
+const PAYMENT_ORDER: Record<string, (dir: "asc" | "desc") => Prisma.PaymentOrderByWithRelationInput> = {
+  date: (dir) => ({ date: dir }),
+  account: (dir) => ({ account: { name: dir } }),
+  counterparty: (dir) => ({ counterparty: { sort: dir, nulls: "last" } }),
+  reference: (dir) => ({ reference: { sort: dir, nulls: "last" } }),
+  amount: (dir) => ({ amount: dir }),
+};
+
+type ChargeRow = {
+  c: { period: Date; dueDate: Date; type: string; amount: unknown; lease: { unit: { label: string; building: { property: { name: string } } } } | null };
+  open: number;
+  status: string;
+};
+// Sortierwerte der Sollstellungen
+const CHARGE_SORT: Record<string, (r: ChargeRow) => SortValue> = {
+  period: (r) => r.c.period.getTime(),
+  type: (r) => r.c.type,
+  unit: (r) => (r.c.lease ? unitSortKey(r.c.lease.unit.building.property.name, r.c.lease.unit.label) : null),
+  amount: (r) => Number(r.c.amount),
+  open: (r) => r.open,
+  due: (r) => r.c.dueDate.getTime(),
+  status: (r) => ["OVERDUE", "OPEN", "PARTIAL", "PAID"].indexOf(r.status),
+};
+
 export default async function FinancesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; tab?: string; page?: string } & TxnFilter>;
+  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; tab?: string; page?: string; sort?: string } & TxnFilter>;
 }) {
   const sp = await searchParams;
   // Such-/Filterkriterien der Transaktionen (#62)
@@ -56,6 +77,9 @@ export default async function FinancesPage({
   const txnFiltered = Object.values(txnFilter).some(Boolean);
   const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "charges";
   const page = Math.max(1, Number(sp.page) || 1);
+  // Sortierung per Spaltenkopf (DataTable im Server-Modus), gilt über alle Seiten
+  const sort = parseSort(sp.sort);
+  const paySort = sort && PAYMENT_ORDER[sort.col] ? sort : { col: "date", dir: "desc" as const };
   const statusFilter = sp.status ?? "";
   const typeFilter = sp.type ?? "";
   const leaseFilter = sp.lease ?? "";
@@ -99,7 +123,7 @@ export default async function FinancesPage({
         // Gesellschafter-Buchung (Issue 05): Einlage, Entnahme oder Erstattung
         partnerEntry: { select: { id: true, type: true, partner: { select: { person: { select: { firstName: true, lastName: true } } } } } },
       },
-      orderBy: { date: "desc" },
+      orderBy: [PAYMENT_ORDER[paySort.col](paySort.dir), { date: "desc" }, { id: "asc" }],
       skip: tab === "payments" ? (page - 1) * PAGE_SIZE : 0,
       take: tab === "payments" ? PAGE_SIZE : 0,
     }),
@@ -144,6 +168,12 @@ export default async function FinancesPage({
       (!leaseFilter || r.c.leaseId === leaseFilter) &&
       (!yearFilter || r.c.period.getUTCFullYear() === Number(yearFilter)),
   );
+  // Sortierung der Sollstellungen im Speicher (Status und Offen werden berechnet); Standard: Fälligkeit, neueste zuerst
+  const chargeSort = sort && CHARGE_SORT[sort.col] ? sort : null;
+  if (chargeSort) {
+    const key = CHARGE_SORT[chargeSort.col];
+    visibleRows.sort((a, b) => compareSortValues(key(a), key(b), chargeSort.dir));
+  }
   // ponytail: Status wird je Sollstellung berechnet, daher Filter + Seiten im Speicher; Spalten in DB, wenn das zu groß wird.
   const chargePages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
   const pagedRows = visibleRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -153,6 +183,7 @@ export default async function FinancesPage({
     const q = new URLSearchParams();
     if (to !== "charges") q.set("tab", to);
     if (keepFilters) for (const [k, v] of Object.entries(to === "payments" ? txnFilter : filters)) if (v) q.set(k, v);
+    if (keepFilters && sp.sort) q.set("sort", sp.sort);
     if (p > 1) q.set("page", String(p));
     const qs = q.toString();
     return qs ? `/finances?${qs}` : "/finances";
@@ -293,22 +324,23 @@ export default async function FinancesPage({
           {visibleRows.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("finances.noOpenItems")}</p>
           ) : (
-            <Table>
+            <DataTable server defaultSort="due:desc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("finances.period")}</TableHead>
-                  <TableHead>{t("fields.type")}</TableHead>
-                  <TableHead>{t("leases.unit")}</TableHead>
-                  <TableHead className="text-right">{t("fields.amount")}</TableHead>
-                  <TableHead className="text-right">{t("finances.open")}</TableHead>
-                  <TableHead>{t("finances.due")}</TableHead>
-                  <TableHead>{t("leases.status")}</TableHead>
-                  <TableHead className="w-32 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="period" firstDir="desc">{t("finances.period")}</SortHead>
+                  <SortHead col="type">{t("fields.type")}</SortHead>
+                  <SortHead col="unit">{t("leases.unit")}</SortHead>
+                  <SortHead col="amount" firstDir="desc" className="text-right">{t("fields.amount")}</SortHead>
+                  <SortHead col="open" firstDir="desc" className="text-right">{t("finances.open")}</SortHead>
+                  <SortHead col="due" firstDir="desc">{t("finances.due")}</SortHead>
+                  <SortHead col="status">{t("leases.status")}</SortHead>
+                  <SortHead csv={false} className="w-32 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={8}>
                 {pagedRows.map(({ c, open, status, dunLevel }) => (
-                  <TableRow key={c.id}>
+                  <DataRow key={c.id} sort={{}}>
                     <TableCell>{date(c.period, df)}</TableCell>
                     <TableCell>
                       {t(`chargeType.${c.type}`)}
@@ -379,10 +411,11 @@ export default async function FinancesPage({
                         <DeleteButton action={deleteCharge} id={c.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>
@@ -444,21 +477,22 @@ export default async function FinancesPage({
               {txnFiltered ? t("finances.noTxnMatch") : t("finances.noTransactions")}
             </p>
           ) : (
-            <Table>
+            <DataTable server defaultSort="date:desc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.date")}</TableHead>
-                  <TableHead>{t("finances.account")}</TableHead>
-                  <TableHead>{t("finances.counterparty")}</TableHead>
-                  <TableHead>{t("finances.reference")}</TableHead>
-                  <TableHead className="text-right">{t("fields.amount")}</TableHead>
-                  <TableHead>{t("documents.title")}</TableHead>
-                  <TableHead className="w-20 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
+                  <SortHead col="account">{t("finances.account")}</SortHead>
+                  <SortHead col="counterparty">{t("finances.counterparty")}</SortHead>
+                  <SortHead col="reference">{t("finances.reference")}</SortHead>
+                  <SortHead col="amount" firstDir="desc" className="text-right">{t("fields.amount")}</SortHead>
+                  <SortHead>{t("documents.title")}</SortHead>
+                  <SortHead csv={false} className="w-20 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={7}>
                 {payments.map((p) => (
-                  <TableRow key={p.id}>
+                  <DataRow key={p.id} sort={{}}>
                     <TableCell>{date(p.date, df)}</TableCell>
                     <TableCell className="text-muted-foreground">{p.account?.name ?? t("common.none")}</TableCell>
                     <TableCell className="max-w-56 whitespace-normal break-words">
@@ -523,10 +557,11 @@ export default async function FinancesPage({
                         <DeleteButton action={deletePayment} id={p.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

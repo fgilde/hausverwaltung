@@ -11,14 +11,8 @@ import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { DocumentDialog } from "@/components/document-dialog";
 import { DOCUMENT_LINKS, documentLinkOf, parseDocumentLink } from "@/lib/document-links";
 import { Link } from "@/i18n/navigation";
@@ -165,18 +159,21 @@ export default async function DocumentsPage({
           {documents.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("documents.empty")}</p>
           ) : (
+            // Suche und Filter laufen hier auf dem Server (Volltext #157); die Tabelle sortiert nur.
+            // Präfix "list", weil die Seite den Parameter q selbst nutzt.
+            <DataTable id="list" search={false} csvName={t("documents.title")} defaultSort="date:desc">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.name")}</TableHead>
-                  <TableHead>{t("documents.category")}</TableHead>
-                  <TableHead>{t("documents.linkedTo")}</TableHead>
-                  <TableHead className="text-right">{t("documents.size")}</TableHead>
-                  <TableHead>{t("fields.date")}</TableHead>
-                  <TableHead className="w-28 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="name">{t("fields.name")}</SortHead>
+                  <SortHead col="cat">{t("documents.category")}</SortHead>
+                  <SortHead col="linked">{t("documents.linkedTo")}</SortHead>
+                  <SortHead col="size" firstDir="desc" className="text-right">{t("documents.size")}</SortHead>
+                  <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
+                  <SortHead className="w-28 text-right" csv={false}>{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={6}>
                 {documents.map((d) => {
                   const linked = [
                     d.property?.name,
@@ -185,7 +182,16 @@ export default async function DocumentsPage({
                     linkLabel.get(documentLinkOf(d)),
                   ].filter(Boolean).join(" · ");
                   return (
-                    <TableRow key={d.id}>
+                    <DataRow
+                      key={d.id}
+                      sort={{
+                        name: d.name,
+                        cat: t(`documentCategory.${d.category}`),
+                        linked: linked || null,
+                        size: d.size,
+                        date: d.createdAt.getTime(),
+                      }}
+                    >
                       <TableCell className="font-medium">
                         <span className="flex items-center gap-2">
                           <FileText className="size-4 text-muted-foreground" />
@@ -244,11 +250,12 @@ export default async function DocumentsPage({
                           <DeleteButton action={deleteDocument} id={d.id} />
                         </div>
                       </TableCell>
-                    </TableRow>
+                    </DataRow>
                   );
                 })}
-              </TableBody>
+              </DataBody>
             </Table>
+            </DataTable>
           )}
         </CardContent>
       </Card>
