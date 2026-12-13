@@ -200,7 +200,6 @@ export async function PropertyDialog({
         defaultValue={String(property?.billingStartMonth ?? 1)}
         options={await monthOptions()}
       />
-      <p className="text-xs text-muted-foreground">{t("properties.billingStartMonthHint")}</p>
       <p className="pt-2 text-sm font-medium">{t("tax.section")}</p>
       <div className="grid grid-cols-2 gap-4">
         <TextField name="afaBasis" label={t("tax.afaBasis")} type="number" step="0.01" required={false} defaultValue={property?.afaBasis} />

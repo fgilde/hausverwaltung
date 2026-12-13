@@ -162,7 +162,6 @@ export async function CostDialog({
         defaultStart={cost?.serviceStart ? cost.serviceStart.toISOString().slice(0, 10) : undefined}
         defaultEnd={cost?.serviceEnd ? cost.serviceEnd.toISOString().slice(0, 10) : undefined}
       />
-      <p className="-mt-2 text-xs text-muted-foreground">{t("statements.servicePeriodHint")}</p>
       {units.length > 0 && (
         <details className="rounded-lg border p-2" open={cost?.method === "CUSTOM"}>
           <summary className="cursor-pointer text-sm font-medium">{t("statements.shares")}</summary>
