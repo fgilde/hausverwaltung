@@ -2090,7 +2090,7 @@
     "yes": "Yes",
     "no": "No",
     "features": "Features",
-    "noFeatures": "No features yet. They help with the rent index, listings and valuation.",
+    "noFeatures": "No features yet.",
     "group": {
       "bath": "Bathroom",
       "kitchen": "Kitchen",
@@ -2123,11 +2123,11 @@
       "energyValidUntil": "Valid until"
     },
     "cert": {
-      "MISSING": "Energy certificate missing. Listings must state type, value, energy source, build year and class (§ 87 GEG).",
+      "MISSING": "Energy certificate missing",
       "EXPIRED": "The energy certificate has expired."
     },
     "measures": "Measures",
-    "noMeasures": "No measures yet. Record renovations, repairs and modernisations with their costs.",
+    "noMeasures": "No measures yet.",
     "measureCount": "{n, plural, one {# measure} other {# measures}}",
     "kind": {
       "INSTANDHALTUNG": "Maintenance",
@@ -2159,11 +2159,9 @@
     "addCost": "Costs",
     "fromPayment": "From bank transaction (outgoing)",
     "manual": "enter manually",
-    "costNote": "Remark, e.g. invoice number",
-    "costHint": "For a bank transaction, date and amount are taken over; each transaction counts for one measure only. More invoices can be added later.",
+    "costNote": "Remark",
     "bank": "Bank",
     "photosLinked": "{n} photos",
-    "taxHint": "Note: repair and modernisation costs within 3 years after purchase exceeding 15 % (net) of the building's acquisition costs count as acquisition-related production costs (§ 6 (1) no. 1a EStG). Not tax advice.",
     "photos": "Photos and floor plans",
     "addPhotos": "Photos",
     "addPlan": "Floor plan",
@@ -2183,11 +2181,9 @@
     "unlist": "Remove from listing",
     "plans": "Floor plans",
     "noPlans": "No floor plan stored.",
-    "photosHint": "Photos and floor plans are documents of the unit (category photo or floor plan) and can also be found under",
     "toDocuments": "Documents.",
     "documents": "Documents of the unit",
     "noDocuments": "No documents on the unit, its leases or measures.",
-    "documentsHint": "All documents of the unit, its leases and measures by category and year.",
     "opt": {
       "flooring": {
         "PARKETT": "parquet",

@@ -2090,7 +2090,7 @@
     "yes": "Ja",
     "no": "Nein",
     "features": "Ausstattung",
-    "noFeatures": "Noch keine Ausstattung erfasst. Die Merkmale helfen bei Mietspiegel, Inserat und Bewertung.",
+    "noFeatures": "Noch keine Ausstattung erfasst.",
     "group": {
       "bath": "Bad",
       "kitchen": "Küche",
@@ -2123,11 +2123,11 @@
       "energyValidUntil": "Gültig bis"
     },
     "cert": {
-      "MISSING": "Energieausweis fehlt. Für ein Inserat sind Art, Kennwert, Energieträger, Baujahr und Klasse Pflicht (§ 87 GEG).",
+      "MISSING": "Energieausweis fehlt",
       "EXPIRED": "Der Energieausweis ist abgelaufen."
     },
     "measures": "Maßnahmen",
-    "noMeasures": "Noch keine Maßnahmen. Erfassen Sie Renovierungen, Instandsetzungen und Modernisierungen mit ihren Kosten.",
+    "noMeasures": "Noch keine Maßnahmen.",
     "measureCount": "{n, plural, one {# Maßnahme} other {# Maßnahmen}}",
     "kind": {
       "INSTANDHALTUNG": "Instandhaltung",
@@ -2159,11 +2159,9 @@
     "addCost": "Kosten",
     "fromPayment": "Aus Bankbuchung (Ausgang)",
     "manual": "manuell eingeben",
-    "costNote": "Bemerkung, z. B. Rechnungsnummer",
-    "costHint": "Bei einer Bankbuchung werden Datum und Betrag übernommen; jede Buchung zählt nur bei einer Maßnahme. Weitere Rechnungen können später ergänzt werden.",
+    "costNote": "Bemerkung",
     "bank": "Bank",
     "photosLinked": "{n} Fotos",
-    "taxHint": "Hinweis: Instandsetzungs- und Modernisierungskosten in den ersten 3 Jahren nach dem Kauf, die netto 15 % der Gebäude-Anschaffungskosten übersteigen, gelten als anschaffungsnahe Herstellungskosten (§ 6 Abs. 1 Nr. 1a EStG). Keine Steuerberatung.",
     "photos": "Fotos und Grundrisse",
     "addPhotos": "Fotos",
     "addPlan": "Grundriss",
@@ -2183,11 +2181,9 @@
     "unlist": "Aus Inserat",
     "plans": "Grundrisse",
     "noPlans": "Kein Grundriss hinterlegt.",
-    "photosHint": "Fotos und Grundrisse sind Dokumente der Einheit (Kategorie Foto bzw. Grundriss) und auch unter",
     "toDocuments": "Dokumente zu finden.",
     "documents": "Dokumente der Wohnung",
     "noDocuments": "Keine Dokumente an der Einheit, ihren Mietverträgen oder Maßnahmen.",
-    "documentsHint": "Alle Dokumente der Einheit, ihrer Mietverträge und Maßnahmen nach Kategorie und Jahr.",
     "opt": {
       "flooring": {
         "PARKETT": "Parkett",

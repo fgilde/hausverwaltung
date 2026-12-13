@@ -2090,7 +2090,7 @@
     "yes": "Sim",
     "no": "Não",
     "features": "Características",
-    "noFeatures": "Nenhuma característica cadastrada. Ajudam no índice de aluguéis, anúncio e avaliação.",
+    "noFeatures": "Nenhuma característica cadastrada.",
     "group": {
       "bath": "Banheiro",
       "kitchen": "Cozinha",
@@ -2123,11 +2123,11 @@
       "energyValidUntil": "Válido até"
     },
     "cert": {
-      "MISSING": "Certificado energético ausente. Anúncios devem informar tipo, valor, fonte, ano e classe (§ 87 GEG).",
+      "MISSING": "Certificado energético ausente",
       "EXPIRED": "O certificado energético expirou."
     },
     "measures": "Obras",
-    "noMeasures": "Nenhuma obra. Registre reformas, reparos e modernizações com seus custos.",
+    "noMeasures": "Nenhuma obra.",
     "measureCount": "{n, plural, one {# obra} other {# obras}}",
     "kind": {
       "INSTANDHALTUNG": "Manutenção",
@@ -2159,11 +2159,9 @@
     "addCost": "Custos",
     "fromPayment": "De movimento bancário (saída)",
     "manual": "digitar manualmente",
-    "costNote": "Observação, ex.: número da fatura",
-    "costHint": "Com um movimento bancário, data e valor são copiados; cada movimento conta para uma obra apenas.",
+    "costNote": "Observação",
     "bank": "Banco",
     "photosLinked": "{n} fotos",
-    "taxHint": "Nota: custos de reparo e modernização nos 3 primeiros anos após a compra acima de 15 % do custo do edifício são custos de produção (§ 6 (1) nº 1a EStG). Não é consultoria fiscal.",
     "photos": "Fotos e plantas",
     "addPhotos": "Fotos",
     "addPlan": "Planta",
@@ -2183,11 +2181,9 @@
     "unlist": "Retirar do anúncio",
     "plans": "Plantas",
     "noPlans": "Nenhuma planta.",
-    "photosHint": "Fotos e plantas são documentos da unidade e também ficam em",
     "toDocuments": "Documentos.",
     "documents": "Documentos da unidade",
     "noDocuments": "Nenhum documento na unidade, contratos ou obras.",
-    "documentsHint": "Todos os documentos da unidade, contratos e obras por categoria e ano.",
     "opt": {
       "flooring": {
         "PARKETT": "parquet",
