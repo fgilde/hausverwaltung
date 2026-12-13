@@ -319,7 +319,6 @@ export async function DepositChargesDialog({ leaseId }: { leaseId: string }) {
           { value: "3", label: t("deposit.installmentsN", { n: 3 }) },
         ]}
       />
-      <p className="text-xs text-muted-foreground">{t("deposit.installmentsHint")}</p>
     </CrudDialog>
   );
 }
@@ -346,7 +345,6 @@ export async function DepositDeductionDialog({ depositId }: { depositId: string 
       />
       <TextField name="label" label={t("deposit.deductionLabel")} />
       <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" />
-      <p className="text-xs text-muted-foreground">{t("deposit.deductionHint")}</p>
     </CrudDialog>
   );
 }

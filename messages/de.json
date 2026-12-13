@@ -522,7 +522,6 @@
     "installments": "Zahlung",
     "installments1": "Einmalzahlung",
     "installmentsN": "{n} Monatsraten",
-    "installmentsHint": "Der Mieter darf in drei gleichen Monatsraten zahlen: die erste zu Beginn des Mietverhältnisses, die weiteren mit den nächsten beiden Mieten (§ 551 Abs. 2 BGB). Die Zahlungen ordnet der Bankabgleich wie Mieten zu.",
     "paidOf": "Eingegangen: {paid} von {due}",
     "paidFull": "vollständig",
     "installmentsOpen": "{n, plural, one {# Rate offen} other {# Raten offen}}",
@@ -531,11 +530,8 @@
     "settlement": "Kautionsabrechnung",
     "addDeduction": "Abzug / Einbehalt",
     "deductionLabel": "Bezeichnung",
-    "deductionHint": "Abzug: endgültig verrechnet, z. B. Schaden oder offene Miete. Einbehalt: vorläufig für die noch ausstehende Nebenkostenabrechnung, in angemessener Höhe.",
     "payout": "Auszahlung an Mieter",
-    "claim": "Restforderung an Mieter",
-    "retainHint": "Den Einbehalt nach der Nebenkostenabrechnung abrechnen und den Rest auszahlen.",
-    "settlementHint": "Beim Auszug Abzüge und Einbehalte erfassen; die Auszahlung wird mit Zinsen berechnet."
+    "claim": "Restforderung an Mieter"
   },
   "renter": {
     "title": "Mieter",
