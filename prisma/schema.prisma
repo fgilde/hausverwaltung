@@ -312,6 +312,7 @@ model Property {
   buildings         Building[]
   subcommunities    Subcommunity[]
   costEntries       CostEntry[]
+  partners          PropertyPartner[] // Gesellschafter bzw. Beteiligte (GbR, Bruchteilsgemeinschaft)
   economicPlans     EconomicPlan[]
   ownerObligations  WegOwnerObligation[]
   reserves          Reserve[]
@@ -479,19 +480,20 @@ enum PersonType {
 }
 
 model Person {
-  id              String           @id @default(cuid())
+  id              String            @id @default(cuid())
   tenantId        String
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant          Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   firstName       String
   lastName        String
   email           String?
   phone           String?
-  type            PersonType       @default(SONSTIGE) // Kontaktgruppe (Adressbuch)
+  type            PersonType        @default(SONSTIGE) // Kontaktgruppe (Adressbuch)
   note            String? // z.B. Mietgesuch bei Interessenten
   iban            String? // Bankverbindung (#45)
   accountHolder   String? // Kontoinhaber, kann vom Kontaktnamen abweichen
   address         String? // Postanschrift ohne Namen, zeilenweise (Briefe, #58)
   owners          Owner[]
+  partnerships    PropertyPartner[]
   renters         Renter[]
   mandates        SepaMandate[]
   users           User[]
@@ -499,11 +501,11 @@ model Person {
   areaAllocations AreaAllocation[]
   inboundEmails   InboundEmail[]
   letters         Letter[]
-  custom          Json             @default("{}")
+  custom          Json              @default("{}")
   appointments    Appointment[] // Termine, an denen der Kontakt teilnimmt (#74)
-  landlordOf      Property[]       @relation("PropertyLandlord") // Eigentümer/Vermieter von Objekten (#121)
+  landlordOf      Property[]        @relation("PropertyLandlord") // Eigentümer/Vermieter von Objekten (#121)
   noteEntries     Note[] // Notizen (#89)
-  createdAt       DateTime         @default(now())
+  createdAt       DateTime          @default(now())
 
   @@index([tenantId])
 }
@@ -908,6 +910,7 @@ model Payment {
   splitFrom        Payment?          @relation("PaymentSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
   splits           Payment[]         @relation("PaymentSplit")
   documents        Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
+  partnerEntry     PartnerEntry? // Einlage, Entnahme oder Erstattung eines Gesellschafters
   // Wiederkehrende Ausgabe (Issue 03): erkannte Regel und ggf. daraus erfasste Kostenposition
   expenseRuleId    String?
   expenseRule      ExpenseRule?      @relation(fields: [expenseRuleId], references: [id], onDelete: SetNull)
@@ -1497,6 +1500,7 @@ model CostEntry {
   payment             Payment?           @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   note                String?
   documents           Document[] // hinterlegte Dokumente (#99)
+  partnerEntry        PartnerEntry? // aus einer Auslage eines Gesellschafters entstanden
   createdAt           DateTime           @default(now())
 
   @@index([tenantId])
@@ -1655,4 +1659,54 @@ model StatementRunLine {
 
   @@unique([runId, key])
   @@index([leaseId])
+}
+
+// Beteiligter am ganzen Objekt mit Anteil in Prozent; validFrom/validTo bilden Anteilswechsel ab.
+model PropertyPartner {
+  id         String         @id @default(cuid())
+  tenantId   String
+  propertyId String
+  property   Property       @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  personId   String
+  person     Person         @relation(fields: [personId], references: [id], onDelete: Cascade)
+  share      Decimal        @db.Decimal(7, 4) // Prozent
+  validFrom  DateTime?
+  validTo    DateTime?
+  note       String?
+  entries    PartnerEntry[]
+  createdAt  DateTime       @default(now())
+
+  @@index([tenantId])
+  @@index([propertyId])
+}
+
+// FORDERUNG = Einlagepflicht/Nachschuss, EINLAGE = eingezahlt, AUSLAGE = privat für das Objekt bezahlt,
+// ERSTATTUNG = Auslage zurückgezahlt, ENTNAHME = Entnahme bzw. Ausschüttung
+enum PartnerEntryType {
+  FORDERUNG
+  EINLAGE
+  AUSLAGE
+  ERSTATTUNG
+  ENTNAHME
+}
+
+// Buchung auf dem Gesellschafterkonto, optional mit der Bankbuchung bzw. der entstandenen Kostenposition.
+model PartnerEntry {
+  id          String           @id @default(cuid())
+  tenantId    String
+  partnerId   String
+  partner     PropertyPartner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  date        DateTime
+  type        PartnerEntryType
+  amount      Decimal          @db.Decimal(12, 2)
+  note        String?
+  callId      String? // gemeinsamer Kapitalabruf nach Anteilen
+  paymentId   String?          @unique
+  payment     Payment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  costEntryId String?          @unique
+  costEntry   CostEntry?       @relation(fields: [costEntryId], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now())
+
+  @@index([tenantId])
+  @@index([partnerId])
 }

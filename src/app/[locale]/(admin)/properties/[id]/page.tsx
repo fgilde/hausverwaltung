@@ -4,6 +4,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { notFound } from "next/navigation";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { PropertyPartnersCard } from "@/components/property-partners";
 import { prisma } from "@/lib/prisma";
 import { NoteCards, NoteDialog } from "@/components/notes";
 import { money, date, decimal } from "@/lib/format";
@@ -442,6 +443,17 @@ export default async function PropertyDetailPage({
       {/* Rendite und Finanzierung (nur Mietobjekte, nur Verwaltungsrollen) */}
       {property.management === "MIET" && roleAllows(user.role, WRITE_ROLES) && (
         <PropertyYieldCard tenantId={user.tenantId} propertyId={property.id} currency={currency} canWrite />
+      )}
+      {/* Gesellschafter bzw. Beteiligte (Issue 05), nicht bei WEG (dort Eigentümer je Einheit) */}
+      {property.management !== "WEG" && (
+        <PropertyPartnersCard
+          propertyId={property.id}
+          tenantId={user.tenantId}
+          canWrite={roleAllows(user.role, WRITE_ROLES)}
+          locale={locale}
+          currency={currency}
+          df={df}
+        />
       )}
 
       {/* Notizen (#89) */}
