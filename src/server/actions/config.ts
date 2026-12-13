@@ -49,6 +49,26 @@ export async function updateOutboxConfig(_p: ActionState, fd: FormData): Promise
   return { ok: true };
 }
 
+// --- Teil-/Überzahlungen beim Bankabgleich (Issue 02) ---
+
+export async function updatePartialConfig(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole(["ADMIN"]);
+  // Ausgeschaltet sind die übrigen Felder deaktiviert und kommen nicht mit: dann nur den Schalter speichern
+  const partialAuto = fd.get("partialAuto") === "on";
+  const data = partialAuto
+    ? {
+        partialAuto,
+        partialNkFirst: fd.get("order") === "NK",
+        partialArrearsFirst: fd.get("partialArrearsFirst") === "on",
+        partialOverpayToNk: fd.get("overpay") === "NK",
+      }
+    : { partialAuto };
+  await prisma.tenant.update({ where: { id: user.tenantId }, data });
+  await audit(user, "UPDATE", "Tenant", user.tenantId, `Teilzahlungen: ${data.partialAuto ? "an" : "aus"}`);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 // --- E-Mail-Benachrichtigungen (#77) ---
 
 export async function updateNotifyConfig(_p: ActionState, fd: FormData): Promise<ActionState> {

@@ -1830,5 +1830,19 @@
       "balanceEnd": "Restschuld 31.12."
     },
     "note": "Ist-Werte nach Zahlungseingang wie in der Anlage V; Kosten aus den Kostenpositionen. Zinsen und Tilgung aus den Darlehen, ohne Darlehen aus der Kostenart Schuldzinsen. Renditen ohne Steuern und ohne AfA."
+  },
+  "partialPay": {
+    "title": "Teil- und Überzahlungen",
+    "hint": "Passt beim Bankabgleich kein Betrag, aber der Zahler eindeutig zu einem Mietvertrag (Zahlungskennung, IBAN oder Name), wird die Zahlung nach diesen Regeln verteilt. Automatisch aufgeteilte Zahlungen tragen einen Hinweis.",
+    "enable": "Teil- und Überzahlungen automatisch verteilen",
+    "order": "Reihenfolge im Monat",
+    "rentFirst": "Erst Kaltmiete, dann Nebenkosten",
+    "nkFirst": "Erst Nebenkosten-Vorauszahlung, dann Kaltmiete",
+    "arrearsFirst": "Ältere offene Monate desselben Vertrags zuerst",
+    "overpay": "Überzahlung",
+    "overpayNk": "Auf die Nebenkosten-Vorauszahlung des Monats (zählt als geleistete Vorauszahlung)",
+    "overpayNone": "Unzugeordnet lassen",
+    "save": "Speichern",
+    "saved": "Gespeichert"
   }
 }

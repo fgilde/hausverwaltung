@@ -1830,5 +1830,19 @@
       "balanceEnd": "Balance 31 Dec"
     },
     "note": "Actuals by payment date as in Anlage V; costs from cost entries. Interest and repayment from loans, without loans from the cost type debt interest. Yields before tax and depreciation."
+  },
+  "partialPay": {
+    "title": "Partial and overpayments",
+    "hint": "If no amount matches during bank matching but the payer clearly belongs to one lease (payment reference, IBAN or name), the payment is distributed by these rules. Automatically split payments carry a note.",
+    "enable": "Distribute partial and overpayments automatically",
+    "order": "Order within the month",
+    "rentFirst": "Base rent first, then service charges",
+    "nkFirst": "Service charge prepayment first, then base rent",
+    "arrearsFirst": "Older open months of the same lease first",
+    "overpay": "Overpayment",
+    "overpayNk": "To the month's service charge prepayment (counts as paid prepayment)",
+    "overpayNone": "Leave unassigned",
+    "save": "Save",
+    "saved": "Saved"
   }
 }

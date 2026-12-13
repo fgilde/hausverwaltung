@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { chargeGroup, foldText, newBookings, payerMatches, referenceMatches, takeCharge, takeCharges, type OpenCharge, type Payer } from "./bank-booking";
+import { allocatePartial, chargeGroup, foldText, matchBooking, newBookings, PARTIAL_NOTE, payerMatches, referenceMatches, takeCharge, takeCharges, type OpenCharge, type Payer } from "./bank-booking";
 
 vi.mock("server-only", () => ({}));
 
@@ -188,5 +188,62 @@ describe("chargeGroup (#167)", () => {
   it("Vertrag + Monat, ohne Vertrag keine Gruppe", () => {
     expect(chargeGroup("L1", new Date("2026-11-01T00:00:00Z"))).toBe("L1:2026-11");
     expect(chargeGroup(null, new Date("2026-11-01T00:00:00Z"))).toBeNull();
+  });
+});
+
+describe("allocatePartial: Teil- und Überzahlungen (Issue 02)", () => {
+  const rules = { nkFirst: false, arrearsFirst: true, overpayToNk: true };
+  const e = (amount: number, x: Partial<Parameters<typeof allocatePartial>[1]> = {}) => ({ amount, direction: "EINGANG", reference: "VS 1203", date: "2026-11-05", ...x });
+  const lease = (): OpenCharge[] => [
+    { id: "nov-kalt", open: 900, payers: [mueller], paymentReference: "1203", group: "L1:2026-11", type: "MIETE" },
+    { id: "nov-nk", open: 150, payers: [mueller], paymentReference: "1203", group: "L1:2026-11", type: "NEBENKOSTEN" },
+    { id: "dez-kalt", open: 900, payers: [mueller], paymentReference: "1203", group: "L1:2026-12", type: "MIETE" },
+    { id: "dez-nk", open: 150, payers: [mueller], paymentReference: "1203", group: "L1:2026-12", type: "NEBENKOSTEN" },
+  ];
+
+  it("Teilzahlung: erst Kaltmiete, Rest auf NK", () => {
+    expect(allocatePartial(lease(), e(1000), rules)).toEqual([{ id: "nov-kalt", amount: 900 }, { id: "nov-nk", amount: 100 }]);
+  });
+  it("Reihenfolge NK zuerst", () => {
+    expect(allocatePartial(lease(), e(1000), { ...rules, nkFirst: true })).toEqual([{ id: "nov-nk", amount: 150 }, { id: "nov-kalt", amount: 850 }]);
+  });
+  it("Überzahlung auf die NK des Monats, Folgemonat bleibt unberührt", () => {
+    expect(allocatePartial(lease(), e(1210), rules)).toEqual([{ id: "nov-kalt", amount: 900 }, { id: "nov-nk", amount: 310 }]);
+  });
+  it("Überzahlung unzugeordnet, wenn so eingestellt", () => {
+    expect(allocatePartial(lease(), e(1210), { ...rules, overpayToNk: false })).toEqual([{ id: "nov-kalt", amount: 900 }, { id: "nov-nk", amount: 150 }, { id: null, amount: 160 }]);
+  });
+  it("Rückstände zuerst (ältester Monat), dann der Zahlungsmonat", () => {
+    const o = lease();
+    expect(allocatePartial(o, e(1500, { date: "2026-12-04" }), rules)).toEqual([
+      { id: "nov-kalt", amount: 900 }, { id: "nov-nk", amount: 150 }, { id: "dez-kalt", amount: 450 },
+    ]);
+    expect(o.find((x) => x.id === "dez-kalt")!.open).toBe(450);
+  });
+  it("ohne Rückstände-zuerst nur der Zahlungsmonat", () => {
+    expect(allocatePartial(lease(), e(1000, { date: "2026-12-04" }), { ...rules, arrearsFirst: false })).toEqual([{ id: "dez-kalt", amount: 900 }, { id: "dez-nk", amount: 100 }]);
+  });
+  it("Zahlung vor dem ersten offenen Monat geht in den ältesten Monat", () => {
+    expect(allocatePartial(lease(), e(500, { date: "2026-10-28" }), rules)).toEqual([{ id: "nov-kalt", amount: 500 }]);
+  });
+  it("Zahler passt zu zwei Verträgen: keine Zuordnung", () => {
+    const o = [...lease(), { id: "x", open: 500, payers: [mueller], paymentReference: "1203", group: "L2:2026-11", type: "MIETE" }];
+    expect(allocatePartial(o, e(1000), rules)).toBeNull();
+  });
+  it("unbekannter Zahler, Ausgang und Kaution werden nicht verteilt", () => {
+    expect(allocatePartial(lease(), e(1000, { reference: "Stadtwerke" }), rules)).toBeNull();
+    expect(allocatePartial(lease(), e(1000, { direction: "AUSGANG" }), rules)).toBeNull();
+    const k: OpenCharge[] = [{ id: "k", open: 1000, payers: [mueller], paymentReference: "1203", group: "L1:2026-11", type: "KAUTION" }];
+    expect(allocatePartial(k, e(500), rules)).toBeNull();
+  });
+});
+
+describe("matchBooking", () => {
+  const o = (): OpenCharge[] => [{ id: "a", open: 800, payers: [mueller], paymentReference: "1203", group: "L1:2026-11", type: "MIETE" }];
+  it("genauer Betrag ohne Hinweis, Teilzahlung mit Hinweis, ausgeschaltet keine", () => {
+    const rules = { nkFirst: false, arrearsFirst: true, overpayToNk: true };
+    expect(matchBooking(o(), { amount: 800, direction: "EINGANG", reference: "1203" }, rules)).toEqual({ hits: [{ id: "a", amount: 800 }] });
+    expect(matchBooking(o(), { amount: 700, direction: "EINGANG", reference: "1203", date: "2026-11-03" }, rules)).toEqual({ hits: [{ id: "a", amount: 700 }], note: PARTIAL_NOTE });
+    expect(matchBooking(o(), { amount: 700, direction: "EINGANG", reference: "1203" }, null)).toEqual({ hits: null });
   });
 });

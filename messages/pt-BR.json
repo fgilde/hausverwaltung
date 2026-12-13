@@ -1830,5 +1830,19 @@
       "balanceEnd": "Saldo devedor 31/12"
     },
     "note": "Valores reais por data de pagamento como no Anexo V; custos dos lançamentos de custos. Juros e amortização dos empréstimos; sem empréstimos, do tipo de custo juros. Rentabilidade antes de impostos e depreciação."
+  },
+  "partialPay": {
+    "title": "Pagamentos parciais e a maior",
+    "hint": "Se nenhum valor coincidir na conciliação, mas o pagador pertencer claramente a um contrato (referência, IBAN ou nome), o pagamento é distribuído por estas regras. Pagamentos divididos automaticamente recebem uma observação.",
+    "enable": "Distribuir pagamentos parciais e a maior automaticamente",
+    "order": "Ordem no mês",
+    "rentFirst": "Primeiro aluguel base, depois encargos",
+    "nkFirst": "Primeiro adiantamento de encargos, depois aluguel base",
+    "arrearsFirst": "Meses em aberto mais antigos do mesmo contrato primeiro",
+    "overpay": "Pagamento a maior",
+    "overpayNk": "No adiantamento de encargos do mês (conta como adiantamento pago)",
+    "overpayNone": "Deixar sem atribuição",
+    "save": "Salvar",
+    "saved": "Salvo"
   }
 }

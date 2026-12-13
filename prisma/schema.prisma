@@ -141,6 +141,11 @@ model Tenant {
   // Postausgang (#79): Versandverzögerung in Minuten für E-Mails und Briefe;
   // 0 = sofort, null = nur manuell aus dem Postausgang
   outboxDelayMin Int? @default(10)
+  // Teil-/Überzahlungen beim Bankabgleich automatisch verteilen (Issue 02)
+  partialAuto         Boolean @default(false)
+  partialNkFirst      Boolean @default(false) // NK vor Kaltmiete
+  partialArrearsFirst Boolean @default(true) // Rückstände zuerst
+  partialOverpayToNk  Boolean @default(true) // Überzahlung als NK-Vorauszahlung
 
   // E-Mail-Benachrichtigungen an Verwalter (#77): aktivierte Arten (lib/notify-kinds),
   // notifyCursorAt = Ende des zuletzt geprüften Zeitfensters

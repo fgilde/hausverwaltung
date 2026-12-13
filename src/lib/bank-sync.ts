@@ -1,7 +1,7 @@
 import { matchesLedgerCurrency } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { prisma } from "@/lib/prisma";
-import { createMatchedPayment, openCharges, takeCharges } from "@/lib/bank-booking";
+import { createMatchedPayment, matchBooking, openCharges, partialRules } from "@/lib/bank-booking";
 import { decryptSecret } from "@/lib/crypto";
 import * as eb from "@/lib/adapters/enablebanking";
 
@@ -26,7 +26,7 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
   const raw = await eb.getTransactions(conn, link.accountUid, from.toISOString().slice(0, 10));
 
   // Offene Sollstellungen für Auto-Zuordnung (wie camt.053-Import: Betrag und Zahler müssen passen).
-  const open = await openCharges(tenantId);
+  const [open, rules] = await Promise.all([openCharges(tenantId), partialRules(tenantId)]);
 
   let imported = 0;
   let matched = 0;
@@ -59,13 +59,15 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
       continue;
     }
     // Sammelzahlung (z. B. Kaltmiete + NK getrennt) wird auf die Sollstellungen aufgeteilt (#106)
-    const hits = takeCharges(open, m);
+    // Teil-/Überzahlung nach den Regeln des Mandanten (Issue 02), wenn kein Betrag passt
+    const { hits, note } = matchBooking(open, m, rules);
     if (hits) matched++;
     await createMatchedPayment(
       {
         tenantId, accountId: link.accountId, date: new Date(m.date), amount: m.amount,
         direction: m.direction, reference: m.reference, externalId: m.externalId,
         counterparty: m.counterparty, counterpartyIban: m.counterpartyIban,
+        ...(note ? { note } : {}),
       },
       hits,
     );
