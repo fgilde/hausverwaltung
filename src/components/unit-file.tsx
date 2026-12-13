@@ -198,9 +198,6 @@ export async function UnitFile({
               ))}
             </div>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">
-            {t("unitFile.documentsHint")}
-          </p>
         </CardContent>
       </Card>
     </div>
@@ -537,9 +534,6 @@ async function MeasuresCard({
                           label={t("unitFile.costNote")}
                           required={false}
                         />
-                        <p className="text-xs text-muted-foreground">
-                          {t("unitFile.costHint")}
-                        </p>
                       </CrudDialog>
                     )}
                   </li>
@@ -548,7 +542,6 @@ async function MeasuresCard({
             </ul>
           </>
         )}
-        <p className="text-xs text-muted-foreground">{t("unitFile.taxHint")}</p>
       </CardContent>
     </Card>
   );
@@ -905,8 +898,7 @@ async function PhotosCard({
             </div>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {t("unitFile.photosHint")}{" "}
+        <p className="text-xs">
           <Link href="/documents" className="hover:underline">
             {t("unitFile.toDocuments")}
           </Link>
