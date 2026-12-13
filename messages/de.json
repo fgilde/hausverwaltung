@@ -347,6 +347,8 @@
     "occupied": "Vermietet",
     "vacant": "Leerstand",
     "tenant": "Mieter",
+    "rentCold": "Kaltmiete aktuell",
+    "rentPerSqm": "Kaltmiete/m²",
     "assignTenant": "Mieter zuordnen",
     "excludeFromOccupancy": "Nicht von mir vermietet",
     "excludeFromOccupancyHint": "Zählt nicht in Belegung und Leerstand, z. B. fremdes Sondereigentum in der WEG oder ein mitvermieteter Stellplatz."

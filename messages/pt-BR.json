@@ -347,6 +347,8 @@
     "occupied": "Ocupada",
     "vacant": "Desocupada",
     "tenant": "Inquilino",
+    "rentCold": "Aluguel líquido atual",
+    "rentPerSqm": "Aluguel líquido/m²",
     "assignTenant": "Atribuir inquilino",
     "excludeFromOccupancy": "Não alugada por mim",
     "excludeFromOccupancyHint": "Não conta na ocupação nem na vacância, p. ex. unidade de outro proprietário no condomínio ou vaga alugada junto com o apartamento."

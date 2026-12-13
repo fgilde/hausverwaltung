@@ -1,4 +1,7 @@
-import { getTranslations } from "next-intl/server";
+import { getTranslations, getLocale } from "next-intl/server";
+import { getTenantCurrency } from "@/lib/tenant-currency";
+import { money } from "@/lib/format";
+import { rentColdAt } from "@/lib/rent-components";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
@@ -17,6 +20,8 @@ import { deleteUnit } from "@/server/actions/objects";
 export default async function UnitsPage() {
   const user = await requireUser();
   const t = await getTranslations();
+  const locale = await getLocale();
+  const currency = await getTenantCurrency(user.tenantId);
 
   const [units, customDefs, leaseDefs, persons, properties] = await Promise.all([
     prisma.unit.findMany({
@@ -27,6 +32,8 @@ export default async function UnitsPage() {
           select: {
             startDate: true,
             endDate: true,
+            rentCold: true,
+            adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
             renters: { include: { person: { select: { firstName: true, lastName: true } } } },
           },
         },
@@ -69,6 +76,8 @@ export default async function UnitsPage() {
   type LeaseRow = {
     startDate: Date;
     endDate: Date | null;
+    rentCold: unknown;
+    adjustments: Parameters<typeof rentColdAt>[1];
     renters: { person: { firstName: string; lastName: string } }[];
   };
   const activeLease = (leases: LeaseRow[]) =>
@@ -78,6 +87,12 @@ export default async function UnitsPage() {
     const l = activeLease(leases);
     return l ? l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") : "";
   };
+  // Aktuelle Kaltmiete inkl. fälliger Staffel-/Index-/Zustimmungsanpassungen, und je m² Wohnfläche.
+  const currentRent = (leases: LeaseRow[]) => {
+    const l = activeLease(leases);
+    return l ? rentColdAt(l.rentCold, l.adjustments, now) : null;
+  };
+  const perSqm = (rent: number | null, area: unknown) => (rent != null && Number(area) > 0 ? rent / Number(area) : null);
 
   return (
     <div className="space-y-6">
@@ -111,12 +126,17 @@ export default async function UnitsPage() {
                   <SortHead col="area" firstDir="desc" className="text-right">{t("fields.area")}</SortHead>
                   <SortHead col="status">{t("units.status")}</SortHead>
                   <SortHead col="tenant">{t("units.tenant")}</SortHead>
+                  <SortHead col="rent" firstDir="desc" className="text-right">{t("units.rentCold")}</SortHead>
+                  <SortHead col="sqm" firstDir="desc" className="text-right">{t("units.rentPerSqm")}</SortHead>
                   <SortHead csv={false} className="w-24 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={8}>
-                {units.map((u) => (
-                  <DataRow key={u.id} sort={{ unit: unitSortKey(`${u.building.property.name} ${u.building.name}`, u.label), type: t(`unitType.${u.type}`), property: unitSortKey(u.building.property.name, u.label), building: unitSortKey(`${u.building.name}`, u.label), area: Number(u.area), status: occupied(u.leases) ? 0 : 1, tenant: tenantNames(u.leases) || null }} search={`${u.label} ${u.building.property.name} ${u.building.name} ${t(`unitType.${u.type}`)} ${tenantNames(u.leases)}`} filter={{ property: u.building.property.id, type: u.type, status: occupied(u.leases) ? "occupied" : "vacant" }}>
+              <DataBody colSpan={10}>
+                {units.map((u) => {
+                  const rent = currentRent(u.leases);
+                  const sqm = perSqm(rent, u.area);
+                  return (
+                  <DataRow key={u.id} sort={{ unit: unitSortKey(`${u.building.property.name} ${u.building.name}`, u.label), type: t(`unitType.${u.type}`), property: unitSortKey(u.building.property.name, u.label), building: unitSortKey(`${u.building.name}`, u.label), area: Number(u.area), status: occupied(u.leases) ? 0 : 1, tenant: tenantNames(u.leases) || null, rent, sqm }} search={`${u.label} ${u.building.property.name} ${u.building.name} ${t(`unitType.${u.type}`)} ${tenantNames(u.leases)}`} filter={{ property: u.building.property.id, type: u.type, status: occupied(u.leases) ? "occupied" : "vacant" }}>
                     <TableCell className="font-medium">
                       <Link href={`/units/${u.id}`} className="hover:underline">
                         {u.label}
@@ -138,6 +158,8 @@ export default async function UnitsPage() {
                     <TableCell className="text-muted-foreground">
                       {tenantNames(u.leases) || <span className="text-xs">{t("common.none")}</span>}
                     </TableCell>
+                    <TableCell className="text-right tabular-nums">{rent != null ? money(rent, locale, currency) : <span className="text-muted-foreground">–</span>}</TableCell>
+                    <TableCell className="text-right tabular-nums">{sqm != null ? money(sqm, locale, currency) : <span className="text-muted-foreground">–</span>}</TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
                         {!occupied(u.leases) && (
@@ -166,7 +188,8 @@ export default async function UnitsPage() {
                       </div>
                     </TableCell>
                   </DataRow>
-                ))}
+                  );
+                })}
               </DataBody>
             </Table>
 </DataTable>
