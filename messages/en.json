@@ -1639,7 +1639,6 @@
     "initialRepayment": "or initial repayment %",
     "startDate": "Disbursed on",
     "fixedUntil": "Fixed rate until",
-    "paymentHint": "Enter the monthly payment or the initial repayment; both empty = interest-only loan.",
     "noPurchase": "Enter the purchase price under “Purchase data” to see yields.",
     "loans": "Loans",
     "ratePerMonth": "{rate}/month",
@@ -1665,7 +1664,6 @@
       "principal": "Repayment",
       "cashflow": "Cash flow",
       "balanceEnd": "Balance 31 Dec"
-    },
-    "note": "Actuals by payment date as in Anlage V; costs from cost entries. Interest and repayment from loans, without loans from the cost type debt interest. Yields before tax and depreciation."
+    }
   }
 }
