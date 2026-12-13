@@ -1639,7 +1639,7 @@
     "fieldCount": "Campos",
     "file": "Campos em CSV",
     "indexes": "Índices de aluguéis",
-    "emptyIndexes": "Nenhum índice cadastrado. A associação aos imóveis é pela cidade.",
+    "emptyIndexes": "Nenhum índice cadastrado.",
     "candidates": "Unidades",
     "emptyCandidates": "Nenhum contrato apto para aumento conforme § 558 BGB.",
     "lease": "Contrato",

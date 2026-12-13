@@ -1639,7 +1639,7 @@
     "fieldCount": "Felder",
     "file": "Felder als CSV",
     "indexes": "Mietspiegel",
-    "emptyIndexes": "Noch kein Mietspiegel hinterlegt. Er wird Objekten über den Ort zugeordnet.",
+    "emptyIndexes": "Noch kein Mietspiegel hinterlegt.",
     "candidates": "Wohnungen",
     "emptyCandidates": "Keine Mietverträge für eine Erhöhung nach § 558 BGB.",
     "lease": "Vertrag",

@@ -1639,7 +1639,7 @@
     "fieldCount": "Fields",
     "file": "Fields as CSV",
     "indexes": "Rent indexes",
-    "emptyIndexes": "No rent index yet. It is matched to properties by city.",
+    "emptyIndexes": "No rent index yet.",
     "candidates": "Flats",
     "emptyCandidates": "No leases eligible for an increase under § 558 BGB.",
     "lease": "Lease",
