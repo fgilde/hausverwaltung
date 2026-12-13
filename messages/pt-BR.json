@@ -1623,5 +1623,49 @@
       "ABGELEHNT": "Recusado",
       "KEINE_ANTWORT": "Sem resposta (prazo vencido)"
     }
+  },
+  "yield": {
+    "title": "Rentabilidade e financiamento",
+    "purchase": "Dados da compra",
+    "purchasePrice": "Preço de compra",
+    "purchaseCosts": "Custos de aquisição (imposto, cartório, corretor)",
+    "purchaseDate": "Data da compra",
+    "addLoan": "Empréstimo",
+    "editLoan": "Editar empréstimo",
+    "lender": "Banco / credor",
+    "loanAmount": "Valor do empréstimo",
+    "interestRate": "Juros % a.a.",
+    "monthlyPayment": "Parcela mensal (juros + amortização)",
+    "initialRepayment": "ou amortização inicial %",
+    "startDate": "Liberado em",
+    "fixedUntil": "Taxa fixa até",
+    "paymentHint": "Informe a parcela mensal ou a amortização inicial; ambos vazios = só juros.",
+    "noPurchase": "Informe o preço de compra em “Dados da compra” para ver a rentabilidade.",
+    "loans": "Empréstimos",
+    "ratePerMonth": "{rate}/mês",
+    "interestOnly": "só juros",
+    "fixedUntilShort": "taxa fixa até {date}",
+    "kpi": {
+      "gross": "Rentabilidade bruta",
+      "net": "Rentabilidade líquida",
+      "roe": "Retorno sobre capital próprio",
+      "factor": "Fator preço/aluguel"
+    },
+    "grossHint": "Aluguel base previsto {rent}/ano",
+    "basisYear": "Valores reais {year}",
+    "equity": "Capital próprio {amount}",
+    "investment": "Investimento {amount}",
+    "ytd": "até agora",
+    "row": {
+      "rentCold": "Aluguel base (real)",
+      "costsOther": "Custos não repassáveis",
+      "noi": "Resultado operacional",
+      "nkBalance": "Saldo de encargos",
+      "interest": "Juros",
+      "principal": "Amortização",
+      "cashflow": "Fluxo de caixa",
+      "balanceEnd": "Saldo devedor 31/12"
+    },
+    "note": "Valores reais por data de pagamento como no Anexo V; custos dos lançamentos de custos. Juros e amortização dos empréstimos; sem empréstimos, do tipo de custo juros. Rentabilidade antes de impostos e depreciação."
   }
 }

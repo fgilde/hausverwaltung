@@ -290,6 +290,11 @@ model Property {
   afaStart      DateTime? // Anschaffung bzw. Fertigstellung
   afaRate       Decimal?       @db.Decimal(5, 2) // % p. a.
   afaDegressive Boolean        @default(false) // § 7 Abs. 5a EStG: 5 % vom Restwert
+  // Rendite: Kaufpreis und Kaufnebenkosten (Grunderwerbsteuer, Notar, Makler)
+  purchasePrice Decimal?       @db.Decimal(14, 2)
+  purchaseCosts Decimal?       @db.Decimal(14, 2)
+  purchaseDate  DateTime?
+  loans         Loan[]
   // Eigentümer/Vermieter, wenn er nicht der Mandant (Verwaltung) ist (#121, § 19 BMG #127)
   landlordId    String?
   landlord      Person?        @relation("PropertyLandlord", fields: [landlordId], references: [id], onDelete: SetNull)
@@ -1453,6 +1458,25 @@ model Insurance {
   note       String?
   documents  Document[] // hinterlegte Dokumente (#99)
   createdAt  DateTime      @default(now())
+
+  @@index([tenantId])
+  @@index([propertyId])
+}
+
+// Darlehen zur Finanzierung eines Objekts (Rendite, Zins/Tilgung je Jahr)
+model Loan {
+  id             String    @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  property       Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  lender         String
+  amount         Decimal   @db.Decimal(14, 2) // Darlehensbetrag
+  interestRate   Decimal   @db.Decimal(6, 3) // Sollzins % p. a.
+  monthlyPayment Decimal   @db.Decimal(12, 2) // Rate Zins + Tilgung; 0 = endfällig
+  startDate      DateTime // Auszahlung
+  fixedUntil     DateTime? // Ende der Zinsbindung
+  note           String?
+  createdAt      DateTime  @default(now())
 
   @@index([tenantId])
   @@index([propertyId])

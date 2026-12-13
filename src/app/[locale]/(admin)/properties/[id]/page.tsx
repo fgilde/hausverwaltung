@@ -36,6 +36,7 @@ import {
   UnitDialog,
 } from "@/components/entity-dialogs";
 import { DeleteButton } from "@/components/delete-button";
+import { PropertyYieldCard } from "@/components/property-yield";
 import { deleteProperty, deleteBuilding, deleteUnit } from "@/server/actions/objects";
 
 export default async function PropertyDetailPage({
@@ -432,6 +433,11 @@ export default async function PropertyDetailPage({
             </CardContent>
           </Card>
         ))
+      )}
+
+      {/* Rendite und Finanzierung (nur Mietobjekte, nur Verwaltungsrollen) */}
+      {property.management === "MIET" && roleAllows(user.role, WRITE_ROLES) && (
+        <PropertyYieldCard tenantId={user.tenantId} propertyId={property.id} currency={currency} canWrite />
       )}
 
       {/* Notizen (#89) */}
