@@ -229,6 +229,8 @@ model User {
   ssoSub            String?
   ssoSid            String?
   sessionsRevokedAt DateTime?
+  // Kalender-Abo (ICS): Hash des geheimen Links, null = kein Abo
+  calendarTokenHash String?        @unique
   createdAt         DateTime       @default(now())
 
   @@index([tenantId])

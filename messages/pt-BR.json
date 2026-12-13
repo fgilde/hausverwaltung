@@ -1266,7 +1266,8 @@
     "empty": "Nenhum compromisso neste mês.",
     "legendAppointment": "Compromisso",
     "legendMaintenance": "Manutenção",
-    "legendMeeting": "Reunião"
+    "legendMeeting": "Reunião",
+    "legendDeadline": "Prazo"
   },
   "appointmentType": {
     "BESICHTIGUNG": "Visita",
@@ -1735,5 +1736,28 @@
     "ownerSplit": "vacância {vacancy} · não rep. {nonRecoverable}",
     "sentCol": "Envio",
     "settleCol": "Quitação"
+  },
+  "deadline": {
+    "title": "Prazos deste mês",
+    "empty": "Nenhum prazo neste mês.",
+    "LEASE_END": "Fim do contrato: {unit} · {property}",
+    "RENT_STEP": "Aluguel escalonado: novo aluguel {unit} · {property}",
+    "RENT_INCREASE": "Reajuste possível (§ 558 BGB): {unit} · {property}",
+    "STATEMENT_DUE": "Prazo da prestação de contas {year}: {property}",
+    "INSURANCE_END": "Seguro termina: {insurer} · {property}",
+    "TASK_DUE": "Tarefa vence: {title}",
+    "MAINTENANCE": "Manutenção: {title} · {property}"
+  },
+  "calendarFeed": {
+    "title": "Assinar calendário",
+    "subtitle": "Mostrar compromissos, assembleias e prazos no Outlook, Google, Apple ou Thunderbird.",
+    "create": "Criar link de assinatura",
+    "renew": "Criar novo link",
+    "revoke": "Encerrar assinatura",
+    "copy": "Copiar link",
+    "created": "Seu link de assinatura:",
+    "onceHint": "O link só é mostrado agora. Quem o tiver vê os eventos; um novo link invalida o antigo.",
+    "activeHint": "Uma assinatura está ativa. Por segurança, o link só é mostrado ao ser criado.",
+    "howto": "No app de calendário, escolha “Assinar calendário” ou “Por URL” e cole o link. O Google Agenda busca o link pelos seus servidores, então o HaVeWa precisa estar acessível pela internet."
   }
 }
