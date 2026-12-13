@@ -1,6 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { CalendarRange, CircleAlert, FileText, Lock, Printer, TriangleAlert } from "lucide-react";
+import { CalendarRange, ChevronRight, CircleAlert, FileText, Lock, Printer, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
@@ -72,6 +72,7 @@ export default async function StatementsPage({
   const checkCost = (c: { type: string; amount: number; umlagefaehig: boolean; serviceStart: Date | null; serviceEnd: Date | null }) => ({
     type: c.type, amount: c.amount, umlagefaehig: c.umlagefaehig, serviceStart: c.serviceStart, serviceEnd: c.serviceEnd,
   });
+  const running = !!live && +live.period.end >= Date.now();
   const checks: StatementCheck[] = live
     ? statementChecks({
         costs: live.costs.map(checkCost),
@@ -260,15 +261,19 @@ export default async function StatementsPage({
       )}
 
       {checks.length > 0 && (
-        <div className="space-y-1 rounded-lg border p-3 text-sm">
-          <p className="font-medium">{t("statementRun.checksTitle")}</p>
+        <details open={!running} className="group space-y-1 rounded-lg border p-3 text-sm">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
+            {t("statementRun.checksTitle")}
+            <Badge variant={checks.some((c) => c.level === "error") ? "destructive" : "secondary"}>{checks.length}</Badge>
+          </summary>
           {checks.map((c, i) => (
             <p key={i} className={`flex items-start gap-2 ${c.level === "error" ? "text-destructive" : "text-amber-800 dark:text-amber-300"}`}>
               {c.level === "error" ? <CircleAlert className="mt-0.5 size-4 shrink-0" /> : <TriangleAlert className="mt-0.5 size-4 shrink-0" />}
               {checkText(c)}
             </p>
           ))}
-        </div>
+        </details>
       )}
 
       {(fallbackCosts.length > 0 || co2Missing.length > 0) && (

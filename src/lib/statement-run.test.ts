@@ -74,6 +74,16 @@ describe("Plausibilitätsprüfung", () => {
     expect(statementChecks({ ...base, sentAt: d("2026-05-01"), now: d("2027-01-05") })).toEqual([]);
   });
 
+  it("laufender Zeitraum: kein Vorjahresvergleich, keine Lücken", () => {
+    const checks = statementChecks({
+      costs: [cost("WASSER", 500, "2025-01-01", "2025-06-30")],
+      prevCosts: [cost("WASSER", 1000), cost("GRUNDSTEUER", 300)],
+      period, sentAt: null, now: d("2025-07-01"),
+      units: [{ label: "EG", leaseId: "l1", prepayment: 0, flatRate: false }],
+    });
+    expect(checks.map((c) => c.code)).toEqual(["noPrepayment"]);
+  });
+
   it("Lücke im Leistungszeitraum und Vertrag ohne Vorauszahlung", () => {
     const checks = statementChecks({
       costs: [cost("STROM", 100, "2025-01-01", "2025-11-30")], prevCosts: null, period, sentAt: null, now: d("2026-02-01"),
