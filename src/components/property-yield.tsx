@@ -69,7 +69,6 @@ async function LoanDialog({ propertyId, loan }: { propertyId: string; loan?: Loa
         <TextField name="startDate" label={t("yield.startDate")} type="date" defaultValue={iso(loan?.startDate)} />
         <TextField name="fixedUntil" label={t("yield.fixedUntil")} type="date" required={false} defaultValue={iso(loan?.fixedUntil)} />
       </div>
-      <p className="text-xs text-muted-foreground">{t("yield.paymentHint")}</p>
     </CrudDialog>
   );
 }
@@ -186,7 +185,6 @@ export async function PropertyYieldCard({ tenantId, propertyId, currency, canWri
             </TableBody>
           </Table>
         </div>
-        <p className="text-xs text-muted-foreground">{t("yield.note")}</p>
       </CardContent>
     </Card>
   );

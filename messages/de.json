@@ -1800,7 +1800,6 @@
     "initialRepayment": "oder anfängliche Tilgung %",
     "startDate": "Auszahlung am",
     "fixedUntil": "Zinsbindung bis",
-    "paymentHint": "Monatsrate oder anfängliche Tilgung angeben; beides leer = endfälliges Darlehen (nur Zins).",
     "noPurchase": "Für Renditen den Kaufpreis unter „Kaufdaten“ erfassen.",
     "loans": "Darlehen",
     "ratePerMonth": "{rate}/Monat",
@@ -1826,8 +1825,7 @@
       "principal": "Tilgung",
       "cashflow": "Cashflow",
       "balanceEnd": "Restschuld 31.12."
-    },
-    "note": "Ist-Werte nach Zahlungseingang wie in der Anlage V; Kosten aus den Kostenpositionen. Zinsen und Tilgung aus den Darlehen, ohne Darlehen aus der Kostenart Schuldzinsen. Renditen ohne Steuern und ohne AfA."
+    }
   },
   "partialPay": {
     "title": "Teil- und Überzahlungen",

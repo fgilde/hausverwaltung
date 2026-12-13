@@ -1800,7 +1800,6 @@
     "initialRepayment": "ou amortização inicial %",
     "startDate": "Liberado em",
     "fixedUntil": "Taxa fixa até",
-    "paymentHint": "Informe a parcela mensal ou a amortização inicial; ambos vazios = só juros.",
     "noPurchase": "Informe o preço de compra em “Dados da compra” para ver a rentabilidade.",
     "loans": "Empréstimos",
     "ratePerMonth": "{rate}/mês",
@@ -1826,8 +1825,7 @@
       "principal": "Amortização",
       "cashflow": "Fluxo de caixa",
       "balanceEnd": "Saldo devedor 31/12"
-    },
-    "note": "Valores reais por data de pagamento como no Anexo V; custos dos lançamentos de custos. Juros e amortização dos empréstimos; sem empréstimos, do tipo de custo juros. Rentabilidade antes de impostos e depreciação."
+    }
   },
   "partialPay": {
     "title": "Pagamentos parciais e a maior",
