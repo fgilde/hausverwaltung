@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import type { Currency } from "@/lib/currency";
 import { money } from "@/lib/format";
 import { mergeLetterPdf } from "@/lib/pdf-merge";
-import { statementRows, type StatementRow } from "@/lib/statement-rows";
+import { costTitle, statementRows, type StatementRow } from "@/lib/statement-rows";
 import { openLetter, mm, type LetterInput } from "@/server/letter-pdf";
 import { senderLines, tenantContact, letterRecipients, paymentAccount } from "@/server/letters";
 import { statementPaymentText } from "@/lib/statement-text";
@@ -76,7 +76,8 @@ function sums(doc: Doc, lines: { label: string; value: string; bold?: boolean }[
 }
 
 export type StatementPdfInput = Head & {
-  year: number;
+  /** Abrechnungsjahr bzw. -zeitraum als Label ("2025" oder "2025/26") */
+  year: number | string;
   propertyLine: string;
   unitLabel: string;
   renterNames: string;
@@ -146,7 +147,7 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
 }
 
 export type StatementOverviewInput = Head & {
-  year: number;
+  year: number | string;
   propertyLine: string;
   costs: { label: string; key: string; amount: number }[];
   units: { label: string; allocated: number; prepayment: number; balance: number }[];
@@ -202,6 +203,9 @@ export function statementOverviewPdf(s: StatementOverviewInput): Promise<Buffer>
 export async function statementPdfFor(tenantId: string, propertyId: string, year: number, key?: string) {
   const st = await computeStatement(tenantId, propertyId, year);
   if (!st.property) return null;
+  // Label "2025" bzw. "2025/26" (abweichender Abrechnungszeitraum); im Dateinamen ohne "/"
+  const label = st.period.label;
+  const fileLabel = label.replace("/", "-");
   const units = st.units.filter((u) => u.leaseId && !u.flatRate && (!key || u.key === key));
   if (key && units.length === 0) return null;
 
@@ -221,7 +225,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const money2 = (n: number) => money(n, "de", currency, true);
   const costName = (id: string) => {
     const c = st.costs.find((x) => x.id === id);
-    return c ? `${costLabel(c.type)}${c.note ? ` (${c.note})` : ""}` : id;
+    return c ? costTitle(c, (k) => costLabel(k)) : id;
   };
   const place = senderLines(t?.address).city || st.property.city;
   const fmt = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "UTC" });
@@ -262,12 +266,12 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       recipient: [u.renterNames.join(" und "), ...first.slice(1)],
       place,
       date,
-      year,
+      year: label,
       propertyLine,
       unitLabel: u.label,
       renterNames: u.renterNames.join(", "),
       periods: {
-        billing: `01.01.${year} – 31.12.${year}`,
+        billing: st.period.text,
         usage: u.period ? `${fmt(u.period.from)} – ${fmt(u.period.to)}` : "",
       },
       rows,
@@ -279,14 +283,14 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       paymentText: statementPaymentText({
         balance: u.balance, allocated: u.allocated, date: new Date(), currency,
         iban: account?.iban, holder: account ? t?.name : null,
-        purpose: `Betriebskosten ${year} ${u.label}`,
+        purpose: `Betriebskosten ${label} ${u.label}`,
         textDue: t?.statementTextDue, textCredit: t?.statementTextCredit,
       }),
       closing: ["Mit freundlichen Grüßen", t?.name ?? ""],
     });
   };
 
-  if (key) return { name: `Betriebskostenabrechnung ${year} - ${units[0].label}`, pdf: await single(units[0]) };
+  if (key) return { name: `Betriebskostenabrechnung ${fileLabel} - ${units[0].label}`, pdf: await single(units[0]) };
 
   const overview = await statementOverviewPdf({
     currency,
@@ -294,7 +298,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
     recipient: [],
     place,
     date,
-    year,
+    year: label,
     propertyLine,
     costs: st.costs
       .filter((c) => c.umlagefaehig)
@@ -311,5 +315,5 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
     totalUmlage: st.totalUmlage,
   });
   const singles = await Promise.all(units.map(single));
-  return { name: `Betriebskostenabrechnung ${year} - ${st.property.name}`, pdf: await mergeLetterPdf(overview, singles) };
+  return { name: `Betriebskostenabrechnung ${fileLabel} - ${st.property.name}`, pdf: await mergeLetterPdf(overview, singles) };
 }

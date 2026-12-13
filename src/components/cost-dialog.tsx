@@ -5,6 +5,7 @@ import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
 import { createCost, updateCost } from "@/server/actions/costs";
 import { ScopeField } from "@/components/weg-dialogs";
+import { ServicePeriodField } from "@/components/service-period-field";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/rbac";
 
@@ -31,6 +32,8 @@ export type CostEdit = {
   co2Kg: number | null;
   externalProvider: string | null;
   externalDate: Date | null;
+  serviceStart?: Date | null;
+  serviceEnd?: Date | null;
   shares?: Record<string, number>;
 };
 
@@ -66,6 +69,14 @@ export async function CostDialog({
         orderBy: [{ building: { name: "asc" } }, { label: "asc" }],
       })
     : [];
+
+  // Startmonat des Abrechnungszeitraums für die Schnellauswahl; ohne festes Objekt Kalenderjahr.
+  const startMonth = propertyId
+    ? ((await prisma.property.findFirst({
+        where: { id: propertyId, tenantId: (await requireUser()).tenantId },
+        select: { billingStartMonth: true },
+      }))?.billingStartMonth ?? 1)
+    : 1;
 
   return (
     <CrudDialog
@@ -144,6 +155,13 @@ export async function CostDialog({
           defaultValue={cost?.externalDate ? cost.externalDate.toISOString().slice(0, 10) : undefined}
         />
       </div>
+      {/* Leistungszeitraum: Kosten anteilig nach Tagen auf die Abrechnungszeiträume verteilen; Schnellauswahl Jahr/Quartal/Monat */}
+      <ServicePeriodField
+        year={year}
+        startMonth={startMonth}
+        defaultStart={cost?.serviceStart ? cost.serviceStart.toISOString().slice(0, 10) : undefined}
+        defaultEnd={cost?.serviceEnd ? cost.serviceEnd.toISOString().slice(0, 10) : undefined}
+      />
       {units.length > 0 && (
         <details className="rounded-lg border p-2" open={cost?.method === "CUSTOM"}>
           <summary className="cursor-pointer text-sm font-medium">{t("statements.shares")}</summary>

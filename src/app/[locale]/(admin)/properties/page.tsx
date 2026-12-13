@@ -114,6 +114,7 @@ export default async function PropertiesPage() {
                             feeValue: String(p.feeValue),
                             areaModel: p.areaModel,
                             totalArea: p.totalArea != null ? String(p.totalArea) : undefined,
+                            billingStartMonth: p.billingStartMonth,
                             ...propertyTaxData(p),
                             custom: (p.custom as Record<string, string>) ?? {},
                           }}

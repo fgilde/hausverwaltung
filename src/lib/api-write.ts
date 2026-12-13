@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { recordTicketUpdate, type TicketChange } from "@/lib/ticket-history";
 import { editPayment, deletePayment } from "@/lib/payment-edit";
 import { costShares } from "@/lib/cost-shares";
+import { servicePeriodError } from "@/lib/billing-period";
 
 // Generische, mandanten-gescopte Schreibschicht für REST-API + MCP.
 // Nutzt dieselben zod-Schemas wie die Server Actions (Feld-Whitelist, Enums,
@@ -248,6 +249,8 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   }
 
   if (def.special === "cost") {
+    const pe = servicePeriodError(data.serviceStart as Date | undefined, data.serviceEnd as Date | undefined);
+    if (pe) throw new ApiWriteError(pe, 400);
     const s = await costShares(tenantId, String(data.propertyId), String(data.method), sharesOf(body));
     if ("error" in s) throw new ApiWriteError(s.error, 400);
     const row = await db.costEntry.create({ data: { ...data, tenantId, ...(s.shares.length ? { unitShares: { create: s.shares } } : {}) } });
@@ -311,6 +314,14 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
     ? await db.costEntry.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, propertyId: true, method: true } })
     : null;
   if (def.special === "cost" && !before) throw new ApiWriteError("Nicht gefunden", 404);
+  if (before && ("serviceStart" in data || "serviceEnd" in data)) {
+    // Teil-Update: fehlende Grenze aus dem Bestand, damit nie nur eine gesetzt ist
+    const cur = await db.costEntry.findFirst({ where: { id }, select: { serviceStart: true, serviceEnd: true } });
+    const start = "serviceStart" in data ? (data.serviceStart as Date | undefined) : cur?.serviceStart;
+    const end = "serviceEnd" in data ? (data.serviceEnd as Date | undefined) : cur?.serviceEnd;
+    const pe = servicePeriodError(start, end);
+    if (pe) throw new ApiWriteError(pe, 400);
+  }
   // Festanteile (#133): unitShares ersetzt die Anteile; ohne unitShares bleiben sie
   let shares: { unitId: string; value: number }[] | null = null;
   if (before) {

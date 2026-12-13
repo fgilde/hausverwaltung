@@ -21,6 +21,7 @@ export async function listProperties(tenantId: string) {
     city: p.city,
     type: p.type,
     management: p.management,
+    billingStartMonth: p.billingStartMonth, // Abrechnungszeitraum ab Monat (1 = Kalenderjahr)
     units: p.buildings.reduce((a, b) => a + b._count.units, 0),
   }));
 }
@@ -321,6 +322,8 @@ export async function listCosts(tenantId: string, f: { propertyId?: string; year
     co2Kg: c.co2Kg,
     externalProvider: c.externalProvider,
     externalDate: day(c.externalDate),
+    serviceStart: day(c.serviceStart),
+    serviceEnd: day(c.serviceEnd),
     note: c.note,
     unitShares: c.unitShares.map((s) => ({ unitId: s.unitId, unit: s.unit.label, value: num(s.value) })),
     documentCount: c._count.documents,

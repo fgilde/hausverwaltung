@@ -108,7 +108,7 @@ const TOOLS: Tool[] = [
   {
     name: "get_statement",
     description:
-      "Betriebskostenabrechnung eines Objekts und Jahres berechnen (nur lesen, nichts wird gebucht oder versendet): je Einheit/Mietverhältnis umgelegte Kosten, Vorauszahlung und Saldo (>0 Guthaben, <0 Nachzahlung), dazu Summe der umlagefähigen Kosten. Zum Prüfen vor dem Versand.",
+      "Betriebskostenabrechnung eines Objekts und Abrechnungsjahres berechnen (nur lesen, nichts wird gebucht oder versendet). year = Jahr, in dem der Abrechnungszeitraum beginnt (Objekt-Feld billingStartMonth, z. B. 5 → year 2025 = 01.05.2025–30.04.2026); Ergebnis enthält period (Label, Zeitraum). Je Einheit/Mietverhältnis umgelegte Kosten, Vorauszahlung und Saldo (>0 Guthaben, <0 Nachzahlung), dazu Summe der umlagefähigen Kosten. Zum Prüfen vor dem Versand.",
     inputSchema: obj({ propertyId: str, year: int }, ["propertyId", "year"]),
     run: async (p, a) => {
       const st = await computeStatement(p.tenantId, String(a.propertyId), Number(a.year));
@@ -116,6 +116,7 @@ const TOOLS: Tool[] = [
       return {
         property: { id: st.property.id, name: st.property.name },
         year: Number(a.year),
+        period: { label: st.period.label, text: st.period.text, startMonth: st.period.startMonth },
         totalUmlage: st.totalUmlage,
         costs: st.costs.map((c) => ({ id: c.id, type: c.type, amount: c.amount, method: c.method, umlagefaehig: c.umlagefaehig })),
         units: st.units.map((u) => ({

@@ -6,13 +6,15 @@ import { co2Split, type Co2Split } from "./co2";
 export const HEATING_CONSUMPTION_SHARE = 0.7;
 
 /**
- * Anzahl Kalendermonate des Jahres `year`, in denen ein Mietverhältnis aktiv ist.
+ * Anzahl Kalendermonate des Abrechnungsjahres `year`, in denen ein Mietverhältnis aktiv ist.
  * Grundlage für die anteilige Vorauszahlung bei unterjährigem Miet-Beginn/-Ende
- * (sonst würde immer mit 12 Monaten gerechnet).
+ * (sonst würde immer mit 12 Monaten gerechnet). `startMonth` (1–12) verschiebt den
+ * Abrechnungszeitraum, z. B. 5 = 01.05.year – 30.04.year+1; 1 = Kalenderjahr.
  */
-export function monthsActiveInYear(start: Date, end: Date | null, year: number): number {
+export function monthsActiveInYear(start: Date, end: Date | null, year: number, startMonth = 1): number {
   let count = 0;
-  for (let m = 0; m < 12; m++) {
+  for (let i = 0; i < 12; i++) {
+    const m = startMonth - 1 + i; // Date.UTC rechnet Monate > 11 ins Folgejahr
     const monthStart = new Date(Date.UTC(year, m, 1));
     const monthEnd = new Date(Date.UTC(year, m + 1, 0, 23, 59, 59));
     if (start <= monthEnd && (!end || end >= monthStart)) count++;
@@ -335,9 +337,10 @@ const dayOf = (d: Date) => Math.floor(d.getTime() / DAY);
 export function personSlices(
   leases: { id: string; startDate: Date; endDate: Date | null; personCount: number; occupancies?: { validFrom: Date; persons: number }[] }[],
   year: number,
+  startMonth = 1,
 ): PersonSlice[] {
-  const y0 = dayOf(new Date(Date.UTC(year, 0, 1)));
-  const y1 = dayOf(new Date(Date.UTC(year + 1, 0, 1))); // exklusiv
+  const y0 = dayOf(new Date(Date.UTC(year, startMonth - 1, 1)));
+  const y1 = dayOf(new Date(Date.UTC(year + 1, startMonth - 1, 1))); // exklusiv
   const yearDays = y1 - y0;
   const slices: PersonSlice[] = [];
   let leased = 0;
@@ -373,15 +376,15 @@ export function personSlices(
  * Monatsgrenzen, wie bisher Monate/12 ("7/12"); bei Ein- oder Auszug im Monat nach Tagen
  * ("139/365 Tage"), damit bei Mieterwechsel am 15. nicht beide den ganzen Monat tragen.
  */
-export function leaseYearShare(start: Date, end: Date | null, year: number): { fraction: number; label: string } {
-  const y0 = dayOf(new Date(Date.UTC(year, 0, 1)));
-  const y1 = dayOf(new Date(Date.UTC(year + 1, 0, 1)));
+export function leaseYearShare(start: Date, end: Date | null, year: number, startMonth = 1): { fraction: number; label: string } {
+  const y0 = dayOf(new Date(Date.UTC(year, startMonth - 1, 1)));
+  const y1 = dayOf(new Date(Date.UTC(year + 1, startMonth - 1, 1)));
   const from = Math.max(y0, dayOf(start));
   const to = Math.min(y1, end ? dayOf(end) + 1 : y1); // exklusiv
   const days = Math.max(0, to - from);
   const onFirst = (d: number) => new Date(d * DAY).getUTCDate() === 1;
   if (days === 0 || (onFirst(from) && onFirst(to))) {
-    const m = monthsActiveInYear(start, end, year);
+    const m = monthsActiveInYear(start, end, year, startMonth);
     return { fraction: m / 12, label: `${m}/12` };
   }
   return { fraction: days / (y1 - y0), label: `${days}/${y1 - y0} Tage` };

@@ -23,7 +23,7 @@ export async function bookStatementCharges(_p: ActionState, fd: FormData): Promi
   if (!propertyId) return { error: "Kein Objekt" };
 
   const st = await computeStatement(user.tenantId, propertyId, year);
-  const desc = `NK-Nachzahlung ${year}`;
+  const desc = `NK-Nachzahlung ${st.period.label}`; // "2025" bzw. "2025/26"
   const dueDate = new Date(Date.now() + 30 * 864e5);
   let created = 0;
 
@@ -40,7 +40,8 @@ export async function bookStatementCharges(_p: ActionState, fd: FormData): Promi
         tenantId: user.tenantId,
         leaseId: u.leaseId,
         type: "NEBENKOSTEN",
-        period: new Date(Date.UTC(year, 11, 1)),
+        // letzter Monat des Abrechnungszeitraums (Kalenderjahr: Dezember)
+        period: new Date(Date.UTC(year, st.period.startMonth - 1 + 11, 1)),
         dueDate,
         amount: Math.abs(u.balance),
         description: desc,
@@ -62,6 +63,7 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
   const st = await computeStatement(user.tenantId, propertyId, year);
   const currency = await getTenantCurrency(user.tenantId);
   const propName = st.property?.name ?? "";
+  const label = st.period.label; // "2025" bzw. "2025/26"
   const ids: string[] = [];
 
   for (const u of st.units) {
@@ -69,7 +71,7 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
     const kind = u.balance >= 0 ? "Guthaben" : "Nachzahlung";
     const body =
       `Sehr geehrte Mieterin, sehr geehrter Mieter,\n\n` +
-      `anbei die Betriebskostenabrechnung ${year} für ${propName}, ${u.label}.\n\n` +
+      `anbei die Betriebskostenabrechnung ${label} für ${propName}, ${u.label}.\n\n` +
       `Umgelegte Kosten: ${money(u.allocated, "de", currency)}\n` +
       `Vorauszahlungen: ${money(u.prepayment, "de", currency)}\n` +
       `Ergebnis: ${money(Math.abs(u.balance), "de", currency)} ${kind}\n\n` +
@@ -80,7 +82,7 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
     const single = await statementPdfFor(user.tenantId, propertyId, year, u.key);
     if (!single) continue;
     const pdf = single.pdf;
-    const name = `Abrechnung ${year} - ${u.label}.pdf`;
+    const name = `Abrechnung ${label.replace("/", "-")} - ${u.label}.pdf`;
     const storageKey = await saveFile(pdf, name);
     const doc = await prisma.document.create({
       data: {
@@ -98,7 +100,7 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
       data: {
         tenantId: user.tenantId,
         toAddress: u.renterEmails.join(", "),
-        subject: `Betriebskostenabrechnung ${year} · ${u.label}`,
+        subject: `Betriebskostenabrechnung ${label} · ${u.label}`,
         body,
         status: "ENTWURF",
         attachments: { create: [{ documentId: doc.id }] },
@@ -107,7 +109,7 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
     ids.push(msg.id);
   }
   if (ids.length === 0) return { error: "Keine Mieter mit E-Mail-Adresse gefunden." };
-  await audit(user, "CREATE", "EmailMessage", null, `${ids.length}× Abrechnung ${year} (PDF)`);
+  await audit(user, "CREATE", "EmailMessage", null, `${ids.length}× Abrechnung ${label} (PDF)`);
   const notice = await queueEmails(user.tenantId, ids, user);
   revalidatePath("/", "layout");
   return { ok: true, notice };

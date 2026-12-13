@@ -325,7 +325,8 @@
     "empty": "Noch keine Objekte. Legen Sie das erste an.",
     "buildings": "Gebäude",
     "units": "Einheiten",
-    "detailTitle": "Objektdetails"
+    "detailTitle": "Objektdetails",
+    "billingStartMonth": "Beginn Abrechnungszeitraum (Betriebskosten)"
   },
   "buildings": {
     "new": "Neues Gebäude",
@@ -936,6 +937,9 @@
     "co2Hint": "Nur Heizung/Warmwasser: aus der Brennstoffrechnung (CO2KostAufG). Der Vermieteranteil nach Stufenmodell wird nicht umgelegt und in der Abrechnung ausgewiesen.",
     "externalProvider": "Externe Abrechnung (z. B. ista)",
     "externalDate": "vom",
+    "serviceStart": "Leistungszeitraum von",
+    "serviceEnd": "Leistungszeitraum bis",
+    "serviceShare": "anteilig {text}: {days}/{total} Tage von {amount}",
     "shares": "Festanteil / Betrag je Einheit",
     "sharesHint": "Nur bei Schlüssel „Festanteil / Direktbetrag“. Summe = Betrag oben → Euro-Beträge je Einheit (z. B. aus der Heizkostenabrechnung des Messdienstes), sonst Anteile.",
     "fallbackWarning": "Keine Verbrauchswerte: {costs} nach Wohnfläche verteilt. Bei Heiz- und Warmwasserkosten darf der Mieter dann um 15 % kürzen (§ 12 HeizkostenV).",
@@ -949,7 +953,21 @@
     "letterTenants": "Per Post an Mieter",
     "letterTenantsHint": "Je Mietvertrag wird die Einzelabrechnung als Brief angelegt (sie hat bereits Anschriftfeld und Datum) und als Dokument abgelegt. Mit Versandweg geht sie über den Postausgang an Pingen bzw. die Deutsche Post.",
     "autoCharges": "Sollstellungen monatlich automatisch",
-    "autoChargesHint": "Legt am Monatsersten die Miet-Sollstellungen des Monats an (wie der Sollstellungslauf), einmal je Monat. Staffelmieten gelten dabei ab ihrem Datum."
+    "autoChargesHint": "Legt am Monatsersten die Miet-Sollstellungen des Monats an (wie der Sollstellungslauf), einmal je Monat. Staffelmieten gelten dabei ab ihrem Datum.",
+    "period": "Abrechnungszeitraum: {text}",
+    "servicePreset": "Leistungszeitraum – Schnellauswahl",
+    "presetNone": "Kein Leistungszeitraum (gilt für das Abrechnungsjahr)",
+    "presetCustom": "Eigener Zeitraum",
+    "presetClear": "Leistungszeitraum entfernen",
+    "presetGroupYear": "Jahr",
+    "presetGroupHalf": "Halbjahr",
+    "presetGroupQuarter": "Quartal",
+    "presetGroupMonth": "Monat",
+    "presetBilling": "Abrechnungszeitraum {label}",
+    "presetCalendar": "Kalenderjahr {year}",
+    "presetHalf": "{index}. Halbjahr {year}",
+    "presetQuarter": "{index}. Quartal {year}",
+    "presetMonth": "{month}/{year}"
   },
   "costType": {
     "GRUNDSTEUER": "Grundsteuer",

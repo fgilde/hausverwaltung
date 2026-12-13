@@ -290,6 +290,9 @@ model Property {
   afaStart      DateTime? // Anschaffung bzw. Fertigstellung
   afaRate       Decimal?       @db.Decimal(5, 2) // % p. a.
   afaDegressive Boolean        @default(false) // § 7 Abs. 5a EStG: 5 % vom Restwert
+  // Abrechnungszeitraum der Betriebskosten: Startmonat 1–12 (1 = Kalenderjahr, 5 = 01.05.–30.04.).
+  // CostEntry.year ist dann das Jahr, in dem der Zeitraum beginnt.
+  billingStartMonth Int        @default(1)
   // Eigentümer/Vermieter, wenn er nicht der Mandant (Verwaltung) ist (#121, § 19 BMG #127)
   landlordId    String?
   landlord      Person?        @relation("PropertyLandlord", fields: [landlordId], references: [id], onDelete: SetNull)
@@ -1396,6 +1399,10 @@ model CostEntry {
   propertyId   String
   property     Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   year         Int
+  // Leistungszeitraum (optional): Kosten gehen nur anteilig nach Tagen in jeden Abrechnungszeitraum ein,
+  // den er überschneidet (z. B. Grundsteuer je Kalenderjahr bei Abrechnung Mai–April). Ohne: ganz in `year`.
+  serviceStart DateTime?
+  serviceEnd   DateTime?
   type         CostType
   amount       Decimal            @db.Decimal(12, 2)
   method       AllocationMethodDb @default(AREA)
@@ -1422,6 +1429,7 @@ model CostEntry {
 
   @@index([tenantId])
   @@index([propertyId, year])
+  @@index([propertyId, serviceStart, serviceEnd])
 }
 
 // Wiederkehrende Ausgabe (Issue 03): erkennt Bankausgänge und erfasst sie als Kosten eines Objekts.

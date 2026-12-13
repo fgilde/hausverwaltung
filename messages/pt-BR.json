@@ -325,7 +325,8 @@
     "empty": "Nenhum imóvel ainda. Crie o primeiro.",
     "buildings": "Edifícios",
     "units": "Unidades",
-    "detailTitle": "Detalhes do imóvel"
+    "detailTitle": "Detalhes do imóvel",
+    "billingStartMonth": "Início do período de apuração (despesas)"
   },
   "buildings": {
     "new": "Novo edifício",
@@ -936,6 +937,9 @@
     "co2Hint": "Só aquecimento/água quente: da fatura do combustível (CO2KostAufG). A parte do locador por nível não é repassada e aparece no extrato.",
     "externalProvider": "Faturamento externo (ex.: ista)",
     "externalDate": "de",
+    "serviceStart": "Período de serviço de",
+    "serviceEnd": "Período de serviço até",
+    "serviceShare": "proporcional {text}: {days}/{total} dias de {amount}",
     "shares": "Parte fixa / valor por unidade",
     "sharesHint": "Só com a chave \"Parte fixa / valor direto\". Soma = valor acima → valores em euro por unidade, senão proporções.",
     "fallbackWarning": "Sem valores de consumo: {costs} rateado por área. Em aquecimento e água quente o inquilino pode reduzir 15 % (§ 12 HeizkostenV).",
@@ -949,7 +953,21 @@
     "letterTenants": "Enviar aos inquilinos por correio",
     "letterTenantsHint": "Para cada contrato, a prestação de contas individual é criada como carta (já tem campo de endereço e data) e arquivada como documento. Com um serviço de envio, segue pela caixa de saída para a Pingen ou a Deutsche Post.",
     "autoCharges": "Criar cobranças mensalmente",
-    "autoChargesHint": "Cria as cobranças de aluguel do mês no primeiro dia (como a geração de cobranças), uma vez por mês. Os aumentos escalonados valem a partir da sua data."
+    "autoChargesHint": "Cria as cobranças de aluguel do mês no primeiro dia (como a geração de cobranças), uma vez por mês. Os aumentos escalonados valem a partir da sua data.",
+    "period": "Período de apuração: {text}",
+    "servicePreset": "Período de serviço – seleção rápida",
+    "presetNone": "Sem período de serviço (vale para o ano de faturamento)",
+    "presetCustom": "Período personalizado",
+    "presetClear": "Remover período de serviço",
+    "presetGroupYear": "Ano",
+    "presetGroupHalf": "Semestre",
+    "presetGroupQuarter": "Trimestre",
+    "presetGroupMonth": "Mês",
+    "presetBilling": "Período de faturamento {label}",
+    "presetCalendar": "Ano civil {year}",
+    "presetHalf": "{index}º semestre {year}",
+    "presetQuarter": "{index}º trimestre {year}",
+    "presetMonth": "{month}/{year}"
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",

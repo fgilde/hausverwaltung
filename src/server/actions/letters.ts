@@ -241,10 +241,10 @@ export async function letterStatementToTenants(_p: ActionState, fd: FormData): P
     // ponytail: rechnet die Abrechnung je Mietverhältnis neu, wie der Mailversand
     const single = await statementPdfFor(user.tenantId, propertyId, year, u.key);
     if (!single) continue;
-    const subject = `Betriebskostenabrechnung ${year} · ${u.label}`;
+    const subject = `Betriebskostenabrechnung ${st.period.label} · ${u.label}`; // "2025" bzw. "2025/26", wie der Mailversand
     const letter = await storeLetter(user, {
       personId: letters[0].personId, propertyId, recipient: letters[0].recipient, subject, body: subject, place: "", date: "", attachmentIds: [],
-      pdf: { data: single.pdf, name: `Abrechnung ${year} - ${u.label}.pdf`, category: "ABRECHNUNG" },
+      pdf: { data: single.pdf, name: `Abrechnung ${st.period.label.replace("/", "-")} - ${u.label}.pdf`, category: "ABRECHNUNG" },
     });
     ids.push(letter.id);
   }
