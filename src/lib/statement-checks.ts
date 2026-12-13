@@ -57,6 +57,8 @@ export function statementChecks(s: {
 }): StatementCheck[] {
   const now = s.now ?? new Date();
   const out: StatementCheck[] = [];
+  // Laufender Zeitraum: Kosten sind naturgemäß unvollständig, Vergleich und Lücken erst nach Ende
+  const running = +now <= +s.period.end;
 
   // Frist § 556 Abs. 3 BGB
   if (!s.sentAt) {
@@ -67,7 +69,7 @@ export function statementChecks(s: {
   }
 
   // Vorjahresvergleich je umlagefähiger Kostenart
-  if (s.prevCosts && s.prevCosts.length) {
+  if (!running && s.prevCosts && s.prevCosts.length) {
     const cur = sumByType(s.costs);
     const prev = sumByType(s.prevCosts);
     for (const [type, p] of prev) {
@@ -86,7 +88,7 @@ export function statementChecks(s: {
   const byType = new Map<string, CheckCost[]>();
   for (const c of s.costs) if (c.umlagefaehig) byType.set(c.type, [...(byType.get(c.type) ?? []), c]);
   const totalDays = Math.round((+s.period.end - +s.period.start) / DAY) + 1;
-  for (const [type, cs] of byType) {
+  if (!running) for (const [type, cs] of byType) {
     const days = coveredDays(cs, s.period.start, s.period.end);
     if (days < totalDays - 1) out.push({ level: "warning", code: "serviceGap", params: { type, days, totalDays } });
   }
