@@ -385,6 +385,8 @@ model Unit {
   costShares CostUnitShare[] // Festanteile/Direktbeträge (#120)
   tickets    Ticket[]
   documents  Document[]
+  measures   UnitMeasure[] // Maßnahmen der Wohnungsakte (Issue 07)
+  features   Json     @default("{}") // Ausstattung (Issue 07), Schlüssel siehe lib/unit-file
   custom     Json     @default("{}")
   noteEntries Note[] // Notizen (#89)
   createdAt  DateTime @default(now())
@@ -832,6 +834,7 @@ model Payment {
   splitFrom   Payment?  @relation("PaymentSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
   splits      Payment[] @relation("PaymentSplit")
   documents Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
+  measureCost MeasureCost? // als Kosten einer Maßnahme der Wohnungsakte
   createdAt DateTime         @default(now())
 
   @@unique([tenantId, externalId])
@@ -924,6 +927,7 @@ model Contractor {
   phone       String?
   tickets     Ticket[]
   contracts   MaintenanceContract[]
+  measures    UnitMeasure[]
   createdAt   DateTime              @default(now())
 
   @@index([tenantId])
@@ -974,6 +978,7 @@ model Ticket {
   visitAt      DateTime? // Handwerkertermin, dem Melder mitgeteilt (#100)
   timeSpentMin Int            @default(0) // erfasste Zeit in Minuten
   updates      TicketUpdate[]
+  measures     UnitMeasure[]
   documents    Document[] // hinterlegte Dokumente (#99)
   createdAt    DateTime       @default(now())
 
@@ -1024,6 +1029,10 @@ enum DocumentCategory {
   BRIEF // erstellter Brief (#58)
   BESCHEINIGUNG // z. B. Wohnungsgeberbestätigung (#75)
   TEILUNGSERKLAERUNG // Teilungserklärung mit Gemeinschaftsordnung (#142)
+  FOTO // Wohnungsakte (Issue 07)
+  GRUNDRISS
+  ENERGIEAUSWEIS
+  ANGEBOT
   SONSTIGES
 }
 
@@ -1051,6 +1060,14 @@ model Document {
   costEntry             CostEntry?           @relation(fields: [costEntryId], references: [id], onDelete: SetNull)
   noteId                String?
   noteEntry             Note?                @relation(fields: [noteId], references: [id], onDelete: SetNull)
+  // Wohnungsakte (Issue 07): Maßnahme, Foto-Angaben
+  measureId             String?
+  measure               UnitMeasure?         @relation(fields: [measureId], references: [id], onDelete: SetNull)
+  photoRoom             String?
+  photoPhase            String? // VORHER | NACHHER
+  photoTakenAt          DateTime?
+  coverPhoto            Boolean              @default(false)
+  forListing            Boolean              @default(false)
   mime       String
   size       Int
   storageKey String // Dateiname im Storage
@@ -1472,4 +1489,63 @@ model PropertyTax {
   createdAt      DateTime @default(now())
 
   @@index([tenantId])
+}
+
+// ---------- Wohnungsakte (Issue 07) ----------
+
+enum MeasureKind {
+  INSTANDHALTUNG
+  INSTANDSETZUNG
+  MODERNISIERUNG
+  RENOVIERUNG // bei Mieterwechsel
+  EINBAU
+}
+
+// Steuerliche Einordnung: sofort abziehbar, verteilt (§ 82b EStDV, 2–5 Jahre) oder Herstellungskosten (AfA)
+enum MeasureTax {
+  SOFORT
+  VERTEILT
+  HERSTELLUNG
+}
+
+model UnitMeasure {
+  id            String        @id @default(cuid())
+  tenantId      String
+  unitId        String
+  unit          Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  title         String
+  kind          MeasureKind
+  component     String? // Bauteil bzw. Raum
+  startDate     DateTime
+  endDate       DateTime?
+  contractorId  String?
+  contractor    Contractor?   @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  ticketId      String?
+  ticket        Ticket?       @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  tax           MeasureTax    @default(SOFORT)
+  spreadYears   Int?
+  modernization Boolean       @default(false) // Grundlage einer Modernisierungsmieterhöhung (§ 559 BGB)
+  note          String?
+  costs         MeasureCost[]
+  documents     Document[]
+  createdAt     DateTime      @default(now())
+
+  @@index([tenantId])
+  @@index([unitId])
+}
+
+// Kosten einer Maßnahme, manuell oder aus einer Bankbuchung (je Buchung höchstens einmal)
+model MeasureCost {
+  id        String      @id @default(cuid())
+  tenantId  String
+  measureId String
+  measure   UnitMeasure @relation(fields: [measureId], references: [id], onDelete: Cascade)
+  date      DateTime
+  amount    Decimal     @db.Decimal(12, 2)
+  note      String?
+  paymentId String?     @unique
+  payment   Payment?    @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  createdAt DateTime    @default(now())
+
+  @@index([measureId])
 }

@@ -513,7 +513,7 @@ export const userEditSchema = z.object({
   personId: optionalStr,
 });
 
-export const DOCUMENT_CATEGORIES = ["VERTRAG", "RECHNUNG", "ERECHNUNG", "PROTOKOLL", "ABRECHNUNG", "EMAIL_ANHANG", "BRIEF", "BESCHEINIGUNG", "TEILUNGSERKLAERUNG", "SONSTIGES"] as const;
+export const DOCUMENT_CATEGORIES = ["VERTRAG", "RECHNUNG", "ERECHNUNG", "PROTOKOLL", "ABRECHNUNG", "EMAIL_ANHANG", "BRIEF", "BESCHEINIGUNG", "TEILUNGSERKLAERUNG", "FOTO", "GRUNDRISS", "ENERGIEAUSWEIS", "ANGEBOT", "SONSTIGES"] as const;
 
 export const documentEditSchema = z.object({
   name: z.string().trim().min(1),
