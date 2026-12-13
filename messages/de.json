@@ -1153,7 +1153,11 @@
     "EMAIL_ANHANG": "E-Mail-Anhang",
     "BRIEF": "Brief",
     "BESCHEINIGUNG": "Bescheinigung",
-    "TEILUNGSERKLAERUNG": "Teilungserklärung"
+    "TEILUNGSERKLAERUNG": "Teilungserklärung",
+    "FOTO": "Foto",
+    "GRUNDRISS": "Grundriss",
+    "ENERGIEAUSWEIS": "Energieausweis",
+    "ANGEBOT": "Angebot"
   },
   "meetings": {
     "title": "Eigentümerversammlungen",
@@ -2108,5 +2112,167 @@
     "save": "Speichern",
     "finalize": "Abschließen und PDF erzeugen",
     "finalizeHint": "Beim Abschließen entsteht ein PDF in den Dokumenten des Mietvertrags; das Protokoll ist danach nicht mehr änderbar."
+  },
+  "unitFile": {
+    "title": "Wohnungsakte",
+    "yes": "Ja",
+    "no": "Nein",
+    "features": "Ausstattung",
+    "noFeatures": "Noch keine Ausstattung erfasst. Die Merkmale helfen bei Mietspiegel, Inserat und Bewertung.",
+    "group": {
+      "bath": "Bad",
+      "kitchen": "Küche",
+      "rooms": "Räume und Lage",
+      "technics": "Technik",
+      "energy": "Energieausweis"
+    },
+    "feature": {
+      "bathWindow": "Fenster im Bad",
+      "shower": "Dusche",
+      "bathtub": "Badewanne",
+      "guestWc": "Gäste-WC",
+      "bathYear": "Bad modernisiert (Jahr)",
+      "fittedKitchen": "Einbauküche",
+      "kitchenYear": "Küche Baujahr",
+      "flooring": "Bodenbelag",
+      "balcony": "Balkon/Terrasse",
+      "cellar": "Keller",
+      "parking": "Stellplatz",
+      "elevator": "Aufzug",
+      "heating": "Heizung",
+      "hotWater": "Warmwasser",
+      "glazing": "Verglasung",
+      "windowYear": "Fenster Baujahr",
+      "electricsYear": "Elektrik erneuert (Jahr)",
+      "energyType": "Art des Ausweises",
+      "energyValue": "Kennwert (kWh/(m²·a))",
+      "energyClass": "Effizienzklasse",
+      "energySource": "Energieträger",
+      "energyValidUntil": "Gültig bis"
+    },
+    "cert": {
+      "MISSING": "Energieausweis fehlt. Für ein Inserat sind Art, Kennwert, Energieträger, Baujahr und Klasse Pflicht (§ 87 GEG).",
+      "EXPIRED": "Der Energieausweis ist abgelaufen."
+    },
+    "measures": "Maßnahmen",
+    "noMeasures": "Noch keine Maßnahmen. Erfassen Sie Renovierungen, Instandsetzungen und Modernisierungen mit ihren Kosten.",
+    "measureCount": "{n, plural, one {# Maßnahme} other {# Maßnahmen}}",
+    "kind": {
+      "INSTANDHALTUNG": "Instandhaltung",
+      "INSTANDSETZUNG": "Instandsetzung",
+      "MODERNISIERUNG": "Modernisierung",
+      "RENOVIERUNG": "Renovierung",
+      "EINBAU": "Einbau"
+    },
+    "tax": {
+      "SOFORT": "sofort abziehbar",
+      "VERTEILT": "verteilt (§ 82b EStDV)",
+      "HERSTELLUNG": "Herstellungskosten (AfA)"
+    },
+    "taxLabel": "Steuerliche Einordnung",
+    "spreadYears": "Verteilt auf Jahre (2–5)",
+    "spreadInfo": "{years} Jahre à {amount}",
+    "modernization": "Grundlage Modernisierungsmieterhöhung",
+    "modernizationBadge": "§ 559",
+    "newMeasure": "Neue Maßnahme",
+    "editMeasure": "Maßnahme bearbeiten",
+    "measureTitle": "Titel",
+    "component": "Bauteil/Raum",
+    "start": "Beginn",
+    "end": "Ende",
+    "contractor": "Handwerker",
+    "ticket": "Ticket",
+    "note": "Notiz",
+    "deleteMeasureDesc": "Die Maßnahme und ihre Kostenzeilen werden gelöscht. Bankbuchungen und Fotos bleiben erhalten.",
+    "addCost": "Kosten",
+    "fromPayment": "Aus Bankbuchung (Ausgang)",
+    "manual": "manuell eingeben",
+    "costNote": "Bemerkung, z. B. Rechnungsnummer",
+    "costHint": "Bei einer Bankbuchung werden Datum und Betrag übernommen; jede Buchung zählt nur bei einer Maßnahme. Weitere Rechnungen können später ergänzt werden.",
+    "bank": "Bank",
+    "photosLinked": "{n} Fotos",
+    "taxHint": "Hinweis: Instandsetzungs- und Modernisierungskosten in den ersten 3 Jahren nach dem Kauf, die netto 15 % der Gebäude-Anschaffungskosten übersteigen, gelten als anschaffungsnahe Herstellungskosten (§ 6 Abs. 1 Nr. 1a EStG). Keine Steuerberatung.",
+    "photos": "Fotos und Grundrisse",
+    "addPhotos": "Fotos",
+    "addPlan": "Grundriss",
+    "files": "Dateien",
+    "room": "Raum",
+    "takenAt": "Aufgenommen am",
+    "measure": "Maßnahme",
+    "phase": "Vorher/nachher",
+    "before": "vorher",
+    "after": "nachher",
+    "forListing": "Für Inserat",
+    "noPhotos": "Noch keine Fotos.",
+    "cover": "Titelbild",
+    "listing": "Inserat",
+    "setCover": "Als Titelbild",
+    "list": "Ins Inserat",
+    "unlist": "Aus Inserat",
+    "plans": "Grundrisse",
+    "noPlans": "Kein Grundriss hinterlegt.",
+    "photosHint": "Fotos und Grundrisse sind Dokumente der Einheit (Kategorie Foto bzw. Grundriss) und auch unter",
+    "toDocuments": "Dokumente zu finden.",
+    "documents": "Dokumente der Wohnung",
+    "noDocuments": "Keine Dokumente an der Einheit, ihren Mietverträgen oder Maßnahmen.",
+    "documentsHint": "Alle Dokumente der Einheit, ihrer Mietverträge und Maßnahmen nach Kategorie und Jahr.",
+    "opt": {
+      "flooring": {
+        "PARKETT": "Parkett",
+        "LAMINAT": "Laminat",
+        "VINYL": "Vinyl",
+        "FLIESEN": "Fliesen",
+        "TEPPICH": "Teppich",
+        "DIELEN": "Dielen",
+        "GEMISCHT": "gemischt"
+      },
+      "balcony": {
+        "KEIN": "keiner",
+        "BALKON": "Balkon",
+        "LOGGIA": "Loggia",
+        "TERRASSE": "Terrasse",
+        "GARTEN": "Garten"
+      },
+      "parking": {
+        "KEIN": "keiner",
+        "STELLPLATZ": "Stellplatz",
+        "GARAGE": "Garage",
+        "TIEFGARAGE": "Tiefgarage"
+      },
+      "heating": {
+        "ZENTRAL": "Zentralheizung",
+        "ETAGE": "Etagenheizung",
+        "FERNWAERME": "Fernwärme",
+        "WAERMEPUMPE": "Wärmepumpe",
+        "EINZELOFEN": "Einzelöfen",
+        "SONSTIGE": "sonstige"
+      },
+      "hotWater": {
+        "ZENTRAL": "zentral",
+        "DURCHLAUFERHITZER": "Durchlauferhitzer",
+        "BOILER": "Boiler",
+        "WAERMEPUMPE": "Wärmepumpe"
+      },
+      "glazing": {
+        "EINFACH": "einfach",
+        "ZWEIFACH": "zweifach",
+        "DREIFACH": "dreifach"
+      },
+      "energyType": {
+        "BEDARF": "Bedarfsausweis",
+        "VERBRAUCH": "Verbrauchsausweis"
+      },
+      "energyClass": {
+        "A+": "A+",
+        "A": "A",
+        "B": "B",
+        "C": "C",
+        "D": "D",
+        "E": "E",
+        "F": "F",
+        "G": "G",
+        "H": "H"
+      }
+    }
   }
 }

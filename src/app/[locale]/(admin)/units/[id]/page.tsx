@@ -24,6 +24,7 @@ import { LeaseDialog } from "@/components/lease-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { CalibrationBadge } from "@/components/meter-badges";
 import { deleteMeter, deleteReading } from "@/server/actions/objects";
+import { UnitFile } from "@/components/unit-file";
 
 export default async function UnitDetailPage({
   params,
@@ -229,6 +230,9 @@ export default async function UnitDetailPage({
           )}
         </CardContent>
       </Card>
+
+      {/* Wohnungsakte (Issue 07) */}
+      <UnitFile unitId={unit.id} tenantId={user.tenantId} canWrite={roleAllows(user.role, WRITE_ROLES)} fmt={{ locale, currency, df }} />
 
       {/* Notizen (#89) */}
       <Card>

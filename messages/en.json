@@ -1153,7 +1153,11 @@
     "EMAIL_ANHANG": "Email attachment",
     "BRIEF": "Letter",
     "BESCHEINIGUNG": "Certificate",
-    "TEILUNGSERKLAERUNG": "Declaration of division"
+    "TEILUNGSERKLAERUNG": "Declaration of division",
+    "FOTO": "Photo",
+    "GRUNDRISS": "Floor plan",
+    "ENERGIEAUSWEIS": "Energy certificate",
+    "ANGEBOT": "Quote"
   },
   "meetings": {
     "title": "Owners' meetings",
@@ -2108,5 +2112,167 @@
     "save": "Save",
     "finalize": "Finalise and create PDF",
     "finalizeHint": "Finalising creates a PDF in the lease documents; the report can no longer be changed afterwards."
+  },
+  "unitFile": {
+    "title": "Unit file",
+    "yes": "Yes",
+    "no": "No",
+    "features": "Features",
+    "noFeatures": "No features yet. They help with the rent index, listings and valuation.",
+    "group": {
+      "bath": "Bathroom",
+      "kitchen": "Kitchen",
+      "rooms": "Rooms and extras",
+      "technics": "Building services",
+      "energy": "Energy certificate"
+    },
+    "feature": {
+      "bathWindow": "Window in bathroom",
+      "shower": "Shower",
+      "bathtub": "Bathtub",
+      "guestWc": "Guest WC",
+      "bathYear": "Bathroom renovated (year)",
+      "fittedKitchen": "Fitted kitchen",
+      "kitchenYear": "Kitchen year",
+      "flooring": "Flooring",
+      "balcony": "Balcony/terrace",
+      "cellar": "Cellar",
+      "parking": "Parking",
+      "elevator": "Elevator",
+      "heating": "Heating",
+      "hotWater": "Hot water",
+      "glazing": "Glazing",
+      "windowYear": "Windows year",
+      "electricsYear": "Electrics renewed (year)",
+      "energyType": "Certificate type",
+      "energyValue": "Value (kWh/(m²·a))",
+      "energyClass": "Efficiency class",
+      "energySource": "Energy source",
+      "energyValidUntil": "Valid until"
+    },
+    "cert": {
+      "MISSING": "Energy certificate missing. Listings must state type, value, energy source, build year and class (§ 87 GEG).",
+      "EXPIRED": "The energy certificate has expired."
+    },
+    "measures": "Measures",
+    "noMeasures": "No measures yet. Record renovations, repairs and modernisations with their costs.",
+    "measureCount": "{n, plural, one {# measure} other {# measures}}",
+    "kind": {
+      "INSTANDHALTUNG": "Maintenance",
+      "INSTANDSETZUNG": "Repair",
+      "MODERNISIERUNG": "Modernisation",
+      "RENOVIERUNG": "Renovation",
+      "EINBAU": "Installation"
+    },
+    "tax": {
+      "SOFORT": "deductible immediately",
+      "VERTEILT": "spread (§ 82b EStDV)",
+      "HERSTELLUNG": "production costs (depreciation)"
+    },
+    "taxLabel": "Tax treatment",
+    "spreadYears": "Spread over years (2–5)",
+    "spreadInfo": "{years} years at {amount}",
+    "modernization": "Basis for modernisation rent increase",
+    "modernizationBadge": "§ 559",
+    "newMeasure": "New measure",
+    "editMeasure": "Edit measure",
+    "measureTitle": "Title",
+    "component": "Component/room",
+    "start": "Start",
+    "end": "End",
+    "contractor": "Contractor",
+    "ticket": "Ticket",
+    "note": "Note",
+    "deleteMeasureDesc": "The measure and its cost lines are deleted. Bank transactions and photos are kept.",
+    "addCost": "Costs",
+    "fromPayment": "From bank transaction (outgoing)",
+    "manual": "enter manually",
+    "costNote": "Remark, e.g. invoice number",
+    "costHint": "For a bank transaction, date and amount are taken over; each transaction counts for one measure only. More invoices can be added later.",
+    "bank": "Bank",
+    "photosLinked": "{n} photos",
+    "taxHint": "Note: repair and modernisation costs within 3 years after purchase exceeding 15 % (net) of the building's acquisition costs count as acquisition-related production costs (§ 6 (1) no. 1a EStG). Not tax advice.",
+    "photos": "Photos and floor plans",
+    "addPhotos": "Photos",
+    "addPlan": "Floor plan",
+    "files": "Files",
+    "room": "Room",
+    "takenAt": "Taken on",
+    "measure": "Measure",
+    "phase": "Before/after",
+    "before": "before",
+    "after": "after",
+    "forListing": "For listing",
+    "noPhotos": "No photos yet.",
+    "cover": "Cover",
+    "listing": "Listing",
+    "setCover": "Set as cover",
+    "list": "Add to listing",
+    "unlist": "Remove from listing",
+    "plans": "Floor plans",
+    "noPlans": "No floor plan stored.",
+    "photosHint": "Photos and floor plans are documents of the unit (category photo or floor plan) and can also be found under",
+    "toDocuments": "Documents.",
+    "documents": "Documents of the unit",
+    "noDocuments": "No documents on the unit, its leases or measures.",
+    "documentsHint": "All documents of the unit, its leases and measures by category and year.",
+    "opt": {
+      "flooring": {
+        "PARKETT": "parquet",
+        "LAMINAT": "laminate",
+        "VINYL": "vinyl",
+        "FLIESEN": "tiles",
+        "TEPPICH": "carpet",
+        "DIELEN": "floorboards",
+        "GEMISCHT": "mixed"
+      },
+      "balcony": {
+        "KEIN": "none",
+        "BALKON": "balcony",
+        "LOGGIA": "loggia",
+        "TERRASSE": "terrace",
+        "GARTEN": "garden"
+      },
+      "parking": {
+        "KEIN": "none",
+        "STELLPLATZ": "parking space",
+        "GARAGE": "garage",
+        "TIEFGARAGE": "underground garage"
+      },
+      "heating": {
+        "ZENTRAL": "central heating",
+        "ETAGE": "floor heating unit",
+        "FERNWAERME": "district heating",
+        "WAERMEPUMPE": "heat pump",
+        "EINZELOFEN": "stoves",
+        "SONSTIGE": "other"
+      },
+      "hotWater": {
+        "ZENTRAL": "central",
+        "DURCHLAUFERHITZER": "instant water heater",
+        "BOILER": "boiler",
+        "WAERMEPUMPE": "heat pump"
+      },
+      "glazing": {
+        "EINFACH": "single",
+        "ZWEIFACH": "double",
+        "DREIFACH": "triple"
+      },
+      "energyType": {
+        "BEDARF": "demand certificate",
+        "VERBRAUCH": "consumption certificate"
+      },
+      "energyClass": {
+        "A+": "A+",
+        "A": "A",
+        "B": "B",
+        "C": "C",
+        "D": "D",
+        "E": "E",
+        "F": "F",
+        "G": "G",
+        "H": "H"
+      }
+    }
   }
 }

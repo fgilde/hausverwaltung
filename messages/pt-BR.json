@@ -1153,7 +1153,11 @@
     "EMAIL_ANHANG": "Anexo de e-mail",
     "BRIEF": "Carta",
     "BESCHEINIGUNG": "Certidão",
-    "TEILUNGSERKLAERUNG": "Convenção de condomínio"
+    "TEILUNGSERKLAERUNG": "Convenção de condomínio",
+    "FOTO": "Foto",
+    "GRUNDRISS": "Planta",
+    "ENERGIEAUSWEIS": "Certificado energético",
+    "ANGEBOT": "Orçamento"
   },
   "meetings": {
     "title": "Assembleias de proprietários",
@@ -2108,5 +2112,167 @@
     "save": "Salvar",
     "finalize": "Concluir e gerar PDF",
     "finalizeHint": "Ao concluir, é gerado um PDF nos documentos do contrato; depois a vistoria não pode mais ser alterada."
+  },
+  "unitFile": {
+    "title": "Pasta da unidade",
+    "yes": "Sim",
+    "no": "Não",
+    "features": "Características",
+    "noFeatures": "Nenhuma característica cadastrada. Ajudam no índice de aluguéis, anúncio e avaliação.",
+    "group": {
+      "bath": "Banheiro",
+      "kitchen": "Cozinha",
+      "rooms": "Cômodos e extras",
+      "technics": "Instalações",
+      "energy": "Certificado energético"
+    },
+    "feature": {
+      "bathWindow": "Janela no banheiro",
+      "shower": "Chuveiro",
+      "bathtub": "Banheira",
+      "guestWc": "Lavabo",
+      "bathYear": "Banheiro reformado (ano)",
+      "fittedKitchen": "Cozinha planejada",
+      "kitchenYear": "Ano da cozinha",
+      "flooring": "Piso",
+      "balcony": "Varanda/terraço",
+      "cellar": "Depósito",
+      "parking": "Vaga",
+      "elevator": "Elevador",
+      "heating": "Aquecimento",
+      "hotWater": "Água quente",
+      "glazing": "Vidros",
+      "windowYear": "Ano das janelas",
+      "electricsYear": "Elétrica renovada (ano)",
+      "energyType": "Tipo de certificado",
+      "energyValue": "Valor (kWh/(m²·a))",
+      "energyClass": "Classe",
+      "energySource": "Fonte de energia",
+      "energyValidUntil": "Válido até"
+    },
+    "cert": {
+      "MISSING": "Certificado energético ausente. Anúncios devem informar tipo, valor, fonte, ano e classe (§ 87 GEG).",
+      "EXPIRED": "O certificado energético expirou."
+    },
+    "measures": "Obras",
+    "noMeasures": "Nenhuma obra. Registre reformas, reparos e modernizações com seus custos.",
+    "measureCount": "{n, plural, one {# obra} other {# obras}}",
+    "kind": {
+      "INSTANDHALTUNG": "Manutenção",
+      "INSTANDSETZUNG": "Reparo",
+      "MODERNISIERUNG": "Modernização",
+      "RENOVIERUNG": "Reforma",
+      "EINBAU": "Instalação"
+    },
+    "tax": {
+      "SOFORT": "dedutível de imediato",
+      "VERTEILT": "distribuído (§ 82b EStDV)",
+      "HERSTELLUNG": "custo de produção (depreciação)"
+    },
+    "taxLabel": "Tratamento fiscal",
+    "spreadYears": "Distribuído em anos (2–5)",
+    "spreadInfo": "{years} anos de {amount}",
+    "modernization": "Base para reajuste por modernização",
+    "modernizationBadge": "§ 559",
+    "newMeasure": "Nova obra",
+    "editMeasure": "Editar obra",
+    "measureTitle": "Título",
+    "component": "Componente/cômodo",
+    "start": "Início",
+    "end": "Fim",
+    "contractor": "Prestador",
+    "ticket": "Chamado",
+    "note": "Nota",
+    "deleteMeasureDesc": "A obra e seus custos serão excluídos. Movimentos bancários e fotos são mantidos.",
+    "addCost": "Custos",
+    "fromPayment": "De movimento bancário (saída)",
+    "manual": "digitar manualmente",
+    "costNote": "Observação, ex.: número da fatura",
+    "costHint": "Com um movimento bancário, data e valor são copiados; cada movimento conta para uma obra apenas.",
+    "bank": "Banco",
+    "photosLinked": "{n} fotos",
+    "taxHint": "Nota: custos de reparo e modernização nos 3 primeiros anos após a compra acima de 15 % do custo do edifício são custos de produção (§ 6 (1) nº 1a EStG). Não é consultoria fiscal.",
+    "photos": "Fotos e plantas",
+    "addPhotos": "Fotos",
+    "addPlan": "Planta",
+    "files": "Arquivos",
+    "room": "Cômodo",
+    "takenAt": "Tirada em",
+    "measure": "Obra",
+    "phase": "Antes/depois",
+    "before": "antes",
+    "after": "depois",
+    "forListing": "Para anúncio",
+    "noPhotos": "Nenhuma foto.",
+    "cover": "Capa",
+    "listing": "Anúncio",
+    "setCover": "Definir como capa",
+    "list": "Incluir no anúncio",
+    "unlist": "Retirar do anúncio",
+    "plans": "Plantas",
+    "noPlans": "Nenhuma planta.",
+    "photosHint": "Fotos e plantas são documentos da unidade e também ficam em",
+    "toDocuments": "Documentos.",
+    "documents": "Documentos da unidade",
+    "noDocuments": "Nenhum documento na unidade, contratos ou obras.",
+    "documentsHint": "Todos os documentos da unidade, contratos e obras por categoria e ano.",
+    "opt": {
+      "flooring": {
+        "PARKETT": "parquet",
+        "LAMINAT": "laminado",
+        "VINYL": "vinílico",
+        "FLIESEN": "cerâmica",
+        "TEPPICH": "carpete",
+        "DIELEN": "tábuas",
+        "GEMISCHT": "misto"
+      },
+      "balcony": {
+        "KEIN": "nenhum",
+        "BALKON": "varanda",
+        "LOGGIA": "loggia",
+        "TERRASSE": "terraço",
+        "GARTEN": "jardim"
+      },
+      "parking": {
+        "KEIN": "nenhuma",
+        "STELLPLATZ": "vaga",
+        "GARAGE": "garagem",
+        "TIEFGARAGE": "garagem subterrânea"
+      },
+      "heating": {
+        "ZENTRAL": "central",
+        "ETAGE": "por andar",
+        "FERNWAERME": "aquecimento urbano",
+        "WAERMEPUMPE": "bomba de calor",
+        "EINZELOFEN": "aquecedores",
+        "SONSTIGE": "outro"
+      },
+      "hotWater": {
+        "ZENTRAL": "central",
+        "DURCHLAUFERHITZER": "aquecedor de passagem",
+        "BOILER": "boiler",
+        "WAERMEPUMPE": "bomba de calor"
+      },
+      "glazing": {
+        "EINFACH": "simples",
+        "ZWEIFACH": "duplo",
+        "DREIFACH": "triplo"
+      },
+      "energyType": {
+        "BEDARF": "por demanda",
+        "VERBRAUCH": "por consumo"
+      },
+      "energyClass": {
+        "A+": "A+",
+        "A": "A",
+        "B": "B",
+        "C": "C",
+        "D": "D",
+        "E": "E",
+        "F": "F",
+        "G": "G",
+        "H": "H"
+      }
+    }
   }
 }
