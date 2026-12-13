@@ -306,9 +306,9 @@ export default async function StatementsPage({
                   <SortHead csv={false} className="w-16 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={5}>
+              <DataBody colSpan={6}>
                 {costRows.map((c) => (
-                  <DataRow key={c.id} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
+                  <DataRow key={c.id} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: costRows.find((x) => x.type === c.type)?.id === c.id ? (prevByType.get(c.type) ?? null) : null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
                     <TableCell>
                       {t(`costType.${c.type}`)}
                       {c.note ? ` · ${c.note}` : ""}
@@ -382,7 +382,7 @@ export default async function StatementsPage({
                   <SortHead csv={false} className="w-20" />
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={5}>
+              <DataBody colSpan={run ? 6 : 5}>
                 {lines.map((l) => (
                   <DataRow key={l.key} sort={{ unit: unitSortKey("", l.label), allocated: l.allocated, prepay: l.prepayment, balance: l.flatRate ? null : l.balance }} search={l.label}>
                     <TableCell className="font-medium">{l.label}</TableCell>
