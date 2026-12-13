@@ -3,6 +3,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseCamt053, type BankEntry } from "@/lib/adapters/bankImport";
+import { applyExpenseRules } from "@/server/expense-rules";
 
 // Bankbuchungen übernehmen (camt.053-Datei, REST/MCP, Bank-Sync):
 // schon vorhandene Buchungen überspringen und Eingänge nur dann einer offenen
@@ -322,6 +323,7 @@ export async function importCamtStatement(
   );
 
   const [open, rules] = await Promise.all([openCharges(tenantId), partialRules(tenantId)]);
+  const startedAt = new Date();
   let matched = 0;
   // ponytail: kein Lock; zwei gleichzeitige Importe derselben Datei können doppeln.
   for (const e of fresh) {
@@ -336,5 +338,7 @@ export async function importCamtStatement(
       hits,
     );
   }
+  // Wiederkehrende Ausgaben (Issue 03): neue Ausgänge an Regeln erkennen
+  await applyExpenseRules(tenantId, startedAt);
   return { imported: fresh.length, skipped: entries.length - fresh.length, matched };
 }

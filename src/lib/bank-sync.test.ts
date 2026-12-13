@@ -5,6 +5,7 @@ const db = vi.hoisted(() => ({
   bankLink: { findFirst: vi.fn(), update: vi.fn() },
   charge: { findMany: vi.fn() },
   tenant: { findUnique: vi.fn().mockResolvedValue(null) }, // Teilzahlungs-Regeln: aus
+  expenseRule: { findMany: vi.fn().mockResolvedValue([]) }, // keine wiederkehrenden Ausgaben
   payment: { findFirst: vi.fn(), create: vi.fn() },
 }));
 const getTenantCurrency = vi.hoisted(() => vi.fn());
