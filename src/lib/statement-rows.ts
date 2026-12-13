@@ -25,7 +25,20 @@ const KEY: Record<string, string> = {
   CUSTOM: "Festanteil",
 };
 
-type CostRef = { id: string; type: string; note: string | null; externalProvider?: string | null; externalDate?: Date | null };
+type CostRef = {
+  id: string; type: string; note: string | null; externalProvider?: string | null; externalDate?: Date | null;
+  /** Leistungszeitraum nur teilweise im Abrechnungszeitraum: erfasster Betrag und Tage */
+  fullAmount?: number; serviceShare?: { days: number; totalDays: number; text: string } | null;
+};
+
+/** Bezeichnung einer Kostenposition, bei Leistungszeitraum mit dem anteiligen Teil. */
+export function costTitle(c: CostRef, costLabel: (type: string) => string): string {
+  const base = `${costLabel(c.type)}${c.note ? ` (${c.note})` : ""}`;
+  const s = c.serviceShare;
+  if (!s) return base;
+  const full = c.fullAmount != null ? ` von ${num(c.fullAmount)} €` : "";
+  return `${base}, anteilig ${s.text} (${s.days}/${s.totalDays} Tage${full})`;
+}
 
 function basisText(i: StatementItem): string {
   switch (i.method) {
@@ -66,7 +79,7 @@ export function statementRows(
   const byId = new Map(costs.map((c) => [c.id, c]));
   return items.map((i) => {
     const c = byId.get(i.costId);
-    const name = c ? `${costLabel(c.type)}${c.note ? ` (${c.note})` : ""}` : i.costId;
+    const name = c ? costTitle(c, costLabel) : i.costId;
     // Externe Abrechnung (#120): „lt. Abrechnung ista vom 12.03.2026“
     const ext = c?.externalProvider
       ? ` lt. Abrechnung ${c.externalProvider}${c.externalDate ? ` vom ${c.externalDate.toLocaleDateString("de-DE", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" })}` : ""}`

@@ -6,6 +6,7 @@ import { requireWriter } from "@/lib/rbac";
 import { costEntrySchema, parseDecimal, type ActionState } from "@/lib/schemas";
 import { subcommunityValid } from "@/server/weg";
 import { costShares } from "@/lib/cost-shares";
+import { servicePeriodError } from "@/lib/billing-period";
 import type { UnitType } from "@prisma/client";
 
 const UNIT_TYPES: UnitType[] = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
@@ -17,6 +18,8 @@ const unitTypesOf = (fd: FormData) =>
 async function parseCost(fd: FormData, tenantId: string) {
   const r = costEntrySchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
+  const periodError = servicePeriodError(r.data.serviceStart, r.data.serviceEnd);
+  if (periodError) return { error: periodError };
   const prop = await prisma.property.findFirst({
     where: { id: r.data.propertyId, tenantId },
     select: { id: true },
@@ -55,6 +58,7 @@ export async function updateCost(_p: ActionState, fd: FormData): Promise<ActionS
     data: {
       ...data, subcommunityId: data.subcommunityId ?? null, consumptionSharePct: data.consumptionSharePct ?? null, note: data.note ?? null,
       co2Cost: data.co2Cost ?? null, co2Kg: data.co2Kg ?? null, externalProvider: data.externalProvider ?? null, externalDate: data.externalDate ?? null,
+      serviceStart: data.serviceStart ?? null, serviceEnd: data.serviceEnd ?? null,
     },
   });
   if (res.count === 0) return { error: "Kostenposition nicht gefunden" };

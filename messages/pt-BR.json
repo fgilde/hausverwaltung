@@ -325,7 +325,9 @@
     "empty": "Nenhum imóvel ainda. Crie o primeiro.",
     "buildings": "Edifícios",
     "units": "Unidades",
-    "detailTitle": "Detalhes do imóvel"
+    "detailTitle": "Detalhes do imóvel",
+    "billingStartMonth": "Início do período de apuração (despesas)",
+    "billingStartMonthHint": "O demonstrativo de despesas abrange 12 meses a partir deste mês. Janeiro = ano civil. O ano de apuração é o ano em que o período começa (maio: 2025 = 01/05/2025 – 30/04/2026)."
   },
   "buildings": {
     "new": "Novo edifício",
@@ -936,6 +938,10 @@
     "co2Hint": "Só aquecimento/água quente: da fatura do combustível (CO2KostAufG). A parte do locador por nível não é repassada e aparece no extrato.",
     "externalProvider": "Faturamento externo (ex.: ista)",
     "externalDate": "de",
+    "serviceStart": "Período de serviço de",
+    "serviceEnd": "Período de serviço até",
+    "servicePeriodHint": "Opcional. Custos de um período diferente do da prestação de contas (p. ex. IPTU ou seguro por ano civil) entram apenas com os dias que caem no período de cobrança – inclusive no seguinte.",
+    "serviceShare": "proporcional {text}: {days}/{total} dias de {amount}",
     "shares": "Parte fixa / valor por unidade",
     "sharesHint": "Só com a chave \"Parte fixa / valor direto\". Soma = valor acima → valores em euro por unidade, senão proporções.",
     "fallbackWarning": "Sem valores de consumo: {costs} rateado por área. Em aquecimento e água quente o inquilino pode reduzir 15 % (§ 12 HeizkostenV).",
@@ -949,7 +955,8 @@
     "letterTenants": "Enviar aos inquilinos por correio",
     "letterTenantsHint": "Para cada contrato, a prestação de contas individual é criada como carta (já tem campo de endereço e data) e arquivada como documento. Com um serviço de envio, segue pela caixa de saída para a Pingen ou a Deutsche Post.",
     "autoCharges": "Criar cobranças mensalmente",
-    "autoChargesHint": "Cria as cobranças de aluguel do mês no primeiro dia (como a geração de cobranças), uma vez por mês. Os aumentos escalonados valem a partir da sua data."
+    "autoChargesHint": "Cria as cobranças de aluguel do mês no primeiro dia (como a geração de cobranças), uma vez por mês. Os aumentos escalonados valem a partir da sua data.",
+    "period": "Período de apuração: {text}"
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",
@@ -1538,6 +1545,7 @@
     "surplus": "Resultado (receitas − despesas)",
     "noteIncome": "Receitas pela data de pagamento (regime de caixa): entradas vinculadas a cobranças deste imóvel. Cobranças de aluguel são divididas pelo aluguel base e adiantamentos do contrato, cauções não contam.",
     "noteCosts": "Despesas a partir dos custos do ano (pelo ano do custo, não pela data de pagamento). Registre juros de empréstimo como tipo de custo “Juros de empréstimo”, não rateável.",
+    "noteBillingPeriod": "Este imóvel apura as despesas em um período diferente ({text}). Os custos pertencem a esse ano de apuração, mas para fins fiscais vale o ano civil do pagamento. Confira as despesas com base nos pagamentos.",
     "noteAfaRest": "Valor residual do edifício após a depreciação deste ano: {rest}",
     "noteNoAfa": "Sem depreciação: informe base e início no imóvel em “Impostos (depreciação)”.",
     "noteUnassigned": "Não contabilizado: {count, plural, one {# entrada não vinculada} other {# entradas não vinculadas}} no ano (todos os imóveis).",

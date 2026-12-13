@@ -55,6 +55,7 @@ export async function AnlageVNotes({ data, className }: { data: AnlageV; classNa
     <ul className={`list-disc space-y-1 pl-5 ${className ?? ""}`}>
       <li>{t("tax.noteIncome")}</li>
       <li>{t("tax.noteCosts")}</li>
+      {data.billingPeriodText && <li>{t("tax.noteBillingPeriod", { text: data.billingPeriodText })}</li>}
       {data.afa ? (
         <li>{t("tax.noteAfaRest", { rest: money(data.afa.restAfter, locale, data.currency) })}</li>
       ) : (

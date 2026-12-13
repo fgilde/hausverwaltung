@@ -61,6 +61,9 @@ export const propertySchema = z.object({
     .optional()
     .transform((v) => v === "true"),
   totalArea: optionalNum,
+  // Abrechnungszeitraum: Startmonat 1–12; leer = unverändert (Neuanlage: Januar)
+  billingStartMonth: optionalNum
+    .refine((v) => v === undefined || (Number.isInteger(v) && v >= 1 && v <= 12), "Startmonat muss zwischen 1 und 12 liegen"),
   // Steuer (#103); leer = null, damit sich ein Wert auch wieder entfernen lässt
   buildYear: optionalNum.transform((v) => (v === undefined ? null : Math.trunc(v))),
   afaBasis: optionalNum.transform((v) => v ?? null),
@@ -332,6 +335,9 @@ export const costEntrySchema = z.object({
   // externe Abrechnung (#120), z. B. „ista“ vom 12.03.2026
   externalProvider: optionalStr,
   externalDate: optionalDate,
+  // Leistungszeitraum (optional): anteilige Zuordnung zum Abrechnungszeitraum nach Tagen
+  serviceStart: optionalDate,
+  serviceEnd: optionalDate,
   // HeizkostenV-Verbrauchsanteil % (nur Heizung/Warmwasser). Leer → Mandanten-Standard.
   consumptionSharePct: z
     .string()

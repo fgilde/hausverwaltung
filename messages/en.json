@@ -325,7 +325,9 @@
     "empty": "No properties yet. Create the first one.",
     "buildings": "Buildings",
     "units": "Units",
-    "detailTitle": "Property details"
+    "detailTitle": "Property details",
+    "billingStartMonth": "Billing period starts in (operating costs)",
+    "billingStartMonthHint": "The operating cost statement covers 12 months from this month. January = calendar year. The billing year is the year the period starts in (May: 2025 = 05/01/2025 – 04/30/2026)."
   },
   "buildings": {
     "new": "New building",
@@ -936,6 +938,10 @@
     "co2Hint": "Heating/hot water only: from the fuel invoice (German CO2KostAufG). The landlord share by stage is not passed on and is shown in the statement.",
     "externalProvider": "External billing (e.g. ista)",
     "externalDate": "dated",
+    "serviceStart": "Service period from",
+    "serviceEnd": "Service period to",
+    "servicePeriodHint": "Optional. Costs for a period other than the statement (e.g. property tax or insurance per calendar year) count only with the days that fall into the billing period – including the following one.",
+    "serviceShare": "pro rata {text}: {days}/{total} days of {amount}",
     "shares": "Fixed share / amount per unit",
     "sharesHint": "Only with key \"Fixed share / direct amount\". Sum = amount above → euro amounts per unit (e.g. from the metering service bill), otherwise shares.",
     "fallbackWarning": "No consumption values: {costs} split by floor area. For heating and hot water the tenant may then deduct 15 % (§ 12 HeizkostenV).",
@@ -949,7 +955,8 @@
     "letterTenants": "Send to renters by post",
     "letterTenantsHint": "For each lease the individual statement is created as a letter (it already has an address field and date) and filed as a document. With a shipping provider it goes through the outbox to Pingen or Deutsche Post.",
     "autoCharges": "Create charges monthly",
-    "autoChargesHint": "Creates the month's rent charges on the first of the month (like the charge run), once per month. Graduated rent steps apply from their date."
+    "autoChargesHint": "Creates the month's rent charges on the first of the month (like the charge run), once per month. Graduated rent steps apply from their date.",
+    "period": "Billing period: {text}"
   },
   "costType": {
     "GRUNDSTEUER": "Property tax",
@@ -1538,6 +1545,7 @@
     "surplus": "Surplus (income − expenses)",
     "noteIncome": "Income by payment date (cash basis): receipts assigned to charges of this property. Rent charges are split by the lease's cold rent and prepayments, deposits are excluded.",
     "noteCosts": "Expenses from the cost items of the year (by cost year, not payment date). Record loan interest as cost type “Loan interest”, not allocable.",
+    "noteBillingPeriod": "This property bills service charges for a different period ({text}). The cost items belong to that billing year, but for tax purposes the calendar year of payment counts. Please check the expenses against the payments.",
     "noteAfaRest": "Remaining building value after this year's depreciation: {rest}",
     "noteNoAfa": "No depreciation: enter basis and start on the property under “Tax (depreciation)”.",
     "noteUnassigned": "Not counted: {count, plural, one {# unassigned receipt} other {# unassigned receipts}} in the year (all properties).",

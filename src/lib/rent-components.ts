@@ -52,16 +52,19 @@ function fromLeaseStart(components: RentComponentLike[], leaseStart: Date): Rent
   return components.map((c) => (c.effectiveDate && c.effectiveDate <= leaseStart ? { ...c, effectiveDate: null } : c));
 }
 
-/** Vorauszahlungen eines Mietverhältnisses im Jahr, Monat für Monat; angebrochene Monate anteilig nach Tagen (#108). */
+/** Vorauszahlungen eines Mietverhältnisses im Abrechnungsjahr, Monat für Monat; angebrochene Monate anteilig
+ *  nach Tagen (#108). `startMonth` (1–12) = Beginn des Abrechnungszeitraums, 1 = Kalenderjahr. */
 export function prepaymentForLeaseYear(
   components: RentComponentLike[],
   leaseStart: Date,
   leaseEnd: Date | null,
   year: number,
+  startMonth = 1,
 ): number {
   const comps = fromLeaseStart(components, leaseStart);
   let total = 0;
-  for (let month = 0; month < 12; month++) {
+  // Monate > 11 rechnen Date.UTC und monthShare ins Folgejahr
+  for (let month = startMonth - 1; month < startMonth + 11; month++) {
     const share = monthShare(leaseStart, leaseEnd, year, month);
     if (share > 0) total += monthlyPrepaymentAt(comps, new Date(Date.UTC(year, month, 1))) * share;
   }
@@ -72,8 +75,9 @@ export type PaidCharge = { type: string; dueDate: Date; amount: number; paid: nu
 
 /**
  * Tatsächlich gezahlte Vorauszahlungen im Jahr (#113); es zählt der Monat der Fälligkeit.
- * Eigene NK-Sollstellung: gezahlt bis zu ihrem Betrag. Sonst steckt die Vorauszahlung in der
- * Miete und zählt im Verhältnis gezahlt zu Soll.
+ * Eigene NK-Sollstellung: alles, was ihr zugeordnet ist, auch über dem Soll (geleistet ist geleistet;
+ * eine Nachzahlung oder Erhöhung des Mieters darf nicht verloren gehen). Sonst steckt die Vorauszahlung
+ * in der Miete und zählt im Verhältnis gezahlt zu Soll, höchstens voll (Überzahlung ist dort nicht als NK erkennbar).
  * ponytail: Teilzahlungen gehen anteilig auf Miete und Vorauszahlung, keine Tilgungsreihenfolge.
  */
 export function paidPrepaymentForLeaseYear(
@@ -82,15 +86,17 @@ export function paidPrepaymentForLeaseYear(
   leaseEnd: Date | null,
   year: number,
   charges: PaidCharge[],
+  startMonth = 1,
 ): number {
   const comps = fromLeaseStart(components, leaseStart);
   const paidOf = (cs: PaidCharge[]) => cs.reduce((s, c) => s + Math.min(c.paid, c.amount), 0);
   let total = 0;
-  for (let month = 0; month < 12; month++) {
-    const inMonth = charges.filter((c) => c.dueDate.getUTCFullYear() === year && c.dueDate.getUTCMonth() === month);
+  for (let month = startMonth - 1; month < startMonth + 11; month++) {
+    const at = new Date(Date.UTC(year, month, 1)); // normalisiert: Monat 12 = Januar Folgejahr
+    const inMonth = charges.filter((c) => c.dueDate.getUTCFullYear() === at.getUTCFullYear() && c.dueDate.getUTCMonth() === at.getUTCMonth());
     const nk = inMonth.filter((c) => c.type === "NEBENKOSTEN" && (c.description ?? "").startsWith(NK_PREPAYMENT_DESC));
     if (nk.length) {
-      total += paidOf(nk);
+      total += nk.reduce((s, c) => s + c.paid, 0);
       continue;
     }
     const rent = inMonth.filter((c) => c.type === "MIETE");

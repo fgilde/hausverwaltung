@@ -1,5 +1,5 @@
 import { Plus, Pencil, Repeat } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/rbac";
@@ -59,6 +59,8 @@ type PropertyData = {
   feeValue?: string;
   areaModel?: boolean;
   totalArea?: string;
+  /** Abrechnungszeitraum ab Monat 1–12 */
+  billingStartMonth?: number;
   custom?: Record<string, string>;
   /** Steuer (#103) */
   buildYear?: number | null;
@@ -78,6 +80,15 @@ const landlordOptions = cache(async (tenantId: string) =>
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
   })).map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` })),
 );
+
+/** Monatsnamen in der Sprache der Oberfläche für den Startmonat des Abrechnungszeitraums. */
+async function monthOptions() {
+  const locale = await getLocale();
+  return Array.from({ length: 12 }, (_, i) => ({
+    value: String(i + 1),
+    label: new Date(Date.UTC(2000, i, 1)).toLocaleDateString(locale, { month: "long", timeZone: "UTC" }),
+  }));
+}
 
 /** AfA-Felder eines Objekts für PropertyDialog (#103). */
 export function propertyTaxData(p: { buildYear: number | null; afaBasis: unknown; afaStart: Date | null; afaRate: unknown; afaDegressive: boolean }) {
@@ -183,6 +194,13 @@ export async function PropertyDialog({
           defaultValue={property?.totalArea}
         />
       </div>
+      <SelectField
+        name="billingStartMonth"
+        label={t("properties.billingStartMonth")}
+        defaultValue={String(property?.billingStartMonth ?? 1)}
+        options={await monthOptions()}
+      />
+      <p className="text-xs text-muted-foreground">{t("properties.billingStartMonthHint")}</p>
       <p className="pt-2 text-sm font-medium">{t("tax.section")}</p>
       <div className="grid grid-cols-2 gap-4">
         <TextField name="afaBasis" label={t("tax.afaBasis")} type="number" step="0.01" required={false} defaultValue={property?.afaBasis} />

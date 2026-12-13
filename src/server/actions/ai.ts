@@ -103,7 +103,8 @@ export async function explainStatement(_p: AssistantState, fd: FormData): Promis
   const ctx = {
     objekt: st.property?.name,
     waehrung: tenant?.currency ?? "EUR",
-    jahr: year,
+    jahr: st.period.label,
+    abrechnungszeitraum: st.period.text,
     summeUmlagefaehig: st.totalUmlage,
     kosten: st.costs.map((c) => ({ typ: c.type, betrag: c.amount, schluessel: c.method, umlagefaehig: c.umlagefaehig })),
     einheiten: st.units.map((u) => ({ einheit: u.label, umgelegt: u.allocated, vorauszahlung: u.prepayment, saldo: u.balance })),
@@ -111,7 +112,7 @@ export async function explainStatement(_p: AssistantState, fd: FormData): Promis
 
   if (!isAiConfigured(aiCfg)) {
     const answer =
-      `KI-Assistent nicht konfiguriert (ANTHROPIC_API_KEY fehlt). Kurzfassung der Abrechnung ${year}:\n` +
+      `KI-Assistent nicht konfiguriert (ANTHROPIC_API_KEY fehlt). Kurzfassung der Abrechnung ${st.period.label}:\n` +
       `• Objekt: ${ctx.objekt}\n` +
       `• Umlagefähige Kosten gesamt: ${money(st.totalUmlage, "de", ctx.waehrung)}\n` +
       st.units.map((u) => `• ${u.label}: umgelegt ${money(u.allocated, "de", ctx.waehrung)}, VZ ${money(u.prepayment, "de", ctx.waehrung)}, Saldo ${money(u.balance, "de", ctx.waehrung)} ${u.balance >= 0 ? "(Guthaben)" : "(Nachzahlung)"}`).join("\n");

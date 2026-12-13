@@ -206,6 +206,7 @@ export default async function PropertyDetailPage({
               feeValue: String(property.feeValue),
               areaModel: property.areaModel,
               totalArea: property.totalArea != null ? String(property.totalArea) : undefined,
+              billingStartMonth: property.billingStartMonth,
               ...propertyTaxData(property),
               custom: customValues,
             }}

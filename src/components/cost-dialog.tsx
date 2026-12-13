@@ -31,6 +31,8 @@ export type CostEdit = {
   co2Kg: number | null;
   externalProvider: string | null;
   externalDate: Date | null;
+  serviceStart?: Date | null;
+  serviceEnd?: Date | null;
   shares?: Record<string, number>;
 };
 
@@ -144,6 +146,24 @@ export async function CostDialog({
           defaultValue={cost?.externalDate ? cost.externalDate.toISOString().slice(0, 10) : undefined}
         />
       </div>
+      {/* Leistungszeitraum: Kosten anteilig nach Tagen auf die Abrechnungszeiträume verteilen */}
+      <div className="grid grid-cols-2 gap-3">
+        <TextField
+          name="serviceStart"
+          label={t("statements.serviceStart")}
+          type="date"
+          required={false}
+          defaultValue={cost?.serviceStart ? cost.serviceStart.toISOString().slice(0, 10) : undefined}
+        />
+        <TextField
+          name="serviceEnd"
+          label={t("statements.serviceEnd")}
+          type="date"
+          required={false}
+          defaultValue={cost?.serviceEnd ? cost.serviceEnd.toISOString().slice(0, 10) : undefined}
+        />
+      </div>
+      <p className="-mt-2 text-xs text-muted-foreground">{t("statements.servicePeriodHint")}</p>
       {units.length > 0 && (
         <details className="rounded-lg border p-2" open={cost?.method === "CUSTOM"}>
           <summary className="cursor-pointer text-sm font-medium">{t("statements.shares")}</summary>

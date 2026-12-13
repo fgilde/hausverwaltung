@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { computeStatement } from "@/server/statements";
+import { billingPeriodLabel } from "@/lib/billing-period";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -102,13 +103,14 @@ export default async function StatementsPage({
           <label className="text-xs text-muted-foreground">{t("statements.year")}</label>
           <select name="year" defaultValue={year} className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
             {years.map((y) => (
-              <option key={y} value={y}>{y}</option>
+              <option key={y} value={y}>{billingPeriodLabel(y, st?.period.startMonth ?? 1)}</option>
             ))}
           </select>
         </div>
         <Button type="submit" size="sm" variant="outline">
           {t("common.search")}
         </Button>
+        {st && <p className="pb-2 text-xs text-muted-foreground">{t("statements.period", { text: st.period.text })}</p>}
       </form>
 
       {(fallbackCosts.length > 0 || co2Missing.length > 0) && (
@@ -150,6 +152,14 @@ export default async function StatementsPage({
                     <TableCell>
                       {t(`costType.${c.type}`)}
                       {c.note ? ` · ${c.note}` : ""}
+                      {c.serviceShare && (
+                        <span className="block text-xs text-muted-foreground">
+                          {t("statements.serviceShare", {
+                            text: c.serviceShare.text, days: c.serviceShare.days, total: c.serviceShare.totalDays,
+                            amount: money(c.fullAmount, locale, currency),
+                          })}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       {t(`allocationMethod.${c.method}`)}
@@ -164,7 +174,7 @@ export default async function StatementsPage({
                       <div className="flex justify-end">
                         {/* Rechnungen zur Position (#99) */}
                         <LinkedDocs link={`cost:${c.id}`} count={c.documentCount} preset={{ propertyId, category: "RECHNUNG" }} />
-                        <CostDialog propertyId={propertyId} year={year} subcommunities={subOpts} cost={c} />
+                        <CostDialog propertyId={propertyId} year={c.year} subcommunities={subOpts} cost={{ ...c, amount: c.fullAmount }} />
                         <DeleteButton action={deleteCost} id={c.id} />
                       </div>
                     </TableCell>

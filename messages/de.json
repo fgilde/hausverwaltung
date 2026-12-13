@@ -325,7 +325,9 @@
     "empty": "Noch keine Objekte. Legen Sie das erste an.",
     "buildings": "Gebäude",
     "units": "Einheiten",
-    "detailTitle": "Objektdetails"
+    "detailTitle": "Objektdetails",
+    "billingStartMonth": "Beginn Abrechnungszeitraum (Betriebskosten)",
+    "billingStartMonthHint": "Die Betriebskostenabrechnung umfasst 12 Monate ab diesem Monat. Januar = Kalenderjahr. Das Abrechnungsjahr ist das Jahr, in dem der Zeitraum beginnt (Mai: 2025 = 01.05.2025 – 30.04.2026)."
   },
   "buildings": {
     "new": "Neues Gebäude",
@@ -936,6 +938,10 @@
     "co2Hint": "Nur Heizung/Warmwasser: aus der Brennstoffrechnung (CO2KostAufG). Der Vermieteranteil nach Stufenmodell wird nicht umgelegt und in der Abrechnung ausgewiesen.",
     "externalProvider": "Externe Abrechnung (z. B. ista)",
     "externalDate": "vom",
+    "serviceStart": "Leistungszeitraum von",
+    "serviceEnd": "Leistungszeitraum bis",
+    "servicePeriodHint": "Optional. Kosten für einen anderen Zeitraum als die Abrechnung (z. B. Grundsteuer oder Versicherung je Kalenderjahr) gehen nur mit den Tagen ein, die in den Abrechnungszeitraum fallen – auch in den Folgezeitraum.",
+    "serviceShare": "anteilig {text}: {days}/{total} Tage von {amount}",
     "shares": "Festanteil / Betrag je Einheit",
     "sharesHint": "Nur bei Schlüssel „Festanteil / Direktbetrag“. Summe = Betrag oben → Euro-Beträge je Einheit (z. B. aus der Heizkostenabrechnung des Messdienstes), sonst Anteile.",
     "fallbackWarning": "Keine Verbrauchswerte: {costs} nach Wohnfläche verteilt. Bei Heiz- und Warmwasserkosten darf der Mieter dann um 15 % kürzen (§ 12 HeizkostenV).",
@@ -949,7 +955,8 @@
     "letterTenants": "Per Post an Mieter",
     "letterTenantsHint": "Je Mietvertrag wird die Einzelabrechnung als Brief angelegt (sie hat bereits Anschriftfeld und Datum) und als Dokument abgelegt. Mit Versandweg geht sie über den Postausgang an Pingen bzw. die Deutsche Post.",
     "autoCharges": "Sollstellungen monatlich automatisch",
-    "autoChargesHint": "Legt am Monatsersten die Miet-Sollstellungen des Monats an (wie der Sollstellungslauf), einmal je Monat. Staffelmieten gelten dabei ab ihrem Datum."
+    "autoChargesHint": "Legt am Monatsersten die Miet-Sollstellungen des Monats an (wie der Sollstellungslauf), einmal je Monat. Staffelmieten gelten dabei ab ihrem Datum.",
+    "period": "Abrechnungszeitraum: {text}"
   },
   "costType": {
     "GRUNDSTEUER": "Grundsteuer",
@@ -1538,6 +1545,7 @@
     "surplus": "Überschuss (Einnahmen − Werbungskosten)",
     "noteIncome": "Einnahmen nach Zahlungsdatum (Zuflussprinzip): Eingänge, die Sollstellungen dieses Objekts zugeordnet sind. Miete-Sollstellungen werden anteilig nach Kaltmiete und Vorauszahlungen des Vertrags aufgeteilt, Kautionen zählen nicht.",
     "noteCosts": "Werbungskosten aus den Kostenpositionen des Jahres (nach Kostenjahr, nicht Zahlungsdatum). Darlehenszinsen als Kostenart „Schuldzinsen“ erfassen, nicht umlagefähig.",
+    "noteBillingPeriod": "Das Objekt rechnet die Betriebskosten mit abweichendem Zeitraum ab ({text}). Die Kostenpositionen gehören zu diesem Abrechnungsjahr, steuerlich zählt aber das Kalenderjahr der Zahlung (Abflussprinzip). Werbungskosten bitte anhand der Zahlungen prüfen.",
     "noteAfaRest": "Restwert des Gebäudes nach der AfA dieses Jahres: {rest}",
     "noteNoAfa": "Keine AfA: Bemessungsgrundlage und Beginn am Objekt unter „Steuer (AfA)“ eintragen.",
     "noteUnassigned": "Nicht mitgezählt: {count, plural, one {# nicht zugeordneter Eingang} other {# nicht zugeordnete Eingänge}} im Jahr (alle Objekte).",
