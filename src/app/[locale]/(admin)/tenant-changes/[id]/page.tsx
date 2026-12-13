@@ -402,9 +402,6 @@ export default async function TenantChangePage({
                   )}
                 </dl>
               )}
-              <p className="text-xs text-muted-foreground">
-                {t("tenantChange.depositHint")}
-              </p>
               {c.oldLease && (
                 <Link
                   href={`/leases/${c.oldLease.id}`}

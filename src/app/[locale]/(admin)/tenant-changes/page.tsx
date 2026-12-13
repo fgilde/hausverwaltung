@@ -100,9 +100,6 @@ export default async function TenantChangesPage() {
           <h1 className="text-2xl font-semibold tracking-tight">
             {t("tenantChange.title")}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("tenantChange.subtitle")}
-          </p>
         </div>
         {roleAllows(user.role, WRITE_ROLES) && (
           <StartChangeDialog leases={leaseOpts} />
