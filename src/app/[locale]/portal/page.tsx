@@ -61,7 +61,14 @@ export default async function PortalPage() {
     // Wohnungs-Dokumente ohne Personenbezug (Steuer, Versicherung, Kauf …) bleiben
     // intern und werden im Portal nicht angezeigt.
     dbUser?.personId
-      ? prisma.document.findMany({ where: { tenantId: user.tenantId, personId: dbUser.personId }, orderBy: { createdAt: "desc" } })
+      ? prisma.document.findMany({
+          where: {
+            tenantId: user.tenantId,
+            // dazu Abrechnungen der eigenen Mietverträge (auch für Mitmieter, an die sie nicht adressiert sind)
+            OR: [{ personId: dbUser.personId }, { category: "ABRECHNUNG", leaseId: { in: renters.map((r) => r.leaseId) } }],
+          },
+          orderBy: { createdAt: "desc" },
+        })
       : Promise.resolve([]),
   ]);
 

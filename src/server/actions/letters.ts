@@ -56,14 +56,14 @@ async function storeLetter(
   user: SessionUser,
   l: {
     personId: string | null; recipient: string[]; subject: string; body: string; place: string; date: string; attachmentIds: string[]; propertyId?: string;
-    pdf?: { data: Buffer; name: string; category: "ABRECHNUNG" }; // fertiges Brief-PDF statt aus dem Text (Abrechnung per Post)
+    pdf?: { data: Buffer; name: string; category: "ABRECHNUNG"; leaseId?: string | null; unitId?: string | null }; // fertiges Brief-PDF statt aus dem Text (Abrechnung per Post)
   },
 ) {
   const pdf = l.pdf?.data ?? (await buildLetterPdf(user.tenantId, l));
   const storageKey = await saveFile(pdf, ".pdf");
   const doc = await prisma.document.create({
     data: {
-      tenantId: user.tenantId, personId: l.personId, propertyId: l.propertyId ?? null, category: l.pdf?.category ?? "BRIEF", mime: "application/pdf", size: pdf.length, storageKey,
+      tenantId: user.tenantId, personId: l.personId, propertyId: l.propertyId ?? null, leaseId: l.pdf?.leaseId ?? null, unitId: l.pdf?.unitId ?? null, category: l.pdf?.category ?? "BRIEF", mime: "application/pdf", size: pdf.length, storageKey,
       name: l.pdf?.name ?? `Brief ${l.subject.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80)}.pdf`,
     },
   });
@@ -244,7 +244,7 @@ export async function letterStatementToTenants(_p: ActionState, fd: FormData): P
     const subject = `Betriebskostenabrechnung ${year} · ${u.label}`;
     const letter = await storeLetter(user, {
       personId: letters[0].personId, propertyId, recipient: letters[0].recipient, subject, body: subject, place: "", date: "", attachmentIds: [],
-      pdf: { data: single.pdf, name: `Abrechnung ${year} - ${u.label}.pdf`, category: "ABRECHNUNG" },
+      pdf: { data: single.pdf, name: `Abrechnung ${year} - ${u.label}.pdf`, category: "ABRECHNUNG", leaseId: u.leaseId, unitId: u.id },
     });
     ids.push(letter.id);
   }
