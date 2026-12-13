@@ -22,7 +22,6 @@ export function PartialPaymentConfig({ cfg }: { cfg: Cfg }) {
         <CardTitle className="flex items-center gap-2 text-base">
           <SplitSquareHorizontal className="size-4" /> {t("title")}
         </CardTitle>
-        <p className="text-xs text-muted-foreground">{t("hint")}</p>
       </CardHeader>
       <CardContent>
         <form action={action} className="space-y-3 text-sm">

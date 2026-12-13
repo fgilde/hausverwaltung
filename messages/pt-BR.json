@@ -1832,7 +1832,6 @@
   },
   "partialPay": {
     "title": "Pagamentos parciais e a maior",
-    "hint": "Se nenhum valor coincidir na conciliação, mas o pagador pertencer claramente a um contrato (referência, IBAN ou nome), o pagamento é distribuído por estas regras. Pagamentos divididos automaticamente recebem uma observação.",
     "enable": "Distribuir pagamentos parciais e a maior automaticamente",
     "order": "Ordem no mês",
     "rentFirst": "Primeiro aluguel base, depois encargos",
