@@ -191,9 +191,6 @@ export async function PropertyPartnersCard({
                       />
                     </div>
                   </fieldset>
-                  <p className="text-xs text-muted-foreground">
-                    {t("partners.entryHint")}
-                  </p>
                 </CrudDialog>
                 <CrudDialog
                   trigger={
@@ -226,9 +223,6 @@ export async function PropertyPartnersCard({
                     required={false}
                     defaultValue={t("partners.callDefaultNote")}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    {t("partners.callHint")}
-                  </p>
                 </CrudDialog>
               </>
             )}
@@ -467,7 +461,6 @@ async function PartnerDialog({
           defaultValue={partner?.validTo}
         />
       </div>
-      <p className="text-xs text-muted-foreground">{t("partners.shareHint")}</p>
     </CrudDialog>
   );
 }
@@ -517,9 +510,6 @@ export async function PartnerAssignDialog({
         }))}
       />
       <TextField name="note" label={t("partners.note")} required={false} />
-      <p className="text-xs text-muted-foreground">
-        {t("partners.assignHint")}
-      </p>
     </CrudDialog>
   );
 }
