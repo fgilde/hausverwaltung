@@ -52,7 +52,7 @@ export const propertySchema = z.object({
   meaTotal: optionalNum
     .refine((v) => v === undefined || v > 0, "MEA-Summe muss größer 0 sein")
     .transform((v) => (v === undefined ? undefined : round4(v))),
-  feeType: z.enum(["PAUSCHAL", "PRO_EINHEIT", "PROZENT"]),
+  feeType: z.enum(["PAUSCHAL", "PRO_EINHEIT", "PROZENT", "KEINE"]),
   feeValue: optionalNum,
   // Eigentümer/Vermieter, wenn nicht der Mandant (#121); leer = Mandant ist selbst Vermieter
   landlordId: optionalStr.transform((v) => v ?? null),

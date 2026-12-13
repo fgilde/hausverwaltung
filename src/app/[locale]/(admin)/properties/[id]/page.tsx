@@ -214,7 +214,8 @@ export default async function PropertyDetailPage({
         </div>
       </div>
 
-      {/* Verwalterhonorar */}
+      {/* Verwalterhonorar; ausgeblendet bei „Kein Honorar“ */}
+      {property.feeType !== "KEINE" && (
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -229,6 +230,7 @@ export default async function PropertyDetailPage({
           </div>
         </CardContent>
       </Card>
+      )}
 
       {areaData && (
         <Card>

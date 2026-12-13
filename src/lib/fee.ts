@@ -1,6 +1,6 @@
 // Verwalterhonorar-Berechnung (monatlich).
 
-export type FeeType = "PAUSCHAL" | "PRO_EINHEIT" | "PROZENT";
+export type FeeType = "PAUSCHAL" | "PRO_EINHEIT" | "PROZENT" | "KEINE";
 
 export interface FeeConfig {
   feeType: FeeType;
