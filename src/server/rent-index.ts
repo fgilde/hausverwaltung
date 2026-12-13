@@ -3,6 +3,7 @@ import { rentColdAt } from "@/lib/rent-components";
 import { lastRentChange, type RentStep } from "@/lib/rent-increase";
 import { capBaseFor, initialRent } from "@/lib/rent-increase-db";
 import {
+  appliedModifiers,
   comparativeRent,
   findRentIndexField,
   suggestRent,
@@ -20,7 +21,7 @@ export async function rentIndexFor(tenantId: string, city: string, at: Date) {
       validFrom: { lte: at },
       OR: [{ validTo: null }, { validTo: { gte: at } }],
     },
-    include: { fields: true },
+    include: { fields: true, modifiers: { orderBy: { sort: "asc" } } },
     orderBy: { validFrom: "desc" },
   });
 }
@@ -50,6 +51,7 @@ const leaseSelect = {
       area: true,
       wohnlage: true,
       rentIndexAdjust: true,
+      rentIndexModifiers: true,
       building: {
         select: {
           property: {
@@ -123,7 +125,8 @@ function evaluate(
   const field = index ? findRentIndexField(index.fields, traits) : null;
   const adjust =
     l.unit.rentIndexAdjust != null ? Number(l.unit.rentIndexAdjust) : null;
-  const comp = field ? comparativeRent(field, area, adjust) : null;
+  const modifiers = index ? appliedModifiers(index.modifiers, l.unit.rentIndexModifiers) : [];
+  const comp = field ? comparativeRent(field, area, adjust, modifiers) : null;
   return {
     lease: l,
     area,
@@ -138,6 +141,7 @@ function evaluate(
     index,
     field,
     adjust,
+    modifiers,
     traits,
     comp,
     suggestion: comp ? suggestRent(current, comp.monthly.mid, capMax) : null,

@@ -401,6 +401,7 @@ model Unit {
   wohnlage             String? // EINFACH | MITTEL | GUT
   rentIndexAdjust      Decimal?        @db.Decimal(5, 2) // Zu-/Abschläge laut Mietspiegel in %
   rentIndexNote        String? // Ausstattung, Begründung der Zu-/Abschläge
+  rentIndexModifiers Json @default("{}") // gewählte Zu-/Abschläge des Mietspiegels: { Bezeichnung: Wert }
   leases               Lease[]
   owners               Owner[]
   meters               Meter[]
@@ -668,6 +669,7 @@ model RentIndex {
   validTo   DateTime?
   qualified Boolean          @default(false) // qualifizierter Mietspiegel (§ 558d BGB)
   fields    RentIndexField[]
+  modifiers RentIndexModifier[]
   createdAt DateTime         @default(now())
 
   @@index([tenantId])
@@ -1845,4 +1847,19 @@ model MeasureCost {
   createdAt DateTime    @default(now())
 
   @@index([measureId])
+}
+
+// Zu-/Abschlag eines Mietspiegels (Stadtquartier, Ausstattung …), je Stadt verschieden, aus der Importdatei
+model RentIndexModifier {
+  id          String    @id @default(cuid())
+  rentIndexId String
+  rentIndex   RentIndex @relation(fields: [rentIndexId], references: [id], onDelete: Cascade)
+  label       String
+  group       String?
+  kind        String // PROZENT | EUR_M2
+  low         Decimal?  @db.Decimal(8, 2) // Spanne; beide leer = freier Wert
+  high        Decimal?  @db.Decimal(8, 2)
+  sort        Int       @default(0)
+
+  @@index([rentIndexId])
 }
