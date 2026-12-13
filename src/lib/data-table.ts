@@ -65,12 +65,17 @@ export function normalizeSearch(s: string): string {
     .trim();
 }
 
-/** Alle Wörter der Suche müssen vorkommen (in beliebiger Reihenfolge). */
+const words = (s: string) => normalizeSearch(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * Jedes Wort der Suche muss am Anfang eines Wortes der Zeile stehen (in beliebiger Reihenfolge):
+ * „EG“ findet „EG links“, aber nicht „Degerstraße“; „2. OG“ findet „2. OG rechts“.
+ */
 export function matchesSearch(text: string, q: string): boolean {
-  const terms = normalizeSearch(q).split(" ").filter(Boolean);
+  const terms = words(q);
   if (terms.length === 0) return true;
-  const hay = normalizeSearch(text);
-  return terms.every((term) => hay.includes(term));
+  const hay = words(text);
+  return terms.every((term) => hay.some((w) => w.startsWith(term)));
 }
 
 export interface TableRowData {

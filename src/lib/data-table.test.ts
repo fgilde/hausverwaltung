@@ -60,6 +60,13 @@ describe("matchesSearch", () => {
     expect(matchesSearch("Degerstraße 56 · Whg 3", "whg 4")).toBe(false);
     expect(matchesSearch("irgendwas", "  ")).toBe(true);
   });
+  it("Wortanfang statt Teilstring: EG trifft nicht Degerstraße", () => {
+    expect(matchesSearch("Degerstraße 56 · 1. OG rechts", "eg")).toBe(false);
+    expect(matchesSearch("Degerstraße 56 · EG links", "eg")).toBe(true);
+    expect(matchesSearch("Degerstraße 56 · 2. OG rechts", "2. og")).toBe(true);
+    expect(matchesSearch("Degerstraße 56 · 2. OG rechts", "deger 56")).toBe(true);
+    expect(matchesSearch("Rechnung RE-2025-0417", "0417")).toBe(true);
+  });
   it("Akzente egal, Umlaute bleiben unterscheidbar", () => {
     expect(matchesSearch("José", "jose")).toBe(true);
     expect(matchesSearch("Müller", "muller")).toBe(false);

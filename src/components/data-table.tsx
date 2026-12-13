@@ -84,21 +84,31 @@ export function DataTable({
   const params = useSearchParams();
   const pathname = usePathname();
   const def = useMemo(() => parseSort(defaultSort), [defaultSort]);
+  // Zustand lokal halten und in die URL spiegeln. Nur über useSearchParams zu gehen reicht nicht:
+  // history.replaceState wird von Next.js nicht in jedem Fall übernommen.
+  const [qs, setQs] = useState(() => params.toString());
+  const [synced, setSynced] = useState(() => params.toString());
+  if (params.toString() !== synced) {
+    // Navigation von außen (Link, Zurück-Taste): URL gewinnt
+    setSynced(params.toString());
+    setQs(params.toString());
+  }
   const query = useMemo(() => {
-    const q = readTableQuery(new URLSearchParams(params.toString()), id);
+    const q = readTableQuery(new URLSearchParams(qs), id);
     return { ...q, sort: q.sort ?? def };
-  }, [params, id, def]);
+  }, [qs, id, def]);
   const [text, setText] = useState(query.q);
   const [counts, setCountsState] = useState<{ visible: number; total: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
-  // Ohne Server-Anfrage: Next.js übernimmt history.replaceState in useSearchParams.
   const update = useCallback(
     (q: Partial<TableQuery>) => {
       // Standardsortierung nicht in die URL schreiben
       const patch = "sort" in q && sameSort(q.sort ?? null, def) ? { ...q, sort: null } : q;
       const next = writeTableQuery(new URLSearchParams(window.location.search), patch, id).toString();
-      window.history.replaceState(window.history.state, "", next ? `${pathname}?${next}` : pathname);
+      setQs(next);
+      // null als state: so übernimmt Next.js die URL, ohne den Server neu zu fragen
+      window.history.replaceState(null, "", next ? `${pathname}?${next}` : pathname);
     },
     [id, pathname, def],
   );
