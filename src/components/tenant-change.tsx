@@ -80,9 +80,6 @@ export async function StartChangeDialog({
         />
       </div>
       <TextAreaField name="note" label={t("tenantChange.note")} rows={2} />
-      <p className="text-xs text-muted-foreground">
-        {t("tenantChange.startHint")}
-      </p>
     </CrudDialog>
   );
 }
@@ -162,9 +159,6 @@ export async function EditChangeDialog({
         rows={2}
         defaultValue={change.note ?? undefined}
       />
-      <p className="text-xs text-muted-foreground">
-        {t("tenantChange.editHint")}
-      </p>
     </CrudDialog>
   );
 }

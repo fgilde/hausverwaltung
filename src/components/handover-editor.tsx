@@ -146,7 +146,6 @@ export function HandoverEditor({
               id="participants"
               name="participants"
               defaultValue={protocol.participants}
-              placeholder={t("participantsHint")}
             />
           </div>
           {out && (
@@ -217,7 +216,6 @@ export function HandoverEditor({
               </div>
             ))
           )}
-          <p className="text-xs text-muted-foreground">{t("metersHint")}</p>
         </CardContent>
       </Card>
 
@@ -289,9 +287,6 @@ export function HandoverEditor({
               </Button>
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">
-            {out ? t("keysHintOut") : t("keysHintIn")}
-          </p>
         </CardContent>
       </Card>
 
@@ -444,7 +439,6 @@ export function HandoverEditor({
               rows={3}
               defaultValue={protocol.measures}
               className={textarea}
-              placeholder={t("measuresHint")}
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -488,7 +482,6 @@ export function HandoverEditor({
           {t("finalize")}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t("finalizeHint")}</p>
     </form>
   );
 }
