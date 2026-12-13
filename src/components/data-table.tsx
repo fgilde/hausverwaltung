@@ -250,8 +250,11 @@ export function DataBody({ colSpan, children }: { colSpan: number; children: Rea
   const t = useTranslations("table");
   const { query, setCounts } = useTableCtx();
   const items = Children.toArray(children).filter(isValidElement) as ReactElement<DataRowProps>[];
-  const rows = items.filter((el) => el.type === DataRow);
-  const other = items.filter((el) => el.type !== DataRow);
+  // Zeilen an ihren Props erkennen: Über die Server/Client-Grenze ist el.type eine Lazy-Referenz, nicht DataRow selbst.
+  const isRow = (el: ReactElement<DataRowProps>) =>
+    el.type === DataRow || (el.props != null && ("sort" in el.props || "search" in el.props || "filter" in el.props));
+  const rows = items.filter(isRow);
+  const other = items.filter((el) => !isRow(el));
   const order = applyTableQuery(
     rows.map((r) => ({ sort: r.props.sort as Record<string, SortValue> | undefined, search: r.props.search, filter: r.props.filter })),
     query,
