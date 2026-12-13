@@ -247,6 +247,14 @@ export const depositSchema = z.object({
   note: optionalStr,
 });
 
+// Kautionsabrechnung: Abzug (endgültig) oder Einbehalt (bis zur NK-Abrechnung)
+export const depositDeductionSchema = z.object({
+  depositId: z.string().min(1),
+  kind: z.enum(["ABZUG", "EINBEHALT"]),
+  label: z.string().trim().min(1),
+  amount: z.coerce.number().positive(),
+});
+
 export const renterSchema = z.object({
   leaseId: z.string().min(1),
   personId: z.string().min(1),

@@ -702,8 +702,29 @@ model Deposit {
   receivedDate DateTime?
   returnedDate DateTime?
   note         String?
+  deductions   DepositDeduction[]
 
   @@index([tenantId])
+}
+
+enum DepositDeductionKind {
+  ABZUG // endgültig verrechnet (Schäden, offene Miete, Nachzahlung)
+  EINBEHALT // vorläufig für die ausstehende Nebenkostenabrechnung
+}
+
+// Kautionsabrechnung beim Auszug: Abzüge und Einbehalte
+model DepositDeduction {
+  id        String               @id @default(cuid())
+  tenantId  String
+  depositId String
+  deposit   Deposit              @relation(fields: [depositId], references: [id], onDelete: Cascade)
+  kind      DepositDeductionKind @default(ABZUG)
+  label     String
+  amount    Decimal              @db.Decimal(10, 2)
+  createdAt DateTime             @default(now())
+
+  @@index([tenantId])
+  @@index([depositId])
 }
 
 // ---------- Finanzen ----------
