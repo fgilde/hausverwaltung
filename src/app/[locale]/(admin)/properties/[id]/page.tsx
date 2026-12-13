@@ -4,6 +4,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { notFound } from "next/navigation";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { PropertyPartnersCard } from "@/components/property-partners";
 import { prisma } from "@/lib/prisma";
 import { NoteCards, NoteDialog } from "@/components/notes";
 import { money, date, decimal } from "@/lib/format";
@@ -432,6 +433,18 @@ export default async function PropertyDetailPage({
             </CardContent>
           </Card>
         ))
+      )}
+
+      {/* Gesellschafter bzw. Beteiligte (Issue 05), nicht bei WEG (dort Eigentümer je Einheit) */}
+      {property.management !== "WEG" && (
+        <PropertyPartnersCard
+          propertyId={property.id}
+          tenantId={user.tenantId}
+          canWrite={roleAllows(user.role, WRITE_ROLES)}
+          locale={locale}
+          currency={currency}
+          df={df}
+        />
       )}
 
       {/* Notizen (#89) */}

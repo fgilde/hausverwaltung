@@ -36,6 +36,8 @@ import { PaymentEditDialog } from "@/components/payment-dialog-edit";
 import { summarizeTransactions, txnWhere, type TxnFilter } from "@/lib/transactions";
 import { deleteCharge, deleteAccount, deleteMandate, deletePayment, seedDefaultAccounts } from "@/server/actions/finances";
 import { deleteBankLink } from "@/server/actions/banking";
+import { PartnerAssignDialog, partnerOptions } from "@/components/property-partners";
+import { deletePartnerEntry } from "@/server/actions/partners";
 
 // Finanzen in Reitern (#53), lange Listen seitenweise.
 const TABS = ["charges", "payments", "accounts", "mandates", "io"] as const;
@@ -93,6 +95,8 @@ export default async function FinancesPage({
         // Aufteilung (#106): alle Teile der ursprünglichen Buchung für die Zuordnung im Dialog
         splits: { select: { amount: true, chargeId: true } },
         splitFrom: { select: { amount: true, chargeId: true, splits: { select: { amount: true, chargeId: true } } } },
+        // Gesellschafter-Buchung (Issue 05): Einlage, Entnahme oder Erstattung
+        partnerEntry: { select: { id: true, type: true, partner: { select: { person: { select: { firstName: true, lastName: true } } } } } },
       },
       orderBy: { date: "desc" },
       skip: tab === "payments" ? (page - 1) * PAGE_SIZE : 0,
@@ -178,6 +182,7 @@ export default async function FinancesPage({
   // Zuordnung einer Buchung (#106): alle Teile der ursprünglichen Buchung; offener Betrag je
   // Sollstellung ohne den Anteil dieser Buchung, damit er beim Bearbeiten wieder verfügbar ist.
   const r2 = (n: number) => Math.round(n * 100) / 100;
+  const partnerOpts = tab === "payments" ? await partnerOptions(tenantId) : [];
   const familyOf = (p: (typeof payments)[number]) => {
     const parts = p.splitFrom ? [p.splitFrom, ...p.splitFrom.splits] : [p, ...p.splits];
     const byCharge = new Map<string, number>();
@@ -469,6 +474,12 @@ export default async function FinancesPage({
                     >
                       {p.reference || (p.charge ? t(`chargeType.${p.charge.type}`) : "")}
                       {p.note ? <span className="mt-0.5 block text-xs italic">{p.note}</span> : null}
+                      {p.partnerEntry && (
+                        <Badge variant="outline" className="mt-0.5 flex w-fit">
+                          {t(`partners.type.${p.partnerEntry.type}`)} ·{" "}
+                          {[p.partnerEntry.partner.person.firstName, p.partnerEntry.partner.person.lastName].filter(Boolean).join(" ")}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className={`text-right font-medium ${p.direction === "EINGANG" ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
                       {p.direction === "EINGANG" ? "+" : "−"}
@@ -501,6 +512,13 @@ export default async function FinancesPage({
                           charges={p.direction === "EINGANG" ? chargeTargetsFor(familyOf(p).allocations) : undefined}
                           currency={currency}
                         />
+                        {p.partnerEntry ? (
+                          <DeleteButton action={deletePartnerEntry} id={p.partnerEntry.id} label={t("partners.unassign")} description={t("partners.unassignDesc")} />
+                        ) : (
+                          !p.chargeId && !p.splitFrom && p.splits.length === 0 && partnerOpts.length > 0 && (
+                            <PartnerAssignDialog paymentId={p.id} direction={p.direction} partners={partnerOpts} />
+                          )
+                        )}
                         <DeleteButton action={deletePayment} id={p.id} />
                       </div>
                     </TableCell>
