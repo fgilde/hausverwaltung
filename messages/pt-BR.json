@@ -956,7 +956,20 @@
     "letterTenantsHint": "Para cada contrato, a prestação de contas individual é criada como carta (já tem campo de endereço e data) e arquivada como documento. Com um serviço de envio, segue pela caixa de saída para a Pingen ou a Deutsche Post.",
     "autoCharges": "Criar cobranças mensalmente",
     "autoChargesHint": "Cria as cobranças de aluguel do mês no primeiro dia (como a geração de cobranças), uma vez por mês. Os aumentos escalonados valem a partir da sua data.",
-    "period": "Período de apuração: {text}"
+    "period": "Período de apuração: {text}",
+    "servicePreset": "Período de serviço – seleção rápida",
+    "presetNone": "Sem período de serviço (vale para o ano de faturamento)",
+    "presetCustom": "Período personalizado",
+    "presetClear": "Remover período de serviço",
+    "presetGroupYear": "Ano",
+    "presetGroupHalf": "Semestre",
+    "presetGroupQuarter": "Trimestre",
+    "presetGroupMonth": "Mês",
+    "presetBilling": "Período de faturamento {label}",
+    "presetCalendar": "Ano civil {year}",
+    "presetHalf": "{index}º semestre {year}",
+    "presetQuarter": "{index}º trimestre {year}",
+    "presetMonth": "{month}/{year}"
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",

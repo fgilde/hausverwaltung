@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingPeriod, billingPeriodLabel, billingYearOf, normalizeStartMonth, serviceShare, servicePeriodError } from "./billing-period";
+import { billingPeriod, billingPeriodLabel, billingYearOf, normalizeStartMonth, serviceShare, servicePeriodError, servicePeriodPresets } from "./billing-period";
 import { leaseYearShare, monthsActiveInYear, personSlices } from "./allocation/statement";
 import { paidPrepaymentForLeaseYear, prepaymentForLeaseYear, type PaidCharge } from "./rent-components";
 
@@ -127,5 +127,32 @@ describe("serviceShare (Leistungszeitraum)", () => {
     expect(servicePeriodError(d("2025-01-01"))).toMatch(/Beginn und Ende/);
     expect(servicePeriodError(d("2025-02-01"), d("2025-01-01"))).toMatch(/vor dem Beginn/);
     expect(servicePeriodError(d("2025-01-01"), d("2025-01-01"))).toBeNull();
+  });
+});
+
+describe("servicePeriodPresets", () => {
+  it("Kalenderjahr als Abrechnungszeitraum: kein doppeltes Kalenderjahr, 2 Halbjahre, 4 Quartale, 12 Monate", () => {
+    const p = servicePeriodPresets(2025, 1);
+    expect(p[0]).toEqual({ kind: "billing", year: 2025, index: 0, start: "2025-01-01", end: "2025-12-31" });
+    expect(p.filter((x) => x.kind === "calendar")).toHaveLength(0);
+    expect(p.filter((x) => x.kind === "half")).toHaveLength(2);
+    expect(p.filter((x) => x.kind === "quarter")).toHaveLength(4);
+    expect(p.filter((x) => x.kind === "month")).toHaveLength(12);
+    expect(p.find((x) => x.kind === "month" && x.index === 2)).toMatchObject({ start: "2025-02-01", end: "2025-02-28" });
+  });
+
+  it("Abrechnung Mai–April: beide Kalenderjahre und nur die berührten Quartale und Monate", () => {
+    const p = servicePeriodPresets(2025, 5);
+    expect(p[0]).toMatchObject({ kind: "billing", start: "2025-05-01", end: "2026-04-30" });
+    expect(p.filter((x) => x.kind === "calendar").map((x) => x.year)).toEqual([2025, 2026]);
+    expect(p.filter((x) => x.kind === "quarter").map((x) => `${x.index}/${x.year}`)).toEqual(["2/2025", "3/2025", "4/2025", "1/2026", "2/2026"]);
+    const months = p.filter((x) => x.kind === "month");
+    expect(months).toHaveLength(12);
+    expect(months[0]).toMatchObject({ year: 2025, index: 5 });
+    expect(months[11]).toMatchObject({ year: 2026, index: 4, start: "2026-04-01", end: "2026-04-30" });
+  });
+
+  it("Schaltjahr: Februar endet am 29.", () => {
+    expect(servicePeriodPresets(2028, 1).find((x) => x.kind === "month" && x.index === 2)?.end).toBe("2028-02-29");
   });
 });

@@ -956,7 +956,20 @@
     "letterTenantsHint": "For each lease the individual statement is created as a letter (it already has an address field and date) and filed as a document. With a shipping provider it goes through the outbox to Pingen or Deutsche Post.",
     "autoCharges": "Create charges monthly",
     "autoChargesHint": "Creates the month's rent charges on the first of the month (like the charge run), once per month. Graduated rent steps apply from their date.",
-    "period": "Billing period: {text}"
+    "period": "Billing period: {text}",
+    "servicePreset": "Service period – quick select",
+    "presetNone": "No service period (applies to the billing year)",
+    "presetCustom": "Custom period",
+    "presetClear": "Remove service period",
+    "presetGroupYear": "Year",
+    "presetGroupHalf": "Half-year",
+    "presetGroupQuarter": "Quarter",
+    "presetGroupMonth": "Month",
+    "presetBilling": "Billing period {label}",
+    "presetCalendar": "Calendar year {year}",
+    "presetHalf": "H{index} {year}",
+    "presetQuarter": "Q{index} {year}",
+    "presetMonth": "{month}/{year}"
   },
   "costType": {
     "GRUNDSTEUER": "Property tax",

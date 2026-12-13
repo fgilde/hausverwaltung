@@ -84,3 +84,52 @@ export function servicePeriodError(start?: Date | null, end?: Date | null): stri
   if (dayIndex(end) < dayIndex(start)) return "Leistungszeitraum: Ende liegt vor dem Beginn";
   return null;
 }
+
+// Schnellauswahl für den Leistungszeitraum im Kostendialog: übliche Zeiträume rund um den Abrechnungszeitraum.
+
+export type ServicePresetKind = "billing" | "calendar" | "half" | "quarter" | "month";
+
+export interface ServicePreset {
+  kind: ServicePresetKind;
+  /** Kalenderjahr bzw. Abrechnungsjahr */
+  year: number;
+  /** Halbjahr 1–2, Quartal 1–4, Monat 1–12; bei billing/calendar 0 */
+  index: number;
+  /** "2025-05-01" */
+  start: string;
+  /** "2026-04-30" (inklusive) */
+  end: string;
+}
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const range = (y: number, m0: number, months: number) => ({
+  start: iso(new Date(Date.UTC(y, m0, 1))),
+  end: iso(new Date(Date.UTC(y, m0 + months, 0))),
+});
+
+/**
+ * Vorschläge für den Leistungszeitraum einer Kostenposition im Abrechnungsjahr `year`:
+ * der Abrechnungszeitraum selbst, die Kalenderjahre, Halbjahre, Quartale und Monate, die ihn berühren.
+ */
+export function servicePeriodPresets(year: number, startMonth = 1): ServicePreset[] {
+  const p = billingPeriod(year, startMonth);
+  const first = p.start.getTime();
+  const last = p.endExclusive.getTime() - DAY;
+  const touches = (r: { start: string; end: string }) =>
+    Date.parse(r.start) <= last && Date.parse(r.end) >= first;
+  const out: ServicePreset[] = [{ kind: "billing", year, index: 0, start: iso(p.start), end: iso(new Date(last)) }];
+  const years = p.startMonth === 1 ? [year] : [year, year + 1];
+  for (const y of years) out.push({ kind: "calendar", year: y, index: 0, ...range(y, 0, 12) });
+  // Bei Startmonat Januar ist das Kalenderjahr = Abrechnungszeitraum: nicht doppelt anbieten.
+  if (p.startMonth === 1) out.splice(1, 1);
+  const parts: [ServicePresetKind, number, number][] = [["half", 2, 6], ["quarter", 4, 3], ["month", 12, 1]];
+  for (const [kind, count, months] of parts) {
+    for (const y of years) {
+      for (let i = 0; i < count; i++) {
+        const r = range(y, i * months, months);
+        if (touches(r)) out.push({ kind, year: y, index: i + 1, ...r });
+      }
+    }
+  }
+  return out;
+}
