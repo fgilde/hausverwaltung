@@ -1,0 +1,132 @@
+// Sortieren und Filtern von Tabellenzeilen (#Tabellen): reine Logik, genutzt von components/data-table.tsx.
+// Der Zustand steht in der URL: ?sort=spalte:desc&q=suchtext&f.status=active (mit Präfix je Tabelle, wenn
+// mehrere Tabellen auf einer Seite stehen: ?leases.sort=…).
+
+export type SortValue = string | number | boolean | Date | null | undefined;
+export type SortDir = "asc" | "desc";
+export interface SortState {
+  col: string;
+  dir: SortDir;
+}
+
+/** "start:desc" → { col: "start", dir: "desc" }; ohne Richtung aufsteigend; leer/ungültig → null. */
+export function parseSort(v: string | null | undefined): SortState | null {
+  if (!v) return null;
+  const [col, dir] = v.split(":");
+  if (!col) return null;
+  return { col, dir: dir === "desc" ? "desc" : "asc" };
+}
+
+export function formatSort(s: SortState | null): string | null {
+  return s ? `${s.col}:${s.dir}` : null;
+}
+
+/** Klick auf einen Spaltenkopf: aufsteigend → absteigend → aus (Standardsortierung). */
+export function nextSort(current: SortState | null, col: string): SortState | null {
+  if (!current || current.col !== col) return { col, dir: "asc" };
+  if (current.dir === "asc") return { col, dir: "desc" };
+  return null;
+}
+
+const collator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
+
+const isEmpty = (v: SortValue) => v === null || v === undefined || v === "" || (typeof v === "number" && Number.isNaN(v));
+const num = (v: SortValue) => (v instanceof Date ? v.getTime() : typeof v === "boolean" ? Number(v) : (v as number));
+
+/**
+ * Vergleich zweier Sortierwerte (aufsteigend). Leere Werte stehen immer am Ende, auch bei absteigender Sortierung,
+ * deshalb liefert die Funktion die Richtung mit.
+ */
+export function compareSortValues(a: SortValue, b: SortValue, dir: SortDir = "asc"): number {
+  const ea = isEmpty(a);
+  const eb = isEmpty(b);
+  if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1;
+  const sign = dir === "desc" ? -1 : 1;
+  if (typeof a === "string" || typeof b === "string") return sign * collator.compare(String(a), String(b));
+  const d = num(a) - num(b);
+  return sign * (d < 0 ? -1 : d > 0 ? 1 : 0);
+}
+
+/** Suchtext normalisieren: Kleinschreibung, Umlaute bleiben, Akzente und Mehrfach-Leerzeichen weg. */
+export function normalizeSearch(s: string): string {
+  return s
+    .toLocaleLowerCase("de")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u0307\u0309-\u036f]/g, "") // Akzente entfernen, Trema (U+0308) behalten: ä ≠ a
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Alle Wörter der Suche müssen vorkommen (in beliebiger Reihenfolge). */
+export function matchesSearch(text: string, q: string): boolean {
+  const terms = normalizeSearch(q).split(" ").filter(Boolean);
+  if (terms.length === 0) return true;
+  const hay = normalizeSearch(text);
+  return terms.every((term) => hay.includes(term));
+}
+
+export interface TableRowData {
+  sort?: Record<string, SortValue>;
+  search?: string;
+  filter?: Record<string, string | string[] | null | undefined>;
+}
+
+export interface TableQuery {
+  sort: SortState | null;
+  q: string;
+  /** Spalte → gewählter Wert; leer = alle */
+  filters: Record<string, string>;
+}
+
+/**
+ * Indizes der sichtbaren Zeilen in Anzeigereihenfolge. Ohne Sortierung bleibt die Reihenfolge des Servers;
+ * die Sortierung ist stabil (gleiche Werte behalten ihre Reihenfolge).
+ */
+export function applyTableQuery(rows: TableRowData[], query: TableQuery): number[] {
+  const active = Object.entries(query.filters).filter(([, v]) => v);
+  const idx: number[] = [];
+  rows.forEach((r, i) => {
+    if (query.q && !matchesSearch(r.search ?? "", query.q)) return;
+    for (const [col, want] of active) {
+      const have = r.filter?.[col];
+      const ok = Array.isArray(have) ? have.includes(want) : have === want;
+      if (!ok) return;
+    }
+    idx.push(i);
+  });
+  const s = query.sort;
+  if (s) idx.sort((a, b) => compareSortValues(rows[a].sort?.[s.col], rows[b].sort?.[s.col], s.dir) || a - b);
+  return idx;
+}
+
+/** Name eines URL-Parameters mit optionalem Tabellenpräfix. */
+export function paramName(prefix: string | undefined, name: string): string {
+  return prefix ? `${prefix}.${name}` : name;
+}
+
+/** Zustand aus URL-Parametern lesen. */
+export function readTableQuery(params: URLSearchParams, prefix?: string): TableQuery {
+  const filters: Record<string, string> = {};
+  const fp = paramName(prefix, "f.");
+  params.forEach((v, k) => {
+    if (k.startsWith(fp) && v) filters[k.slice(fp.length)] = v;
+  });
+  return { sort: parseSort(params.get(paramName(prefix, "sort"))), q: params.get(paramName(prefix, "q")) ?? "", filters };
+}
+
+/** Zustand in URL-Parameter schreiben; andere Parameter (propertyId, page …) bleiben erhalten. */
+export function writeTableQuery(params: URLSearchParams, query: Partial<TableQuery>, prefix?: string): URLSearchParams {
+  const out = new URLSearchParams(params);
+  const set = (k: string, v: string | null) => (v ? out.set(k, v) : out.delete(k));
+  if ("sort" in query) set(paramName(prefix, "sort"), formatSort(query.sort ?? null));
+  if ("q" in query) set(paramName(prefix, "q"), query.q?.trim() ? query.q : null);
+  if (query.filters) for (const [col, v] of Object.entries(query.filters)) set(paramName(prefix, `f.${col}`), v || null);
+  return out;
+}
+
+/** Sichtbare Zeilen als CSV (Semikolon, für Excel mit deutscher Einstellung). */
+export function toCsv(header: string[], rows: string[][]): string {
+  const cell = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  return [header, ...rows].map((r) => r.map(cell).join(";")).join("\r\n");
+}

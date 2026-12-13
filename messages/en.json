@@ -1623,5 +1623,14 @@
       "ABGELEHNT": "Declined",
       "KEINE_ANTWORT": "No answer (deadline passed)"
     }
+  },
+  "table": {
+    "search": "Search table …",
+    "filterAll": "{label}: all",
+    "reset": "Reset",
+    "count": "{total} entries",
+    "countFiltered": "{visible} of {total}",
+    "noMatches": "No matches",
+    "csvHint": "Download the shown rows as CSV"
   }
 }

@@ -1623,5 +1623,14 @@
       "ABGELEHNT": "Recusado",
       "KEINE_ANTWORT": "Sem resposta (prazo vencido)"
     }
+  },
+  "table": {
+    "search": "Pesquisar na tabela …",
+    "filterAll": "{label}: todos",
+    "reset": "Redefinir",
+    "count": "{total} registros",
+    "countFiltered": "{visible} de {total}",
+    "noMatches": "Nenhum resultado",
+    "csvHint": "Baixar as linhas exibidas como CSV"
   }
 }

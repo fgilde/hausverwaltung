@@ -1623,5 +1623,14 @@
       "ABGELEHNT": "Abgelehnt",
       "KEINE_ANTWORT": "Keine Antwort (Frist abgelaufen)"
     }
+  },
+  "table": {
+    "search": "In Tabelle suchen …",
+    "filterAll": "{label}: alle",
+    "reset": "Zurücksetzen",
+    "count": "{total} Einträge",
+    "countFiltered": "{visible} von {total}",
+    "noMatches": "Keine Treffer",
+    "csvHint": "Angezeigte Zeilen als CSV herunterladen"
   }
 }
