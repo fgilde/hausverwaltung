@@ -5,14 +5,9 @@ import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { unitSortKey } from "@/lib/data-table";
 import { UnitDialog } from "@/components/entity-dialogs";
 import { LeaseDialog } from "@/components/lease-dialogs";
 import { ImportDialog } from "@/components/import-dialog";
@@ -105,22 +100,23 @@ export default async function UnitsPage() {
           {units.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("units.empty")}</p>
           ) : (
-            <Table>
+            <DataTable csvName={t("units.title")} defaultSort="unit:asc" filters={[{ col: "property", label: t("units.property"), options: properties.map((x) => ({ value: x.id, label: x.name })) }, { col: "type", label: t("fields.type"), options: [...new Set(units.map((u) => u.type))].map((k) => ({ value: k, label: t(`unitType.${k}`) })) }, { col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.label")}</TableHead>
-                  <TableHead>{t("fields.type")}</TableHead>
-                  <TableHead>{t("units.property")}</TableHead>
-                  <TableHead>{t("units.building")}</TableHead>
-                  <TableHead className="text-right">{t("fields.area")}</TableHead>
-                  <TableHead>{t("units.status")}</TableHead>
-                  <TableHead>{t("units.tenant")}</TableHead>
-                  <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="unit">{t("fields.label")}</SortHead>
+                  <SortHead col="type">{t("fields.type")}</SortHead>
+                  <SortHead col="property">{t("units.property")}</SortHead>
+                  <SortHead col="building">{t("units.building")}</SortHead>
+                  <SortHead col="area" firstDir="desc" className="text-right">{t("fields.area")}</SortHead>
+                  <SortHead col="status">{t("units.status")}</SortHead>
+                  <SortHead col="tenant">{t("units.tenant")}</SortHead>
+                  <SortHead csv={false} className="w-24 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={8}>
                 {units.map((u) => (
-                  <TableRow key={u.id}>
+                  <DataRow key={u.id} sort={{ unit: unitSortKey(`${u.building.property.name} ${u.building.name}`, u.label), type: t(`unitType.${u.type}`), property: unitSortKey(u.building.property.name, u.label), building: unitSortKey(`${u.building.name}`, u.label), area: Number(u.area), status: occupied(u.leases) ? 0 : 1, tenant: tenantNames(u.leases) || null }} search={`${u.label} ${u.building.property.name} ${u.building.name} ${t(`unitType.${u.type}`)} ${tenantNames(u.leases)}`} filter={{ property: u.building.property.id, type: u.type, status: occupied(u.leases) ? "occupied" : "vacant" }}>
                     <TableCell className="font-medium">
                       <Link href={`/units/${u.id}`} className="hover:underline">
                         {u.label}
@@ -169,10 +165,11 @@ export default async function UnitsPage() {
                         <DeleteButton action={deleteUnit} id={u.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

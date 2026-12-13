@@ -13,7 +13,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Search, X } from "lucide-react";
 import { TableHead, TableRow, TableCell } from "@/components/ui/table";
@@ -49,6 +49,8 @@ interface Ctx {
   /** wirksame Abfrage: ohne sort-Parameter gilt die Standardsortierung der Tabelle */
   query: TableQuery;
   defaultSort: SortState | null;
+  /** Server sortiert (Seiten mit Blättern): Zeilen nicht umordnen oder filtern */
+  server: boolean;
   update: (q: Partial<TableQuery>) => void;
   setCounts: (visible: number, total: number) => void;
 }
@@ -67,8 +69,14 @@ export function DataTable({
   search = true,
   csvName,
   defaultSort,
+  server = false,
   children,
 }: {
+  /**
+   * Sortierung übernimmt der Server (lange Listen mit Blättern): Klick auf einen Spaltenkopf lädt die Seite
+   * mit ?sort=… neu und springt auf Seite 1; die Tabelle ordnet selbst nichts um. Suche und Filter dann aus.
+   */
+  server?: boolean;
   /** Standardsortierung ohne URL-Parameter, z. B. "start:desc" (neuester Vertrag zuerst) */
   defaultSort?: string;
   /** URL-Präfix, nötig wenn mehrere Tabellen auf einer Seite stehen */
@@ -100,17 +108,26 @@ export function DataTable({
   const [text, setText] = useState(query.q);
   const [counts, setCountsState] = useState<{ visible: number; total: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   const update = useCallback(
     (q: Partial<TableQuery>) => {
       // Standardsortierung nicht in die URL schreiben
       const patch = "sort" in q && sameSort(q.sort ?? null, def) ? { ...q, sort: null } : q;
-      const next = writeTableQuery(new URLSearchParams(window.location.search), patch, id).toString();
+      const params = writeTableQuery(new URLSearchParams(window.location.search), patch, id);
+      if (server) {
+        // neue Sortierung gilt ab Seite 1
+        params.delete("page");
+        const url = params.toString() ? `${pathname}?${params}` : pathname;
+        router.replace(url, { scroll: false });
+        return;
+      }
+      const next = params.toString();
       setQs(next);
       // null als state: so übernimmt Next.js die URL, ohne den Server neu zu fragen
       window.history.replaceState(null, "", next ? `${pathname}?${next}` : pathname);
     },
-    [id, pathname, def],
+    [id, pathname, def, server, router],
   );
 
   // Suche verzögert in die URL schreiben, damit Tippen flüssig bleibt.
@@ -143,10 +160,10 @@ export function DataTable({
   };
 
   const active = !!query.q || Object.values(query.filters).some(Boolean);
-  const showToolbar = search || filters.length > 0 || !!csvName;
+  const showToolbar = !server && (search || filters.length > 0 || !!csvName);
 
   return (
-    <TableCtx.Provider value={{ query, defaultSort: def, update, setCounts }}>
+    <TableCtx.Provider value={{ query, defaultSort: def, server, update, setCounts }}>
       <div ref={box}>
         {showToolbar && (
           <div className="flex flex-wrap items-center gap-2 border-b p-2">
@@ -278,14 +295,14 @@ export function DataRow({ className, children }: DataRowProps) {
  */
 export function DataBody({ colSpan, children }: { colSpan: number; children: ReactNode }) {
   const t = useTranslations("table");
-  const { query, setCounts } = useTableCtx();
+  const { query, server, setCounts } = useTableCtx();
   const items = Children.toArray(children).filter(isValidElement) as ReactElement<DataRowProps>[];
   // Zeilen an ihren Props erkennen: Über die Server/Client-Grenze ist el.type eine Lazy-Referenz, nicht DataRow selbst.
   const isRow = (el: ReactElement<DataRowProps>) =>
     el.type === DataRow || (el.props != null && ("sort" in el.props || "search" in el.props || "filter" in el.props));
   const rows = items.filter(isRow);
   const other = items.filter((el) => !isRow(el));
-  const order = applyTableQuery(
+  const order = server ? rows.map((_, i) => i) : applyTableQuery(
     rows.map((r) => ({ sort: r.props.sort as Record<string, SortValue> | undefined, search: r.props.search, filter: r.props.filter })),
     query,
   );

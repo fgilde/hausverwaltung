@@ -7,14 +7,8 @@ import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { MeetingDialog } from "@/components/meeting-dialogs";
 
 export default async function MeetingsPage({
@@ -87,19 +81,20 @@ export default async function MeetingsPage({
           {meetings.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("meetings.empty")}</p>
           ) : (
-            <Table>
+            <DataTable id="mtg" search={false} defaultSort="date:desc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.name")}</TableHead>
-                  <TableHead>{t("fields.date")}</TableHead>
-                  <TableHead>{t("leases.status")}</TableHead>
-                  <TableHead className="text-right">{t("meetings.agenda")}</TableHead>
-                  <TableHead className="text-right">{t("meetings.resolutions")}</TableHead>
+                  <SortHead col="title">{t("fields.name")}</SortHead>
+                  <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
+                  <SortHead col="status">{t("leases.status")}</SortHead>
+                  <SortHead col="agenda" firstDir="desc" className="text-right">{t("meetings.agenda")}</SortHead>
+                  <SortHead col="res" firstDir="desc" className="text-right">{t("meetings.resolutions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={5}>
                 {meetings.map((m) => (
-                  <TableRow key={m.id}>
+                  <DataRow key={m.id} sort={{ title: m.title, date: m.date.getTime(), status: m.status, agenda: m._count.agendaItems, res: m._count.resolutions }} search={m.title}>
                     <TableCell className="font-medium">
                       <Link href={`/meetings/${m.id}`} className="hover:underline">
                         {m.title}
@@ -113,10 +108,11 @@ export default async function MeetingsPage({
                     </TableCell>
                     <TableCell className="text-right">{m._count.agendaItems}</TableCell>
                     <TableCell className="text-right">{m._count.resolutions}</TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>
@@ -130,19 +126,20 @@ export default async function MeetingsPage({
           {resolutions.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("meetings.noResolutions")}</p>
           ) : (
-            <Table>
+            <DataTable id="res" csvName={t("meetings.resolutions")} defaultSort="date:desc" filters={[{ col: "result", label: t("meetings.result"), options: [...new Set(resolutions.map((x) => x.result))].map((k) => ({ value: k, label: t(`resolutionResult.${k}`) })) }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-16">{t("meetings.number")}</TableHead>
-                  <TableHead>{t("fields.name")}</TableHead>
-                  <TableHead>{t("fields.date")}</TableHead>
-                  <TableHead>{t("meetings.result")}</TableHead>
-                  <TableHead className="text-right">{t("meetings.votes")}</TableHead>
+                  <SortHead col="no" className="w-16">{t("meetings.number")}</SortHead>
+                  <SortHead col="title">{t("fields.name")}</SortHead>
+                  <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
+                  <SortHead col="result">{t("meetings.result")}</SortHead>
+                  <SortHead className="text-right">{t("meetings.votes")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={5}>
                 {resolutions.map((r) => (
-                  <TableRow key={r.id}>
+                  <DataRow key={r.id} sort={{ no: r.number, title: r.title, date: r.date.getTime(), result: r.result }} search={`${r.number} ${r.title} ${r.subcommunity?.name ?? ""}`} filter={{ result: r.result }}>
                     <TableCell className="font-mono">{r.number}</TableCell>
                     <TableCell className="font-medium">
                       {r.title}
@@ -157,10 +154,11 @@ export default async function MeetingsPage({
                     <TableCell className="text-right text-muted-foreground">
                       {r.votesYes}/{r.votesNo}/{r.votesAbstain}
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

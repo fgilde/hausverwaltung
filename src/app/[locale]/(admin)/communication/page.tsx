@@ -10,14 +10,8 @@ import { isImapConfigured } from "@/lib/adapters/imap";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { EmailCompose } from "@/components/email-compose";
 import { BulkEmailDialog } from "@/components/bulk-email-dialog";
 import { EmailViewDialog } from "@/components/email-view-dialog";
@@ -241,22 +235,23 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
             {inbound.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground">{t(imapConfigured ? "email.inboxEmpty" : "email.noImap")}</p>
             ) : (
-              <Table>
+              <DataTable id="in" csvName={t("email.title")} defaultSort="date:desc">
+<Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("email.from")}</TableHead>
-                    <TableHead>{t("email.subject")}</TableHead>
-                    <TableHead>{t("email.status")}</TableHead>
-                    <TableHead>{t("fields.date")}</TableHead>
-                    <TableHead className="w-40 text-right">{t("common.actions")}</TableHead>
+                    <SortHead col="from">{t("email.from")}</SortHead>
+                    <SortHead col="subject">{t("email.subject")}</SortHead>
+                    <SortHead col="status">{t("email.status")}</SortHead>
+                    <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
+                    <SortHead csv={false} className="w-40 text-right">{t("common.actions")}</SortHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <DataBody colSpan={5}>
                   {inbound.map((m) => {
                     const name = m.person ? `${m.person.firstName} ${m.person.lastName}` : m.fromName || m.fromAddress;
                     const subject = m.subject ?? "(ohne Betreff)";
                     return (
-                      <TableRow key={m.id} className={cn(!m.readAt && "bg-muted/40")}>
+                      <DataRow key={m.id} className={cn(!m.readAt && "bg-muted/40")} sort={{ from: name, subject, status: m.doneAt ? 2 : m.readAt ? 1 : 0, date: m.receivedAt.getTime() }} search={`${name} ${m.fromAddress} ${subject}`}>
                         <TableCell className={cn(!m.readAt && "font-semibold")}>
                           {m.person ? (
                             <Link href={`/persons/${m.person.id}`} className="hover:underline">
@@ -357,11 +352,12 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             )}
                           </div>
                         </TableCell>
-                      </TableRow>
+                      </DataRow>
                     );
                   })}
-                </TableBody>
+                </DataBody>
               </Table>
+</DataTable>
             )}
           </CardContent>
         </Card>
@@ -379,19 +375,20 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
           {messages.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("email.empty")}</p>
           ) : (
-            <Table>
+            <DataTable id="out" csvName={t("email.title")} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(messages.map((x) => x.status))].map((k) => ({ value: k, label: t(`emailStatus.${k}`) })) }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("email.to")}</TableHead>
-                  <TableHead>{t("email.subject")}</TableHead>
-                  <TableHead>{t("email.status")}</TableHead>
-                  <TableHead>{t("fields.date")}</TableHead>
-                  <TableHead className="w-32 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="to">{t("email.to")}</SortHead>
+                  <SortHead col="subject">{t("email.subject")}</SortHead>
+                  <SortHead col="status">{t("email.status")}</SortHead>
+                  <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
+                  <SortHead csv={false} className="w-32 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={5}>
                 {messages.map((m) => (
-                  <TableRow key={m.id}>
+                  <DataRow key={m.id} sort={{ to: m.toAddress, subject: m.subject, status: m.status, date: (m.sentAt ?? m.createdAt).getTime() }} search={`${m.toAddress} ${m.cc ?? ""} ${m.subject}`} filter={{ status: m.status }}>
                     <TableCell className="font-medium">
                       <span className="flex items-center gap-2">
                         <Mail className="size-4 text-muted-foreground" />
@@ -447,10 +444,11 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                         <DeleteButton action={deleteEmail} id={m.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>
@@ -463,22 +461,23 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
             {letters.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground">{t("letters.empty")}</p>
             ) : (
-              <Table>
+              <DataTable id="letters" csvName={t("letters.title")} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(letters.map((x) => x.status))].map((k) => ({ value: k, label: t(`letterStatus.${k}`) })) }]}>
+<Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("letters.recipient")}</TableHead>
-                    <TableHead>{t("letters.subject")}</TableHead>
-                    <TableHead>{t("letters.shipping")}</TableHead>
-                    <TableHead>{t("fields.date")}</TableHead>
-                    <TableHead className="w-32 text-right">{t("common.actions")}</TableHead>
+                    <SortHead col="to">{t("letters.recipient")}</SortHead>
+                    <SortHead col="subject">{t("letters.subject")}</SortHead>
+                    <SortHead col="shipping">{t("letters.shipping")}</SortHead>
+                    <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
+                    <SortHead csv={false} className="w-32 text-right">{t("common.actions")}</SortHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <DataBody colSpan={5}>
                   {letters.map((l) => {
                     const lines = l.recipient.split("\n");
                     const test = (l.options as { test?: boolean } | null)?.test;
                     return (
-                      <TableRow key={l.id}>
+                      <DataRow key={l.id} sort={{ to: lines[0], subject: l.subject, shipping: l.status, date: (l.sentAt ?? l.createdAt).getTime() }} search={`${l.recipient} ${l.subject}`} filter={{ status: l.status }}>
                         <TableCell className="font-medium">
                           {l.person ? (
                             <Link href={`/persons/${l.person.id}`} className="hover:underline">{lines[0]}</Link>
@@ -550,11 +549,12 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             {canWrite && <DeleteButton action={deleteLetter} id={l.id} />}
                           </div>
                         </TableCell>
-                      </TableRow>
+                      </DataRow>
                     );
                   })}
-                </TableBody>
+                </DataBody>
               </Table>
+</DataTable>
             )}
           </CardContent>
         </Card>
