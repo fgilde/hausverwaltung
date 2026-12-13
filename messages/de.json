@@ -1626,7 +1626,6 @@
   },
   "partialPay": {
     "title": "Teil- und Überzahlungen",
-    "hint": "Passt beim Bankabgleich kein Betrag, aber der Zahler eindeutig zu einem Mietvertrag (Zahlungskennung, IBAN oder Name), wird die Zahlung nach diesen Regeln verteilt. Automatisch aufgeteilte Zahlungen tragen einen Hinweis.",
     "enable": "Teil- und Überzahlungen automatisch verteilen",
     "order": "Reihenfolge im Monat",
     "rentFirst": "Erst Kaltmiete, dann Nebenkosten",

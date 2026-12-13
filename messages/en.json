@@ -1626,7 +1626,6 @@
   },
   "partialPay": {
     "title": "Partial and overpayments",
-    "hint": "If no amount matches during bank matching but the payer clearly belongs to one lease (payment reference, IBAN or name), the payment is distributed by these rules. Automatically split payments carry a note.",
     "enable": "Distribute partial and overpayments automatically",
     "order": "Order within the month",
     "rentFirst": "Base rent first, then service charges",
