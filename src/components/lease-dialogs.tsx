@@ -332,7 +332,6 @@ export async function RenterDialog({ leaseId, persons }: { leaseId: string; pers
         <TextField name="moveIn" label={t("renter.moveIn")} type="date" required={false} />
         <TextField name="moveOut" label={t("renter.moveOut")} type="date" required={false} />
       </div>
-      <p className="text-xs text-muted-foreground">{t("renter.datesHint")}</p>
     </CrudDialog>
   );
 }
@@ -356,7 +355,6 @@ export async function RenterDatesDialog({ id, moveIn, moveOut }: { id: string; m
         <TextField name="moveIn" label={t("renter.moveIn")} type="date" required={false} defaultValue={iso(moveIn)} />
         <TextField name="moveOut" label={t("renter.moveOut")} type="date" required={false} defaultValue={iso(moveOut)} />
       </div>
-      <p className="text-xs text-muted-foreground">{t("renter.datesHint")}</p>
     </CrudDialog>
   );
 }
