@@ -77,7 +77,8 @@
     "groupMore": "More",
     "groupAdmin": "Administration",
     "notes": "Notes",
-    "tax": "Tax"
+    "tax": "Tax",
+    "rentIncreases": "Rent increase"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1875,5 +1876,53 @@
     "invoiceHint": "Suggested is the sum of the year's instalments. The invoice amount is recorded as one cost entry of the property.",
     "applyNow": "Apply to past payments",
     "applied": "{n, plural, =0 {No new matches} one {# payment matched} other {# payments matched}}"
+  },
+  "rentIndex": {
+    "title": "Rent increase by rent index",
+    "subtitle": "Store rent indexes, check the comparative rent per flat and prepare the increase request (§ 558 BGB).",
+    "new": "Add rent index",
+    "name": "Name",
+    "city": "City",
+    "qualified": "Kind",
+    "simple": "simple rent index",
+    "qualifiedYes": "qualified",
+    "validFrom": "Valid from",
+    "validTo": "Valid until",
+    "validity": "Validity",
+    "fieldCount": "Fields",
+    "file": "Fields as CSV",
+    "fileHint": "Semicolon-separated with header baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max. Values in €/m², decimal comma allowed, empty cells apply to all. Location: einfach, mittel or gut. Values are imported unchanged.",
+    "indexes": "Rent indexes",
+    "emptyIndexes": "No rent index yet. It is matched to properties by city.",
+    "candidates": "Flats",
+    "emptyCandidates": "No running residential leases without graduated or index rent.",
+    "lease": "Lease",
+    "current": "Current base rent",
+    "perM2": "€/m²",
+    "span": "Range per rent index",
+    "comparative": "Comparative rent",
+    "cap": "Cap ({cap} %)",
+    "capShort": "Cap",
+    "requestFrom": "Request from",
+    "effectiveFrom": "Effective at the earliest",
+    "suggestion": "Suggestion",
+    "noIncrease": "no increase possible",
+    "prepare": "Prepare increase",
+    "cardTitle": "Comparative rent (rent index)",
+    "noIndex": "No valid rent index stored for {city}.",
+    "noField": "No field of rent index “{name}” matches (check build year, area or location).",
+    "noIndexShort": "no rent index",
+    "noFieldShort": "no matching field",
+    "pending": "A rent increase is already in progress (draft or requested).",
+    "pendingShort": "in progress",
+    "hint": "Suggestion: up to the middle of the range, at most up to the cap. Waiting period: request at the earliest 12 months after the last change, effective after 15 months at the earliest. Increases after modernisation or by index are not covered here. Not legal advice.",
+    "location": "Location",
+    "loc": {
+      "EINFACH": "simple",
+      "MITTEL": "medium",
+      "GUT": "good"
+    },
+    "adjust": "Surcharge/discount per rent index (%)",
+    "features": "Features (reason for surcharges)"
   }
 }

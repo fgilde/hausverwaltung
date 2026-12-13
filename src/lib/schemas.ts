@@ -100,6 +100,15 @@ export const unitSchema = z.object({
     .transform((v) => (v === undefined ? undefined : round4(v))),
   // nicht selbst vermietet: nicht in Belegung/Leerstand zählen (#138). Checkbox "on", API true/false
   excludeFromOccupancy: z.string().optional().transform((v) => v === "on" || v === "true"),
+  // Wohnwertmerkmale für den Mietspiegel (Issue 04); leer löscht, fehlend lässt unverändert
+  wohnlage: z.enum(["", "EINFACH", "MITTEL", "GUT"]).optional().transform((v) => (v === undefined ? undefined : v || null)),
+  rentIndexAdjust: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v ? parseDecimal(v) : null))
+    .refine((v) => v == null || (Number.isFinite(v) && Math.abs(v) <= 100), "Zu-/Abschlag: -100 bis 100 %"),
+  rentIndexNote: clearableStr,
 });
 
 // Beim Bearbeiten ändert sich die Gebäude-Zuordnung nicht → buildingId nicht
