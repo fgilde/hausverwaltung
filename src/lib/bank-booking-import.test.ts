@@ -5,6 +5,7 @@ const db = vi.hoisted(() => ({
   account: { findFirst: vi.fn() },
   payment: { findMany: vi.fn(), create: vi.fn() },
   charge: { findMany: vi.fn() },
+  tenant: { findUnique: vi.fn().mockResolvedValue(null) }, // Teilzahlungs-Regeln: aus
 }));
 const getTenantCurrency = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
