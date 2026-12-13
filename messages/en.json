@@ -1780,15 +1780,11 @@
   },
   "calendarFeed": {
     "title": "Subscribe to calendar",
-    "subtitle": "Show appointments, meetings and deadlines in Outlook, Google, Apple or Thunderbird.",
     "create": "Create subscription link",
     "renew": "Create new link",
     "revoke": "End subscription",
     "copy": "Copy link",
-    "created": "Your subscription link:",
-    "onceHint": "The link is only shown now. Anyone with it can see the events; a new link invalidates the old one.",
-    "activeHint": "A subscription is active. For security the link is only shown when it is created.",
-    "howto": "In your calendar app choose “Subscribe to calendar” or “From URL” and paste the link. Google Calendar fetches the link from its servers, so HaVeWa must be reachable from the internet."
+    "created": "Your subscription link:"
   },
   "depositDeduction": {
     "ABZUG": "Deduction",
