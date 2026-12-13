@@ -144,34 +144,34 @@ model Tenant {
 
   // E-Mail-Benachrichtigungen an Verwalter (#77): aktivierte Arten (lib/notify-kinds),
   // notifyCursorAt = Ende des zuletzt geprüften Zeitfensters
-  notifyEmail    String[] @default([])
+  notifyEmail    String[]  @default([])
   notifyCursorAt DateTime?
 
   // IMAP-Postfach für eingehende Mails (Kommunikationsverlauf, #39)
-  imapHost     String?
-  imapPort     Int?
-  imapUser     String?
-  imapPassword String?
-  imapSecure   Boolean @default(true)
-  imapMailbox  String? // Standard: INBOX
-  lastInboundSyncAt DateTime?
-  imapAutoSync Boolean @default(false) // automatisch im Hintergrund abrufen
-  imapSyncIntervalMin Int @default(30) // Intervall in Minuten (min. 5)
-  imapAttachments   Boolean @default(true) // Anhänge eingehender Mails speichern (nur bekannte Kontakte)
-  imapAttachMaxMb   Int     @default(10)   // max. Größe je Anhang in MB
+  imapHost            String?
+  imapPort            Int?
+  imapUser            String?
+  imapPassword        String?
+  imapSecure          Boolean   @default(true)
+  imapMailbox         String? // Standard: INBOX
+  lastInboundSyncAt   DateTime?
+  imapAutoSync        Boolean   @default(false) // automatisch im Hintergrund abrufen
+  imapSyncIntervalMin Int       @default(30) // Intervall in Minuten (min. 5)
+  imapAttachments     Boolean   @default(true) // Anhänge eingehender Mails speichern (nur bekannte Kontakte)
+  imapAttachMaxMb     Int       @default(10) // max. Größe je Anhang in MB
 
   // Briefversand (#58): Pingen und/oder Deutsche Post E-POSTBUSINESS; Secrets verschlüsselt
   pingenClientId        String?
   pingenClientSecretEnc String?
   pingenOrgId           String? // leer = erste Organisation des Kontos
-  pingenStaging         Boolean @default(false) // Testumgebung (nichts wird gedruckt)
-  letterAutoRefresh     Boolean @default(false) // Briefstatus täglich beim Anbieter abfragen (#65)
+  pingenStaging         Boolean   @default(false) // Testumgebung (nichts wird gedruckt)
+  letterAutoRefresh     Boolean   @default(false) // Briefstatus täglich beim Anbieter abfragen (#65)
   letterAutoRefreshAt   DateTime?
   epostVendorId         String?
   epostEkp              String? // 10-stellige Kundennummer
   epostPasswordEnc      String?
   epostSecretEnc        String?
-  epostTest             Boolean @default(true) // testFlag: Briefe werden nicht gedruckt
+  epostTest             Boolean   @default(true) // testFlag: Briefe werden nicht gedruckt
 
   // Branding (Theme-Farbe als HEX, Logo im Storage)
   brandColor String?
@@ -185,21 +185,21 @@ model Tenant {
   // null → 70 %. Je Kostenposition überschreibbar (CostEntry.consumptionSharePct).
   heatingConsumptionPct Int?
   // Sollstellungslauf: Kaltmiete und Nebenkosten als getrennte Posten (#109)
-  splitRentCharges Boolean @default(false)
+  splitRentCharges      Boolean @default(false)
   // Sollstellungen monatlich automatisch anlegen (#150); autoChargesMonth = zuletzt angelegter Monat (YYYY-MM)
-  autoCharges      Boolean @default(false)
-  autoChargesMonth String?
+  autoCharges           Boolean @default(false)
+  autoChargesMonth      String?
   // Texterkennung (#148): gescannte PDFs beim Hochladen erkennen; ocrUrl = externer Dienst statt ocrmypdf im Image
-  ocrOnUpload  Boolean @default(true)
-  ocrUrl       String?
-  ocrLanguages String?
+  ocrOnUpload           Boolean @default(true)
+  ocrUrl                String?
+  ocrLanguages          String?
   // Abrechnung: tatsächlich gezahlte statt vereinbarte Vorauszahlungen (#113)
-  paidPrepayments Boolean @default(false)
+  paidPrepayments       Boolean @default(false)
   // Einzelabrechnung (#122): Text bei Nachzahlung bzw. Guthaben mit Platzhaltern ({{saldo}}, {{frist}}, {{iban}} …)
-  statementTextDue    String?
-  statementTextCredit String?
+  statementTextDue      String?
+  statementTextCredit   String?
   // Pflichtangaben im Brieffuß (#122), z. B. Registergericht, HRB, Geschäftsführer (§ 35a GmbHG)
-  letterFooter        String?
+  letterFooter          String?
 
   // true bei geseedeten Demo-Daten → öffentliche Marketing-Seite als Fallback
   isDemo Boolean @default(false)
@@ -208,28 +208,28 @@ model Tenant {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  tenantId     String
-  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  email        String   @unique
-  name         String
-  passwordHash String
-  role         UserRole @default(VERWALTER)
-  superAdmin   Boolean  @default(false) // Instanz-Admin: darf Mandanten anlegen/wechseln
-  locale       String   @default("de")
-  personId     String?
-  person       Person?  @relation(fields: [personId], references: [id], onDelete: SetNull)
-  assignedTickets Ticket[] @relation("TicketAssignee")
-  reportedTickets Ticket[] @relation("TicketReporter")
-  apiTokens    ApiToken[]
-  notifications Notification[]
-  sentEmails   EmailMessage[]
+  id                String         @id @default(cuid())
+  tenantId          String
+  tenant            Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email             String         @unique
+  name              String
+  passwordHash      String
+  role              UserRole       @default(VERWALTER)
+  superAdmin        Boolean        @default(false) // Instanz-Admin: darf Mandanten anlegen/wechseln
+  locale            String         @default("de")
+  personId          String?
+  person            Person?        @relation(fields: [personId], references: [id], onDelete: SetNull)
+  assignedTickets   Ticket[]       @relation("TicketAssignee")
+  reportedTickets   Ticket[]       @relation("TicketReporter")
+  apiTokens         ApiToken[]
+  notifications     Notification[]
+  sentEmails        EmailMessage[]
   // Single Logout (#149): Kennung beim IdP (sub, letzte Sitzung sid); Back-Channel-Logout beendet
   // alle SSO-Sitzungen, die vor sessionsRevokedAt begonnen haben
-  ssoSub       String?
-  ssoSid       String?
+  ssoSub            String?
+  ssoSid            String?
   sessionsRevokedAt DateTime?
-  createdAt    DateTime @default(now())
+  createdAt         DateTime       @default(now())
 
   @@index([tenantId])
 }
@@ -268,54 +268,55 @@ model ApiToken {
 }
 
 model Property {
-  id         String         @id @default(cuid())
-  tenantId   String
-  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  name       String
-  street     String
-  zip        String
-  city       String
-  type          PropertyType   @default(WOHNEN)
-  management    ManagementType @default(MIET)
-  meaTotal      Float            @default(1000) // Soll-Summe Miteigentumsanteile (Tausendstel) für WEG
-  feeType       FeeType        @default(PAUSCHAL) // Verwalterhonorar-Modell
-  feeValue      Decimal        @default(0) @db.Decimal(10, 2)
-  custom        Json           @default("{}") // benutzerdefinierte Felder (key→value)
+  id                String                @id @default(cuid())
+  tenantId          String
+  tenant            Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name              String
+  street            String
+  zip               String
+  city              String
+  type              PropertyType          @default(WOHNEN)
+  management        ManagementType        @default(MIET)
+  meaTotal          Float                 @default(1000) // Soll-Summe Miteigentumsanteile (Tausendstel) für WEG
+  feeType           FeeType               @default(PAUSCHAL) // Verwalterhonorar-Modell
+  feeValue          Decimal               @default(0) @db.Decimal(10, 2)
+  custom            Json                  @default("{}") // benutzerdefinierte Felder (key→value)
   // Flächenmodell (Gewerbe): zeitanteilige Teilflächen aus einem Pool statt fester Unit-Fläche.
-  areaModel     Boolean        @default(false)
-  totalArea     Decimal?       @db.Decimal(12, 2) // Gesamtfläche des Pools
+  areaModel         Boolean               @default(false)
+  totalArea         Decimal?              @db.Decimal(12, 2) // Gesamtfläche des Pools
   // Steuer (#103): AfA auf das Gebäude. Satz leer = Vorschlag nach Baujahr.
-  buildYear     Int?
-  afaBasis      Decimal?       @db.Decimal(14, 2) // Bemessungsgrundlage Gebäude
-  afaStart      DateTime? // Anschaffung bzw. Fertigstellung
-  afaRate       Decimal?       @db.Decimal(5, 2) // % p. a.
-  afaDegressive Boolean        @default(false) // § 7 Abs. 5a EStG: 5 % vom Restwert
+  buildYear         Int?
+  afaBasis          Decimal?              @db.Decimal(14, 2) // Bemessungsgrundlage Gebäude
+  afaStart          DateTime? // Anschaffung bzw. Fertigstellung
+  afaRate           Decimal?              @db.Decimal(5, 2) // % p. a.
+  afaDegressive     Boolean               @default(false) // § 7 Abs. 5a EStG: 5 % vom Restwert
   // Abrechnungszeitraum der Betriebskosten: Startmonat 1–12 (1 = Kalenderjahr, 5 = 01.05.–30.04.).
   // CostEntry.year ist dann das Jahr, in dem der Zeitraum beginnt.
-  billingStartMonth Int        @default(1)
+  billingStartMonth Int                   @default(1)
   // Eigentümer/Vermieter, wenn er nicht der Mandant (Verwaltung) ist (#121, § 19 BMG #127)
-  landlordId    String?
-  landlord      Person?        @relation("PropertyLandlord", fields: [landlordId], references: [id], onDelete: SetNull)
-  areaAllocations AreaAllocation[]
-  buildings     Building[]
-  subcommunities Subcommunity[]
-  costEntries   CostEntry[]
-  economicPlans EconomicPlan[]
-  ownerObligations WegOwnerObligation[]
-  reserves      Reserve[]
-  meetings      Meeting[]
-  resolutions   Resolution[]
-  documents     Document[]
-  tickets       Ticket[]
-  maintenance   MaintenanceContract[]
-  appointments  Appointment[]
-  insurances    Insurance[]
-  meters        Meter[] // Haupt- und Allgemeinzähler (#162)
+  landlordId        String?
+  landlord          Person?               @relation("PropertyLandlord", fields: [landlordId], references: [id], onDelete: SetNull)
+  areaAllocations   AreaAllocation[]
+  buildings         Building[]
+  subcommunities    Subcommunity[]
+  costEntries       CostEntry[]
+  economicPlans     EconomicPlan[]
+  ownerObligations  WegOwnerObligation[]
+  reserves          Reserve[]
+  meetings          Meeting[]
+  resolutions       Resolution[]
+  documents         Document[]
+  tickets           Ticket[]
+  maintenance       MaintenanceContract[]
+  appointments      Appointment[]
+  insurances        Insurance[]
+  meters            Meter[] // Haupt- und Allgemeinzähler (#162)
   // Kappungsgrenze § 558 Abs. 3 BGB in % (#155): 20, in Gebieten mit Verordnung 15
-  rentCapPercent Int           @default(20)
-  propertyTax   PropertyTax?
-  noteEntries Note[] // Notizen (#89)
-  createdAt     DateTime       @default(now())
+  rentCapPercent    Int                   @default(20)
+  propertyTax       PropertyTax?
+  noteEntries       Note[] // Notizen (#89)
+  statementRuns     StatementRun[] // festgeschriebene NK-Abrechnungen
+  createdAt         DateTime              @default(now())
 
   @@index([tenantId])
 }
@@ -324,17 +325,17 @@ model Property {
 // Rücklagen, Beschlüsse und Wirtschaftsplan können einer UG zugeordnet werden;
 // verteilt bzw. abgestimmt wird dann nur unter deren Einheiten (eigene MEA-Summe).
 model Subcommunity {
-  id          String              @id @default(cuid())
+  id          String             @id @default(cuid())
   tenantId    String
   propertyId  String
-  property    Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  property    Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   name        String
   units       Unit[]
   costEntries CostEntry[]
   reserves    Reserve[]
   resolutions Resolution[]
   plans       SubcommunityPlan[]
-  createdAt   DateTime            @default(now())
+  createdAt   DateTime           @default(now())
 
   @@index([tenantId])
   @@index([propertyId])
@@ -369,57 +370,57 @@ model Building {
 }
 
 model Unit {
-  id         String   @id @default(cuid())
-  tenantId   String
-  label      String
-  type       UnitType @default(WOHNUNG)
-  area       Decimal  @db.Decimal(10, 2)
-  rooms      Decimal? @db.Decimal(4, 1)
-  mea        Float? // Miteigentumsanteile (Tausendstel) für WEG
-  buildingId String
-  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
-  subcommunityId String? // Untergemeinschaft (#42)
-  subcommunity   Subcommunity? @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
+  id                   String          @id @default(cuid())
+  tenantId             String
+  label                String
+  type                 UnitType        @default(WOHNUNG)
+  area                 Decimal         @db.Decimal(10, 2)
+  rooms                Decimal?        @db.Decimal(4, 1)
+  mea                  Float? // Miteigentumsanteile (Tausendstel) für WEG
+  buildingId           String
+  building             Building        @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  subcommunityId       String? // Untergemeinschaft (#42)
+  subcommunity         Subcommunity?   @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
   // nicht selbst vermietet (fremdes Sondereigentum, mitvermieteter Stellplatz): zählt nicht in Belegung/Leerstand (#138)
-  excludeFromOccupancy Boolean @default(false)
-  leases     Lease[]
-  owners     Owner[]
-  meters     Meter[]
-  costShares CostUnitShare[] // Festanteile/Direktbeträge (#120)
-  tickets    Ticket[]
-  documents  Document[]
-  custom     Json     @default("{}")
-  noteEntries Note[] // Notizen (#89)
-  createdAt  DateTime @default(now())
+  excludeFromOccupancy Boolean         @default(false)
+  leases               Lease[]
+  owners               Owner[]
+  meters               Meter[]
+  costShares           CostUnitShare[] // Festanteile/Direktbeträge (#120)
+  tickets              Ticket[]
+  documents            Document[]
+  custom               Json            @default("{}")
+  noteEntries          Note[] // Notizen (#89)
+  createdAt            DateTime        @default(now())
 
   @@index([tenantId])
   @@index([buildingId])
 }
 
 model Meter {
-  id        String         @id @default(cuid())
-  tenantId  String
+  id              String         @id @default(cuid())
+  tenantId        String
   // Einheit oder, für Haupt- und Allgemeinzähler, direkt das Objekt (#162)
-  unitId    String?
-  unit      Unit?          @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  propertyId String?
-  property   Property?     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  type      MeterType
-  serialNo  String
-  readings  MeterReading[]
+  unitId          String?
+  unit            Unit?          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  propertyId      String?
+  property        Property?      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  type            MeterType
+  serialNo        String
+  readings        MeterReading[]
   // Zählerwechsel (#141): Ein-/Ausbau und Vorgänger; Start-/Endstand sind Ablesungen an diesen Tagen
-  installedAt DateTime?
-  removedAt   DateTime?
-  replacesId  String?   @unique
-  replaces    Meter?    @relation("MeterExchange", fields: [replacesId], references: [id], onDelete: SetNull)
-  replacedBy  Meter?    @relation("MeterExchange")
+  installedAt     DateTime?
+  removedAt       DateTime?
+  replacesId      String?        @unique
+  replaces        Meter?         @relation("MeterExchange", fields: [replacesId], references: [id], onDelete: SetNull)
+  replacedBy      Meter?         @relation("MeterExchange")
   // Zählerübersicht (#145): Eichfrist bis; Funk-ID für Gateways (#146), Zuordnung auch über serialNo
   calibratedUntil DateTime?
   radioId         String?
   // Einbauort und Schlagworte (#162), z. B. „Waschkeller“, „Gartenwasser“
   location        String?
-  tags            String[]  @default([])
-  createdAt DateTime       @default(now())
+  tags            String[]       @default([])
+  createdAt       DateTime       @default(now())
 
   @@index([tenantId])
   @@index([unitId])
@@ -427,16 +428,16 @@ model Meter {
 }
 
 model MeterReading {
-  id        String   @id @default(cuid())
+  id        String              @id @default(cuid())
   tenantId  String
   meterId   String
-  meter     Meter    @relation(fields: [meterId], references: [id], onDelete: Cascade)
+  meter     Meter               @relation(fields: [meterId], references: [id], onDelete: Cascade)
   date      DateTime
-  value     Decimal  @db.Decimal(12, 3)
+  value     Decimal             @db.Decimal(12, 3)
   // Ablesegrund (#145); Zwischenablesung bei Mieterwechsel teilt den Verbrauch in der Abrechnung
   reason    MeterReadingReason?
   note      String?
-  createdAt DateTime @default(now())
+  createdAt DateTime            @default(now())
 
   @@index([tenantId])
   @@index([meterId])
@@ -461,38 +462,38 @@ enum PersonType {
 }
 
 model Person {
-  id        String     @id @default(cuid())
-  tenantId  String
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  firstName String
-  lastName  String
-  email     String?
-  phone     String?
-  type      PersonType @default(SONSTIGE) // Kontaktgruppe (Adressbuch)
-  note      String? // z.B. Mietgesuch bei Interessenten
-  iban          String? // Bankverbindung (#45)
-  accountHolder String? // Kontoinhaber, kann vom Kontaktnamen abweichen
-  address       String? // Postanschrift ohne Namen, zeilenweise (Briefe, #58)
-  owners    Owner[]
-  renters   Renter[]
-  mandates  SepaMandate[]
-  users     User[]
-  documents Document[]
+  id              String           @id @default(cuid())
+  tenantId        String
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  firstName       String
+  lastName        String
+  email           String?
+  phone           String?
+  type            PersonType       @default(SONSTIGE) // Kontaktgruppe (Adressbuch)
+  note            String? // z.B. Mietgesuch bei Interessenten
+  iban            String? // Bankverbindung (#45)
+  accountHolder   String? // Kontoinhaber, kann vom Kontaktnamen abweichen
+  address         String? // Postanschrift ohne Namen, zeilenweise (Briefe, #58)
+  owners          Owner[]
+  renters         Renter[]
+  mandates        SepaMandate[]
+  users           User[]
+  documents       Document[]
   areaAllocations AreaAllocation[]
-  inboundEmails InboundEmail[]
-  letters   Letter[]
-  custom    Json          @default("{}")
-  appointments Appointment[] // Termine, an denen der Kontakt teilnimmt (#74)
-  landlordOf   Property[]    @relation("PropertyLandlord") // Eigentümer/Vermieter von Objekten (#121)
-  noteEntries Note[] // Notizen (#89)
-  createdAt DateTime @default(now())
+  inboundEmails   InboundEmail[]
+  letters         Letter[]
+  custom          Json             @default("{}")
+  appointments    Appointment[] // Termine, an denen der Kontakt teilnimmt (#74)
+  landlordOf      Property[]       @relation("PropertyLandlord") // Eigentümer/Vermieter von Objekten (#121)
+  noteEntries     Note[] // Notizen (#89)
+  createdAt       DateTime         @default(now())
 
   @@index([tenantId])
 }
 
 // Eingehende E-Mail (IMAP-Import) für den Kommunikationsverlauf (#39).
 model InboundEmail {
-  id          String   @id @default(cuid())
+  id          String                   @id @default(cuid())
   tenantId    String
   messageId   String // Message-ID oder Fallback-Schlüssel (Dedup)
   fromAddress String
@@ -501,13 +502,13 @@ model InboundEmail {
   body        String
   receivedAt  DateTime
   personId    String?
-  person      Person?  @relation(fields: [personId], references: [id], onDelete: SetNull)
+  person      Person?                  @relation(fields: [personId], references: [id], onDelete: SetNull)
   attachments InboundEmailAttachment[]
   readAt      DateTime? // gelesen (Posteingang, #43)
   doneAt      DateTime? // bearbeitet/erledigt
   references  String? // Message-IDs aus In-Reply-To/References, leerzeichengetrennt
   threadId    String? // Unterhaltung (#43); null = eigene Unterhaltung (Schlüssel = id)
-  createdAt   DateTime @default(now())
+  createdAt   DateTime                 @default(now())
 
   @@unique([tenantId, messageId])
   @@index([tenantId])
@@ -534,38 +535,39 @@ model InboundEmailAttachment {
 
 // Eigentümer einer Einheit (WEG / Mietobjekt-Eigentümer)
 model Owner {
-  id       String  @id @default(cuid())
+  id       String @id @default(cuid())
   tenantId String
   personId String
-  person   Person  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  person   Person @relation(fields: [personId], references: [id], onDelete: Cascade)
   unitId   String
-  unit     Unit    @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  share    Float     @default(1000) // Anteil an der Einheit (Tausendstel)
+  unit     Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  share    Float  @default(1000) // Anteil an der Einheit (Tausendstel)
 
   @@index([tenantId])
 }
 
 model Lease {
-  id            String           @id @default(cuid())
-  tenantId      String
-  unitId        String
-  unit          Unit             @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  startDate     DateTime
-  endDate       DateTime?
-  rentCold      Decimal          @db.Decimal(10, 2)
-  personCount   Int              @default(1) // ab Vertragsbeginn; spätere Änderungen in occupancies (#90)
-  noticePeriodM Int? // Kündigungsfrist in Monaten
+  id               String             @id @default(cuid())
+  tenantId         String
+  unitId           String
+  unit             Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  startDate        DateTime
+  endDate          DateTime?
+  rentCold         Decimal            @db.Decimal(10, 2)
+  personCount      Int                @default(1) // ab Vertragsbeginn; spätere Änderungen in occupancies (#90)
+  noticePeriodM    Int? // Kündigungsfrist in Monaten
   paymentReference String? // Zahlungskennung (VS) für die Bankzuordnung
-  occupancies   LeaseOccupancy[]
-  renters       Renter[]
-  components    RentComponent[]
-  adjustments   RentAdjustment[]
-  deposit       Deposit?
-  charges       Charge[]
-  areaAllocations AreaAllocation[]
-  custom        Json             @default("{}")
-  documents     Document[] // hinterlegte Dokumente (#99)
-  createdAt     DateTime         @default(now())
+  occupancies      LeaseOccupancy[]
+  renters          Renter[]
+  components       RentComponent[]
+  adjustments      RentAdjustment[]
+  deposit          Deposit?
+  charges          Charge[]
+  areaAllocations  AreaAllocation[]
+  custom           Json               @default("{}")
+  documents        Document[] // hinterlegte Dokumente (#99)
+  statementLines   StatementRunLine[]
+  createdAt        DateTime           @default(now())
 
   @@index([tenantId])
   @@index([unitId])
@@ -630,15 +632,15 @@ enum RentComponentType {
 
 // Wiederkehrende Miet-Bestandteile zusätzlich zur Kaltmiete.
 model RentComponent {
-  id       String            @id @default(cuid())
-  tenantId String
-  leaseId  String
-  lease    Lease             @relation(fields: [leaseId], references: [id], onDelete: Cascade)
-  type     RentComponentType
-  amount       Decimal           @db.Decimal(10, 2)
-  effectiveDate DateTime?        // gültig ab (#87); null = seit Vertragsbeginn
-  endDate      DateTime?         // gültig bis (#87); null = unbefristet
-  note         String?
+  id            String            @id @default(cuid())
+  tenantId      String
+  leaseId       String
+  lease         Lease             @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  type          RentComponentType
+  amount        Decimal           @db.Decimal(10, 2)
+  effectiveDate DateTime? // gültig ab (#87); null = seit Vertragsbeginn
+  endDate       DateTime? // gültig bis (#87); null = unbefristet
+  note          String?
 
   @@index([tenantId])
   @@index([leaseId])
@@ -660,22 +662,22 @@ enum RentIncreaseStatus {
 
 // Staffel-/Indexmiete: geplante oder erfolgte Kaltmieten-Anpassung.
 model RentAdjustment {
-  id            String         @id @default(cuid())
+  id            String              @id @default(cuid())
   tenantId      String
   leaseId       String
-  lease         Lease          @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  lease         Lease               @relation(fields: [leaseId], references: [id], onDelete: Cascade)
   type          AdjustmentType
   effectiveDate DateTime
-  newRentCold   Decimal        @db.Decimal(10, 2)
-  indexBase     Decimal?       @db.Decimal(8, 2) // VPI Basiswert (INDEX)
-  indexNew      Decimal?       @db.Decimal(8, 2) // VPI neuer Wert (INDEX)
-  applied       Boolean        @default(false)
+  newRentCold   Decimal             @db.Decimal(10, 2)
+  indexBase     Decimal?            @db.Decimal(8, 2) // VPI Basiswert (INDEX)
+  indexNew      Decimal?            @db.Decimal(8, 2) // VPI neuer Wert (INDEX)
+  applied       Boolean             @default(false)
   notifiedAt    DateTime? // Mieter über die Staffel informiert (#151)
   note          String?
   // Mieterhöhung mit Zustimmung (#155): Begründung, Versand, Zugang beim Mieter
   status        RentIncreaseStatus?
   reason        String?
-  capBase       Decimal?       @db.Decimal(10, 2) // Kaltmiete drei Jahre vor Wirksamwerden (Kappungsgrenze)
+  capBase       Decimal?            @db.Decimal(10, 2) // Kaltmiete drei Jahre vor Wirksamwerden (Kappungsgrenze)
   requestedAt   DateTime?
   receivedAt    DateTime? // Zugang von Hand; sonst aus E-Mail bzw. Brief
   emailId       String? // Anfrage per E-Mail bzw. Brief, Zugang daraus (#155)
@@ -738,17 +740,17 @@ model Account {
 
 // Self-Service-Connector je Mandant. Private Key verschlüsselt (lib/crypto).
 model BankConnector {
-  id            String     @id @default(cuid())
-  tenantId      String     @unique
-  tenant        Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  applicationId String
-  privateKeyEnc String
-  baseUrl       String? // optional abweichende API-Basis
-  psuType       String     @default("business")
-  autoSync      Boolean    @default(false) // täglich automatisch synchronisieren (#54)
+  id             String     @id @default(cuid())
+  tenantId       String     @unique
+  tenant         Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  applicationId  String
+  privateKeyEnc  String
+  baseUrl        String? // optional abweichende API-Basis
+  psuType        String     @default("business")
+  autoSync       Boolean    @default(false) // täglich automatisch synchronisieren (#54)
   lastAutoSyncAt DateTime?
-  links         BankLink[]
-  createdAt     DateTime   @default(now())
+  links          BankLink[]
+  createdAt      DateTime   @default(now())
 }
 
 // Verknüpfung Enable-Banking-Konto ↔ HaVeWa-Konto (nach Consent).
@@ -789,21 +791,22 @@ enum ChargeType {
 
 // Sollstellung: Forderung gegen Mieter/Eigentümer.
 model Charge {
-  id          String         @id @default(cuid())
-  tenantId    String
-  leaseId     String?
-  lease       Lease?         @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  id               String            @id @default(cuid())
+  tenantId         String
+  leaseId          String?
+  lease            Lease?            @relation(fields: [leaseId], references: [id], onDelete: Cascade)
   // Flächenmodell-Miete: Sollstellung aus einer Teilfläche (statt Vertrag).
   areaAllocationId String?
-  areaAllocation   AreaAllocation? @relation(fields: [areaAllocationId], references: [id], onDelete: Cascade)
-  type        ChargeType     @default(MIETE)
-  period      DateTime // Monatserster des Abrechnungsmonats
-  dueDate     DateTime
-  amount      Decimal        @db.Decimal(10, 2)
-  description String?
-  payments    Payment[]
-  dunnings    DunningNotice[]
-  createdAt   DateTime       @default(now())
+  areaAllocation   AreaAllocation?   @relation(fields: [areaAllocationId], references: [id], onDelete: Cascade)
+  type             ChargeType        @default(MIETE)
+  period           DateTime // Monatserster des Abrechnungsmonats
+  dueDate          DateTime
+  amount           Decimal           @db.Decimal(10, 2)
+  description      String?
+  payments         Payment[]
+  dunnings         DunningNotice[]
+  statementLine    StatementRunLine? @relation("StatementCharge")
+  createdAt        DateTime          @default(now())
 
   @@unique([areaAllocationId, period]) // Dedup je Teilfläche/Monat
   @@index([tenantId])
@@ -816,26 +819,27 @@ enum PaymentDirection {
 }
 
 model Payment {
-  id        String           @id @default(cuid())
-  tenantId  String
-  accountId String?
-  account   Account?         @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  chargeId  String?
-  charge    Charge?          @relation(fields: [chargeId], references: [id], onDelete: SetNull)
-  date      DateTime
-  amount    Decimal          @db.Decimal(10, 2)
-  direction PaymentDirection @default(EINGANG)
-  reference String?
+  id               String            @id @default(cuid())
+  tenantId         String
+  accountId        String?
+  account          Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  chargeId         String?
+  charge           Charge?           @relation(fields: [chargeId], references: [id], onDelete: SetNull)
+  date             DateTime
+  amount           Decimal           @db.Decimal(10, 2)
+  direction        PaymentDirection  @default(EINGANG)
+  reference        String?
   counterparty     String? // Zahler (Eingang) bzw. Empfänger (Ausgang) laut Bank, #60
   counterpartyIban String?
-  externalId String? // Bank-Sync-Transaktions-ID (Dedup)
-  note      String? // manuelle Notiz zur Kontobewegung
+  externalId       String? // Bank-Sync-Transaktions-ID (Dedup)
+  note             String? // manuelle Notiz zur Kontobewegung
   // Teilbetrag einer aufgeteilten Bankbuchung (#106); Summe mit dem Original = Betrag laut Bank
-  splitFromId String?
-  splitFrom   Payment?  @relation("PaymentSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
-  splits      Payment[] @relation("PaymentSplit")
-  documents Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
-  createdAt DateTime         @default(now())
+  splitFromId      String?
+  splitFrom        Payment?          @relation("PaymentSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
+  splits           Payment[]         @relation("PaymentSplit")
+  documents        Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
+  statementCredit  StatementRunLine? @relation("StatementCredit")
+  createdAt        DateTime          @default(now())
 
   @@unique([tenantId, externalId])
   @@index([tenantId])
@@ -919,15 +923,15 @@ model Task {
 // ---------- Instandhaltung ----------
 
 model Contractor {
-  id          String                @id @default(cuid())
-  tenantId    String
-  name        String
-  trade       String // Gewerk
-  email       String?
-  phone       String?
-  tickets     Ticket[]
-  contracts   MaintenanceContract[]
-  createdAt   DateTime              @default(now())
+  id        String                @id @default(cuid())
+  tenantId  String
+  name      String
+  trade     String // Gewerk
+  email     String?
+  phone     String?
+  tickets   Ticket[]
+  contracts MaintenanceContract[]
+  createdAt DateTime              @default(now())
 
   @@index([tenantId])
 }
@@ -1031,46 +1035,46 @@ enum DocumentCategory {
 }
 
 model Document {
-  id         String           @id @default(cuid())
-  tenantId   String
-  propertyId String?
-  property   Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  name       String
-  category   DocumentCategory @default(SONSTIGES)
-  unitId     String?
-  unit       Unit?            @relation(fields: [unitId], references: [id], onDelete: SetNull)
-  personId   String?
-  person     Person?          @relation(fields: [personId], references: [id], onDelete: SetNull)
+  id                    String                   @id @default(cuid())
+  tenantId              String
+  propertyId            String?
+  property              Property?                @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  name                  String
+  category              DocumentCategory         @default(SONSTIGES)
+  unitId                String?
+  unit                  Unit?                    @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  personId              String?
+  person                Person?                  @relation(fields: [personId], references: [id], onDelete: SetNull)
   // Vorgang, bei dem das Dokument hinterlegt ist (#99); höchstens einer gesetzt
   leaseId               String?
-  lease                 Lease?               @relation(fields: [leaseId], references: [id], onDelete: SetNull)
+  lease                 Lease?                   @relation(fields: [leaseId], references: [id], onDelete: SetNull)
   ticketId              String?
-  ticket                Ticket?              @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  ticket                Ticket?                  @relation(fields: [ticketId], references: [id], onDelete: SetNull)
   maintenanceContractId String?
-  maintenanceContract   MaintenanceContract? @relation(fields: [maintenanceContractId], references: [id], onDelete: SetNull)
+  maintenanceContract   MaintenanceContract?     @relation(fields: [maintenanceContractId], references: [id], onDelete: SetNull)
   insuranceId           String?
-  insurance             Insurance?           @relation(fields: [insuranceId], references: [id], onDelete: SetNull)
+  insurance             Insurance?               @relation(fields: [insuranceId], references: [id], onDelete: SetNull)
   costEntryId           String?
-  costEntry             CostEntry?           @relation(fields: [costEntryId], references: [id], onDelete: SetNull)
+  costEntry             CostEntry?               @relation(fields: [costEntryId], references: [id], onDelete: SetNull)
   noteId                String?
-  noteEntry             Note?                @relation(fields: [noteId], references: [id], onDelete: SetNull)
-  mime       String
-  size       Int
-  storageKey String // Dateiname im Storage
-  eInvoice   Boolean          @default(false)
-  invoiceNo   String? // aus E-Rechnung extrahiert
-  invoiceCurrency String?
-  invoiceTotal Decimal?       @db.Decimal(12, 2) // aus E-Rechnung extrahiert
-  ocrAt      DateTime? // Texterkennung gelaufen (#148): Text kann Erkennungsfehler enthalten
-  content    String? // Textinhalt für die Volltextsuche (#157), im Hintergrund aus der Datei gelesen
-  contentAt  DateTime? // null = noch nicht gelesen (neu oder Datei ersetzt)
-  emailAttachments EmailAttachment[]
-  inboundAttachments InboundEmailAttachment[]
-  payments   Payment[] // als Beleg verknüpfte Kontobewegungen (#23)
-  letters    Letter[] @relation("LetterPdf") // Briefe, deren PDF dieses Dokument ist (#58)
-  letterAttachments Letter[] @relation("LetterAttachments") // als Anlage mitversendet (#66)
-  appointments Appointment[] // als Unterlage verknüpfte Termine (#74)
-  createdAt  DateTime         @default(now())
+  noteEntry             Note?                    @relation(fields: [noteId], references: [id], onDelete: SetNull)
+  mime                  String
+  size                  Int
+  storageKey            String // Dateiname im Storage
+  eInvoice              Boolean                  @default(false)
+  invoiceNo             String? // aus E-Rechnung extrahiert
+  invoiceCurrency       String?
+  invoiceTotal          Decimal?                 @db.Decimal(12, 2) // aus E-Rechnung extrahiert
+  ocrAt                 DateTime? // Texterkennung gelaufen (#148): Text kann Erkennungsfehler enthalten
+  content               String? // Textinhalt für die Volltextsuche (#157), im Hintergrund aus der Datei gelesen
+  contentAt             DateTime? // null = noch nicht gelesen (neu oder Datei ersetzt)
+  emailAttachments      EmailAttachment[]
+  inboundAttachments    InboundEmailAttachment[]
+  payments              Payment[] // als Beleg verknüpfte Kontobewegungen (#23)
+  letters               Letter[]                 @relation("LetterPdf") // Briefe, deren PDF dieses Dokument ist (#58)
+  letterAttachments     Letter[]                 @relation("LetterAttachments") // als Anlage mitversendet (#66)
+  appointments          Appointment[] // als Unterlage verknüpfte Termine (#74)
+  createdAt             DateTime                 @default(now())
 
   @@index([tenantId])
   @@index([propertyId])
@@ -1122,23 +1126,23 @@ enum ResolutionResult {
 
 // Beschluss + Beschlusssammlung (§24 Abs. 7 WEG): fortlaufende Nummer je Objekt.
 model Resolution {
-  id            String           @id @default(cuid())
-  tenantId      String
-  propertyId    String
-  property      Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  meetingId     String?
-  meeting       Meeting?         @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  id             String           @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  property       Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  meetingId      String?
+  meeting        Meeting?         @relation(fields: [meetingId], references: [id], onDelete: SetNull)
   subcommunityId String? // Beschluss einer Untergemeinschaft (#42), sonst Gesamt-WEG
-  subcommunity   Subcommunity?   @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
-  number        Int // fortlaufend je Objekt
-  title         String
-  text          String
-  date          DateTime
-  result        ResolutionResult @default(ANGENOMMEN)
-  votesYes      Int              @default(0)
-  votesNo       Int              @default(0)
-  votesAbstain  Int              @default(0)
-  createdAt     DateTime         @default(now())
+  subcommunity   Subcommunity?    @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
+  number         Int // fortlaufend je Objekt
+  title          String
+  text           String
+  date           DateTime
+  result         ResolutionResult @default(ANGENOMMEN)
+  votesYes       Int              @default(0)
+  votesNo        Int              @default(0)
+  votesAbstain   Int              @default(0)
+  createdAt      DateTime         @default(now())
 
   @@index([tenantId])
   @@index([propertyId])
@@ -1191,15 +1195,15 @@ model WegOwnerObligation {
 
 // Erhaltungsrücklage (WEG-Reform 2020).
 model Reserve {
-  id           String              @id @default(cuid())
-  tenantId     String
-  propertyId   String
-  property     Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  name         String
+  id             String               @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  property       Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name           String
   subcommunityId String? // Rücklage einer Untergemeinschaft (#42), sonst Gesamt-WEG
-  subcommunity   Subcommunity?     @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
-  transactions ReserveTransaction[]
-  createdAt    DateTime            @default(now())
+  subcommunity   Subcommunity?        @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
+  transactions   ReserveTransaction[]
+  createdAt      DateTime             @default(now())
 
   @@index([tenantId])
 }
@@ -1255,15 +1259,15 @@ enum AuditAction {
 }
 
 model AuditLog {
-  id       String      @id @default(cuid())
-  tenantId String
-  userId   String?
-  userName String?
-  action   AuditAction
-  entity   String // Modellname, z. B. "Property"
-  entityId String?
-  summary  String? // menschenlesbare Kurzbeschreibung
-  createdAt DateTime   @default(now())
+  id        String      @id @default(cuid())
+  tenantId  String
+  userId    String?
+  userName  String?
+  action    AuditAction
+  entity    String // Modellname, z. B. "Property"
+  entityId  String?
+  summary   String? // menschenlesbare Kurzbeschreibung
+  createdAt DateTime    @default(now())
 
   @@index([tenantId])
   @@index([createdAt])
@@ -1282,27 +1286,27 @@ enum LetterStatus {
 
 // Brief (#58): als PDF (DIN 5008) erstellt, optional per Pingen oder Deutsche Post versendet.
 model Letter {
-  id         String       @id @default(cuid())
-  tenantId   String
-  personId   String?
-  person     Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
-  recipient  String // Anschrift, Zeilen durch \n getrennt
-  subject    String
-  body       String
-  documentId String?
-  document   Document?    @relation("LetterPdf", fields: [documentId], references: [id], onDelete: SetNull)
-  attachments Document[]  @relation("LetterAttachments") // Anlagen, beim Versand angehängt (#66)
-  provider   String? // PINGEN | EPOST, null = nur PDF
-  providerId String? // Brief-ID beim Anbieter
-  options    Json? // Druck-/Versandoptionen (Farbe, Duplex, Produkt, Einschreiben)
-  status     LetterStatus @default(ENTWURF)
-  statusText String? // Status/Fehler im Wortlaut des Anbieters
-  sentAt     DateTime?
-  scheduledAt DateTime? // geplanter Versand (#79)
-  sentById   String?
+  id           String              @id @default(cuid())
+  tenantId     String
+  personId     String?
+  person       Person?             @relation(fields: [personId], references: [id], onDelete: SetNull)
+  recipient    String // Anschrift, Zeilen durch \n getrennt
+  subject      String
+  body         String
+  documentId   String?
+  document     Document?           @relation("LetterPdf", fields: [documentId], references: [id], onDelete: SetNull)
+  attachments  Document[]          @relation("LetterAttachments") // Anlagen, beim Versand angehängt (#66)
+  provider     String? // PINGEN | EPOST, null = nur PDF
+  providerId   String? // Brief-ID beim Anbieter
+  options      Json? // Druck-/Versandoptionen (Farbe, Duplex, Produkt, Einschreiben)
+  status       LetterStatus        @default(ENTWURF)
+  statusText   String? // Status/Fehler im Wortlaut des Anbieters
+  sentAt       DateTime?
+  scheduledAt  DateTime? // geplanter Versand (#79)
+  sentById     String?
   statusEvents LetterStatusEvent[]
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
 
   @@index([tenantId])
 }
@@ -1389,35 +1393,35 @@ model AreaAllocation {
 
 // Kostenposition je Objekt und Abrechnungsjahr (BetrKV).
 model CostEntry {
-  id           String             @id @default(cuid())
-  tenantId     String
-  propertyId   String
-  property     Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  year         Int
+  id                  String             @id @default(cuid())
+  tenantId            String
+  propertyId          String
+  property            Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  year                Int
   // Leistungszeitraum (optional): Kosten gehen nur anteilig nach Tagen in jeden Abrechnungszeitraum ein,
   // den er überschneidet (z. B. Grundsteuer je Kalenderjahr bei Abrechnung Mai–April). Ohne: ganz in `year`.
-  serviceStart DateTime?
-  serviceEnd   DateTime?
-  type         CostType
-  amount       Decimal            @db.Decimal(12, 2)
-  method       AllocationMethodDb @default(AREA)
-  umlagefaehig Boolean            @default(true)
-  subcommunityId String? // nur Einheiten dieser Untergemeinschaft tragen die Kosten (#42)
-  subcommunity   Subcommunity?    @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
-  unitTypes      UnitType[]       @default([]) // nur Einheiten dieser Typen tragen die Kosten, leer = alle (#105)
+  serviceStart        DateTime?
+  serviceEnd          DateTime?
+  type                CostType
+  amount              Decimal            @db.Decimal(12, 2)
+  method              AllocationMethodDb @default(AREA)
+  umlagefaehig        Boolean            @default(true)
+  subcommunityId      String? // nur Einheiten dieser Untergemeinschaft tragen die Kosten (#42)
+  subcommunity        Subcommunity?      @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
+  unitTypes           UnitType[]         @default([]) // nur Einheiten dieser Typen tragen die Kosten, leer = alle (#105)
   // Nur bei Heiz-/Warmwasserkosten: Verbrauchsanteil in % (50–100). null →
   // Mandanten-Standard (Tenant.heatingConsumptionPct) → 70.
   consumptionSharePct Int?
   // CO2KostAufG (#125), nur Heizung/Warmwasser: CO2-Kosten und Ausstoß im Abrechnungsjahr
-  co2Cost      Decimal?           @db.Decimal(12, 2)
-  co2Kg        Float?
+  co2Cost             Decimal?           @db.Decimal(12, 2)
+  co2Kg               Float?
   // Externe Abrechnung (#120), z. B. Messdienst: Anbieter und Datum für „lt. Abrechnung … vom …“
-  externalProvider String?
-  externalDate     DateTime?
-  unitShares   CostUnitShare[] // Festanteil je Einheit bei Schlüssel CUSTOM (#120)
-  note         String?
-  documents    Document[] // hinterlegte Dokumente (#99)
-  createdAt    DateTime           @default(now())
+  externalProvider    String?
+  externalDate        DateTime?
+  unitShares          CostUnitShare[] // Festanteil je Einheit bei Schlüssel CUSTOM (#120)
+  note                String?
+  documents           Document[] // hinterlegte Dokumente (#99)
+  createdAt           DateTime           @default(now())
 
   @@index([tenantId])
   @@index([propertyId, year])
@@ -1468,16 +1472,69 @@ model Insurance {
 
 // Grundsteuer (Reform 2025): Werte je Objekt, Jahresbetrag = Messbetrag * Hebesatz/100.
 model PropertyTax {
-  id             String   @id @default(cuid())
-  tenantId       String
-  propertyId     String   @unique
-  property       Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  aktenzeichen   String?
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String   @unique
+  property        Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  aktenzeichen    String?
   grundsteuerwert Decimal? @db.Decimal(14, 2)
-  messbetrag     Decimal? @db.Decimal(12, 2)
-  hebesatz       Decimal? @db.Decimal(6, 2) // Prozent
-  note           String?
-  createdAt      DateTime @default(now())
+  messbetrag      Decimal? @db.Decimal(12, 2)
+  hebesatz        Decimal? @db.Decimal(6, 2) // Prozent
+  note            String?
+  createdAt       DateTime @default(now())
 
   @@index([tenantId])
+}
+
+// Festgeschriebene Betriebskostenabrechnung je Objekt und Abrechnungsjahr: Stand beim Festschreiben/Versand,
+// damit PDF, Buchung und Übersicht zu dem passen, was die Mieter bekommen haben.
+model StatementRun {
+  id          String             @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  property    Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  year        Int
+  finalizedAt DateTime           @default(now())
+  finalizedBy String?
+  sentAt      DateTime? // erster Versand (Frist § 556 Abs. 3 BGB)
+  totalUmlage Decimal            @db.Decimal(12, 2)
+  snapshot    Json // StatementResult zum Zeitpunkt des Festschreibens
+  lines       StatementRunLine[]
+
+  @@unique([propertyId, year])
+  @@index([tenantId])
+}
+
+enum StatementCredit {
+  OFFEN
+  VERRECHNET
+  AUSGEZAHLT
+}
+
+model StatementRunLine {
+  id              String           @id @default(cuid())
+  runId           String
+  run             StatementRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  key             String // leaseId bzw. unitId bei Leerstand
+  unitId          String
+  leaseId         String?
+  lease           Lease?           @relation(fields: [leaseId], references: [id], onDelete: SetNull)
+  label           String
+  allocated       Decimal          @db.Decimal(12, 2)
+  prepayment      Decimal          @db.Decimal(12, 2)
+  balance         Decimal          @db.Decimal(12, 2) // >0 Guthaben, <0 Nachzahlung
+  flatRate        Boolean          @default(false)
+  sentAt          DateTime?
+  deliveredAt     DateTime? // Zugang beim Mieter: Fälligkeit der Nachzahlung, Frist für Einwendungen
+  chargeId        String?          @unique
+  charge          Charge?          @relation("StatementCharge", fields: [chargeId], references: [id], onDelete: SetNull)
+  creditStatus    StatementCredit?
+  creditPaymentId String?          @unique
+  creditPayment   Payment?         @relation("StatementCredit", fields: [creditPaymentId], references: [id], onDelete: SetNull)
+  creditSettledAt DateTime?
+  prepaymentNew   Decimal?         @db.Decimal(10, 2) // übernommene neue monatliche Vorauszahlung (§ 560 Abs. 4 BGB)
+  prepaymentFrom  DateTime?
+
+  @@unique([runId, key])
+  @@index([leaseId])
 }

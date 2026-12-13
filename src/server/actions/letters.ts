@@ -22,7 +22,7 @@ import { dunningLetterBody } from "@/lib/dunning";
 import { dunningFor } from "@/server/dunning";
 import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
 import { deliverLetter, queueLetter, type QueueResult } from "@/server/outbox";
-import { computeStatement } from "@/server/statements";
+import { ensureStatementRun, markStatementSent } from "@/server/statement-runs";
 import { statementPdfFor } from "@/server/statement-pdf";
 import { money } from "@/lib/format";
 import { getTenantCurrency } from "@/lib/tenant-currency";
@@ -56,14 +56,14 @@ async function storeLetter(
   user: SessionUser,
   l: {
     personId: string | null; recipient: string[]; subject: string; body: string; place: string; date: string; attachmentIds: string[]; propertyId?: string;
-    pdf?: { data: Buffer; name: string; category: "ABRECHNUNG" }; // fertiges Brief-PDF statt aus dem Text (Abrechnung per Post)
+    pdf?: { data: Buffer; name: string; category: "ABRECHNUNG"; leaseId?: string | null; unitId?: string | null }; // fertiges Brief-PDF statt aus dem Text (Abrechnung per Post)
   },
 ) {
   const pdf = l.pdf?.data ?? (await buildLetterPdf(user.tenantId, l));
   const storageKey = await saveFile(pdf, ".pdf");
   const doc = await prisma.document.create({
     data: {
-      tenantId: user.tenantId, personId: l.personId, propertyId: l.propertyId ?? null, category: l.pdf?.category ?? "BRIEF", mime: "application/pdf", size: pdf.length, storageKey,
+      tenantId: user.tenantId, personId: l.personId, propertyId: l.propertyId ?? null, leaseId: l.pdf?.leaseId ?? null, unitId: l.pdf?.unitId ?? null, category: l.pdf?.category ?? "BRIEF", mime: "application/pdf", size: pdf.length, storageKey,
       name: l.pdf?.name ?? `Brief ${l.subject.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80)}.pdf`,
     },
   });
@@ -225,9 +225,11 @@ export async function letterStatementToTenants(_p: ActionState, fd: FormData): P
   const user = await requireWriter();
   const propertyId = str(fd.get("propertyId"));
   const year = Number(fd.get("year")) || new Date().getFullYear();
-  const st = await computeStatement(user.tenantId, propertyId, year);
+  // Versand schreibt die Abrechnung fest: PDF, Buchung und Übersicht beziehen sich auf diesen Stand
+  const { st, run } = await ensureStatementRun(user.tenantId, propertyId, year, user.email);
   if (!st.property) return { error: "Objekt nicht gefunden" };
   const units = st.units.filter((u) => u.leaseId && !u.flatRate && u.renterPersonIds.length); // Pauschale: keine Abrechnung (#110)
+  const sentKeys: string[] = [];
   const addressees = new Map((await letterRecipients(user.tenantId, [...new Set(units.flatMap((u) => u.renterPersonIds))])).map((r) => [r.id, r]));
   const ids: string[] = [];
   const skipped: string[] = [];
@@ -244,12 +246,16 @@ export async function letterStatementToTenants(_p: ActionState, fd: FormData): P
     const subject = `Betriebskostenabrechnung ${st.period.label} · ${u.label}`; // "2025" bzw. "2025/26", wie der Mailversand
     const letter = await storeLetter(user, {
       personId: letters[0].personId, propertyId, recipient: letters[0].recipient, subject, body: subject, place: "", date: "", attachmentIds: [],
-      pdf: { data: single.pdf, name: `Abrechnung ${st.period.label.replace("/", "-")} - ${u.label}.pdf`, category: "ABRECHNUNG" },
+      pdf: { data: single.pdf, name: `Abrechnung ${st.period.label.replace("/", "-")} - ${u.label}.pdf`, category: "ABRECHNUNG", leaseId: u.leaseId, unitId: u.id },
     });
     ids.push(letter.id);
+    sentKeys.push(u.key);
   }
   if (ids.length === 0) return { error: skipped.length ? `Keine vollständige Anschrift hinterlegt: ${skipped.join(", ")}` : "Keine Abrechnungen zu versenden" };
-  return queueMany(user, ids, fd, skipped);
+  const res = await queueMany(user, ids, fd, skipped);
+  // ponytail: als versendet gilt das Einplanen; ohne Versandweg (Entwurf) wird der Versand von Hand vermerkt
+  if (!res.error && providerOf(fd)) await markStatementSent(run.id, sentKeys);
+  return res;
 }
 
 /** Bereits erstellten Brief (Entwurf oder fehlgeschlagen) versenden. */

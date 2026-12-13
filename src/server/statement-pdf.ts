@@ -8,7 +8,7 @@ import { costTitle, statementRows, type StatementRow } from "@/lib/statement-row
 import { openLetter, mm, type LetterInput } from "@/server/letter-pdf";
 import { senderLines, tenantContact, letterRecipients, paymentAccount } from "@/server/letters";
 import { statementPaymentText } from "@/lib/statement-text";
-import { computeStatement } from "@/server/statements";
+import { statementFor } from "@/server/statement-runs";
 
 // Betriebskostenabrechnung als PDF (#94, #102): Einzelabrechnung je Mietverhältnis mit allen
 // Rechenschritten im Briefformat, dazu eine Übersicht fürs ganze Objekt. Ersetzt die
@@ -196,12 +196,12 @@ export function statementOverviewPdf(s: StatementOverviewInput): Promise<Buffer>
 }
 
 /**
- * PDFs einer Abrechnung aus computeStatement: ohne `key` die Übersicht plus alle
+ * PDFs einer Abrechnung (festgeschrieben, sonst live berechnet): ohne `key` die Übersicht plus alle
  * Einzelabrechnungen in einer Datei (statt der Druckansicht, #102), mit `key` nur die
  * Einzelabrechnung dieses Mietverhältnisses (#94). null, wenn es Objekt/Zeile nicht gibt.
  */
 export async function statementPdfFor(tenantId: string, propertyId: string, year: number, key?: string) {
-  const st = await computeStatement(tenantId, propertyId, year);
+  const { st } = await statementFor(tenantId, propertyId, year);
   if (!st.property) return null;
   // Label "2025" bzw. "2025/26" (abweichender Abrechnungszeitraum); im Dateinamen ohne "/"
   const label = st.period.label;
@@ -281,7 +281,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       notes,
       landlord,
       paymentText: statementPaymentText({
-        balance: u.balance, allocated: u.allocated, date: new Date(), currency,
+        balance: u.balance, allocated: u.allocated, monthsActive: u.monthsActive, date: new Date(), currency,
         iban: account?.iban, holder: account ? t?.name : null,
         purpose: `Betriebskosten ${label} ${u.label}`,
         textDue: t?.statementTextDue, textCredit: t?.statementTextCredit,
