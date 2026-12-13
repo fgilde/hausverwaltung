@@ -54,7 +54,7 @@ export default async function LeasesPage() {
     value: u.id,
     label: `${u.building.property.name} · ${u.building.name} · ${u.label}`,
   }));
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
 
   const now = new Date();
   const statusOf = (l: (typeof leases)[number]) => {
@@ -123,7 +123,7 @@ export default async function LeasesPage() {
                 {leases.map((l) => {
                   const st = statusOf(l);
                   const unitLabel = `${l.unit.building.property.name} · ${l.unit.label}`;
-                  const tenants = l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ");
+                  const tenants = l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ");
                   return (
                     <DataRow
                       key={l.id}

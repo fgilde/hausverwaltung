@@ -545,7 +545,13 @@
   "renter": {
     "title": "Mieter",
     "add": "Mieter hinzufügen",
-    "empty": "Keine Mieter zugeordnet."
+    "empty": "Keine Mieter zugeordnet.",
+    "moveIn": "Eingezogen am",
+    "moveOut": "Ausgezogen am",
+    "movedIn": "eingezogen {date}",
+    "movedOut": "ausgezogen {date}",
+    "editDates": "Ein-/Auszug ändern",
+    "datesHint": "Nur ausfüllen, wenn der Mieter nach Vertragsbeginn eingezogen bzw. vor Vertragsende ausgezogen ist."
   },
   "rentComponentType": {
     "NEBENKOSTEN": "Nebenkosten-Vorauszahlung",

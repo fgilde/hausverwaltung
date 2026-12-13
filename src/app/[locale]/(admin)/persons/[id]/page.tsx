@@ -110,7 +110,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
   // Ein- und ausgehende Mails in einheitlicher Form (gleiche Zeile, gleicher Dialog).
   // Von/An immer als „Name <Adresse>“: Verwaltung = Mandantenname + SMTP- bzw.
   // IMAP-Adresse, Kontakt = Kontaktname (#44).
-  const personName = `${person.firstName} ${person.lastName}`;
+  const personName = `${person.firstName} ${person.lastName}`.trim();
   const toLabel = (to: string) =>
     to.trim().toLowerCase() === person.email?.toLowerCase() ? addr(personName, person.email!) : to;
   // Briefe an den Kontakt (#69) gehören mit in den Verlauf.

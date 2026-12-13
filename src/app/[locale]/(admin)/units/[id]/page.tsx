@@ -77,7 +77,7 @@ export default async function UnitDetailPage({
       select: { key: true, label: true },
     }),
   ]);
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
   const unitCustom = (unit.custom as Record<string, string>) ?? {};
 
   return (
@@ -138,7 +138,7 @@ export default async function UnitDetailPage({
                 className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-muted"
               >
                 <span className="font-medium">
-                  {l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") ||
+                  {l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") ||
                     t("common.none")}
                 </span>
                 <span className="text-muted-foreground">

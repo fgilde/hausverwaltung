@@ -135,8 +135,8 @@ export default async function PropertyDetailPage({
         const total = Number(property.totalArea ?? 0);
         const name = (a: (typeof allocations)[number]) =>
           a.label ||
-          (a.person ? `${a.person.firstName} ${a.person.lastName}` : "") ||
-          (a.lease ? a.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") : "") ||
+          (a.person ? `${a.person.firstName} ${a.person.lastName}`.trim() : "") ||
+          (a.lease ? a.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") : "") ||
           t("areaModel.vacancy");
         const slices = allocations.map((a) => ({
           id: a.id,
@@ -158,9 +158,9 @@ export default async function PropertyDetailPage({
           .reduce((s, a) => s + Number(a.area), 0);
         const leaseOpts = propLeases.map((l) => ({
           value: l.id,
-          label: `${l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") || l.id}`,
+          label: `${l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") || l.id}`,
         }));
-        const personOpts = persons.map((pp) => ({ value: pp.id, label: `${pp.firstName} ${pp.lastName}` }));
+        const personOpts = persons.map((pp) => ({ value: pp.id, label: `${pp.firstName} ${pp.lastName}`.trim() }));
         const nameById = new Map(allocations.map((a) => [a.id, name(a)]));
         return { allocations, total, stmt, w, activePool, leaseOpts, personOpts, nameById };
       })()

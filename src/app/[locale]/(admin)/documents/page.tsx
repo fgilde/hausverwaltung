@@ -82,7 +82,7 @@ export default async function DocumentsPage({
   ]);
   const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));
   const unitOpts = units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` }));
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}`.trim() }));
   const linkOpts = await documentLinkOptions(tenantId, locale, currency);
   const linkLabel = new Map(linkOpts.map((o) => [o.value, o.label]));
 
@@ -178,7 +178,7 @@ export default async function DocumentsPage({
                   const linked = [
                     d.property?.name,
                     d.unit?.label,
-                    d.person ? `${d.person.firstName} ${d.person.lastName}` : null,
+                    d.person ? `${d.person.firstName} ${d.person.lastName}`.trim() : null,
                     linkLabel.get(documentLinkOf(d)),
                   ].filter(Boolean).join(" · ");
                   return (

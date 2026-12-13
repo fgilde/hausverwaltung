@@ -29,7 +29,7 @@ export async function GET() {
       u.rooms == null ? "" : Number(u.rooms),
       u.mea ?? "",
       active ? "vermietet" : "leer",
-      active ? active.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") : "",
+      active ? active.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") : "",
     ];
   });
   return csvResponse(

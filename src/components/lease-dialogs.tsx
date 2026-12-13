@@ -14,6 +14,7 @@ import {
   createDepositCharges,
   addDepositDeduction,
   addRenter,
+  updateRenter,
   addOccupancy,
   answerRentIncreaseAction,
 } from "@/server/actions/leases";
@@ -45,6 +46,7 @@ type LeaseData = {
   personCount: number;
   noticePeriodM: number | null;
   paymentReference: string | null;
+  note?: string | null;
   custom?: Record<string, string>;
 };
 
@@ -145,6 +147,7 @@ export async function LeaseDialog({
         required={false}
         defaultValue={lease?.paymentReference ?? undefined}
       />
+      <TextAreaField name="note" label={t("fields.note")} rows={3} defaultValue={lease?.note ?? ""} />
       <CustomFields defs={customDefs} values={lease?.custom} />
     </CrudDialog>
   );
@@ -380,6 +383,35 @@ export async function RenterDialog({ leaseId, persons }: { leaseId: string; pers
     >
       <input type="hidden" name="leaseId" value={leaseId} />
       <SelectField name="personId" label={t("leases.selectPerson")} options={persons} />
+      <div className="grid grid-cols-2 gap-4">
+        <TextField name="moveIn" label={t("renter.moveIn")} type="date" required={false} />
+        <TextField name="moveOut" label={t("renter.moveOut")} type="date" required={false} />
+      </div>
+      <p className="text-xs text-muted-foreground">{t("renter.datesHint")}</p>
+    </CrudDialog>
+  );
+}
+
+/** Ein-/Auszug eines Mitmieters, wenn er vom Vertrag abweicht. */
+export async function RenterDatesDialog({ id, moveIn, moveOut }: { id: string; moveIn: Date | null; moveOut: Date | null }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={
+        <Button variant="ghost" size="icon" aria-label={t("renter.editDates")} title={t("renter.editDates")}>
+          <Pencil className="size-4" />
+        </Button>
+      }
+      title={t("renter.editDates")}
+      action={updateRenter}
+      submitLabel={t("common.save")}
+    >
+      <input type="hidden" name="id" value={id} />
+      <div className="grid grid-cols-2 gap-4">
+        <TextField name="moveIn" label={t("renter.moveIn")} type="date" required={false} defaultValue={iso(moveIn)} />
+        <TextField name="moveOut" label={t("renter.moveOut")} type="date" required={false} defaultValue={iso(moveOut)} />
+      </div>
+      <p className="text-xs text-muted-foreground">{t("renter.datesHint")}</p>
     </CrudDialog>
   );
 }

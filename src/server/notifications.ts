@@ -37,7 +37,7 @@ export async function runNotifications(tenantId: string, kinds: NotifyKind[], pr
     if (open.length) {
       const items = open.map(({ c, open }) => {
         const who = c.lease?.renters[0]?.person;
-        const name = who ? `${who.firstName} ${who.lastName}` : (c.areaAllocation?.label ?? "");
+        const name = who ? `${who.firstName} ${who.lastName}`.trim() : (c.areaAllocation?.label ?? "");
         return `${[name, c.lease?.unit.label].filter(Boolean).join(" · ")}: ${money(open, "de", currency)} offen (fällig ${date(c.dueDate)})`;
       });
       await notifyManagers(tenantId, {

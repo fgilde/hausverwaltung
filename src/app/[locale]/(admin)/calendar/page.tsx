@@ -62,7 +62,7 @@ export default async function CalendarPage({
   ]);
   // Wartungen stehen schon als eigene Einträge im Kalender
   const deadlines = allDeadlines.filter((d) => d.kind !== "MAINTENANCE");
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
   const documentOpts = documents.map((d) => ({ value: d.id, label: d.name }));
 
   const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));

@@ -57,7 +57,7 @@ export default async function SettingsPage() {
   const roles = assignableRoles(user.role);
   const canManage = roles.length > 0;
   const roleOptions = roles.map((r) => ({ value: r, label: t(`userRole.${r}`) }));
-  const personOptions = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}` }));
+  const personOptions = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}`.trim() }));
   const tokenRows = tokens.map((tk) => ({
     id: tk.id,
     name: tk.name,

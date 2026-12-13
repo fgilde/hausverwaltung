@@ -107,7 +107,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
     box === "in" && canWrite
       ? await Promise.all([attachmentImportOptions(user.tenantId), attachmentDefaults(user.tenantId, inbound.map((m) => m.personId))])
       : [null, new Map()];
-  const personOpts = persons.map((p) => ({ id: p.id, label: `${p.firstName} ${p.lastName}`, email: p.email! }));
+  const personOpts = persons.map((p) => ({ id: p.id, label: `${p.firstName} ${p.lastName}`.trim(), email: p.email! }));
   const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));
   const configured = isMailerConfigured({
     host: tenant?.smtpHost,
@@ -248,7 +248,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                 </TableHeader>
                 <DataBody colSpan={5}>
                   {inbound.map((m) => {
-                    const name = m.person ? `${m.person.firstName} ${m.person.lastName}` : m.fromName || m.fromAddress;
+                    const name = m.person ? `${m.person.firstName} ${m.person.lastName}`.trim() : m.fromName || m.fromAddress;
                     const subject = m.subject ?? "(ohne Betreff)";
                     return (
                       <DataRow key={m.id} className={cn(!m.readAt && "bg-muted/40")} sort={{ from: name, subject, status: m.doneAt ? 2 : m.readAt ? 1 : 0, date: m.receivedAt.getTime() }} search={`${name} ${m.fromAddress} ${subject}`}>

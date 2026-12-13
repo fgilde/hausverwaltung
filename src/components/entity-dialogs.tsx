@@ -381,7 +381,7 @@ export async function PersonDialog({
     >
       {edit && <input type="hidden" name="id" value={person!.id} />}
       <div className="grid grid-cols-2 gap-4">
-        <TextField name="firstName" label={t("fields.firstName")} defaultValue={person?.firstName} />
+        <TextField name="firstName" label={t("fields.firstName")} required={false} defaultValue={person?.firstName} />
         <TextField name="lastName" label={t("fields.lastName")} defaultValue={person?.lastName} />
       </div>
       <TextField

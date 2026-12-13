@@ -31,6 +31,7 @@ import {
   DepositDialog,
   DepositChargesDialog,
   DepositDeductionDialog,
+  RenterDatesDialog,
   RenterDialog,
   OccupancyDialog,
 } from "@/components/lease-dialogs";
@@ -99,7 +100,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
       select: { key: true, label: true },
     }),
   ]);
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
   const unitOpts = units.map((u) => ({
     value: u.id,
     label: `${u.building.property.name} · ${u.building.name} · ${u.label}`,
@@ -135,6 +136,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
           <p className="text-sm text-muted-foreground">
             {date(lease.startDate, df)} – {lease.endDate ? date(lease.endDate, df) : t("leases.unlimited")}
           </p>
+          {lease.note && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm">{lease.note}</p>}
         </div>
         <div className="flex gap-1">
           {/* Mieterwechsel (Issue 06) */}
@@ -161,6 +163,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
               personCount: lease.personCount,
               noticePeriodM: lease.noticePeriodM,
               paymentReference: lease.paymentReference,
+              note: lease.note,
               custom: (lease.custom as Record<string, string>) ?? {},
             }}
           />
@@ -184,13 +187,23 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                   <span className="text-sm">
                     {r.person.firstName} {r.person.lastName}
                     {r.person.email ? ` · ${r.person.email}` : ""}
+                    {(r.moveIn || r.moveOut) && (
+                      <span className="block text-xs text-muted-foreground">
+                        {[r.moveIn && t("renter.movedIn", { date: date(r.moveIn, df) }), r.moveOut && t("renter.movedOut", { date: date(r.moveOut, df) })]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
                   </span>
-                  <form action={deleteRenter}>
-                    <input type="hidden" name="id" value={r.id} />
-                    <Button type="submit" variant="ghost" size="icon" aria-label={t("common.delete")}>
-                      <X className="size-4" />
-                    </Button>
-                  </form>
+                  <span className="flex items-center">
+                    <RenterDatesDialog id={r.id} moveIn={r.moveIn} moveOut={r.moveOut} />
+                    <form action={deleteRenter}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <Button type="submit" variant="ghost" size="icon" aria-label={t("common.delete")}>
+                        <X className="size-4" />
+                      </Button>
+                    </form>
+                  </span>
                 </div>
               ))
             )}

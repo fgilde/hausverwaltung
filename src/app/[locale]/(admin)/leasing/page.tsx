@@ -117,7 +117,7 @@ export default async function LeasingPage() {
                   >
                     <span>
                       {l.unit.building.property.name} · {l.unit.label} ·{" "}
-                      {l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ")}
+                      {l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")}
                     </span>
                     <Badge variant="secondary">{l.endDate ? date(l.endDate, df) : ""}</Badge>
                   </Link>

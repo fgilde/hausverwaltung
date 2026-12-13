@@ -117,7 +117,8 @@ export const unitSchema = z.object({
 export const unitUpdateSchema = unitSchema.omit({ buildingId: true });
 
 export const personSchema = z.object({
-  firstName: z.string().trim().min(1),
+  // Vorname optional: Firmen, Behörden, Ehepaare („Eheleute Müller“) haben keinen
+  firstName: z.string().trim().optional().default(""),
   lastName: z.string().trim().min(1),
   email: optionalStr,
   phone: optionalStr,
@@ -201,6 +202,7 @@ export const leaseCreateSchema = z.object({
   personCount: z.coerce.number().int().min(0),
   noticePeriodM: optionalNum,
   paymentReference: clearableStr,
+  note: clearableStr,
 });
 
 export const leaseUpdateSchema = z.object({
@@ -211,6 +213,7 @@ export const leaseUpdateSchema = z.object({
   personCount: z.coerce.number().int().min(0),
   noticePeriodM: optionalNum,
   paymentReference: clearableStr,
+  note: clearableStr,
 });
 
 export const rentComponentSchema = z.object({
@@ -270,6 +273,15 @@ export const depositDeductionSchema = z.object({
 export const renterSchema = z.object({
   leaseId: z.string().min(1),
   personId: z.string().min(1),
+  moveIn: optionalDate,
+  moveOut: optionalDate,
+});
+
+// Ein-/Auszug eines Mitmieters ändern; leeres Feld löscht das Datum
+export const renterDatesSchema = z.object({
+  id: z.string().min(1),
+  moveIn: optionalDate.transform((v) => v ?? null),
+  moveOut: optionalDate.transform((v) => v ?? null),
 });
 
 // Notiz (#89): Text als Editor-HTML, optional Objekt/Einheit/Person

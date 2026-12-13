@@ -121,8 +121,8 @@ export async function listLeases(tenantId: string) {
     property: l.unit.building.property.name,
     unit: l.unit.label,
     personIds: l.renters.map((r) => r.personId),
-    tenants: l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`),
-    renters: l.renters.map((r) => ({ id: r.id, personId: r.personId, name: `${r.person.firstName} ${r.person.lastName}` })),
+    tenants: l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()),
+    renters: l.renters.map((r) => ({ id: r.id, personId: r.personId, name: `${r.person.firstName} ${r.person.lastName}`.trim() })),
     rentCold: num(l.rentCold),
     personCount: l.personCount,
     paymentReference: l.paymentReference,
@@ -221,12 +221,12 @@ export async function createTicket(
 
 export async function createPerson(
   tenantId: string,
-  data: { firstName: string; lastName: string; email?: string; phone?: string; type?: string },
+  data: { firstName?: string; lastName: string; email?: string; phone?: string; type?: string },
 ) {
   const created = await prisma.person.create({
     data: {
       tenantId,
-      firstName: data.firstName,
+      firstName: data.firstName ?? "",
       lastName: data.lastName,
       email: data.email ?? null,
       phone: data.phone ?? null,
@@ -250,7 +250,7 @@ export async function listOwners(tenantId: string) {
   return rows.map((o) => ({
     id: o.id,
     personId: o.personId,
-    person: `${o.person.firstName} ${o.person.lastName}`,
+    person: `${o.person.firstName} ${o.person.lastName}`.trim(),
     unitId: o.unitId,
     unit: o.unit.label,
     propertyId: o.unit.building.propertyId,

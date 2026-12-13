@@ -545,7 +545,13 @@
   "renter": {
     "title": "Tenants",
     "add": "Add tenant",
-    "empty": "No tenants assigned."
+    "empty": "No tenants assigned.",
+    "moveIn": "Moved in",
+    "moveOut": "Moved out",
+    "movedIn": "moved in {date}",
+    "movedOut": "moved out {date}",
+    "editDates": "Edit move-in/out",
+    "datesHint": "Only fill in if the tenant moved in after the lease start or moved out before the lease end."
   },
   "rentComponentType": {
     "NEBENKOSTEN": "Service charge prepayment",

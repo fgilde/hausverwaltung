@@ -36,7 +36,7 @@ export async function dunningFor(tenantId: string, chargeId: string) {
     level: dun?.level ?? 1,
     propertyName: property.name,
     unitLabel: lease.unit.label,
-    renterName: renter ? `${renter.firstName} ${renter.lastName}` : "",
+    renterName: renter ? `${renter.firstName} ${renter.lastName}`.trim() : "",
     tenantName: property.tenant.name,
     currency: property.tenant.currency,
     tenantContact: tenantContact(property.tenant),

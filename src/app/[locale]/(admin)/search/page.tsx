@@ -83,7 +83,7 @@ export default async function SearchPage({
     {
       key: "persons",
       icon: Users,
-      items: persons.map((p) => ({ id: p.id, label: `${p.firstName} ${p.lastName}`, sub: p.email ?? "", href: `/persons` })),
+      items: persons.map((p) => ({ id: p.id, label: `${p.firstName} ${p.lastName}`.trim(), sub: p.email ?? "", href: `/persons` })),
     },
     {
       key: "leases",
@@ -96,7 +96,7 @@ export default async function SearchPage({
       items: documents.map((d) => ({
         id: d.id,
         label: d.name,
-        sub: [d.property?.name, d.unit?.label, d.person ? `${d.person.firstName} ${d.person.lastName}` : null]
+        sub: [d.property?.name, d.unit?.label, d.person ? `${d.person.firstName} ${d.person.lastName}`.trim() : null]
           .filter(Boolean)
           .join(" · "),
         snippet: contentSnippet(d.content, q),
