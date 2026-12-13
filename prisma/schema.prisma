@@ -1529,6 +1529,9 @@ model CostEntry {
   // aus einer Bankbuchung erfasst (wiederkehrende Ausgabe, Issue 03)
   paymentId           String?            @unique
   payment             Payment?           @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  // eigenes Konto aus dem Kontenplan (#202); ohne = Standardkonto der Kostenart
+  accountId    String?
+  account      CostAccount?       @relation(fields: [accountId], references: [id], onDelete: SetNull)
   note                String?
   documents           Document[] // hinterlegte Dokumente (#99)
   partnerEntry        PartnerEntry? // aus einer Auslage eines Gesellschafters entstanden
@@ -1548,6 +1551,8 @@ model ExpenseRule {
   propertyId     String
   property       Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   costType       CostType
+  accountId      String? // Konto aus dem Kontenplan (#202)
+  account        CostAccount?       @relation(fields: [accountId], references: [id], onDelete: SetNull)
   method         AllocationMethodDb @default(AREA)
   umlagefaehig   Boolean            @default(true)
   matchIban      String?
@@ -1862,4 +1867,21 @@ model RentIndexModifier {
   sort        Int       @default(0)
 
   @@index([rentIndexId])
+}
+
+// Kontenplan (#202): eigene Konten als benannte Unterart einer Kostenart, z. B. „4080 Allgemeinstrom“ → Beleuchtung.
+// Abrechnung und Anlage V rechnen weiter über die Kostenart.
+model CostAccount {
+  id        String        @id @default(cuid())
+  tenantId  String
+  number    Int?
+  name      String
+  costType  CostType
+  active    Boolean       @default(true)
+  costs     CostEntry[]
+  rules     ExpenseRule[]
+  createdAt DateTime      @default(now())
+
+  @@unique([tenantId, number])
+  @@index([tenantId])
 }

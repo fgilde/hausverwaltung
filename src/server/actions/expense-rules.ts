@@ -7,15 +7,12 @@ import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { applyExpenseRules } from "@/server/expense-rules";
 import type { ActionState } from "@/lib/schemas";
+import { COST_TYPES, parseAccountChoice } from "@/lib/cost-account";
 
 const fail = (msg?: string): ActionState => ({ error: msg ?? "Ungültige Eingabe" });
 const opt = z.string().trim().optional().transform((v) => v || null);
 const bool = z.string().optional().transform((v) => v === "true" || v === "on");
 
-const COST_TYPES = [
-  "GRUNDSTEUER", "WASSER", "ENTWAESSERUNG", "HEIZUNG", "WARMWASSER", "AUFZUG", "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG",
-  "GARTENPFLEGE", "BELEUCHTUNG", "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
-] as const;
 
 const ruleSchema = z
   .object({
@@ -36,9 +33,19 @@ const ruleSchema = z
 
 export async function saveExpenseRule(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
+  // Konto aus dem Kontenplan (#202) bestimmt die Kostenart
+  let accountId: string | null = null;
+  const choice = parseAccountChoice(String(fd.get("account") ?? ""));
+  if (choice && "accountId" in choice) {
+    const a = await prisma.costAccount.findFirst({ where: { id: choice.accountId, tenantId: user.tenantId }, select: { id: true, costType: true } });
+    if (!a) return fail("Konto nicht gefunden");
+    accountId = a.id;
+    fd.set("costType", a.costType);
+  } else if (choice) fd.set("costType", choice.type);
   const r = ruleSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  const { id, ...data } = r.data;
+  const { id, ...rest } = r.data;
+  const data = { ...rest, accountId };
   if (!(await prisma.property.findFirst({ where: { id: data.propertyId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Objekt nicht gefunden");
   if (id) {
     const n = await prisma.expenseRule.updateMany({ where: { id, tenantId: user.tenantId }, data });
@@ -81,7 +88,7 @@ export async function bookAnnualInvoice(_p: ActionState, fd: FormData): Promise<
   if (!rule) return fail("Regel nicht gefunden");
   await prisma.costEntry.create({
     data: {
-      tenantId: user.tenantId, propertyId: rule.propertyId, year: r.data.year, type: rule.costType, amount: r.data.amount,
+      tenantId: user.tenantId, propertyId: rule.propertyId, year: r.data.year, type: rule.costType, accountId: rule.accountId, amount: r.data.amount,
       method: rule.method, umlagefaehig: rule.umlagefaehig, note: r.data.note ?? `${rule.name} · Jahresrechnung ${r.data.year}`,
     },
   });

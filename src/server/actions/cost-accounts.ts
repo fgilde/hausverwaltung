@@ -1,0 +1,92 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { requireWriter } from "@/lib/rbac";
+import { audit } from "@/lib/audit";
+import { COST_TYPES, parseAccountsCsv } from "@/lib/cost-account";
+import type { ActionState } from "@/lib/schemas";
+
+// Kontenplan (#202): eigene Konten anlegen, ändern, löschen und aus CSV übernehmen.
+
+const fail = (msg?: string): ActionState => ({ error: msg ?? "Ungültige Eingabe" });
+
+const accountSchema = z.object({
+  id: z.string().optional(),
+  number: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? Number(v) : null))
+    .refine((v) => v === null || Number.isInteger(v), "Nummer muss eine ganze Zahl sein"),
+  name: z.string().trim().min(1, "Bezeichnung fehlt"),
+  costType: z.enum(COST_TYPES),
+  active: z.string().optional().transform((v) => v !== "false"),
+});
+
+async function numberTaken(tenantId: string, number: number | null, exceptId?: string) {
+  if (number == null) return false;
+  return !!(await prisma.costAccount.findFirst({ where: { tenantId, number, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } }));
+}
+
+export async function saveCostAccount(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const r = accountSchema.safeParse(Object.fromEntries(fd));
+  if (!r.success) return fail(r.error.issues[0]?.message);
+  const { id, ...data } = r.data;
+  if (await numberTaken(user.tenantId, data.number, id)) return fail(`Nummer ${data.number} ist schon vergeben`);
+  if (id) {
+    const n = await prisma.costAccount.updateMany({ where: { id, tenantId: user.tenantId }, data });
+    if (!n.count) return fail("Konto nicht gefunden");
+    // Kostenart des Kontos gilt auch für seine Kostenpositionen und Regeln
+    await prisma.$transaction([
+      prisma.costEntry.updateMany({ where: { tenantId: user.tenantId, accountId: id }, data: { type: data.costType } }),
+      prisma.expenseRule.updateMany({ where: { tenantId: user.tenantId, accountId: id }, data: { costType: data.costType } }),
+    ]);
+  } else {
+    await prisma.costAccount.create({ data: { ...data, tenantId: user.tenantId } });
+  }
+  await audit(user, id ? "UPDATE" : "CREATE", "CostAccount", id ?? null, data.name);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Konto löschen: Kostenpositionen und Regeln behalten ihre Kostenart (Standardkonto). */
+export async function deleteCostAccount(fd: FormData): Promise<void> {
+  const user = await requireWriter();
+  const id = String(fd.get("id") ?? "");
+  const n = await prisma.costAccount.deleteMany({ where: { id, tenantId: user.tenantId } });
+  if (n.count) await audit(user, "DELETE", "CostAccount", id);
+  revalidatePath("/", "layout");
+}
+
+/** Kontenplan aus CSV übernehmen (1:1, keine Schätzung); vorhandene Nummern werden aktualisiert. */
+export async function importCostAccounts(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return fail("Bitte eine CSV-Datei wählen");
+  if (file.size > 1_000_000) return fail("Datei zu groß (max. 1 MB)");
+  const tt = await getTranslations("costType");
+  const parsed = parseAccountsCsv(await file.text(), (t) => tt(t));
+  if ("error" in parsed) return fail(parsed.error);
+  let created = 0;
+  let updated = 0;
+  await prisma.$transaction(async (tx) => {
+    for (const a of parsed.accounts) {
+      const existing = a.number != null ? await tx.costAccount.findFirst({ where: { tenantId: user.tenantId, number: a.number }, select: { id: true } }) : null;
+      if (existing) {
+        await tx.costAccount.update({ where: { id: existing.id }, data: { name: a.name, costType: a.costType } });
+        await tx.costEntry.updateMany({ where: { tenantId: user.tenantId, accountId: existing.id }, data: { type: a.costType } });
+        updated++;
+      } else {
+        await tx.costAccount.create({ data: { ...a, tenantId: user.tenantId } });
+        created++;
+      }
+    }
+  });
+  await audit(user, "CREATE", "CostAccount", null, `Import: ${created} neu, ${updated} aktualisiert`);
+  revalidatePath("/", "layout");
+  return { ok: true, info: `${created + updated}` };
+}

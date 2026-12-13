@@ -1,0 +1,63 @@
+// Kontenplan (#202): eigene Konten als benannte Unterart einer Kostenart. Ohne eigenes Konto gilt das
+// Standardkonto der Kostenart; Abrechnung und Anlage V rechnen weiter über die Kostenart.
+
+export const COST_TYPES = [
+  "GRUNDSTEUER", "WASSER", "ENTWAESSERUNG", "HEIZUNG", "WARMWASSER", "AUFZUG", "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG",
+  "GARTENPFLEGE", "BELEUCHTUNG", "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
+] as const;
+export type CostTypeKey = (typeof COST_TYPES)[number];
+
+export type CostAccountLike = { id: string; number: number | null; name: string; costType: string; active?: boolean };
+
+/** Anzeige eines Kontos: „4080 Allgemeinstrom“ bzw. nur der Name. */
+export const accountLabel = (a: { number: number | null; name: string }) => (a.number != null ? `${a.number} ${a.name}` : a.name);
+
+/** Auswahlwert im Formular: eigenes Konto „acc:<id>“ oder Standardkonto der Kostenart „type:<TYP>“. */
+export function accountChoice(cost: { accountId?: string | null; type: string }) {
+  return cost.accountId ? `acc:${cost.accountId}` : `type:${cost.type}`;
+}
+
+export function parseAccountChoice(v: string): { accountId: string } | { type: CostTypeKey } | null {
+  if (v.startsWith("acc:") && v.length > 4) return { accountId: v.slice(4) };
+  if (v.startsWith("type:") && (COST_TYPES as readonly string[]).includes(v.slice(5))) return { type: v.slice(5) as CostTypeKey };
+  return null;
+}
+
+/** Optionen: Standardkonten der Kostenarten, danach die eigenen aktiven Konten nach Nummer bzw. Name. */
+export function accountOptions(accounts: CostAccountLike[], typeLabel: (t: string) => string, keep?: string | null) {
+  const own = accounts
+    .filter((a) => a.active !== false || a.id === keep)
+    .sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.name.localeCompare(b.name))
+    .map((a) => ({ value: `acc:${a.id}`, label: `${accountLabel(a)} (${typeLabel(a.costType)})` }));
+  return [...own, ...COST_TYPES.map((t) => ({ value: `type:${t}`, label: typeLabel(t) }))];
+}
+
+/**
+ * Kontenplan-CSV (Semikolon, Kopfzeile nummer;bezeichnung;kostenart). Kostenart als Schlüssel (BELEUCHTUNG)
+ * oder Bezeichnung laut `typeLabel` (Beleuchtung). Liefert Konten oder den ersten Fehler mit Zeilennummer.
+ */
+export function parseAccountsCsv(text: string, typeLabel: (t: string) => string): { accounts: { number: number | null; name: string; costType: CostTypeKey }[] } | { error: string } {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/).map((l, i) => ({ l, no: i + 1 })).filter((x) => x.l.replace(/;/g, "").trim());
+  if (!lines.length) return { error: "Datei ist leer" };
+  const head = lines[0].l.split(";").map((h) => h.trim().toLowerCase());
+  const need = ["nummer", "bezeichnung", "kostenart"];
+  const missing = need.filter((h) => !head.includes(h));
+  if (missing.length) return { error: `Spalten fehlen: ${missing.join(", ")}` };
+  const byLabel = new Map(COST_TYPES.map((t) => [typeLabel(t).toLowerCase(), t]));
+  const out: { number: number | null; name: string; costType: CostTypeKey }[] = [];
+  for (const { l, no } of lines.slice(1)) {
+    const c = l.split(";").map((x) => x.trim());
+    const col = (h: string) => c[head.indexOf(h)] ?? "";
+    const numRaw = col("nummer");
+    const number = numRaw ? Number(numRaw) : null;
+    const name = col("bezeichnung");
+    const kind = col("kostenart");
+    const costType = (COST_TYPES as readonly string[]).includes(kind.toUpperCase()) ? (kind.toUpperCase() as CostTypeKey) : byLabel.get(kind.toLowerCase());
+    if (number != null && !Number.isInteger(number)) return { error: `Zeile ${no}: Nummer muss eine ganze Zahl sein` };
+    if (!name) return { error: `Zeile ${no}: Bezeichnung fehlt` };
+    if (!costType) return { error: `Zeile ${no}: unbekannte Kostenart „${kind}“` };
+    if (number != null && out.some((a) => a.number === number)) return { error: `Zeile ${no}: Nummer ${number} doppelt` };
+    out.push({ number, name, costType });
+  }
+  return out.length ? { accounts: out } : { error: "Keine Konten in der Datei" };
+}

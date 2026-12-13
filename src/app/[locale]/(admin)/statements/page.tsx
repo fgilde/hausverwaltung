@@ -1,4 +1,5 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
+import { accountLabel } from "@/lib/cost-account";
 import { getTranslations, getLocale } from "next-intl/server";
 import { CalendarRange, ChevronRight, CircleAlert, FileText, Lock, Printer, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/rbac";
@@ -315,7 +316,13 @@ export default async function StatementsPage({
                 {costRows.map((c) => (
                   <DataRow key={c.id} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: costRows.find((x) => x.type === c.type)?.id === c.id ? (prevByType.get(c.type) ?? null) : null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
                     <TableCell>
-                      {t(`costType.${c.type}`)}
+                      {c.account ? (
+                        <>
+                          {accountLabel(c.account)} <span className="text-muted-foreground">({t(`costType.${c.type}`)})</span>
+                        </>
+                      ) : (
+                        t(`costType.${c.type}`)
+                      )}
                       {c.note ? ` · ${c.note}` : ""}
                       {c.serviceShare && (
                         <span className="block text-xs text-muted-foreground">

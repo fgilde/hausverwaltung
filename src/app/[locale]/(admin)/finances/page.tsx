@@ -35,9 +35,11 @@ import { deleteCharge, deleteAccount, deleteMandate, deletePayment, seedDefaultA
 import { deleteBankLink } from "@/server/actions/banking";
 import { PartnerAssignDialog, partnerOptions } from "@/components/property-partners";
 import { deletePartnerEntry } from "@/server/actions/partners";
+import { CostAccountsTab } from "@/components/cost-accounts";
+import { EaTab } from "@/components/ea-overview";
 
 // Finanzen in Reitern (#53), lange Listen seitenweise.
-const TABS = ["charges", "payments", "accounts", "mandates", "io"] as const;
+const TABS = ["charges", "payments", "accounts", "mandates", "io", "chart", "ea"] as const;
 type Tab = (typeof TABS)[number];
 const PAGE_SIZE = 50;
 
@@ -69,7 +71,7 @@ const CHARGE_SORT: Record<string, (r: ChargeRow) => SortValue> = {
 export default async function FinancesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; tab?: string; page?: string; sort?: string } & TxnFilter>;
+  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; tab?: string; page?: string; sort?: string; prop?: string; y?: string } & TxnFilter>;
 }) {
   const sp = await searchParams;
   // Such-/Filterkriterien der Transaktionen (#62)
@@ -701,6 +703,9 @@ export default async function FinancesPage({
       <ExpenseRulesCard tenantId={tenantId} currency={currency} />
         </>
       )}
+      {/* Kontenplan und Einnahmen-Ausgaben-Übersicht (#202) */}
+      {tab === "chart" && <CostAccountsTab tenantId={tenantId} />}
+      {tab === "ea" && <EaTab tenantId={tenantId} propertyId={sp.prop} year={sp.y} locale={locale} currency={currency} df={df} />}
     </div>
   );
 }

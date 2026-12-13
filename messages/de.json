@@ -902,7 +902,9 @@
     "assignedAmount": "Zugeordneter Betrag",
     "assignedSum": "Zugeordnet",
     "remaining": "Rest",
-    "assignHint": "Eine Zahlung kann mehrere Sollstellungen begleichen, z. B. Kaltmiete und Nebenkosten. Je Sollstellung entsteht eine Teilbuchung; ein nicht zugeordneter Rest bleibt als eigene Buchung ohne Sollstellung."
+    "assignHint": "Eine Zahlung kann mehrere Sollstellungen begleichen, z. B. Kaltmiete und Nebenkosten. Je Sollstellung entsteht eine Teilbuchung; ein nicht zugeordneter Rest bleibt als eigene Buchung ohne Sollstellung.",
+    "tab_chart": "Kontenplan",
+    "tab_ea": "E/A"
   },
   "accountType": {
     "BANK": "Bankkonto",
@@ -2251,5 +2253,42 @@
     "countFiltered": "{visible} von {total}",
     "noMatches": "Keine Treffer",
     "csvHint": "Angezeigte Zeilen als CSV herunterladen"
+  },
+  "costAccounts": {
+    "account": "Konto",
+    "title": "Kontenplan",
+    "new": "Neues Konto",
+    "edit": "Konto bearbeiten",
+    "number": "Nummer",
+    "name": "Bezeichnung",
+    "costType": "Kostenart",
+    "active": "Aktiv",
+    "inactive": "inaktiv",
+    "entries": "Kostenpositionen",
+    "empty": "Keine eigenen Konten.",
+    "import": "Kontenplan importieren",
+    "file": "CSV-Datei"
+  },
+  "ea": {
+    "property": "Objekt",
+    "year": "Jahr",
+    "show": "Anzeigen",
+    "income": "Einnahmen",
+    "expense": "Ausgaben",
+    "total": "Summe",
+    "result": "Ergebnis",
+    "journal": "Journal",
+    "date": "Datum",
+    "account": "Konto",
+    "text": "Text",
+    "in": "Einnahme",
+    "out": "Ausgabe",
+    "empty": "Keine Buchungen.",
+    "kind": {
+      "MIETE": "Miete",
+      "NEBENKOSTEN": "Umlagen",
+      "HAUSGELD": "Hausgeld",
+      "SONSTIGES": "Sonstige Einnahmen"
+    }
   }
 }

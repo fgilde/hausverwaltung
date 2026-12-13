@@ -28,7 +28,7 @@ export async function applyExpenseRules(tenantId: string, since?: Date): Promise
         : [
             prisma.costEntry.create({
               data: {
-                tenantId, propertyId: rule.propertyId, year: p.date.getUTCFullYear(), type: rule.costType, amount,
+                tenantId, propertyId: rule.propertyId, year: p.date.getUTCFullYear(), type: rule.costType, accountId: rule.accountId, amount,
                 method: rule.method, umlagefaehig: rule.umlagefaehig, paymentId: p.id,
                 note: `${rule.name} · ${day}${dev != null && Math.abs(dev) >= 10 ? ` · ${dev > 0 ? "+" : ""}${dev} % ggü. erwartet` : ""}`,
               },

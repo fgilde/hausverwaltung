@@ -902,7 +902,9 @@
     "assignedAmount": "Assigned amount",
     "assignedSum": "Assigned",
     "remaining": "Remaining",
-    "assignHint": "One payment can settle several charges, e.g. base rent and service charges. Each charge gets a partial booking; an unassigned remainder stays as a separate booking without a charge."
+    "assignHint": "One payment can settle several charges, e.g. base rent and service charges. Each charge gets a partial booking; an unassigned remainder stays as a separate booking without a charge.",
+    "tab_chart": "Chart of accounts",
+    "tab_ea": "Income/expenses"
   },
   "accountType": {
     "BANK": "Bank account",
@@ -2251,5 +2253,42 @@
     "countFiltered": "{visible} of {total}",
     "noMatches": "No matches",
     "csvHint": "Download the shown rows as CSV"
+  },
+  "costAccounts": {
+    "account": "Account",
+    "title": "Chart of accounts",
+    "new": "New account",
+    "edit": "Edit account",
+    "number": "Number",
+    "name": "Name",
+    "costType": "Cost type",
+    "active": "Active",
+    "inactive": "inactive",
+    "entries": "Cost entries",
+    "empty": "No custom accounts.",
+    "import": "Import chart of accounts",
+    "file": "CSV file"
+  },
+  "ea": {
+    "property": "Property",
+    "year": "Year",
+    "show": "Show",
+    "income": "Income",
+    "expense": "Expenses",
+    "total": "Total",
+    "result": "Result",
+    "journal": "Journal",
+    "date": "Date",
+    "account": "Account",
+    "text": "Text",
+    "in": "Income",
+    "out": "Expense",
+    "empty": "No entries.",
+    "kind": {
+      "MIETE": "Rent",
+      "NEBENKOSTEN": "Service charges",
+      "HAUSGELD": "Owner contributions",
+      "SONSTIGES": "Other income"
+    }
   }
 }

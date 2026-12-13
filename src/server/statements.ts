@@ -42,6 +42,8 @@ export interface StatementResult {
   costs: {
     id: string; type: string; amount: number; method: string; umlagefaehig: boolean; note: string | null; subcommunityId: string | null;
     unitTypes: string[]; consumptionSharePct: number | null; documentCount: number;
+    /** eigenes Konto aus dem Kontenplan (#202) */
+    accountId: string | null; account: { number: number | null; name: string } | null;
     co2Cost: number | null; co2Kg: number | null; externalProvider: string | null; externalDate: Date | null;
     /** Jahr, unter dem die Position erfasst ist (bei Leistungszeitraum ggf. nicht das Abrechnungsjahr) */
     year: number;
@@ -124,7 +126,10 @@ export async function computeStatement(
         tenantId, propertyId,
         OR: [{ serviceStart: null, year }, { serviceStart: { lte: yEnd }, serviceEnd: { gte: yStart } }],
       },
-      include: { _count: { select: { documents: true } }, unitShares: { select: { unitId: true, value: true } } },
+      include: {
+        _count: { select: { documents: true } }, unitShares: { select: { unitId: true, value: true } },
+        account: { select: { number: true, name: true } },
+      },
       orderBy: { type: "asc" },
     }),
   ]);
@@ -259,6 +264,7 @@ export async function computeStatement(
       })(),
       subcommunityId: c.subcommunityId, unitTypes: c.unitTypes, consumptionSharePct: c.consumptionSharePct,
       documentCount: c._count.documents,
+      accountId: c.accountId, account: c.account,
       co2Cost: c.co2Cost == null ? null : Number(c.co2Cost), co2Kg: c.co2Kg, externalProvider: c.externalProvider, externalDate: c.externalDate,
       shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
     })),
