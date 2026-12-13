@@ -77,7 +77,8 @@
     "groupMore": "Weitere",
     "groupAdmin": "Administration",
     "notes": "Notizen",
-    "tax": "Steuer"
+    "tax": "Steuer",
+    "rentIncreases": "Mieterhöhung"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1623,5 +1624,53 @@
       "ABGELEHNT": "Abgelehnt",
       "KEINE_ANTWORT": "Keine Antwort (Frist abgelaufen)"
     }
+  },
+  "rentIndex": {
+    "title": "Mieterhöhung nach Mietspiegel",
+    "subtitle": "Mietspiegel hinterlegen, Vergleichsmiete je Wohnung prüfen und das Erhöhungsverlangen (§ 558 BGB) vorbereiten.",
+    "new": "Mietspiegel anlegen",
+    "name": "Bezeichnung",
+    "city": "Ort",
+    "qualified": "Art",
+    "simple": "einfacher Mietspiegel",
+    "qualifiedYes": "qualifiziert",
+    "validFrom": "Gültig ab",
+    "validTo": "Gültig bis",
+    "validity": "Gültigkeit",
+    "fieldCount": "Felder",
+    "file": "Felder als CSV",
+    "fileHint": "Semikolon-getrennt mit Kopfzeile baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max. Werte in €/m², Dezimalkomma erlaubt, leere Zellen gelten für alle. Lage: einfach, mittel oder gut. Die Werte werden unverändert übernommen.",
+    "indexes": "Mietspiegel",
+    "emptyIndexes": "Noch kein Mietspiegel hinterlegt. Er wird Objekten über den Ort zugeordnet.",
+    "candidates": "Wohnungen",
+    "emptyCandidates": "Keine laufenden Wohnraum-Mietverträge ohne Staffel- oder Indexmiete.",
+    "lease": "Vertrag",
+    "current": "Aktuelle Kaltmiete",
+    "perM2": "€/m²",
+    "span": "Spanne laut Mietspiegel",
+    "comparative": "Vergleichsmiete",
+    "cap": "Kappungsgrenze ({cap} %)",
+    "capShort": "Kappungsgrenze",
+    "requestFrom": "Verlangen ab",
+    "effectiveFrom": "Wirksam frühestens",
+    "suggestion": "Vorschlag",
+    "noIncrease": "keine Erhöhung möglich",
+    "prepare": "Erhöhung vorbereiten",
+    "cardTitle": "Vergleichsmiete (Mietspiegel)",
+    "noIndex": "Für {city} ist kein gültiger Mietspiegel hinterlegt.",
+    "noField": "Im Mietspiegel „{name}“ passt kein Feld (Baujahr, Fläche oder Wohnlage prüfen).",
+    "noIndexShort": "kein Mietspiegel",
+    "noFieldShort": "kein passendes Feld",
+    "pending": "Es läuft bereits eine Mieterhöhung (Entwurf oder angefragt).",
+    "pendingShort": "läuft",
+    "hint": "Vorschlag: bis zum Mittelwert der Spanne, höchstens bis zur Kappungsgrenze. Sperrfrist: Verlangen frühestens 12 Monate nach der letzten Änderung, wirksam frühestens nach 15 Monaten. Erhöhungen nach Modernisierung oder Index sind hier nicht berücksichtigt. Keine Rechtsberatung.",
+    "location": "Wohnlage",
+    "loc": {
+      "EINFACH": "einfach",
+      "MITTEL": "mittel",
+      "GUT": "gut"
+    },
+    "adjust": "Zu-/Abschlag laut Mietspiegel (%)",
+    "features": "Ausstattung (Begründung Zu-/Abschläge)"
   }
 }

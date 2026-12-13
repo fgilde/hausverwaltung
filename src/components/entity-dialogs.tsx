@@ -247,6 +247,9 @@ type UnitData = {
   rooms?: string;
   mea?: string;
   excludeFromOccupancy?: boolean;
+  wohnlage?: string | null;
+  rentIndexAdjust?: string;
+  rentIndexNote?: string | null;
   custom?: Record<string, string>;
 };
 
@@ -312,6 +315,17 @@ export async function UnitDialog({
           <span className="block text-xs text-muted-foreground">{t("units.excludeFromOccupancyHint")}</span>
         </span>
       </label>
+      {/* Wohnwertmerkmale für den Mietspiegel (Issue 04) */}
+      <div className="grid grid-cols-2 gap-4">
+        <SelectField
+          name="wohnlage"
+          label={t("rentIndex.location")}
+          defaultValue={unit?.wohnlage ?? ""}
+          options={[{ value: "", label: t("common.none") }, ...["EINFACH", "MITTEL", "GUT"].map((l) => ({ value: l, label: t(`rentIndex.loc.${l}`) }))]}
+        />
+        <TextField name="rentIndexAdjust" label={t("rentIndex.adjust")} type="number" step="0.01" required={false} defaultValue={unit?.rentIndexAdjust} />
+      </div>
+      <TextAreaField name="rentIndexNote" label={t("rentIndex.features")} rows={2} defaultValue={unit?.rentIndexNote ?? ""} />
       <CustomFields defs={customDefs} values={unit?.custom} />
     </CrudDialog>
   );

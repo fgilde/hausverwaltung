@@ -418,6 +418,9 @@ export default async function PropertyDetailPage({
                                 rooms: u.rooms ? String(u.rooms) : undefined,
                                 mea: u.mea != null ? String(u.mea) : undefined,
                                 excludeFromOccupancy: u.excludeFromOccupancy,
+                                wohnlage: u.wohnlage,
+                                rentIndexAdjust: u.rentIndexAdjust != null ? String(u.rentIndexAdjust) : undefined,
+                                rentIndexNote: u.rentIndexNote,
                                 custom: (u.custom as Record<string, string>) ?? {},
                               }}
                             />

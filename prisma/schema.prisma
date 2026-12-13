@@ -379,6 +379,10 @@ model Unit {
   subcommunity   Subcommunity? @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
   // nicht selbst vermietet (fremdes Sondereigentum, mitvermieteter Stellplatz): zählt nicht in Belegung/Leerstand (#138)
   excludeFromOccupancy Boolean @default(false)
+  // Wohnwertmerkmale für den Mietspiegel (Issue 04)
+  wohnlage        String? // EINFACH | MITTEL | GUT
+  rentIndexAdjust Decimal? @db.Decimal(5, 2) // Zu-/Abschläge laut Mietspiegel in %
+  rentIndexNote   String? // Ausstattung, Begründung der Zu-/Abschläge
   leases     Lease[]
   owners     Owner[]
   meters     Meter[]
@@ -623,6 +627,37 @@ enum RentComponentType {
   STELLPLATZ
   MODERNISIERUNG
   SONSTIGES
+}
+
+// Mietspiegel einer Gemeinde (Issue 04): Felder mit Spannen in €/m²
+model RentIndex {
+  id        String           @id @default(cuid())
+  tenantId  String
+  name      String
+  city      String // Zuordnung zu Objekten über den Ort
+  validFrom DateTime
+  validTo   DateTime?
+  qualified Boolean          @default(false) // qualifizierter Mietspiegel (§ 558d BGB)
+  fields    RentIndexField[]
+  createdAt DateTime         @default(now())
+
+  @@index([tenantId])
+}
+
+model RentIndexField {
+  id          String    @id @default(cuid())
+  rentIndexId String
+  rentIndex   RentIndex @relation(fields: [rentIndexId], references: [id], onDelete: Cascade)
+  yearFrom    Int?
+  yearTo      Int?
+  areaFrom    Decimal?  @db.Decimal(8, 2)
+  areaTo      Decimal?  @db.Decimal(8, 2)
+  location    String? // EINFACH | MITTEL | GUT, leer = alle
+  low         Decimal   @db.Decimal(8, 2)
+  mid         Decimal   @db.Decimal(8, 2)
+  high        Decimal   @db.Decimal(8, 2)
+
+  @@index([rentIndexId])
 }
 
 // Wiederkehrende Miet-Bestandteile zusätzlich zur Kaltmiete.

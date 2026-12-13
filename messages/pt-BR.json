@@ -77,7 +77,8 @@
     "groupMore": "Mais",
     "groupAdmin": "Administração",
     "notes": "Notas",
-    "tax": "Impostos"
+    "tax": "Impostos",
+    "rentIncreases": "Reajuste de aluguel"
   },
   "dashboard": {
     "title": "Painel",
@@ -1623,5 +1624,53 @@
       "ABGELEHNT": "Recusado",
       "KEINE_ANTWORT": "Sem resposta (prazo vencido)"
     }
+  },
+  "rentIndex": {
+    "title": "Reajuste pelo índice de aluguéis",
+    "subtitle": "Cadastrar índices de aluguéis, comparar o aluguel por unidade e preparar o pedido de reajuste (§ 558 BGB).",
+    "new": "Cadastrar índice",
+    "name": "Nome",
+    "city": "Cidade",
+    "qualified": "Tipo",
+    "simple": "índice simples",
+    "qualifiedYes": "qualificado",
+    "validFrom": "Válido a partir de",
+    "validTo": "Válido até",
+    "validity": "Validade",
+    "fieldCount": "Campos",
+    "file": "Campos em CSV",
+    "fileHint": "Separado por ponto e vírgula, cabeçalho baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max. Valores em €/m², vírgula decimal permitida, células vazias valem para todos. Localização: einfach, mittel ou gut. Os valores são importados sem alteração.",
+    "indexes": "Índices de aluguéis",
+    "emptyIndexes": "Nenhum índice cadastrado. A associação aos imóveis é pela cidade.",
+    "candidates": "Unidades",
+    "emptyCandidates": "Nenhum contrato residencial vigente sem aluguel escalonado ou indexado.",
+    "lease": "Contrato",
+    "current": "Aluguel base atual",
+    "perM2": "€/m²",
+    "span": "Faixa do índice",
+    "comparative": "Aluguel comparativo",
+    "cap": "Limite ({cap} %)",
+    "capShort": "Limite",
+    "requestFrom": "Pedido a partir de",
+    "effectiveFrom": "Vigente no mínimo em",
+    "suggestion": "Sugestão",
+    "noIncrease": "reajuste não possível",
+    "prepare": "Preparar reajuste",
+    "cardTitle": "Aluguel comparativo (índice)",
+    "noIndex": "Nenhum índice válido para {city}.",
+    "noField": "Nenhum campo do índice “{name}” corresponde (verifique ano, área ou localização).",
+    "noIndexShort": "sem índice",
+    "noFieldShort": "sem campo correspondente",
+    "pending": "Já há um reajuste em andamento (rascunho ou solicitado).",
+    "pendingShort": "em andamento",
+    "hint": "Sugestão: até o valor médio da faixa, no máximo até o limite. Carência: pedido no mínimo 12 meses após a última alteração, vigente após 15 meses. Reajustes por modernização ou índice não são considerados aqui. Não é aconselhamento jurídico.",
+    "location": "Localização",
+    "loc": {
+      "EINFACH": "simples",
+      "MITTEL": "média",
+      "GUT": "boa"
+    },
+    "adjust": "Acréscimo/desconto pelo índice (%)",
+    "features": "Equipamentos (justificativa dos acréscimos)"
   }
 }

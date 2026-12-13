@@ -335,19 +335,25 @@ export async function RentIncreaseDialog({
   effectiveGuess,
   capBase,
   capPercent,
+  newRent,
+  reason,
+  triggerLabel,
 }: {
   leaseId: string;
   effectiveGuess: string; // Schätzung: Beginn des dritten Monats nach Zugang in ein paar Tagen
   capBase?: number | null;
   capPercent: number;
+  newRent?: number | null; // Vorschlag aus dem Mietspiegel (Issue 04)
+  reason?: string; // Begründung mit Bezug auf das Mietspiegelfeld
+  triggerLabel?: string;
 }) {
   const t = await getTranslations();
   return (
-    <CrudDialog trigger={<CreateTrigger label={t("rentIncrease.new")} variant="outline" />} title={t("rentIncrease.new")} action={createAdjustment} submitLabel={t("common.create")}>
+    <CrudDialog trigger={<CreateTrigger label={triggerLabel ?? t("rentIncrease.new")} variant="outline" />} title={t("rentIncrease.new")} action={createAdjustment} submitLabel={t("common.create")}>
       <input type="hidden" name="leaseId" value={leaseId} />
       <input type="hidden" name="type" value="ZUSTIMMUNG" />
-      <TextField name="newRentCold" label={t("adjustment.newRent")} type="number" step="0.01" />
-      <TextAreaField name="reason" label={t("rentIncrease.reason")} required rows={3} />
+      <TextField name="newRentCold" label={t("adjustment.newRent")} type="number" step="0.01" defaultValue={newRent ?? undefined} />
+      <TextAreaField name="reason" label={t("rentIncrease.reason")} required rows={reason ? 6 : 3} defaultValue={reason} />
       <p className="text-xs text-muted-foreground">{t("rentIncrease.reasonHint")}</p>
       <div className="grid grid-cols-2 gap-4">
         <TextField name="effectiveDate" label={t("rentIncrease.plannedFrom")} type="date" defaultValue={effectiveGuess} />

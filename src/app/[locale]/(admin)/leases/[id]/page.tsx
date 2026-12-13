@@ -38,6 +38,8 @@ import { WohnungsgeberDialog } from "@/components/wohnungsgeber-dialog";
 import { configuredProviders } from "@/server/letters";
 import { capBaseFor, initialRent, requestInfo } from "@/lib/rent-increase-db";
 import { consentDeadlines } from "@/lib/rent-increase";
+import { rentCheckForLease } from "@/server/rent-index";
+import { RentIndexCard } from "@/components/rent-index-check";
 import {
   deleteLease,
   deleteRenter,
@@ -111,6 +113,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
     .filter((a) => a.applied || (a.type === "ZUSTIMMUNG" && a.status === "ZUGESTIMMT"))
     .map((a) => ({ effectiveDate: a.effectiveDate, newRentCold: Number(a.newRentCold) }));
   const capBaseGuess = capBaseFor(effectiveGuess, rentSteps, initialRent(Number(lease.rentCold), lease.adjustments));
+  // Vergleichsmiete laut Mietspiegel (Issue 04); null bei Gewerbe, Staffel- oder Indexmiete
+  const rentCheck = await rentCheckForLease(user.tenantId, lease.id);
 
   return (
     <div className="space-y-6">
@@ -314,6 +318,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
           </Table>
         </CardContent>
       </Card>
+
+      {rentCheck && <RentIndexCard check={rentCheck} locale={locale} currency={currency} df={df} />}
 
       {/* Mietanpassungen */}
       <Card>
