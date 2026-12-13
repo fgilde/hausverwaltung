@@ -128,7 +128,6 @@ export function StatementLineDialog({ info }: { info: StatementLineInfo }) {
               <Input id={`del-${info.lineId}`} type="date" name="deliveredAt" defaultValue={info.deliveredAt} />
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">{t("deliveryHint")}</p>
           <Button type="submit" size="sm" disabled={delivery.pending}>{t("save")}</Button>
         </form>
 
@@ -160,7 +159,6 @@ export function StatementLineDialog({ info }: { info: StatementLineInfo }) {
                   </div>
                   <Button type="submit" size="sm" variant="outline" disabled={credit.pending}>{t("creditOffset")}</Button>
                 </form>
-                <p className="text-xs text-muted-foreground">{t("creditOffsetHint")}</p>
                 <form onSubmit={credit.onSubmit} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="lineId" value={info.lineId} />
                   <input type="hidden" name="mode" value="AUSGEZAHLT" />
@@ -216,7 +214,6 @@ export function StatementLineDialog({ info }: { info: StatementLineInfo }) {
                 </div>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">{t("prepaymentHint")}</p>
             <Button type="submit" size="sm" disabled={prepay.pending}>{t("prepaymentApply")}</Button>
           </form>
         )}
