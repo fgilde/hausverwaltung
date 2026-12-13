@@ -1,7 +1,22 @@
 import type { UserRole } from "@prisma/client";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
+import { prisma } from "@/lib/prisma";
+
+/**
+ * Gibt es Benutzer und Mandant der Sitzung noch? Das JWT bleibt gültig, auch wenn die Datenbank zurückgesetzt
+ * oder wiederhergestellt wurde; ohne diese Prüfung brechen Seiten dann mit „Datensatz nicht gefunden“ ab.
+ * Je Anfrage einmal geprüft.
+ */
+const sessionStillValid = cache(async (userId: string, tenantId: string): Promise<boolean> => {
+  const [user, tenant] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } }),
+  ]);
+  return !!user && !!tenant;
+});
 
 /** ADMIN darf alles; sonst muss die Rolle in `allowed` sein. */
 export function roleAllows(role: UserRole, allowed: UserRole[]): boolean {
@@ -24,6 +39,8 @@ export async function requireUser(): Promise<SessionUser> {
   if (!session?.user) redirect("/login");
   const u = session.user;
   const tenantId = await actingTenantId(u);
+  // Veraltete Sitzung: abmelden und mit Hinweis zum Login (statt Serverfehler)
+  if (!(await sessionStillValid(u.id, tenantId))) redirect("/api/session/reset");
   return {
     id: u.id,
     tenantId,
