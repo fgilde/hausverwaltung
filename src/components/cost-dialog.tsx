@@ -8,12 +8,8 @@ import { ScopeField } from "@/components/weg-dialogs";
 import { ServicePeriodField } from "@/components/service-period-field";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/rbac";
+import { accountChoice, accountOptions } from "@/lib/cost-account";
 
-const COST_TYPES = [
-  "GRUNDSTEUER", "WASSER", "ENTWAESSERUNG", "HEIZUNG", "WARMWASSER", "AUFZUG",
-  "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG", "GARTENPFLEGE", "BELEUCHTUNG",
-  "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
-];
 const METHODS = ["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM"];
 const UNIT_TYPES = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
 
@@ -21,6 +17,7 @@ const UNIT_TYPES = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SON
 export type CostEdit = {
   id: string;
   type: string;
+  accountId?: string | null;
   amount: number;
   method: string;
   umlagefaehig: boolean;
@@ -54,9 +51,13 @@ export async function CostDialog({
   cost?: CostEdit;
 }) {
   const t = await getTranslations();
-  const typeOpts = await getTranslations("costType").then((tt) =>
-    COST_TYPES.map((k) => ({ value: k, label: tt(k) })),
-  );
+  // Kontenplan (#202): eigene Konten und Standardkonten der Kostenarten
+  const tType = await getTranslations("costType");
+  const accounts = await prisma.costAccount.findMany({
+    where: { tenantId: (await requireUser()).tenantId },
+    select: { id: true, number: true, name: true, costType: true, active: true },
+  });
+  const accountOpts = accountOptions(accounts, (k) => tType(k), cost?.accountId);
   const methodOpts = await getTranslations("allocationMethod").then((tt) =>
     METHODS.map((k) => ({ value: k, label: tt(k) })),
   );
@@ -112,7 +113,7 @@ export async function CostDialog({
           <input type="hidden" name="year" value={year} />
         </>
       )}
-      <SelectField name="type" label={t("fields.type")} options={typeOpts} defaultValue={cost?.type} />
+      <SelectField name="account" label={t("costAccounts.account")} options={accountOpts} defaultValue={cost ? accountChoice(cost) : undefined} />
       <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" defaultValue={cost?.amount ?? defaults?.amount} />
       <SelectField name="method" label={t("statements.method")} options={methodOpts} defaultValue={cost?.method} />
       {subcommunities.length > 0 && (

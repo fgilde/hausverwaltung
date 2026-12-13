@@ -37,16 +37,18 @@ import { PaymentEditDialog } from "@/components/payment-dialog-edit";
 import { summarizeTransactions, txnWhere, type TxnFilter } from "@/lib/transactions";
 import { deleteCharge, deleteAccount, deleteMandate, deletePayment, seedDefaultAccounts } from "@/server/actions/finances";
 import { deleteBankLink } from "@/server/actions/banking";
+import { CostAccountsTab } from "@/components/cost-accounts";
+import { EaTab } from "@/components/ea-overview";
 
 // Finanzen in Reitern (#53), lange Listen seitenweise.
-const TABS = ["charges", "payments", "accounts", "mandates", "io"] as const;
+const TABS = ["charges", "payments", "accounts", "mandates", "io", "chart", "ea"] as const;
 type Tab = (typeof TABS)[number];
 const PAGE_SIZE = 50;
 
 export default async function FinancesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; tab?: string; page?: string } & TxnFilter>;
+  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; tab?: string; page?: string; prop?: string; y?: string } & TxnFilter>;
 }) {
   const sp = await searchParams;
   // Such-/Filterkriterien der Transaktionen (#62)
@@ -648,6 +650,9 @@ export default async function FinancesPage({
       <ExpenseRulesCard tenantId={tenantId} currency={currency} />
         </>
       )}
+      {/* Kontenplan und Einnahmen-Ausgaben-Übersicht (#202) */}
+      {tab === "chart" && <CostAccountsTab tenantId={tenantId} />}
+      {tab === "ea" && <EaTab tenantId={tenantId} propertyId={sp.prop} year={sp.y} locale={locale} currency={currency} df={df} />}
     </div>
   );
 }

@@ -12,19 +12,17 @@ import { DeleteButton } from "@/components/delete-button";
 import { ApplyExpenseRulesButton } from "@/components/expense-rules-apply";
 import { expenseRuleStats } from "@/server/expense-rules";
 import { saveExpenseRule, deleteExpenseRule, bookAnnualInvoice } from "@/server/actions/expense-rules";
+import { accountChoice, accountLabel, accountOptions, type CostAccountLike } from "@/lib/cost-account";
 
-const COST_TYPES = [
-  "GRUNDSTEUER", "WASSER", "ENTWAESSERUNG", "HEIZUNG", "WARMWASSER", "AUFZUG", "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG",
-  "GARTENPFLEGE", "BELEUCHTUNG", "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
-];
 const METHODS = ["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA"];
 
 type Rule = Awaited<ReturnType<typeof loadRules>>[number];
 const loadRules = (tenantId: string) =>
-  prisma.expenseRule.findMany({ where: { tenantId }, include: { property: { select: { name: true } } }, orderBy: [{ property: { name: "asc" } }, { name: "asc" }] });
+  prisma.expenseRule.findMany({ where: { tenantId }, include: { property: { select: { name: true } }, account: { select: { number: true, name: true } } }, orderBy: [{ property: { name: "asc" } }, { name: "asc" }] });
 
-async function RuleDialog({ rule, properties }: { rule?: Rule; properties: { value: string; label: string }[] }) {
+async function RuleDialog({ rule, properties, accounts }: { rule?: Rule; properties: { value: string; label: string }[]; accounts: CostAccountLike[] }) {
   const t = await getTranslations();
+  const accountOpts = accountOptions(accounts, (k) => t(`costType.${k}`), rule?.accountId);
   return (
     <CrudDialog
       trigger={
@@ -47,7 +45,7 @@ async function RuleDialog({ rule, properties }: { rule?: Rule; properties: { val
       <TextField name="name" label={t("expenseRule.name")} defaultValue={rule?.name} />
       <div className="grid grid-cols-2 gap-4">
         <SelectField name="propertyId" label={t("units.property")} options={properties} defaultValue={rule?.propertyId} />
-        <SelectField name="costType" label={t("expenseRule.costType")} options={COST_TYPES.map((c) => ({ value: c, label: t(`costType.${c}`) }))} defaultValue={rule?.costType ?? "SONSTIGE"} />
+        <SelectField name="account" label={t("costAccounts.account")} options={accountOpts} defaultValue={rule ? accountChoice({ accountId: rule.accountId, type: rule.costType }) : "type:SONSTIGE"} />
         <SelectField name="method" label={t("expenseRule.method")} options={METHODS.map((m) => ({ value: m, label: t(`allocationMethod.${m}`) }))} defaultValue={rule?.method ?? "AREA"} />
         <SelectField
           name="umlagefaehig"
@@ -106,9 +104,10 @@ export async function ExpenseRulesCard({ tenantId, currency }: { tenantId: strin
   const t = await getTranslations();
   const locale = await getLocale();
   const year = new Date().getUTCFullYear();
-  const [rules, properties, stats, lastStats] = await Promise.all([
+  const [rules, properties, accounts, stats, lastStats] = await Promise.all([
     loadRules(tenantId),
     prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.costAccount.findMany({ where: { tenantId }, select: { id: true, number: true, name: true, costType: true, active: true } }),
     expenseRuleStats(tenantId, year),
     expenseRuleStats(tenantId, year - 1),
   ]);
@@ -124,7 +123,7 @@ export async function ExpenseRulesCard({ tenantId, currency }: { tenantId: strin
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {rules.length > 0 && <ApplyExpenseRulesButton />}
-          {propOpts.length > 0 && <RuleDialog properties={propOpts} />}
+          {propOpts.length > 0 && <RuleDialog properties={propOpts} accounts={accounts} />}
         </div>
       </CardHeader>
       <CardContent className="p-0">
@@ -136,7 +135,7 @@ export async function ExpenseRulesCard({ tenantId, currency }: { tenantId: strin
               <TableRow>
                 <TableHead>{t("expenseRule.name")}</TableHead>
                 <TableHead>{t("units.property")}</TableHead>
-                <TableHead>{t("expenseRule.costType")}</TableHead>
+                <TableHead>{t("costAccounts.account")}</TableHead>
                 <TableHead>{t("expenseRule.matchTitle")}</TableHead>
                 <TableHead className="text-right">{year - 1}</TableHead>
                 <TableHead className="text-right">{year}</TableHead>
@@ -156,7 +155,7 @@ export async function ExpenseRulesCard({ tenantId, currency }: { tenantId: strin
                     </TableCell>
                     <TableCell>{r.property.name}</TableCell>
                     <TableCell>
-                      {t(`costType.${r.costType}`)}
+                      {r.account ? accountLabel(r.account) : t(`costType.${r.costType}`)}
                       {!r.umlagefaehig && <span className="text-xs text-muted-foreground"> · {t("expenseRule.notAllocable")}</span>}
                     </TableCell>
                     <TableCell className="max-w-64 truncate text-xs text-muted-foreground">
@@ -167,7 +166,7 @@ export async function ExpenseRulesCard({ tenantId, currency }: { tenantId: strin
                     <TableCell className="text-right">
                       <span className="inline-flex items-center">
                         {r.provisional && <InvoiceDialog rule={r} year={year - 1} sum={last?.sum ?? 0} />}
-                        <RuleDialog rule={r} properties={propOpts} />
+                        <RuleDialog rule={r} properties={propOpts} accounts={accounts} />
                         <DeleteButton action={deleteExpenseRule} id={r.id} />
                       </span>
                     </TableCell>

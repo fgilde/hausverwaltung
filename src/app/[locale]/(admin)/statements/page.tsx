@@ -1,4 +1,5 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
+import { accountLabel } from "@/lib/cost-account";
 import { getTranslations, getLocale } from "next-intl/server";
 import { FileText, Printer, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/rbac";
@@ -150,7 +151,13 @@ export default async function StatementsPage({
                 {costRows.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell>
-                      {t(`costType.${c.type}`)}
+                      {c.account ? (
+                        <>
+                          {accountLabel(c.account)} <span className="text-muted-foreground">({t(`costType.${c.type}`)})</span>
+                        </>
+                      ) : (
+                        t(`costType.${c.type}`)
+                      )}
                       {c.note ? ` · ${c.note}` : ""}
                       {c.serviceShare && (
                         <span className="block text-xs text-muted-foreground">

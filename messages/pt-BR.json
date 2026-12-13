@@ -873,7 +873,9 @@
     "assignedAmount": "Valor atribuído",
     "assignedSum": "Atribuído",
     "remaining": "Restante",
-    "assignHint": "Um pagamento pode quitar várias cobranças, p. ex. aluguel e despesas. Cada cobrança recebe um lançamento parcial; o restante não atribuído fica como lançamento separado sem cobrança."
+    "assignHint": "Um pagamento pode quitar várias cobranças, p. ex. aluguel e despesas. Cada cobrança recebe um lançamento parcial; o restante não atribuído fica como lançamento separado sem cobrança.",
+    "tab_chart": "Plano de contas",
+    "tab_ea": "Receitas/despesas"
   },
   "accountType": {
     "BANK": "Conta bancária",
@@ -1669,5 +1671,42 @@
     "invoiceAmount": "Custos conforme fatura anual",
     "applyNow": "Aplicar a pagamentos anteriores",
     "applied": "{n, plural, =0 {Nenhuma nova atribuição} one {# pagamento atribuído} other {# pagamentos atribuídos}}"
+  },
+  "costAccounts": {
+    "account": "Conta",
+    "title": "Plano de contas",
+    "new": "Nova conta",
+    "edit": "Editar conta",
+    "number": "Número",
+    "name": "Descrição",
+    "costType": "Tipo de custo",
+    "active": "Ativa",
+    "inactive": "inativa",
+    "entries": "Lançamentos",
+    "empty": "Nenhuma conta própria.",
+    "import": "Importar plano de contas",
+    "file": "Arquivo CSV"
+  },
+  "ea": {
+    "property": "Imóvel",
+    "year": "Ano",
+    "show": "Mostrar",
+    "income": "Receitas",
+    "expense": "Despesas",
+    "total": "Total",
+    "result": "Resultado",
+    "journal": "Diário",
+    "date": "Data",
+    "account": "Conta",
+    "text": "Texto",
+    "in": "Receita",
+    "out": "Despesa",
+    "empty": "Nenhum lançamento.",
+    "kind": {
+      "MIETE": "Aluguel",
+      "NEBENKOSTEN": "Encargos",
+      "HAUSGELD": "Taxa condominial",
+      "SONSTIGES": "Outras receitas"
+    }
   }
 }
