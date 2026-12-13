@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
-import { parseRentIndexCsv } from "@/lib/rent-index";
+import { LOCATIONS, modifierInRange, parseRentIndexCsv } from "@/lib/rent-index";
 import type { ActionState } from "@/lib/schemas";
 
 const day = (v: FormDataEntryValue | null) => {
@@ -55,7 +55,61 @@ export async function createRentIndex(
           high: Number(f.high),
         })),
       },
+      modifiers: {
+        create: parsed.modifiers.map((m, i) => ({
+          label: m.label,
+          group: m.group,
+          kind: m.kind,
+          low: m.low as number | null,
+          high: m.high as number | null,
+          sort: i,
+        })),
+      },
     },
+  });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/**
+ * Wohnlage und Zu-/Abschläge einer Einheit für den Mietspiegel speichern. Merkmale kommen als
+ * mod:<id> (Wert, leer = nicht zutreffend); gespeichert nach Bezeichnung, damit sie einen neuen
+ * Mietspiegel mit gleichen Merkmalen überdauern.
+ */
+export async function saveUnitRentTraits(
+  _p: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  const user = await requireWriter();
+  const unit = await prisma.unit.findFirst({
+    where: { id: String(fd.get("unitId") ?? ""), tenantId: user.tenantId },
+    select: { id: true, rentIndexModifiers: true },
+  });
+  if (!unit) return { error: "Einheit nicht gefunden" };
+  const index = await prisma.rentIndex.findFirst({
+    where: { id: String(fd.get("rentIndexId") ?? ""), tenantId: user.tenantId },
+    select: { modifiers: true },
+  });
+  const wohnlage = String(fd.get("wohnlage") ?? "");
+  if (wohnlage && !(LOCATIONS as readonly string[]).includes(wohnlage))
+    return { error: "Ungültige Wohnlage" };
+  const adjRaw = String(fd.get("rentIndexAdjust") ?? "").trim().replace(",", ".");
+  const adjust = adjRaw ? Number(adjRaw) : null;
+  if (adjust != null && !Number.isFinite(adjust)) return { error: "Ungültiger Zuschlag" };
+  // Merkmale anderer Mietspiegel bleiben erhalten, die dieses Mietspiegels werden ersetzt
+  const prev = unit.rentIndexModifiers && typeof unit.rentIndexModifiers === "object" ? { ...(unit.rentIndexModifiers as Record<string, number>) } : {};
+  for (const m of index?.modifiers ?? []) {
+    delete prev[m.label];
+    const raw = String(fd.get(`mod:${m.id}`) ?? "").trim().replace(",", ".");
+    if (!raw) continue;
+    const v = Number(raw);
+    if (!Number.isFinite(v)) return { error: `${m.label}: ungültiger Wert` };
+    if (!modifierInRange(m, v)) return { error: `${m.label}: Wert außerhalb der Spanne` };
+    prev[m.label] = v;
+  }
+  await prisma.unit.update({
+    where: { id: unit.id },
+    data: { wohnlage: wohnlage || null, rentIndexAdjust: adjust, rentIndexModifiers: prev },
   });
   revalidatePath("/", "layout");
   return { ok: true };

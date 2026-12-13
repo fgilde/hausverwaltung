@@ -1627,7 +1627,6 @@
   },
   "rentIndex": {
     "title": "Mieterhöhung nach Mietspiegel",
-    "subtitle": "Mietspiegel hinterlegen, Vergleichsmiete je Wohnung prüfen und das Erhöhungsverlangen (§ 558 BGB) vorbereiten.",
     "new": "Mietspiegel anlegen",
     "name": "Bezeichnung",
     "city": "Ort",
@@ -1639,7 +1638,6 @@
     "validity": "Gültigkeit",
     "fieldCount": "Felder",
     "file": "Felder als CSV",
-    "fileHint": "Semikolon-getrennt mit Kopfzeile baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max. Werte in €/m², Dezimalkomma erlaubt, leere Zellen gelten für alle. Lage: einfach, mittel oder gut. Die Werte werden unverändert übernommen.",
     "indexes": "Mietspiegel",
     "emptyIndexes": "Noch kein Mietspiegel hinterlegt. Er wird Objekten über den Ort zugeordnet.",
     "candidates": "Wohnungen",
@@ -1663,7 +1661,6 @@
     "noFieldShort": "kein passendes Feld",
     "pending": "Es läuft bereits eine Mieterhöhung (Entwurf oder angefragt).",
     "pendingShort": "läuft",
-    "hint": "Vorschlag: bis zum Mittelwert der Spanne, höchstens bis zur Kappungsgrenze. Sperrfrist: Verlangen frühestens 12 Monate nach der letzten Änderung, wirksam frühestens nach 15 Monaten. Erhöhungen nach Modernisierung oder Index sind hier nicht berücksichtigt. Keine Rechtsberatung.",
     "location": "Wohnlage",
     "loc": {
       "EINFACH": "einfach",
@@ -1671,6 +1668,9 @@
       "GUT": "gut"
     },
     "adjust": "Zu-/Abschlag laut Mietspiegel (%)",
-    "features": "Ausstattung (Begründung Zu-/Abschläge)"
+    "features": "Ausstattung (Begründung Zu-/Abschläge)",
+    "traits": "Merkmale",
+    "adjustments": "Zu-/Abschläge",
+    "modifierCount": "Merkmale"
   }
 }

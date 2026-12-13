@@ -1627,7 +1627,6 @@
   },
   "rentIndex": {
     "title": "Rent increase by rent index",
-    "subtitle": "Store rent indexes, check the comparative rent per flat and prepare the increase request (§ 558 BGB).",
     "new": "Add rent index",
     "name": "Name",
     "city": "City",
@@ -1639,7 +1638,6 @@
     "validity": "Validity",
     "fieldCount": "Fields",
     "file": "Fields as CSV",
-    "fileHint": "Semicolon-separated with header baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max. Values in €/m², decimal comma allowed, empty cells apply to all. Location: einfach, mittel or gut. Values are imported unchanged.",
     "indexes": "Rent indexes",
     "emptyIndexes": "No rent index yet. It is matched to properties by city.",
     "candidates": "Flats",
@@ -1663,7 +1661,6 @@
     "noFieldShort": "no matching field",
     "pending": "A rent increase is already in progress (draft or requested).",
     "pendingShort": "in progress",
-    "hint": "Suggestion: up to the middle of the range, at most up to the cap. Waiting period: request at the earliest 12 months after the last change, effective after 15 months at the earliest. Increases after modernisation or by index are not covered here. Not legal advice.",
     "location": "Location",
     "loc": {
       "EINFACH": "simple",
@@ -1671,6 +1668,9 @@
       "GUT": "good"
     },
     "adjust": "Surcharge/discount per rent index (%)",
-    "features": "Features (reason for surcharges)"
+    "features": "Features (reason for surcharges)",
+    "traits": "Features",
+    "adjustments": "Adjustments",
+    "modifierCount": "Features"
   }
 }
