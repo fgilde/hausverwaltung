@@ -351,6 +351,8 @@
     "occupied": "Occupied",
     "vacant": "Vacant",
     "tenant": "Tenant",
+    "rentCold": "Current cold rent",
+    "rentPerSqm": "Cold rent/m²",
     "assignTenant": "Assign tenant",
     "excludeFromOccupancy": "Not rented out by me",
     "excludeFromOccupancyHint": "Not counted in occupancy and vacancy, e.g. another owner's unit in a WEG or a parking space rented with a flat."
