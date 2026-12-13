@@ -58,7 +58,7 @@ export async function deleteExpenseRule(fd: FormData): Promise<void> {
 }
 
 /** Regeln auf alle bisherigen, noch nicht zugeordneten Ausgänge anwenden. */
-export async function applyExpenseRulesNow(_p: ActionState, _fd: FormData): Promise<ActionState> {
+export async function applyExpenseRulesNow(): Promise<ActionState> {
   const user = await requireWriter();
   const n = await applyExpenseRules(user.tenantId);
   revalidatePath("/", "layout");
