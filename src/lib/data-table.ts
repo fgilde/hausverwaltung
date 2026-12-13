@@ -112,6 +112,24 @@ export function applyTableQuery(rows: TableRowData[], query: TableQuery): number
   return idx;
 }
 
+/** URL-Wert für „alle“ bei Filtern mit Standardwert (ohne Parameter gilt der Standard). */
+export const FILTER_ALL = "*";
+
+/** Wirksame Filter: fehlender Parameter → Standardwert der Spalte, FILTER_ALL → alle. */
+export function withFilterDefaults(filters: Record<string, string>, defaults: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = { ...filters };
+  for (const [col, def] of Object.entries(defaults)) if (out[col] === undefined) out[col] = def;
+  for (const col of Object.keys(out)) if (out[col] === FILTER_ALL) out[col] = "";
+  return out;
+}
+
+/** URL-Wert für eine Auswahl: Standard → kein Parameter, „alle“ bei Spalten mit Standard → FILTER_ALL. */
+export function filterParam(value: string, def?: string): string {
+  if (def && value === def) return "";
+  if (def && !value) return FILTER_ALL;
+  return value;
+}
+
 /** Name eines URL-Parameters mit optionalem Tabellenpräfix. */
 export function paramName(prefix: string | undefined, name: string): string {
   return prefix ? `${prefix}.${name}` : name;

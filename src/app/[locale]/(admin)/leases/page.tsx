@@ -94,6 +94,8 @@ export default async function LeasesPage() {
                   col: "status",
                   label: t("leases.status"),
                   options: ["active", "future", "ended"].map((k) => ({ value: k, label: t(`leases.${k}`) })),
+                  defaultValue: "active", // standardmäßig nur laufende Verträge
+
                 },
                 {
                   col: "property",
@@ -112,11 +114,12 @@ export default async function LeasesPage() {
                   <SortHead col="cold" firstDir="desc" className="text-right">{t("leases.coldRent")}</SortHead>
                   <SortHead col="warm" firstDir="desc" className="text-right">{t("leases.warmRent")}</SortHead>
                   <SortHead col="start" firstDir="desc">{t("leases.start")}</SortHead>
+                  <SortHead col="end" firstDir="desc">{t("leases.end")}</SortHead>
                   <SortHead col="status">{t("leases.status")}</SortHead>
                   <SortHead className="w-24 text-right" csv={false}>{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={7}>
+              <DataBody colSpan={8}>
                 {leases.map((l) => {
                   const st = statusOf(l);
                   const unitLabel = `${l.unit.building.property.name} · ${l.unit.label}`;
@@ -130,6 +133,7 @@ export default async function LeasesPage() {
                         cold: Number(l.rentCold),
                         warm: warm(l),
                         start: l.startDate.getTime(),
+                        end: l.endDate ? l.endDate.getTime() : null,
                         status: ["active", "future", "ended"].indexOf(st.key),
                       }}
                       search={`${unitLabel} ${tenants} ${l.paymentReference ?? ""}`}
@@ -146,6 +150,7 @@ export default async function LeasesPage() {
                       <TableCell className="text-right">{money(Number(l.rentCold), locale, currency)}</TableCell>
                       <TableCell className="text-right">{money(warm(l), locale, currency)}</TableCell>
                       <TableCell>{date(l.startDate, df)}</TableCell>
+                      <TableCell className={l.endDate ? "" : "text-muted-foreground"}>{l.endDate ? date(l.endDate, df) : t("leases.unlimited")}</TableCell>
                       <TableCell>
                         <Badge variant={st.variant}>{t(`leases.${st.key}`)}</Badge>
                       </TableCell>

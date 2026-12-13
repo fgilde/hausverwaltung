@@ -130,3 +130,16 @@ describe("Etagen", () => {
     expect(sorted).toEqual(["EG links", "EG rechts", "1. OG rechts", "2. OG links", "10. OG", "DG", "Stellplatz 1"]);
   });
 });
+
+describe("Filter mit Standardwert", () => {
+  it("ohne Parameter gilt der Standard, * heißt alle", async () => {
+    const { withFilterDefaults, filterParam, FILTER_ALL } = await import("./data-table");
+    expect(withFilterDefaults({}, { status: "active" })).toEqual({ status: "active" });
+    expect(withFilterDefaults({ status: FILTER_ALL }, { status: "active" })).toEqual({ status: "" });
+    expect(withFilterDefaults({ status: "ended", property: "p1" }, { status: "active" })).toEqual({ status: "ended", property: "p1" });
+    expect(filterParam("active", "active")).toBe("");
+    expect(filterParam("", "active")).toBe(FILTER_ALL);
+    expect(filterParam("ended", "active")).toBe("ended");
+    expect(filterParam("", undefined)).toBe("");
+  });
+});

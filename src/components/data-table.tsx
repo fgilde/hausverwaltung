@@ -24,6 +24,8 @@ import {
   nextSort,
   parseSort,
   readTableQuery,
+  withFilterDefaults,
+  filterParam,
   sameSort,
   toCsv,
   writeTableQuery,
@@ -43,6 +45,8 @@ export interface FilterDef {
   col: string;
   label: string;
   options: { value: string; label: string }[];
+  /** Vorauswahl ohne URL-Parameter, z. B. nur aktive Verträge; „alle“ steht dann als f.<spalte>=* in der URL */
+  defaultValue?: string;
 }
 
 interface Ctx {
@@ -103,8 +107,10 @@ export function DataTable({
   }
   const query = useMemo(() => {
     const q = readTableQuery(new URLSearchParams(qs), id);
-    return { ...q, sort: q.sort ?? def };
-  }, [qs, id, def]);
+    const defaults = Object.fromEntries(filters.filter((f) => f.defaultValue).map((f) => [f.col, f.defaultValue!]));
+    return { ...q, sort: q.sort ?? def, filters: withFilterDefaults(q.filters, defaults) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qs, id, def, JSON.stringify(filters.map((f) => [f.col, f.defaultValue]))]);
   const [text, setText] = useState(query.q);
   const [counts, setCountsState] = useState<{ visible: number; total: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -160,6 +166,8 @@ export function DataTable({
   };
 
   const active = !!query.q || Object.values(query.filters).some(Boolean);
+  // Zurücksetzen nur, wenn etwas vom Standard abweicht (Vorauswahl zählt nicht)
+  const changed = !!query.q || filters.some((f) => (query.filters[f.col] ?? "") !== (f.defaultValue ?? ""));
   const showToolbar = !server && (search || filters.length > 0 || !!csvName);
 
   return (
@@ -185,7 +193,7 @@ export function DataTable({
                 key={f.col}
                 aria-label={f.label}
                 value={query.filters[f.col] ?? ""}
-                onChange={(e) => update({ filters: { [f.col]: e.target.value } })}
+                onChange={(e) => update({ filters: { [f.col]: filterParam(e.target.value, f.defaultValue) } })}
                 className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
               >
                 <option value="">{t("filterAll", { label: f.label })}</option>
@@ -196,7 +204,7 @@ export function DataTable({
                 ))}
               </select>
             ))}
-            {active && (
+            {changed && (
               <Button
                 variant="ghost"
                 size="sm"
