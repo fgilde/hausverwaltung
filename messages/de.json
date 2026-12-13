@@ -1641,7 +1641,7 @@
     "file": "Felder als CSV",
     "fileHint": "Semikolon-getrennt mit Kopfzeile baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max. Werte in €/m², Dezimalkomma erlaubt, leere Zellen gelten für alle. Lage: einfach, mittel oder gut. Die Werte werden unverändert übernommen.",
     "indexes": "Mietspiegel",
-    "emptyIndexes": "Noch kein Mietspiegel hinterlegt. Er wird Objekten über den Ort zugeordnet.",
+    "emptyIndexes": "Noch kein Mietspiegel hinterlegt.",
     "candidates": "Wohnungen",
     "emptyCandidates": "Keine Mietverträge für eine Erhöhung nach § 558 BGB.",
     "lease": "Vertrag",

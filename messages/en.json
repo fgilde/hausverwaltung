@@ -1641,7 +1641,7 @@
     "file": "Fields as CSV",
     "fileHint": "Semicolon-separated with header baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max. Values in €/m², decimal comma allowed, empty cells apply to all. Location: einfach, mittel or gut. Values are imported unchanged.",
     "indexes": "Rent indexes",
-    "emptyIndexes": "No rent index yet. It is matched to properties by city.",
+    "emptyIndexes": "No rent index yet.",
     "candidates": "Flats",
     "emptyCandidates": "No leases eligible for an increase under § 558 BGB.",
     "lease": "Lease",
