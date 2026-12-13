@@ -38,6 +38,7 @@ import { WohnungsgeberDialog } from "@/components/wohnungsgeber-dialog";
 import { configuredProviders } from "@/server/letters";
 import { capBaseFor, initialRent, requestInfo } from "@/lib/rent-increase-db";
 import { consentDeadlines } from "@/lib/rent-increase";
+import { LeaseHandoversCard, StartChangeDialog } from "@/components/tenant-change";
 import {
   deleteLease,
   deleteRenter,
@@ -128,6 +129,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
           </p>
         </div>
         <div className="flex gap-1">
+          {/* Mieterwechsel (Issue 06) */}
+          {!lease.endDate || lease.endDate >= new Date() ? <StartChangeDialog leases={[]} leaseId={lease.id} /> : null}
           <WohnungsgeberDialog
             leaseId={lease.id}
             name={wgTenant?.name ?? ""}
@@ -314,6 +317,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
           </Table>
         </CardContent>
       </Card>
+
+      <LeaseHandoversCard tenantId={user.tenantId} leaseId={lease.id} df={df} />
 
       {/* Mietanpassungen */}
       <Card>
