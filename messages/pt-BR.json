@@ -1626,7 +1626,6 @@
   },
   "expenseRule": {
     "title": "Despesas recorrentes",
-    "subtitle": "Registrar saídas bancárias como custos do imóvel automaticamente (na importação, sincronização ou por botão).",
     "new": "Nova regra",
     "edit": "Editar regra",
     "name": "Nome",
@@ -1636,7 +1635,7 @@
     "yes": "Sim",
     "no": "Não",
     "kind": "Tipo",
-    "kindFinal": "Custo definitivo (cada pagamento vira lançamento)",
+    "kindFinal": "Custo definitivo",
     "kindProvisional": "Adiantamento (custo vem com a fatura anual)",
     "matchTitle": "Reconhecimento",
     "matchIban": "IBAN do favorecido",
@@ -1644,14 +1643,12 @@
     "matchText": "Referência contém",
     "expectedAmount": "Valor esperado",
     "active": "Ativa",
-    "matchHint": "Todos os critérios preenchidos devem coincidir, ao menos um é necessário. O valor não influencia; desvio de 10 % ou mais é anotado no lançamento.",
-    "empty": "Ainda sem regras. Exemplo: adiantamento de concessionária ou seguro do prédio.",
+    "empty": "Ainda sem regras.",
     "provisionalBadge": "Adiantamento",
     "notAllocable": "não repassável",
     "invoice": "Registrar fatura anual",
     "year": "Ano",
     "invoiceAmount": "Custos conforme fatura anual",
-    "invoiceHint": "Sugerida a soma dos adiantamentos do ano. O valor da fatura é lançado como um custo do imóvel.",
     "applyNow": "Aplicar a pagamentos anteriores",
     "applied": "{n, plural, =0 {Nenhuma nova atribuição} one {# pagamento atribuído} other {# pagamentos atribuídos}}"
   }

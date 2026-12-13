@@ -75,7 +75,6 @@ async function RuleDialog({ rule, properties }: { rule?: Rule; properties: { val
           defaultValue={String(rule?.active ?? true)}
         />
       </div>
-      <p className="text-xs text-muted-foreground">{t("expenseRule.matchHint")}</p>
     </CrudDialog>
   );
 }
@@ -98,7 +97,6 @@ async function InvoiceDialog({ rule, year, sum }: { rule: Rule; year: number; su
         <TextField name="year" label={t("expenseRule.year")} type="number" defaultValue={year} />
         <TextField name="amount" label={t("expenseRule.invoiceAmount")} type="number" step="0.01" defaultValue={sum ? sum.toFixed(2) : undefined} />
       </div>
-      <p className="text-xs text-muted-foreground">{t("expenseRule.invoiceHint")}</p>
     </CrudDialog>
   );
 }
@@ -123,7 +121,6 @@ export async function ExpenseRulesCard({ tenantId, currency }: { tenantId: strin
             <Repeat className="size-4" />
             {t("expenseRule.title")}
           </CardTitle>
-          <p className="text-xs text-muted-foreground">{t("expenseRule.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {rules.length > 0 && <ApplyExpenseRulesButton />}

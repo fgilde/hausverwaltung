@@ -1626,7 +1626,6 @@
   },
   "expenseRule": {
     "title": "Wiederkehrende Ausgaben",
-    "subtitle": "Bankausgänge automatisch als Kosten eines Objekts erfassen (beim Import, beim Bankabruf oder per Knopf).",
     "new": "Neue Regel",
     "edit": "Regel bearbeiten",
     "name": "Bezeichnung",
@@ -1636,7 +1635,7 @@
     "yes": "Ja",
     "no": "Nein",
     "kind": "Art",
-    "kindFinal": "Endgültige Kosten (jede Zahlung wird Kostenposition)",
+    "kindFinal": "Endgültige Kosten",
     "kindProvisional": "Abschlag (Kosten kommen mit der Jahresrechnung)",
     "matchTitle": "Erkennung",
     "matchIban": "IBAN des Empfängers",
@@ -1644,14 +1643,12 @@
     "matchText": "Verwendungszweck enthält",
     "expectedAmount": "Erwarteter Betrag",
     "active": "Aktiv",
-    "matchHint": "Alle ausgefüllten Merkmale müssen passen, mindestens eins ist nötig. Der Betrag zählt für die Erkennung nicht; weicht er 10 % oder mehr ab, steht das in der Notiz der Kostenposition.",
-    "empty": "Noch keine Regeln. Beispiel: Stadtwerke-Abschlag (Abschlag) oder Gebäudeversicherung (endgültige Kosten).",
+    "empty": "Noch keine Regeln.",
     "provisionalBadge": "Abschlag",
     "notAllocable": "nicht umlagefähig",
     "invoice": "Jahresrechnung erfassen",
     "year": "Abrechnungsjahr",
     "invoiceAmount": "Kosten laut Jahresrechnung",
-    "invoiceHint": "Vorgeschlagen ist die Summe der Abschläge des Jahres. Eingetragen wird der Betrag laut Rechnung als eine Kostenposition des Objekts.",
     "applyNow": "Auf bisherige Ausgänge anwenden",
     "applied": "{n, plural, =0 {Keine neuen Zuordnungen} one {# Ausgabe zugeordnet} other {# Ausgaben zugeordnet}}"
   }
