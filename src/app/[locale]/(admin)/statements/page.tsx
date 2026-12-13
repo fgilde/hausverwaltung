@@ -248,7 +248,7 @@ export default async function StatementsPage({
                 : t("statementRun.statusOpen")}
             </p>
             <p className="text-xs text-muted-foreground">
-              {t("statementRun.deadline", { date: d(deadline) })} · {run ? t("statementRun.finalHint") : t("statementRun.openHint")}
+              {t("statementRun.deadline", { date: d(deadline) })}
             </p>
             {differs && (
               <p className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
