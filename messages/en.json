@@ -289,7 +289,7 @@
     "point2": "HOA annual statements, meetings & reserves",
     "point3": "Tenant/owner portals and AI assistant",
     "demoTitle": "Demo logins",
-    "staleSession": "Your session was no longer valid, e.g. because the database was reset. You have been signed out – please sign in again."
+    "staleSession": "Session expired. Please sign in again."
   },
   "fields": {
     "name": "Name",

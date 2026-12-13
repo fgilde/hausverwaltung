@@ -289,7 +289,7 @@
     "point2": "WEG-Jahresabrechnung, Versammlungen & Rücklagen",
     "point3": "Mieter-/Eigentümer-Portale und KI-Assistent",
     "demoTitle": "Demo-Zugänge",
-    "staleSession": "Ihre Sitzung war nicht mehr gültig, z. B. weil die Datenbank zurückgesetzt wurde. Sie wurden abgemeldet – bitte melden Sie sich neu an."
+    "staleSession": "Sitzung abgelaufen. Bitte neu anmelden."
   },
   "fields": {
     "name": "Name",
