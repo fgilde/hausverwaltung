@@ -24,6 +24,7 @@ import {
   Building,
   Percent,
   TrendingUp,
+  ArrowLeftRight,
   type LucideIcon,
 } from "lucide-react";
 
@@ -43,6 +44,7 @@ export const navGroups: NavGroup[] = [
       { key: "nav.leases", href: "/leases", icon: FileSignature },
       { key: "nav.leasing", href: "/leasing", icon: Handshake },
       { key: "nav.rentIncreases", href: "/rent-increases", icon: TrendingUp },
+      { key: "nav.tenantChanges", href: "/tenant-changes", icon: ArrowLeftRight },
     ],
   },
   {

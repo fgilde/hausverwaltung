@@ -407,6 +407,7 @@ model Unit {
   costShares           CostUnitShare[] // Festanteile/Direktbeträge (#120)
   tickets              Ticket[]
   documents            Document[]
+  tenantChanges        TenantChange[] // Mieterwechsel (Issue 06)
   custom               Json            @default("{}")
   noteEntries          Note[] // Notizen (#89)
   createdAt            DateTime        @default(now())
@@ -585,6 +586,9 @@ model Lease {
   areaAllocations  AreaAllocation[]
   custom           Json               @default("{}")
   documents        Document[] // hinterlegte Dokumente (#99)
+  changesOut       TenantChange[]     @relation("ChangeOld") // Mieterwechsel als Vormieter
+  changesIn        TenantChange[]     @relation("ChangeNew") // Mieterwechsel als Nachmieter
+  handovers        HandoverProtocol[] // Übergabeprotokolle (Auszug/Einzug)
   statementLines   StatementRunLine[]
   createdAt        DateTime           @default(now())
 
@@ -986,12 +990,17 @@ enum AllocationMethodDb {
 // ---------- Aufgaben / Fristen ----------
 
 model Task {
-  id        String    @id @default(cuid())
+  id        String        @id @default(cuid())
   tenantId  String
   title     String
   dueDate   DateTime?
-  done      Boolean   @default(false)
-  createdAt DateTime  @default(now())
+  done      Boolean       @default(false)
+  // Checklistenpunkt eines Mieterwechsels (Issue 06): Phase und Schlüssel der Vorlage
+  changeId  String?
+  change    TenantChange? @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  phase     String?
+  itemKey   String?
+  createdAt DateTime      @default(now())
 
   @@index([tenantId])
 }
@@ -1709,4 +1718,54 @@ model PartnerEntry {
 
   @@index([tenantId])
   @@index([partnerId])
+}
+
+// Vorgang je Einheit: altes und neues Mietverhältnis, Termine, Checkliste (Aufgaben) und Übergabeprotokolle.
+model TenantChange {
+  id             String             @id @default(cuid())
+  tenantId       String
+  unitId         String
+  unit           Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  oldLeaseId     String?
+  oldLease       Lease?             @relation("ChangeOld", fields: [oldLeaseId], references: [id], onDelete: SetNull)
+  newLeaseId     String?
+  newLease       Lease?             @relation("ChangeNew", fields: [newLeaseId], references: [id], onDelete: SetNull)
+  noticeReceived DateTime? // Zugang der Kündigung
+  noticeEnd      DateTime? // Kündigungstermin (berechnet, änderbar)
+  moveOut        DateTime?
+  moveIn         DateTime?
+  note           String?
+  closedAt       DateTime?
+  tasks          Task[]
+  protocols      HandoverProtocol[]
+  createdAt      DateTime           @default(now())
+
+  @@index([tenantId])
+  @@index([unitId])
+}
+
+// Übergabeprotokoll (AUSZUG am alten, EINZUG am neuen Vertrag). JSON: rooms, keys, meters (siehe lib/tenant-change).
+model HandoverProtocol {
+  id           String        @id @default(cuid())
+  tenantId     String
+  changeId     String?
+  change       TenantChange? @relation(fields: [changeId], references: [id], onDelete: SetNull)
+  leaseId      String
+  lease        Lease         @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  kind         String // AUSZUG | EINZUG
+  date         DateTime
+  participants String?
+  newAddress   String? // neue Anschrift des Ausziehenden
+  rooms        Json          @default("[]")
+  keys         Json          @default("[]")
+  meters       Json          @default("[]")
+  measures     String? // vereinbarte Maßnahmen
+  signTenant   String? // Unterschrift Mieter (JPEG-data-URL) bis zum PDF
+  signLandlord String?
+  documentId   String?       @unique // erzeugtes PDF in den Dokumenten des Vertrags
+  finalizedAt  DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([tenantId])
+  @@index([leaseId])
 }
