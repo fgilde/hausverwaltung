@@ -326,8 +326,7 @@
     "buildings": "Buildings",
     "units": "Units",
     "detailTitle": "Property details",
-    "billingStartMonth": "Billing period starts in (operating costs)",
-    "billingStartMonthHint": "The operating cost statement covers 12 months from this month. January = calendar year. The billing year is the year the period starts in (May: 2025 = 05/01/2025 – 04/30/2026)."
+    "billingStartMonth": "Billing period starts in (operating costs)"
   },
   "buildings": {
     "new": "New building",
@@ -940,7 +939,6 @@
     "externalDate": "dated",
     "serviceStart": "Service period from",
     "serviceEnd": "Service period to",
-    "servicePeriodHint": "Optional. Costs for a period other than the statement (e.g. property tax or insurance per calendar year) count only with the days that fall into the billing period – including the following one.",
     "serviceShare": "pro rata {text}: {days}/{total} days of {amount}",
     "shares": "Fixed share / amount per unit",
     "sharesHint": "Only with key \"Fixed share / direct amount\". Sum = amount above → euro amounts per unit (e.g. from the metering service bill), otherwise shares.",
@@ -1558,7 +1556,6 @@
     "surplus": "Surplus (income − expenses)",
     "noteIncome": "Income by payment date (cash basis): receipts assigned to charges of this property. Rent charges are split by the lease's cold rent and prepayments, deposits are excluded.",
     "noteCosts": "Expenses from the cost items of the year (by cost year, not payment date). Record loan interest as cost type “Loan interest”, not allocable.",
-    "noteBillingPeriod": "This property bills service charges for a different period ({text}). The cost items belong to that billing year, but for tax purposes the calendar year of payment counts. Please check the expenses against the payments.",
     "noteAfaRest": "Remaining building value after this year's depreciation: {rest}",
     "noteNoAfa": "No depreciation: enter basis and start on the property under “Tax (depreciation)”.",
     "noteUnassigned": "Not counted: {count, plural, one {# unassigned receipt} other {# unassigned receipts}} in the year (all properties).",
