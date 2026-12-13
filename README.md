@@ -166,6 +166,7 @@ docker compose -f docker-compose.registry.yml up -d
 | `DB_PASSWORD` | Postgres password (Compose builds `DATABASE_URL` from it) |
 | `AUTH_SECRET` | Session secret (`openssl rand -base64 32`) |
 | `DOMAIN` | Domain for Caddy/HTTPS (DNS must point to the server) |
+| `HAVEWA_DEFAULT_LOCALE` | Optional: language for `/` and URLs without a language (`de`, `en`, `pt-BR`; default `de`). Read at startup, no rebuild needed. |
 
 #### Optional first-run bootstrap (all optional)
 
