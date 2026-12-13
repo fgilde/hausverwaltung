@@ -105,12 +105,12 @@ export function DataTable({
     setSynced(params.toString());
     setQs(params.toString());
   }
+  // Vorauswahl je Filterspalte als stabiler Schlüssel (filters ist je Render ein neues Array)
+  const defaultsKey = JSON.stringify(Object.fromEntries(filters.filter((f) => f.defaultValue).map((f) => [f.col, f.defaultValue])));
   const query = useMemo(() => {
     const q = readTableQuery(new URLSearchParams(qs), id);
-    const defaults = Object.fromEntries(filters.filter((f) => f.defaultValue).map((f) => [f.col, f.defaultValue!]));
-    return { ...q, sort: q.sort ?? def, filters: withFilterDefaults(q.filters, defaults) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qs, id, def, JSON.stringify(filters.map((f) => [f.col, f.defaultValue]))]);
+    return { ...q, sort: q.sort ?? def, filters: withFilterDefaults(q.filters, JSON.parse(defaultsKey) as Record<string, string>) };
+  }, [qs, id, def, defaultsKey]);
   const [text, setText] = useState(query.q);
   const [counts, setCountsState] = useState<{ visible: number; total: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
