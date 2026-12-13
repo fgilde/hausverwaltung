@@ -1786,5 +1786,49 @@
   "depositDeduction": {
     "ABZUG": "Abzug",
     "EINBEHALT": "Einbehalt NK-Abrechnung"
+  },
+  "yield": {
+    "title": "Rendite & Finanzierung",
+    "purchase": "Kaufdaten",
+    "purchasePrice": "Kaufpreis",
+    "purchaseCosts": "Kaufnebenkosten (Grunderwerbsteuer, Notar, Makler)",
+    "purchaseDate": "Kaufdatum",
+    "addLoan": "Darlehen",
+    "editLoan": "Darlehen bearbeiten",
+    "lender": "Bank / Darlehensgeber",
+    "loanAmount": "Darlehensbetrag",
+    "interestRate": "Sollzins % p. a.",
+    "monthlyPayment": "Monatsrate (Zins + Tilgung)",
+    "initialRepayment": "oder anfängliche Tilgung %",
+    "startDate": "Auszahlung am",
+    "fixedUntil": "Zinsbindung bis",
+    "paymentHint": "Monatsrate oder anfängliche Tilgung angeben; beides leer = endfälliges Darlehen (nur Zins).",
+    "noPurchase": "Für Renditen den Kaufpreis unter „Kaufdaten“ erfassen.",
+    "loans": "Darlehen",
+    "ratePerMonth": "{rate}/Monat",
+    "interestOnly": "endfällig",
+    "fixedUntilShort": "Zinsbindung bis {date}",
+    "kpi": {
+      "gross": "Bruttomietrendite",
+      "net": "Nettomietrendite",
+      "roe": "Eigenkapitalrendite",
+      "factor": "Kaufpreisfaktor"
+    },
+    "grossHint": "Soll-Kaltmiete {rent}/Jahr",
+    "basisYear": "Ist-Werte {year}",
+    "equity": "Eigenkapital {amount}",
+    "investment": "Investition {amount}",
+    "ytd": "bisher",
+    "row": {
+      "rentCold": "Kaltmiete (Ist)",
+      "costsOther": "Nicht umlagefähige Kosten",
+      "noi": "Reinertrag",
+      "nkBalance": "Nebenkosten-Saldo",
+      "interest": "Zinsen",
+      "principal": "Tilgung",
+      "cashflow": "Cashflow",
+      "balanceEnd": "Restschuld 31.12."
+    },
+    "note": "Ist-Werte nach Zahlungseingang wie in der Anlage V; Kosten aus den Kostenpositionen. Zinsen und Tilgung aus den Darlehen, ohne Darlehen aus der Kostenart Schuldzinsen. Renditen ohne Steuern und ohne AfA."
   }
 }

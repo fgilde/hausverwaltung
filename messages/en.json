@@ -1786,5 +1786,49 @@
   "depositDeduction": {
     "ABZUG": "Deduction",
     "EINBEHALT": "Retention for utility statement"
+  },
+  "yield": {
+    "title": "Yield & financing",
+    "purchase": "Purchase data",
+    "purchasePrice": "Purchase price",
+    "purchaseCosts": "Acquisition costs (transfer tax, notary, agent)",
+    "purchaseDate": "Purchase date",
+    "addLoan": "Loan",
+    "editLoan": "Edit loan",
+    "lender": "Bank / lender",
+    "loanAmount": "Loan amount",
+    "interestRate": "Interest rate % p.a.",
+    "monthlyPayment": "Monthly payment (interest + repayment)",
+    "initialRepayment": "or initial repayment %",
+    "startDate": "Disbursed on",
+    "fixedUntil": "Fixed rate until",
+    "paymentHint": "Enter the monthly payment or the initial repayment; both empty = interest-only loan.",
+    "noPurchase": "Enter the purchase price under “Purchase data” to see yields.",
+    "loans": "Loans",
+    "ratePerMonth": "{rate}/month",
+    "interestOnly": "interest-only",
+    "fixedUntilShort": "fixed until {date}",
+    "kpi": {
+      "gross": "Gross rental yield",
+      "net": "Net rental yield",
+      "roe": "Return on equity",
+      "factor": "Price-to-rent factor"
+    },
+    "grossHint": "Planned base rent {rent}/year",
+    "basisYear": "Actuals {year}",
+    "equity": "Equity {amount}",
+    "investment": "Investment {amount}",
+    "ytd": "to date",
+    "row": {
+      "rentCold": "Base rent (actual)",
+      "costsOther": "Non-recoverable costs",
+      "noi": "Net operating income",
+      "nkBalance": "Service charge balance",
+      "interest": "Interest",
+      "principal": "Repayment",
+      "cashflow": "Cash flow",
+      "balanceEnd": "Balance 31 Dec"
+    },
+    "note": "Actuals by payment date as in Anlage V; costs from cost entries. Interest and repayment from loans, without loans from the cost type debt interest. Yields before tax and depreciation."
   }
 }
