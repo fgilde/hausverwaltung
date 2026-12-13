@@ -21,7 +21,6 @@ export function CalendarFeedCard({ active }: { active: boolean }) {
           <CalendarSync className="size-4" />
           {t("title")}
         </CardTitle>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </CardHeader>
       <CardContent className="space-y-3">
         {url && (
@@ -43,10 +42,8 @@ export function CalendarFeedCard({ active }: { active: boolean }) {
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
               </Button>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">{t("onceHint")}</p>
           </div>
         )}
-        <p className="text-xs text-muted-foreground">{t("howto")}</p>
         <div className="flex flex-wrap gap-2">
           <form action={action}>
             <Button type="submit" size="sm" disabled={pending}>
@@ -61,7 +58,6 @@ export function CalendarFeedCard({ active }: { active: boolean }) {
             </form>
           )}
         </div>
-        {(active || url) && !url && <p className="text-xs text-muted-foreground">{t("activeHint")}</p>}
         {state.error && <p className="text-sm text-destructive">{state.error}</p>}
       </CardContent>
     </Card>

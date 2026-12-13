@@ -1638,14 +1638,10 @@
   },
   "calendarFeed": {
     "title": "Assinar calendário",
-    "subtitle": "Mostrar compromissos, assembleias e prazos no Outlook, Google, Apple ou Thunderbird.",
     "create": "Criar link de assinatura",
     "renew": "Criar novo link",
     "revoke": "Encerrar assinatura",
     "copy": "Copiar link",
-    "created": "Seu link de assinatura:",
-    "onceHint": "O link só é mostrado agora. Quem o tiver vê os eventos; um novo link invalida o antigo.",
-    "activeHint": "Uma assinatura está ativa. Por segurança, o link só é mostrado ao ser criado.",
-    "howto": "No app de calendário, escolha “Assinar calendário” ou “Por URL” e cole o link. O Google Agenda busca o link pelos seus servidores, então o HaVeWa precisa estar acessível pela internet."
+    "created": "Seu link de assinatura:"
   }
 }
