@@ -6,7 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { COST_TYPES, noteMatches, parseAccountChoice, parseAccountsCsv } from "@/lib/cost-account";
+import { COST_TYPES, DEFAULT_METHODS, noteMatches, parseAccountChoice, parseAccountsCsv } from "@/lib/cost-account";
 import type { ActionState } from "@/lib/schemas";
 
 // Kontenplan (#202): eigene Konten anlegen, ändern, löschen und aus CSV übernehmen.
@@ -24,6 +24,9 @@ const accountSchema = z.object({
   name: z.string().trim().min(1, "Bezeichnung fehlt"),
   costType: z.enum(COST_TYPES),
   active: z.string().optional().transform((v) => v !== "false"),
+  // Vorgaben für neue Kostenpositionen (#206); leer = keine Vorgabe
+  umlagefaehig: z.enum(["", "true", "false"]).optional().transform((v) => (v ? v === "true" : null)),
+  method: z.enum(["", ...DEFAULT_METHODS]).optional().transform((v) => (v ? v : null)),
 });
 
 async function numberTaken(tenantId: string, number: number | null, exceptId?: string) {
@@ -69,7 +72,8 @@ export async function importCostAccounts(_p: ActionState, fd: FormData): Promise
   if (!(file instanceof File) || file.size === 0) return fail("Bitte eine CSV-Datei wählen");
   if (file.size > 1_000_000) return fail("Datei zu groß (max. 1 MB)");
   const tt = await getTranslations("costType");
-  const parsed = parseAccountsCsv(await file.text(), (t) => tt(t));
+  const tm = await getTranslations("allocationMethod");
+  const parsed = parseAccountsCsv(await file.text(), (t) => tt(t), (m) => tm(m));
   if ("error" in parsed) return fail(parsed.error);
   let created = 0;
   let updated = 0;
@@ -77,7 +81,9 @@ export async function importCostAccounts(_p: ActionState, fd: FormData): Promise
     for (const a of parsed.accounts) {
       const existing = a.number != null ? await tx.costAccount.findFirst({ where: { tenantId: user.tenantId, number: a.number }, select: { id: true } }) : null;
       if (existing) {
-        await tx.costAccount.update({ where: { id: existing.id }, data: { name: a.name, costType: a.costType } });
+        // Vorgaben nur aus vorhandenen Spalten übernehmen (#206)
+        const extra = { ...(a.umlagefaehig !== undefined ? { umlagefaehig: a.umlagefaehig } : {}), ...(a.method !== undefined ? { method: a.method } : {}) };
+        await tx.costAccount.update({ where: { id: existing.id }, data: { name: a.name, costType: a.costType, ...extra } });
         await tx.costEntry.updateMany({ where: { tenantId: user.tenantId, accountId: existing.id }, data: { type: a.costType } });
         updated++;
       } else {

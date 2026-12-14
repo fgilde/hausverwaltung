@@ -8,7 +8,8 @@ import { ScopeField } from "@/components/weg-dialogs";
 import { ServicePeriodField } from "@/components/service-period-field";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/rbac";
-import { accountChoice, accountOptions } from "@/lib/cost-account";
+import { accountChoice, accountDefaults, accountOptions } from "@/lib/cost-account";
+import { AccountDefaults } from "@/components/account-defaults";
 
 const METHODS = ["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM"];
 const UNIT_TYPES = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
@@ -57,7 +58,7 @@ export async function CostDialog({
   const tType = await getTranslations("costType");
   const accounts = await prisma.costAccount.findMany({
     where: { tenantId: (await requireUser()).tenantId },
-    select: { id: true, number: true, name: true, costType: true, active: true },
+    select: { id: true, number: true, name: true, costType: true, active: true, method: true, umlagefaehig: true },
   });
   const accountOpts = accountOptions(accounts, (k) => tType(k), cost?.accountId);
   const methodOpts = await getTranslations("allocationMethod").then((tt) =>
@@ -116,6 +117,7 @@ export async function CostDialog({
         </>
       )}
       <SelectField name="account" label={t("costAccounts.account")} options={accountOpts} defaultValue={cost ? accountChoice(cost) : undefined} />
+      <AccountDefaults defaults={accountDefaults(accounts)} />
       <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" defaultValue={cost?.amount ?? defaults?.amount} readOnly={!!cost?.bookings?.length} />
       <SelectField name="method" label={t("statements.method")} options={methodOpts} defaultValue={cost?.method} />
       {subcommunities.length > 0 && (

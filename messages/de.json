@@ -1691,7 +1691,9 @@
     "assignMatch": "Passend",
     "assignConflict": "Andere Kostenart",
     "select": "Auswählen",
-    "bulkAssign": "Konto zuweisen"
+    "bulkAssign": "Konto zuweisen",
+    "umlagefaehig": "Umlagefähig",
+    "method": "Schlüssel"
   },
   "ea": {
     "property": "Objekt",

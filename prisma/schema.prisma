@@ -1529,6 +1529,8 @@ model CostAccount {
   number    Int?
   name      String
   costType  CostType
+  umlagefaehig Boolean? // Vorgabe für neue Kostenpositionen (#206)
+  method       AllocationMethodDb? // Vorgabe Verteilerschlüssel (#206)
   active    Boolean       @default(true)
   costs     CostEntry[]
   rules     ExpenseRule[]

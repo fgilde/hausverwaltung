@@ -8,11 +8,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
 import { DeleteButton } from "@/components/delete-button";
-import { COST_TYPES, noteMatches } from "@/lib/cost-account";
+import { COST_TYPES, DEFAULT_METHODS, noteMatches } from "@/lib/cost-account";
 import { money } from "@/lib/format";
 import { saveCostAccount, deleteCostAccount, importCostAccounts, assignAccountByNote } from "@/server/actions/cost-accounts";
 
-type Account = { id: string; number: number | null; name: string; costType: string; active: boolean };
+type Account = { id: string; number: number | null; name: string; costType: string; active: boolean; umlagefaehig: boolean | null; method: string | null };
 
 async function AccountDialog({ account }: { account?: Account }) {
   const t = await getTranslations();
@@ -53,6 +53,21 @@ async function AccountDialog({ account }: { account?: Account }) {
           label={t("costAccounts.active")}
           options={[{ value: "true", label: t("common.yes") }, { value: "false", label: t("common.no") }]}
           defaultValue={String(account?.active ?? true)}
+        />
+      </div>
+      {/* Vorgaben für neue Kostenpositionen (#206) */}
+      <div className="grid grid-cols-2 gap-4">
+        <SelectField
+          name="umlagefaehig"
+          label={t("costAccounts.umlagefaehig")}
+          options={[{ value: "", label: "–" }, { value: "true", label: t("common.yes") }, { value: "false", label: t("common.no") }]}
+          defaultValue={account?.umlagefaehig == null ? "" : String(account.umlagefaehig)}
+        />
+        <SelectField
+          name="method"
+          label={t("costAccounts.method")}
+          options={[{ value: "", label: "–" }, ...DEFAULT_METHODS.map((m) => ({ value: m, label: t(`allocationMethod.${m}`) }))]}
+          defaultValue={account?.method ?? ""}
         />
       </div>
     </CrudDialog>
@@ -145,6 +160,8 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
                 <TableHead className="w-24">{t("costAccounts.number")}</TableHead>
                 <TableHead>{t("costAccounts.name")}</TableHead>
                 <TableHead>{t("costAccounts.costType")}</TableHead>
+                <TableHead>{t("costAccounts.umlagefaehig")}</TableHead>
+                <TableHead>{t("costAccounts.method")}</TableHead>
                 <TableHead className="text-right">{t("costAccounts.entries")}</TableHead>
                 <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
               </TableRow>
@@ -157,6 +174,8 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
                     {a.name} {!a.active && <Badge variant="outline">{t("costAccounts.inactive")}</Badge>}
                   </TableCell>
                   <TableCell>{t(`costType.${a.costType}`)}</TableCell>
+                  <TableCell>{a.umlagefaehig == null ? "–" : a.umlagefaehig ? t("common.yes") : t("common.no")}</TableCell>
+                  <TableCell>{a.method ? t(`allocationMethod.${a.method}`) : "–"}</TableCell>
                   <TableCell className="text-right tabular-nums">{used.get(a.id) ?? 0}</TableCell>
                   <TableCell>
                     <div className="flex justify-end">

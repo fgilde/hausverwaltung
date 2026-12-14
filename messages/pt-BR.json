@@ -1691,7 +1691,9 @@
     "assignMatch": "Correspondentes",
     "assignConflict": "Outro tipo de custo",
     "select": "Selecionar",
-    "bulkAssign": "Atribuir conta"
+    "bulkAssign": "Atribuir conta",
+    "umlagefaehig": "Repassável",
+    "method": "Critério de rateio"
   },
   "ea": {
     "property": "Imóvel",
