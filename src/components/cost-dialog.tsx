@@ -20,6 +20,7 @@ export type CostEdit = {
   accountId?: string | null;
   amount: number;
   bookings?: unknown[]; // Einzelbuchungen (#204): Betrag = Summe, nicht direkt änderbar
+  taxDeductible?: number | null; // Werbungskosten Anlage V (#205)
   method: string;
   umlagefaehig: boolean;
   subcommunityId: string | null;
@@ -192,6 +193,7 @@ export async function CostDialog({
           { value: "false", label: t("common.no") },
         ]}
       />
+      <TextField name="taxDeductible" label={t("statements.taxDeductible")} type="number" step="0.01" required={false} defaultValue={cost?.taxDeductible ?? undefined} />
       <TextField name="note" label={t("rentComponent.note")} required={false} defaultValue={cost?.note ?? defaults?.note} />
     </CrudDialog>
   );

@@ -313,6 +313,7 @@ export default async function WegPage({
                           subcommunities={subOpts}
                           cost={{
                             ...c, amount: Number(c.amount), co2Cost: c.co2Cost == null ? null : Number(c.co2Cost),
+                            taxDeductible: c.taxDeductible == null ? null : Number(c.taxDeductible),
                             shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
                           }}
                         />

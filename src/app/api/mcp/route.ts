@@ -101,7 +101,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_costs",
     description:
-      "Kostenpositionen (Betriebskosten, Grundlage von Abrechnung und Anlage V) mit Konto aus dem Kontenplan (accountId, account), Betrag, Schlüssel, Umlagefähigkeit, Untergemeinschaft, Einheitstypen, Verbrauchsanteil, CO2, externer Abrechnung, Notiz und Festanteilen (unitShares bei CUSTOM). Optional propertyId und year. Vor dem Anlegen prüfen, um Dubletten zu vermeiden.",
+      "Kostenpositionen (Betriebskosten, Grundlage von Abrechnung und Anlage V) mit Konto aus dem Kontenplan (accountId, account), Betrag, abziehbarem Anteil für die Anlage V (taxDeductible, null = voller Betrag), Schlüssel, Umlagefähigkeit, Untergemeinschaft, Einheitstypen, Verbrauchsanteil, CO2, externer Abrechnung, Notiz und Festanteilen (unitShares bei CUSTOM). Optional propertyId und year. Vor dem Anlegen prüfen, um Dubletten zu vermeiden.",
     inputSchema: obj({ propertyId: str, year: int }),
     run: (p, a) => data.listCosts(p.tenantId, { propertyId: a.propertyId ? String(a.propertyId) : undefined, year: Number(a.year) || undefined }),
   },

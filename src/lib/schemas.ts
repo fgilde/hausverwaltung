@@ -346,6 +346,7 @@ export const costEntrySchema = z.object({
     .transform((v) => (v ? Math.min(100, Math.max(0, parseInt(v, 10))) : undefined)),
   note: optionalStr,
   accountId: optionalStr, // Konto aus dem Kontenplan (#202, #203); die Kostenart folgt dem Konto
+  taxDeductible: optionalNum, // Werbungskosten Anlage V, z. B. Zinsanteil einer Kaufpreisrente (#205)
 });
 
 // Eigenes Konto im Kontenplan (#202), über REST/MCP anlegbar (#203)

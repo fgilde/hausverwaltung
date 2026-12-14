@@ -969,7 +969,8 @@
     "presetCalendar": "Ano civil {year}",
     "presetHalf": "{index}º semestre {year}",
     "presetQuarter": "{index}º trimestre {year}",
-    "presetMonth": "{month}/{year}"
+    "presetMonth": "{month}/{year}",
+    "taxDeductible": "Despesa dedutível (imposto)"
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",

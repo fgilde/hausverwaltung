@@ -1,6 +1,7 @@
 import "server-only";
 import type { Currency } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
+import { deductibleAmount } from "@/lib/cost-tax";
 import { afaForYear } from "@/lib/afa";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { billingPeriod } from "@/lib/billing-period";
@@ -76,7 +77,7 @@ export async function computeAnlageV(tenantId: string, propertyId: string, year:
     }),
     // Monate mit eigener NEBENKOSTEN-Sollstellung (getrennte Sollstellung #109): MIETE ist dort reine Miete.
     prisma.charge.findMany({ where: { tenantId, type: "NEBENKOSTEN", leaseId: { not: null }, ...ofProperty }, select: { leaseId: true, period: true } }),
-    prisma.costEntry.findMany({ where: { tenantId, propertyId, year }, select: { type: true, amount: true } }),
+    prisma.costEntry.findMany({ where: { tenantId, propertyId, year }, select: { type: true, amount: true, taxDeductible: true } }),
     prisma.payment.count({ where: { tenantId, direction: "EINGANG", chargeId: null, date: { gte: from, lt: to } } }),
   ]);
   const split = new Set(splitMonths.map((c) => `${c.leaseId}|${c.period.toISOString()}`));
@@ -120,7 +121,10 @@ export async function computeAnlageV(tenantId: string, propertyId: string, year:
       : null;
 
   const byType = new Map<string, number>();
-  for (const c of costs) byType.set(c.type, (byType.get(c.type) ?? 0) + Number(c.amount));
+  for (const c of costs) {
+    const amount = deductibleAmount({ amount: Number(c.amount), taxDeductible: c.taxDeductible == null ? null : Number(c.taxDeductible) });
+    byType.set(c.type, (byType.get(c.type) ?? 0) + amount);
+  }
 
   const income: AnlageVRow[] = [
     { key: "rentResidential", amount: cents(rentResidential) },
