@@ -999,7 +999,8 @@
     "presetCalendar": "Ano civil {year}",
     "presetHalf": "{index}º semestre {year}",
     "presetQuarter": "{index}º trimestre {year}",
-    "presetMonth": "{month}/{year}"
+    "presetMonth": "{month}/{year}",
+    "taxDeductible": "Despesa dedutível (imposto)"
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",
@@ -2273,7 +2274,9 @@
     "assignMatch": "Correspondentes",
     "assignConflict": "Outro tipo de custo",
     "select": "Selecionar",
-    "bulkAssign": "Atribuir conta"
+    "bulkAssign": "Atribuir conta",
+    "umlagefaehig": "Repassável",
+    "method": "Critério de rateio"
   },
   "ea": {
     "property": "Imóvel",

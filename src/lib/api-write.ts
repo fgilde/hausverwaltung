@@ -209,7 +209,7 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   requireWrite(p);
   if (def.special === "document") throw new ApiWriteError("Dokumente über die Operation upload_document anlegen", 405);
   const { out, customData } = normalize(body, !!def.custom);
-  if (def.special === "cost") await typeFromAccount(p.tenantId, out);
+  if (def.special === "cost") await typeFromAccount(p.tenantId, out, true);
   const data = parse(def.create, out);
   await checkRelations(p.tenantId, def.relations, data);
   const tenantId = p.tenantId;
@@ -387,12 +387,14 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   return { id, updated: 1 };
 }
 
-/** Kontenplan (#203): Mit accountId bestimmt das Konto die Kostenart der Position. */
-async function typeFromAccount(tenantId: string, out: Record<string, unknown>) {
+/** Kontenplan (#203): Mit accountId bestimmt das Konto die Kostenart; fehlende method/umlagefaehig aus den Vorgaben (#206). */
+async function typeFromAccount(tenantId: string, out: Record<string, unknown>, fillDefaults = false) {
   if (!out.accountId) return;
-  const a = await db.costAccount.findFirst({ where: { id: out.accountId, tenantId }, select: { costType: true } });
+  const a = await db.costAccount.findFirst({ where: { id: out.accountId, tenantId }, select: { costType: true, method: true, umlagefaehig: true } });
   if (!a) throw new ApiWriteError("accountId: nicht gefunden", 400);
   out.type = a.costType;
+  if (fillDefaults && out.method === undefined && a.method) out.method = a.method;
+  if (fillDefaults && out.umlagefaehig === undefined && a.umlagefaehig != null) out.umlagefaehig = String(a.umlagefaehig);
 }
 
 async function accountNumberFree(tenantId: string, number: number | null | undefined, exceptId?: string) {

@@ -375,6 +375,7 @@ export const costEntrySchema = z.object({
     .transform((v) => (v ? Math.min(100, Math.max(0, parseInt(v, 10))) : undefined)),
   note: optionalStr,
   accountId: optionalStr, // Konto aus dem Kontenplan (#202, #203); die Kostenart folgt dem Konto
+  taxDeductible: optionalNum, // Werbungskosten Anlage V, z. B. Zinsanteil einer Kaufpreisrente (#205)
 });
 
 // Eigenes Konto im Kontenplan (#202), über REST/MCP anlegbar (#203)
@@ -388,6 +389,9 @@ export const costAccountSchema = z.object({
   name: z.string().trim().min(1, "name: darf nicht leer sein"),
   costType: costEntrySchema.shape.type,
   active: z.enum(["true", "false"]).optional().transform((v) => v !== "false"),
+  // Vorgaben für neue Kostenpositionen (#206); leer = keine Vorgabe
+  umlagefaehig: z.enum(["", "true", "false"]).optional().transform((v) => (v ? v === "true" : null)),
+  method: z.enum(["", "AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA"]).optional().transform((v) => (v ? v : null)),
 });
 
 // Einzelbuchung einer Kostenposition (#204); externalId macht Importe wiederholbar

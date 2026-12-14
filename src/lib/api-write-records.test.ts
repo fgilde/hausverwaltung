@@ -236,7 +236,7 @@ describe("Kontenplan über API/MCP (#203)", () => {
     db.costAccount.findFirst.mockResolvedValueOnce(null);
     db.costAccount.create.mockResolvedValueOnce({ id: "a1" });
     await expect(apiCreate(p, "cost-account", { number: 4080, name: "Allgemeinstrom", costType: "BELEUCHTUNG" })).resolves.toEqual({ id: "a1" });
-    expect(db.costAccount.create).toHaveBeenCalledWith({ data: { number: 4080, name: "Allgemeinstrom", costType: "BELEUCHTUNG", active: true, tenantId: "t1" } });
+    expect(db.costAccount.create).toHaveBeenCalledWith({ data: { number: 4080, name: "Allgemeinstrom", costType: "BELEUCHTUNG", active: true, umlagefaehig: null, method: null, tenantId: "t1" } });
     db.costAccount.findFirst.mockResolvedValueOnce({ id: "a0" });
     await expect(apiCreate(p, "cost-account", { number: 4080, name: "Doppelt", costType: "SONSTIGE" })).rejects.toMatchObject({ status: 409 });
   });
@@ -288,6 +288,26 @@ describe("Einzelbuchungen über API/MCP (#204)", () => {
     await expect(apiDelete(p, "cost-booking", "b1")).resolves.toEqual({ id: "b1", deleted: 1 });
     expect(db.costBooking.delete).toHaveBeenCalledWith({ where: { id: "b1" } });
     expect(db.costEntry.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("Konto-Vorgaben über API (#206)", () => {
+  it("Kostenposition mit accountId ohne method/umlagefaehig übernimmt die Vorgaben", async () => {
+    db.costAccount.findFirst.mockResolvedValue({ id: "a1", costType: "BELEUCHTUNG", method: "AREA", umlagefaehig: true });
+    db.property.findFirst.mockResolvedValue({ id: "p1" });
+    db.costEntry.create.mockResolvedValueOnce({ id: "c9" });
+    await apiCreate(p, "cost", { propertyId: "p1", year: 2026, amount: 13, accountId: "a1" });
+    expect(db.costEntry.create.mock.calls[0][0].data).toMatchObject({ type: "BELEUCHTUNG", method: "AREA", umlagefaehig: true, accountId: "a1" });
+  });
+
+  it("ausdrücklich gesendete Werte gehen vor", async () => {
+    db.costAccount.findFirst.mockResolvedValue({ id: "a1", costType: "BELEUCHTUNG", method: "AREA", umlagefaehig: true });
+    db.property.findFirst.mockResolvedValue({ id: "p1" });
+    db.costEntry.create.mockResolvedValueOnce({ id: "c9" });
+    await apiCreate(p, "cost", { propertyId: "p1", year: 2026, amount: 13, accountId: "a1", method: "UNITS", umlagefaehig: false });
+    expect(db.costEntry.create.mock.calls[0][0].data).toMatchObject({ method: "UNITS", umlagefaehig: false });
+    db.costAccount.findFirst.mockReset();
+    db.property.findFirst.mockReset();
   });
 });
 

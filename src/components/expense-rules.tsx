@@ -12,7 +12,8 @@ import { DeleteButton } from "@/components/delete-button";
 import { ApplyExpenseRulesButton } from "@/components/expense-rules-apply";
 import { expenseRuleStats } from "@/server/expense-rules";
 import { saveExpenseRule, deleteExpenseRule, bookAnnualInvoice } from "@/server/actions/expense-rules";
-import { accountChoice, accountLabel, accountOptions, type CostAccountLike } from "@/lib/cost-account";
+import { accountChoice, accountDefaults, accountLabel, accountOptions, type CostAccountLike } from "@/lib/cost-account";
+import { AccountDefaults } from "@/components/account-defaults";
 
 const METHODS = ["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA"];
 
@@ -46,6 +47,7 @@ async function RuleDialog({ rule, properties, accounts }: { rule?: Rule; propert
       <div className="grid grid-cols-2 gap-4">
         <SelectField name="propertyId" label={t("units.property")} options={properties} defaultValue={rule?.propertyId} />
         <SelectField name="account" label={t("costAccounts.account")} options={accountOpts} defaultValue={rule ? accountChoice({ accountId: rule.accountId, type: rule.costType }) : "type:SONSTIGE"} />
+        <AccountDefaults defaults={accountDefaults(accounts)} />
         <SelectField name="method" label={t("expenseRule.method")} options={METHODS.map((m) => ({ value: m, label: t(`allocationMethod.${m}`) }))} defaultValue={rule?.method ?? "AREA"} />
         <SelectField
           name="umlagefaehig"
@@ -107,7 +109,7 @@ export async function ExpenseRulesCard({ tenantId, currency }: { tenantId: strin
   const [rules, properties, accounts, stats, lastStats] = await Promise.all([
     loadRules(tenantId),
     prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.costAccount.findMany({ where: { tenantId }, select: { id: true, number: true, name: true, costType: true, active: true } }),
+    prisma.costAccount.findMany({ where: { tenantId }, select: { id: true, number: true, name: true, costType: true, active: true, method: true, umlagefaehig: true } }),
     expenseRuleStats(tenantId, year),
     expenseRuleStats(tenantId, year - 1),
   ]);

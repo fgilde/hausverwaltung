@@ -72,7 +72,7 @@ export async function updateCost(_p: ActionState, fd: FormData): Promise<ActionS
     data: {
       ...data, subcommunityId: data.subcommunityId ?? null, consumptionSharePct: data.consumptionSharePct ?? null, note: data.note ?? null,
       co2Cost: data.co2Cost ?? null, co2Kg: data.co2Kg ?? null, externalProvider: data.externalProvider ?? null, externalDate: data.externalDate ?? null,
-      serviceStart: data.serviceStart ?? null, serviceEnd: data.serviceEnd ?? null,
+      serviceStart: data.serviceStart ?? null, serviceEnd: data.serviceEnd ?? null, taxDeductible: data.taxDeductible ?? null,
     },
   });
   if (res.count === 0) return { error: "Kostenposition nicht gefunden" };

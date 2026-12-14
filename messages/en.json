@@ -999,7 +999,8 @@
     "presetCalendar": "Calendar year {year}",
     "presetHalf": "H{index} {year}",
     "presetQuarter": "Q{index} {year}",
-    "presetMonth": "{month}/{year}"
+    "presetMonth": "{month}/{year}",
+    "taxDeductible": "Deductible expense (tax)"
   },
   "costType": {
     "GRUNDSTEUER": "Property tax",
@@ -2273,7 +2274,9 @@
     "assignMatch": "Matching",
     "assignConflict": "Different cost type",
     "select": "Select",
-    "bulkAssign": "Assign account"
+    "bulkAssign": "Assign account",
+    "umlagefaehig": "Allocable",
+    "method": "Allocation key"
   },
   "ea": {
     "property": "Property",

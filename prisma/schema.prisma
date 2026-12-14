@@ -1529,6 +1529,7 @@ model CostEntry {
   externalDate        DateTime?
   unitShares          CostUnitShare[] // Festanteil je Einheit bei Schlüssel CUSTOM (#120)
   bookings     CostBooking[] // Einzelbuchungen (#204); Betrag = Summe, sobald vorhanden
+  taxDeductible Decimal?      @db.Decimal(12, 2) // Werbungskosten in der Anlage V, falls nur ein Teil abziehbar (#205)
   // aus einer Bankbuchung erfasst (wiederkehrende Ausgabe, Issue 03)
   paymentId           String?            @unique
   payment             Payment?           @relation(fields: [paymentId], references: [id], onDelete: SetNull)
@@ -1880,6 +1881,8 @@ model CostAccount {
   number    Int?
   name      String
   costType  CostType
+  umlagefaehig Boolean? // Vorgabe für neue Kostenpositionen (#206)
+  method       AllocationMethodDb? // Vorgabe Verteilerschlüssel (#206)
   active    Boolean       @default(true)
   costs     CostEntry[]
   rules     ExpenseRule[]

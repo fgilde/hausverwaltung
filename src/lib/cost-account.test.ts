@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountChoice, accountLabel, accountOptions, noteAccountNumber, noteMatches, parseAccountChoice, parseAccountsCsv } from "./cost-account";
+import { accountChoice, accountDefaults, accountLabel, accountOptions, noteAccountNumber, noteMatches, parseAccountChoice, parseAccountsCsv } from "./cost-account";
 
 const label = (t: string) => ({ BELEUCHTUNG: "Beleuchtung", VERWALTUNG: "Verwaltung", SONSTIGE: "Sonstige" })[t] ?? t;
 
@@ -61,4 +61,33 @@ describe("Kontenplan (#202)", () => {
     expect(noteMatches({ number: 4080, costType: "BELEUCHTUNG" }, costs)).toEqual({ match: ["a", "b"], matchSum: 130.75, conflict: ["c"], conflictSum: 5 });
     expect(noteMatches({ number: null, costType: "BELEUCHTUNG" }, costs)).toEqual({ match: [], matchSum: 0, conflict: [], conflictSum: 0 });
   });
+
+  it("CSV mit Vorgaben umlagefaehig/schluessel (#206)", () => {
+    const ml = (m: string) => ({ AREA: "Wohnfläche", UNITS: "Anzahl Einheiten", PERSONS: "Personenzahl", CONSUMPTION: "Verbrauch", MEA: "Miteigentumsanteile" })[m] ?? m;
+    const csv = [
+      "nummer;bezeichnung;kostenart;umlagefaehig;schluessel",
+      "4080;Allgemeinstrom;Beleuchtung;ja;Fläche",
+      "4301;Steuerberater;Verwaltung;nein;",
+      "4030;Müll;Sonstige;;Personenzahl",
+      "4150;Wasser;Sonstige;x;CONSUMPTION",
+    ].join("\n");
+    const r = parseAccountsCsv(csv, label, ml);
+    expect(r).toEqual({ accounts: [
+      { number: 4080, name: "Allgemeinstrom", costType: "BELEUCHTUNG", umlagefaehig: true, method: "AREA" },
+      { number: 4301, name: "Steuerberater", costType: "VERWALTUNG", umlagefaehig: false, method: null },
+      { number: 4030, name: "Müll", costType: "SONSTIGE", umlagefaehig: null, method: "PERSONS" },
+      { number: 4150, name: "Wasser", costType: "SONSTIGE", umlagefaehig: true, method: "CONSUMPTION" },
+    ] });
+    expect(parseAccountsCsv("nummer;bezeichnung;kostenart;schluessel\n1;A;Sonstige;Festanteil", label, ml)).toEqual({ error: "Zeile 2: unbekannter Schlüssel „Festanteil“" });
+    expect(parseAccountsCsv("nummer;bezeichnung;kostenart;umlagefaehig\n1;A;Sonstige;vielleicht", label, ml)).toEqual({ error: "Zeile 2: umlagefaehig „vielleicht“ (ja/nein erwartet)" });
+  });
+
+  it("Vorgaben je Auswahlwert, nur Konten mit Vorgabe (#206)", () => {
+    expect(accountDefaults([
+      { id: "a", method: "AREA", umlagefaehig: true },
+      { id: "b", method: null, umlagefaehig: false },
+      { id: "c", method: null, umlagefaehig: null },
+    ])).toEqual({ "acc:a": { method: "AREA", umlagefaehig: "true" }, "acc:b": { method: null, umlagefaehig: "false" } });
+  });
 });
+

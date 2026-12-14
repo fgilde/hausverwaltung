@@ -319,6 +319,7 @@ export async function listCosts(tenantId: string, f: { propertyId?: string; year
     type: c.type,
     accountId: c.accountId, // Kontenplan (#202, #203); null = Standardkonto der Kostenart
     account: c.account ? accountLabel(c.account) : null,
+    taxDeductible: num(c.taxDeductible), // Werbungskosten Anlage V, null = voller Betrag (#205)
     amount: num(c.amount),
     method: c.method,
     umlagefaehig: c.umlagefaehig,
