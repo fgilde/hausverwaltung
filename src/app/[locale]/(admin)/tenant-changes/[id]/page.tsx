@@ -13,8 +13,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeleteButton } from "@/components/delete-button";
-import { EditChangeDialog } from "@/components/tenant-change";
+import { EditChangeDialog, NewRentDialog } from "@/components/tenant-change";
+import { rentColdAt } from "@/lib/rent-components";
+import { exceedsCap, lettingOptions, type BrakeExemption } from "@/lib/new-letting";
+import { unitComparative } from "@/server/rent-index";
 import {
+  applyNewRent,
   closeTenantChange,
   createProtocol,
   deleteProtocol,
@@ -53,9 +57,13 @@ export default async function TenantChangePage({
         },
       },
       oldLease: {
-        include: { renters: { include: { person: true } }, deposit: true },
+        include: {
+          renters: { include: { person: true } },
+          deposit: true,
+          adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
+        },
       },
-      newLease: { include: { renters: { include: { person: true } } } },
+      newLease: { include: { renters: { include: { person: true } }, adjustments: { select: { id: true } } } },
       tasks: { orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }] },
       protocols: { orderBy: { date: "asc" } },
     },
@@ -70,6 +78,22 @@ export default async function TenantChangePage({
     include: { renters: { include: { person: true } } },
     orderBy: { startDate: "desc" },
   });
+  // Neue Miete: Vormiete beim Auszug, Vergleichsmiete der Einheit, Entscheidung aus dem Assistenten
+  const prevRent = c.oldLease
+    ? rentColdAt(c.oldLease.rentCold, c.oldLease.adjustments, c.moveOut ?? now)
+    : null;
+  const cmp = await unitComparative(user.tenantId, c.unitId, c.moveIn ?? now);
+  const perM2 = cmp?.comp?.perM2 ?? null;
+  const newRent = c.newRentCold != null ? Number(c.newRentCold) : null;
+  const letting = cmp
+    ? lettingOptions({
+        area: cmp.area,
+        prevRent,
+        perM2,
+        brake: c.newRentBrake,
+        exemption: c.newRentBrake ? (c.newRentExempt as BrakeExemption | null) : null,
+      })
+    : null;
   const days =
     c.moveOut && c.moveOut < now ? vacancyDays(c.moveOut, c.moveIn, now) : 0;
   const dep = c.oldLease?.deposit;
@@ -182,6 +206,74 @@ export default async function TenantChangePage({
           </dl>
           {c.note && (
             <p className="mt-3 text-sm text-muted-foreground">{c.note}</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Neue Miete (Neuvermietung) */}
+      <Card data-testid="new-rent">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-base">{t("tenantChange.rent.title")}</CardTitle>
+          {canWrite && cmp && (
+            <NewRentDialog
+              changeId={c.id}
+              area={cmp.area}
+              prevRent={prevRent}
+              perM2={perM2}
+              initial={{ rent: newRent, brake: c.newRentBrake, exempt: c.newRentExempt }}
+              locale={locale}
+              currency={currency}
+            />
+          )}
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
+            {dl(t("tenantChange.rent.prev"), prevRent != null ? m(prevRent) : "–")}
+            {dl(
+              t("tenantChange.rent.span"),
+              letting?.span ? `${m(letting.span.low)} – ${m(letting.span.high)}` : t("tenantChange.rent.noField"),
+            )}
+            {dl(
+              t("tenantChange.rent.cap"),
+              !c.newRentBrake
+                ? t("tenantChange.rent.noBrake")
+                : c.newRentExempt
+                  ? t(`tenantChange.rent.exempt.${c.newRentExempt}`)
+                  : letting?.cap != null
+                    ? m(letting.cap)
+                    : t("tenantChange.rent.capUnknown"),
+            )}
+            {dl(
+              t("tenantChange.rent.rent"),
+              newRent != null ? (
+                <span className="font-medium">
+                  {m(newRent)}
+                  {cmp ? ` · ${m(newRent / cmp.area)}/m²` : ""}
+                </span>
+              ) : (
+                t("tenantChange.rent.open")
+              ),
+            )}
+          </dl>
+          {newRent != null && letting && exceedsCap(newRent, letting) && (
+            <p className="text-destructive">{t("tenantChange.rent.overCap", { cap: m(letting.cap!) })}</p>
+          )}
+          {newRent != null && c.newLease && (
+            <div className="flex items-center gap-3">
+              <span className="text-muted-foreground">
+                {t("tenantChange.rent.inLease", { amount: m(Number(c.newLease.rentCold)) })}
+              </span>
+              {canWrite &&
+                Math.abs(Number(c.newLease.rentCold) - newRent) > 0.005 &&
+                c.newLease.adjustments.length === 0 && (
+                  <form action={applyNewRent}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <Button size="sm" type="submit" data-testid="apply-new-rent">
+                      {t("tenantChange.rent.apply")}
+                    </Button>
+                  </form>
+                )}
+            </div>
           )}
         </CardContent>
       </Card>

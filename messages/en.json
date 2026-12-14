@@ -1914,11 +1914,8 @@
       "MITTEL": "medium",
       "GUT": "good"
     },
-    "adjust": "Surcharge/discount per rent index (%)",
-    "features": "Features (reason for surcharges)",
-    "traits": "Features",
-    "adjustments": "Adjustments",
-    "modifierCount": "Features"
+    "adjust": "Adjustment in %",
+    "features": "Features (reason for surcharges)"
   },
   "partners": {
     "title": "Partners",
@@ -2087,7 +2084,34 @@
     "signLandlord": "Landlord/manager signature",
     "signed": "present",
     "save": "Save",
-    "finalize": "Finalise and create PDF"
+    "finalize": "Finalise and create PDF",
+    "rent": {
+      "title": "New rent",
+      "decide": "Set rent",
+      "brake": "Rent cap",
+      "exemption": "Exemption",
+      "yes": "applies",
+      "no": "does not apply",
+      "exempt": {
+        "NONE": "none",
+        "MODERNISIERUNG": "First letting after comprehensive modernisation",
+        "NEUBAU": "New building, first used after 1 Oct 2014"
+      },
+      "prev": "Previous rent",
+      "mid": "Rent index mean",
+      "high": "Rent index upper value",
+      "span": "Rent index range",
+      "cap": "Rent cap limit",
+      "capPrev": "Limit from previous rent",
+      "capUnknown": "cannot be calculated without a rent index field",
+      "noField": "no matching rent index field",
+      "noBrake": "no rent cap",
+      "rent": "New base rent",
+      "open": "not set yet",
+      "overCap": "Above the rent cap limit of {cap}",
+      "inLease": "In new lease: {amount}",
+      "apply": "Apply to lease"
+    }
   },
   "unitFile": {
     "title": "Unit file",

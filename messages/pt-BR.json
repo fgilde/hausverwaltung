@@ -1914,11 +1914,8 @@
       "MITTEL": "média",
       "GUT": "boa"
     },
-    "adjust": "Acréscimo/desconto pelo índice (%)",
-    "features": "Equipamentos (justificativa dos acréscimos)",
-    "traits": "Características",
-    "adjustments": "Acréscimos/descontos",
-    "modifierCount": "Características"
+    "adjust": "Acréscimo/desconto em %",
+    "features": "Equipamentos (justificativa dos acréscimos)"
   },
   "partners": {
     "title": "Sócios",
@@ -2087,7 +2084,34 @@
     "signLandlord": "Assinatura do locador/administrador",
     "signed": "existente",
     "save": "Salvar",
-    "finalize": "Concluir e gerar PDF"
+    "finalize": "Concluir e gerar PDF",
+    "rent": {
+      "title": "Novo aluguel",
+      "decide": "Definir aluguel",
+      "brake": "Limite de aluguel",
+      "exemption": "Exceção",
+      "yes": "aplica-se",
+      "no": "não se aplica",
+      "exempt": {
+        "NONE": "nenhuma",
+        "MODERNISIERUNG": "Primeira locação após modernização abrangente",
+        "NEUBAU": "Construção nova, usada pela primeira vez após 1/10/2014"
+      },
+      "prev": "Aluguel anterior",
+      "mid": "Média do índice",
+      "high": "Valor superior do índice",
+      "span": "Faixa do índice",
+      "cap": "Limite do aluguel",
+      "capPrev": "Limite pelo aluguel anterior",
+      "capUnknown": "não calculável sem campo do índice",
+      "noField": "nenhum campo do índice",
+      "noBrake": "sem limite de aluguel",
+      "rent": "Novo aluguel líquido",
+      "open": "ainda não definido",
+      "overCap": "Acima do limite de {cap}",
+      "inLease": "No novo contrato: {amount}",
+      "apply": "Aplicar ao contrato"
+    }
   },
   "unitFile": {
     "title": "Pasta da unidade",

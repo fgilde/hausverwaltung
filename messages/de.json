@@ -1914,11 +1914,8 @@
       "MITTEL": "mittel",
       "GUT": "gut"
     },
-    "adjust": "Zu-/Abschlag laut Mietspiegel (%)",
-    "features": "Ausstattung (Begründung Zu-/Abschläge)",
-    "traits": "Merkmale",
-    "adjustments": "Zu-/Abschläge",
-    "modifierCount": "Merkmale"
+    "adjust": "Zu-/Abschlag in %",
+    "features": "Ausstattung (Begründung Zu-/Abschläge)"
   },
   "partners": {
     "title": "Gesellschafter",
@@ -2087,7 +2084,34 @@
     "signLandlord": "Unterschrift Vermieter/Verwaltung",
     "signed": "liegt vor",
     "save": "Speichern",
-    "finalize": "Abschließen und PDF erzeugen"
+    "finalize": "Abschließen und PDF erzeugen",
+    "rent": {
+      "title": "Neue Miete",
+      "decide": "Miete festlegen",
+      "brake": "Mietpreisbremse",
+      "exemption": "Ausnahme",
+      "yes": "gilt",
+      "no": "gilt nicht",
+      "exempt": {
+        "NONE": "keine",
+        "MODERNISIERUNG": "Erstvermietung nach umfassender Modernisierung",
+        "NEUBAU": "Neubau, erstmals genutzt nach dem 1.10.2014"
+      },
+      "prev": "Vormiete",
+      "mid": "Mittelwert Mietspiegel",
+      "high": "Oberwert Mietspiegel",
+      "span": "Spanne Mietspiegel",
+      "cap": "Obergrenze Mietpreisbremse",
+      "capPrev": "Obergrenze aus Vormiete",
+      "capUnknown": "ohne Mietspiegelfeld nicht berechenbar",
+      "noField": "kein passendes Mietspiegelfeld",
+      "noBrake": "keine Mietpreisbremse",
+      "rent": "Neue Kaltmiete",
+      "open": "noch nicht festgelegt",
+      "overCap": "Über der Obergrenze der Mietpreisbremse von {cap}",
+      "inLease": "Im neuen Vertrag: {amount}",
+      "apply": "In Vertrag übernehmen"
+    }
   },
   "unitFile": {
     "title": "Wohnungsakte",
