@@ -591,6 +591,10 @@ export const contractorSchema = z.object({
   trade: z.string().trim().min(1),
   email: optionalStr,
   phone: optionalStr,
+  address: optionalStr,
+  website: optionalStr,
+  bankName: optionalStr,
+  note: optionalStr,
 });
 
 const ticketBase = {

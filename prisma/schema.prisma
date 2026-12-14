@@ -314,6 +314,9 @@ model Property {
   subcommunities    Subcommunity[]
   costEntries       CostEntry[]
   partners          PropertyPartner[] // Gesellschafter bzw. Beteiligte (GbR, Bruchteilsgemeinschaft)
+  features          Json                  @default("{}") // Hausakte: Ausstattung des Gebäudes (Energieausweis, Technik)
+  wohnlage          String? // Wohnlage laut Mietspiegel, gilt für alle Einheiten ohne eigene Angabe
+  measures          UnitMeasure[] // Maßnahmen am Haus und in den Einheiten
   economicPlans     EconomicPlan[]
   ownerObligations  WegOwnerObligation[]
   reserves          Reserve[]
@@ -1024,6 +1027,10 @@ model Contractor {
   trade     String // Gewerk
   email     String?
   phone     String?
+  address   String?
+  website   String?
+  bankName  String? // Name in Bankbuchungen, kommagetrennt mehrere
+  note      String?
   tickets   Ticket[]
   contracts MaintenanceContract[]
   measures  UnitMeasure[]
@@ -1819,8 +1826,10 @@ enum MeasureTax {
 model UnitMeasure {
   id            String        @id @default(cuid())
   tenantId      String
-  unitId        String
-  unit          Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unitId        String? // leer = Maßnahme am Haus (Hausakte)
+  unit          Unit?         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  propertyId    String
+  property      Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   title         String
   kind          MeasureKind
   component     String? // Bauteil bzw. Raum
@@ -1840,6 +1849,7 @@ model UnitMeasure {
 
   @@index([tenantId])
   @@index([unitId])
+  @@index([propertyId])
 }
 
 // Kosten einer Maßnahme, manuell oder aus einer Bankbuchung (je Buchung höchstens einmal)

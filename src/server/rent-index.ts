@@ -62,6 +62,7 @@ const leaseSelect = {
               buildYear: true,
               rentCapPercent: true,
               management: true,
+              wohnlage: true,
             },
           },
         },
@@ -121,7 +122,7 @@ function evaluate(
       a.type === "ZUSTIMMUNG" &&
       (a.status === "ENTWURF" || a.status === "ANGEFRAGT"),
   );
-  const traits = { buildYear: p.buildYear, area, location: l.unit.wohnlage };
+  const traits = { buildYear: p.buildYear, area, location: l.unit.wohnlage ?? p.wohnlage };
   const field = index ? findRentIndexField(index.fields, traits) : null;
   const adjust =
     l.unit.rentIndexAdjust != null ? Number(l.unit.rentIndexAdjust) : null;

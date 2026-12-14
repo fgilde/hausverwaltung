@@ -107,6 +107,25 @@ export const FEATURE_GROUPS = [
 
 export type Features = Record<string, string | number | boolean>;
 
+/** Hausakte: Merkmale, die für das ganze Gebäude gelten. */
+export const PROPERTY_FEATURE_GROUPS = ["technics", "energy"] as const;
+/** Am Haus gepflegt und an die Einheiten vererbt, solange die Einheit selbst nichts angibt. */
+export const INHERITED_GROUPS = ["energy"] as const;
+
+/** Merkmale der Einheit, ergänzt um die vererbten Gruppen des Hauses; inherited = Gruppen, die vom Haus kommen. */
+export function withHouseFeatures(unit: Features, house: Features) {
+  const out: Features = { ...unit };
+  const inherited: string[] = [];
+  for (const g of INHERITED_GROUPS) {
+    const keys = FEATURES.filter((f) => f.group === g).map((f) => f.key);
+    if (keys.some((k) => unit[k] != null)) continue;
+    if (!keys.some((k) => house[k] != null)) continue;
+    for (const k of keys) if (house[k] != null) out[k] = house[k];
+    inherited.push(g);
+  }
+  return { features: out, inherited };
+}
+
 /** Ausstattung aus dem Formular (Felder f.<key>) lesen; leere Felder entfallen, Werte werden geprüft. */
 export function parseFeatures(
   get: (k: string) => string | null,

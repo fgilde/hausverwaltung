@@ -20,6 +20,7 @@ import {
   addTicketTime,
 } from "@/server/actions/maintenance";
 import { PhoneLink } from "@/components/phone-link";
+import { Link } from "@/i18n/navigation";
 
 export default async function TicketsPage() {
   const user = await requireUser();
@@ -184,7 +185,9 @@ export default async function TicketsPage() {
               contractors.map((c) => (
                 <div key={c.id} className="flex items-center justify-between rounded-md border px-3 py-2">
                   <div className="text-sm">
-                    <span className="font-medium">{c.name}</span>
+                    <Link href={`/contractors/${c.id}`} className="font-medium hover:underline" data-testid={`contractor-${c.id}`}>
+                      {c.name}
+                    </Link>
                     <span className="text-muted-foreground"> · {c.trade}</span>
                     {c.phone || c.email ? (
                       <div className="text-xs text-muted-foreground">

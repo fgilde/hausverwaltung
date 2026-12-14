@@ -2245,7 +2245,9 @@
         "G": "G",
         "H": "H"
       }
-    }
+    },
+    "house": "Haus",
+    "houseTitle": "Hausakte"
   },
   "table": {
     "search": "In Tabelle suchen …",
@@ -2306,5 +2308,13 @@
     "date": "Datum",
     "text": "Text",
     "count": "{count, plural, one {# Buchung} other {# Buchungen}}"
+  },
+  "contractors": {
+    "address": "Anschrift",
+    "website": "Webseite",
+    "bankName": "Name in Bankbuchungen",
+    "note": "Notiz",
+    "payments": "Buchungen",
+    "noPayments": "Keine Buchungen"
   }
 }

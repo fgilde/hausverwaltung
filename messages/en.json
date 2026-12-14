@@ -2245,7 +2245,9 @@
         "G": "G",
         "H": "H"
       }
-    }
+    },
+    "house": "Building",
+    "houseTitle": "Building file"
   },
   "table": {
     "search": "Search table …",
@@ -2306,5 +2308,13 @@
     "date": "Date",
     "text": "Text",
     "count": "{count, plural, one {# booking} other {# bookings}}"
+  },
+  "contractors": {
+    "address": "Address",
+    "website": "Website",
+    "bankName": "Name in bank transactions",
+    "note": "Note",
+    "payments": "Transactions",
+    "noPayments": "No transactions"
   }
 }
