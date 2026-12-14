@@ -3,7 +3,6 @@ import { rentColdAt } from "@/lib/rent-components";
 import { lastRentChange, type RentStep } from "@/lib/rent-increase";
 import { capBaseFor, initialRent } from "@/lib/rent-increase-db";
 import {
-  appliedModifiers,
   comparativeRent,
   findRentIndexField,
   suggestRent,
@@ -21,7 +20,7 @@ export async function rentIndexFor(tenantId: string, city: string, at: Date) {
       validFrom: { lte: at },
       OR: [{ validTo: null }, { validTo: { gte: at } }],
     },
-    include: { fields: true, modifiers: { orderBy: { sort: "asc" } } },
+    include: { fields: true },
     orderBy: { validFrom: "desc" },
   });
 }
@@ -51,7 +50,6 @@ const leaseSelect = {
       area: true,
       wohnlage: true,
       rentIndexAdjust: true,
-      rentIndexModifiers: true,
       building: {
         select: {
           property: {
@@ -126,8 +124,7 @@ function evaluate(
   const field = index ? findRentIndexField(index.fields, traits) : null;
   const adjust =
     l.unit.rentIndexAdjust != null ? Number(l.unit.rentIndexAdjust) : null;
-  const modifiers = index ? appliedModifiers(index.modifiers, l.unit.rentIndexModifiers) : [];
-  const comp = field ? comparativeRent(field, area, adjust, modifiers) : null;
+  const comp = field ? comparativeRent(field, area, adjust) : null;
   return {
     lease: l,
     area,
@@ -142,7 +139,6 @@ function evaluate(
     index,
     field,
     adjust,
-    modifiers,
     traits,
     comp,
     suggestion: comp ? suggestRent(current, comp.monthly.mid, capMax) : null,
@@ -200,4 +196,28 @@ export async function rentIncreaseCandidates(
   return out.sort(
     (a, b) => gain(b) - gain(a) || +a.requestFrom - +b.requestFrom,
   );
+}
+
+/**
+ * Vergleichsmiete einer Einheit unabhängig vom Vertrag (Neuvermietung): Mietspiegelfeld nach Baujahr, Fläche und
+ * Wohnlage (Einheit, sonst Objekt), einschließlich Zu-/Abschlag der Einheit. Null ohne Fläche oder passendes Feld.
+ */
+export async function unitComparative(tenantId: string, unitId: string, at = new Date()) {
+  const u = await prisma.unit.findFirst({
+    where: { id: unitId, tenantId },
+    select: {
+      area: true,
+      wohnlage: true,
+      rentIndexAdjust: true,
+      building: { select: { property: { select: { city: true, buildYear: true, wohnlage: true } } } },
+    },
+  });
+  const area = Number(u?.area ?? 0);
+  if (!u || !(area > 0)) return null;
+  const p = u.building.property;
+  const index = await rentIndexFor(tenantId, p.city, at);
+  const field = index ? findRentIndexField(index.fields, { buildYear: p.buildYear, area, location: u.wohnlage ?? p.wohnlage }) : null;
+  if (!index || !field) return { area, index: index ? { name: index.name } : null, comp: null };
+  const adjust = u.rentIndexAdjust != null ? Number(u.rentIndexAdjust) : null;
+  return { area, index: { name: index.name }, comp: comparativeRent(field, area, adjust) };
 }

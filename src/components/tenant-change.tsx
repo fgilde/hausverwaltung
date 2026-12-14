@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { ArrowLeftRight, FileText, Pencil } from "lucide-react";
+import { ArrowLeftRight, Calculator, FileText, Pencil } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { date } from "@/lib/format";
@@ -13,9 +13,11 @@ import {
   TextAreaField,
 } from "@/components/form-fields";
 import {
+  saveNewRent,
   startTenantChange,
   updateTenantChange,
 } from "@/server/actions/tenant-change";
+import { NewRentPicker } from "@/components/new-rent-picker";
 
 const iso = (d: Date | null | undefined) =>
   d ? d.toISOString().slice(0, 10) : undefined;
@@ -247,5 +249,42 @@ export async function LeaseHandoversCard({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Neue Miete festlegen: Assistent mit Vormiete, Mietspiegel und Mietpreisbremse. */
+export async function NewRentDialog({
+  changeId,
+  area,
+  prevRent,
+  perM2,
+  initial,
+  locale,
+  currency,
+}: {
+  changeId: string;
+  area: number;
+  prevRent: number | null;
+  perM2: { low: number; mid: number; high: number } | null;
+  initial: { rent: number | null; brake: boolean; exempt: string | null };
+  locale: string;
+  currency: string;
+}) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={
+        <Button size="sm" variant="outline">
+          <Calculator className="size-4" />
+          {t("tenantChange.rent.decide")}
+        </Button>
+      }
+      title={t("tenantChange.rent.title")}
+      action={saveNewRent}
+      submitLabel={t("common.save")}
+    >
+      <input type="hidden" name="id" value={changeId} />
+      <NewRentPicker area={area} prevRent={prevRent} perM2={perM2} initial={initial} locale={locale} currency={currency} />
+    </CrudDialog>
   );
 }

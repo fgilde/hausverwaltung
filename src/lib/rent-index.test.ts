@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appliedModifiers, modifierInRange, comparativeRent, findRentIndexField, parseRentIndexCsv, rentIndexReason, suggestRent, type RentIndexFieldLike } from "./rent-index";
+import { comparativeRent, findRentIndexField, parseRentIndexCsv, rentIndexReason, suggestRent, type RentIndexFieldLike } from "./rent-index";
 
 const f = (o: Partial<RentIndexFieldLike>): RentIndexFieldLike => ({ yearFrom: null, yearTo: null, areaFrom: null, areaTo: null, location: null, low: 6, mid: 7, high: 8, ...o });
 
@@ -53,71 +53,11 @@ describe("parseRentIndexCsv", () => {
     expect(r).toEqual({ fields: [
       { yearFrom: 1949, yearTo: 1977, areaFrom: 40, areaTo: 60, location: null, low: 6.1, mid: 7.2, high: 8.3 },
       { yearFrom: null, yearTo: 1948, areaFrom: null, areaTo: null, location: "GUT", low: 5, mid: 6, high: 7 },
-    ], modifiers: [] });
+    ] });
   });
   it("Fehler mit Zeilennummer", () => {
     expect(parseRentIndexCsv("baujahr_von;min")).toEqual({ error: expect.stringContaining("Spalten fehlen") });
     expect(parseRentIndexCsv("baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max\n;;;;super;5;6;7")).toEqual({ error: "Zeile 2: Lage muss einfach, mittel oder gut sein" });
     expect(parseRentIndexCsv("baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max\n;;;;;8;6;7")).toEqual({ error: "Zeile 2: min ≤ mittel ≤ max" });
-  });
-});
-
-describe("Zu-/Abschläge des Mietspiegels", () => {
-  const csv = [
-    "baujahr_von;baujahr_bis;flaeche_von;flaeche_bis;lage;min;mittel;max",
-    ";1948;;;mittel;7,29;9,43;11,57",
-    "",
-    "merkmal;gruppe;art;von;bis",
-    "Personenaufzug;Ausstattung;eur_m2;0,30;0,30",
-    "Oberkassel, Niederkassel, Carlstadt;Stadtquartier;prozent;5;15",
-    "Lichtenbroich, Rath;Stadtquartier;prozent;-5;-3",
-    "Untergeschoss;Ausstattung;eur_m2;;",
-  ].join("\n");
-
-  it("Import: Felder und Merkmale getrennt", () => {
-    const r = parseRentIndexCsv(csv);
-    if ("error" in r) throw new Error(r.error);
-    expect(r.fields).toHaveLength(1);
-    expect(r.modifiers.map((m) => [m.label, m.group, m.kind, m.low, m.high])).toEqual([
-      ["Personenaufzug", "Ausstattung", "EUR_M2", 0.3, 0.3],
-      ["Oberkassel, Niederkassel, Carlstadt", "Stadtquartier", "PROZENT", 5, 15],
-      ["Lichtenbroich, Rath", "Stadtquartier", "PROZENT", -5, -3],
-      ["Untergeschoss", "Ausstattung", "EUR_M2", null, null],
-    ]);
-  });
-
-  it("Import: Fehler im Merkmalsblock mit Zeilennummer", () => {
-    expect(parseRentIndexCsv(csv + "\nPersonenaufzug;;eur_m2;1;1")).toEqual({ error: "Zeile 9: Merkmal „Personenaufzug“ doppelt" });
-    expect(parseRentIndexCsv(csv + "\nX;;euro;1;1")).toEqual({ error: "Zeile 9: Art muss prozent oder eur_m2 sein" });
-  });
-
-  it("Spanne in beliebiger Reihenfolge, frei ohne Grenzen", () => {
-    const m = (low: number | null, high: number | null) => ({ label: "x", group: null, kind: "PROZENT", low, high });
-    expect(modifierInRange(m(-5, -3), -4)).toBe(true);
-    expect(modifierInRange(m(-5, -3), -2)).toBe(false);
-    expect(modifierInRange(m(5, 15), 15)).toBe(true);
-    expect(modifierInRange(m(null, null), -99)).toBe(true);
-  });
-
-  it("Vergleichsmiete: €/m² auf die Spanne, darauf Prozent", () => {
-    const r = parseRentIndexCsv(csv);
-    if ("error" in r) throw new Error(r.error);
-    const mods = appliedModifiers(r.modifiers, { Personenaufzug: 0.3, "Oberkassel, Niederkassel, Carlstadt": 10, Unbekannt: 3 });
-    expect(mods.map((m) => m.label)).toEqual(["Personenaufzug", "Oberkassel, Niederkassel, Carlstadt"]);
-    const c = comparativeRent(r.fields[0], 80, null, mods);
-    // (9,43 + 0,30) × 1,10 = 10,703 → 10,70
-    expect(c.perM2).toEqual({ low: 8.35, mid: 10.7, high: 13.06 });
-    expect(c.monthly.mid).toBe(856);
-  });
-
-  it("Begründung nennt die Zu-/Abschläge", () => {
-    const r = parseRentIndexCsv(csv);
-    if ("error" in r) throw new Error(r.error);
-    const text = rentIndexReason({
-      indexName: "Düsseldorf 2026", qualified: false, field: r.fields[0], traits: { buildYear: 1930, area: 80, location: "MITTEL" },
-      adjustPct: null, modifiers: [{ label: "Personenaufzug", kind: "EUR_M2", value: 0.3 }, { label: "Rath", kind: "PROZENT", value: -4 }],
-      perM2: { low: 1, mid: 2, high: 3 }, newPerM2: 2, fmt: (x) => `${x.toFixed(2).replace(".", ",")} €`,
-    });
-    expect(text).toContain("einschließlich Zu-/Abschlägen (Personenaufzug +0,30 €/m²; Rath −4 %)");
   });
 });

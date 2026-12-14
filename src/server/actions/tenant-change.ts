@@ -22,6 +22,7 @@ import {
   type ProtocolMeter,
   type ProtocolRoom,
 } from "@/lib/tenant-change";
+import { BRAKE_EXEMPTIONS } from "@/lib/new-letting";
 import { signatureJpeg } from "@/server/wohnungsgeber";
 import { handoverPdf } from "@/server/handover-pdf";
 
@@ -489,6 +490,50 @@ export async function deleteProtocol(fd: FormData): Promise<void> {
   const user = await requireWriter();
   await prisma.handoverProtocol.deleteMany({
     where: { id: str(fd.get("id")), tenantId: user.tenantId },
+  });
+  revalidate();
+}
+
+/** Neue Miete aus dem Assistenten speichern (Entscheidung, Mietpreisbremse und Ausnahme nach § 556f). */
+export async function saveNewRent(
+  _p: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  const user = await requireWriter();
+  const c = await prisma.tenantChange.findFirst({
+    where: { id: str(fd.get("id")), tenantId: user.tenantId },
+  });
+  if (!c) return { error: "Nicht gefunden" };
+  const raw = str(fd.get("newRentCold")).replace(",", ".");
+  const rent = raw ? Number(raw) : null;
+  if (rent != null && !(Number.isFinite(rent) && rent > 0 && rent < 1e8))
+    return { error: "Ungültige Miete" };
+  const exempt = str(fd.get("newRentExempt"));
+  if (exempt && !(BRAKE_EXEMPTIONS as readonly string[]).includes(exempt))
+    return { error: "Ungültige Ausnahme" };
+  await prisma.tenantChange.update({
+    where: { id: c.id },
+    data: {
+      newRentCold: rent != null ? Math.round(rent * 100) / 100 : null,
+      newRentBrake: fd.get("newRentBrake") === "1",
+      newRentExempt: exempt || null,
+    },
+  });
+  revalidate();
+  return { ok: true };
+}
+
+/** Entschiedene Miete in den neuen Vertrag übernehmen (nur ohne Mietänderungen am Vertrag). */
+export async function applyNewRent(fd: FormData): Promise<void> {
+  const user = await requireWriter();
+  const c = await prisma.tenantChange.findFirst({
+    where: { id: str(fd.get("id")), tenantId: user.tenantId },
+    include: { newLease: { include: { adjustments: { select: { id: true } } } } },
+  });
+  if (!c?.newLease || c.newRentCold == null || c.newLease.adjustments.length) return;
+  await prisma.lease.update({
+    where: { id: c.newLease.id },
+    data: { rentCold: c.newRentCold },
   });
   revalidate();
 }

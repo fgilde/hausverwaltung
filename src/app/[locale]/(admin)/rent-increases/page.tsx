@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import { DeleteButton } from "@/components/delete-button";
 import { RentIncreaseDialog } from "@/components/lease-dialogs";
-import { reasonFor, RentIndexDialog, RentTraitsDialog } from "@/components/rent-index-check";
+import { reasonFor, RentIndexDialog } from "@/components/rent-index-check";
 import { deleteRentIndex } from "@/server/actions/rent-index";
 import { rentIncreaseCandidates } from "@/server/rent-index";
 
@@ -36,7 +36,7 @@ export default async function RentIncreasesPage() {
   const [indexes, candidates] = await Promise.all([
     prisma.rentIndex.findMany({
       where: { tenantId: user.tenantId },
-      include: { _count: { select: { fields: true, modifiers: true } } },
+      include: { _count: { select: { fields: true } } },
       orderBy: [{ city: "asc" }, { validFrom: "desc" }],
     }),
     rentIncreaseCandidates(user.tenantId, now),
@@ -72,9 +72,6 @@ export default async function RentIncreasesPage() {
                   <TableHead className="text-right">
                     {t("rentIndex.fieldCount")}
                   </TableHead>
-                  <TableHead className="text-right">
-                    {t("rentIndex.modifierCount")}
-                  </TableHead>
                   <TableHead className="w-16 text-right">
                     {t("common.actions")}
                   </TableHead>
@@ -98,9 +95,6 @@ export default async function RentIncreasesPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       {i._count.fields}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {i._count.modifiers}
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end">
@@ -145,7 +139,7 @@ export default async function RentIncreasesPage() {
                   <TableHead className="text-right">
                     {t("rentIndex.suggestion")}
                   </TableHead>
-                  <TableHead className="w-64 text-right">
+                  <TableHead className="w-40 text-right">
                     {t("common.actions")}
                   </TableHead>
                 </TableRow>
@@ -208,8 +202,7 @@ export default async function RentIncreasesPage() {
                           : "–"}
                       </TableCell>
                       <TableCell>
-                        <div className="flex justify-end gap-2">
-                          {c.index && <RentTraitsDialog check={c} locale={locale} currency={currency} />}
+                        <div className="flex justify-end">
                           {c.pending ? (
                             <Badge variant="outline">
                               {t("rentIndex.pendingShort")}
