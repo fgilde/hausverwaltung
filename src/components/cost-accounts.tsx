@@ -171,7 +171,10 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
                 <TableRow key={a.id} className={a.active ? "" : "text-muted-foreground"}>
                   <TableCell className="tabular-nums">{a.number ?? "–"}</TableCell>
                   <TableCell className="font-medium">
-                    {a.name} {!a.active && <Badge variant="outline">{t("costAccounts.inactive")}</Badge>}
+                    <a href={`?tab=ea&g=${encodeURIComponent(`acc:${a.id}`)}#ea-journal`} className="hover:underline" data-testid={`account-detail-${a.number ?? a.id}`}>
+                      {a.name}
+                    </a>{" "}
+                    {!a.active && <Badge variant="outline">{t("costAccounts.inactive")}</Badge>}
                   </TableCell>
                   <TableCell>{t(`costType.${a.costType}`)}</TableCell>
                   <TableCell>{a.umlagefaehig == null ? "–" : a.umlagefaehig ? t("common.yes") : t("common.no")}</TableCell>

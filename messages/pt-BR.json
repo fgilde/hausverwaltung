@@ -2293,6 +2293,7 @@
     "in": "Receita",
     "out": "Despesa",
     "empty": "Nenhum lançamento.",
+    "allGroups": "Todas as contas",
     "kind": {
       "MIETE": "Aluguel",
       "NEBENKOSTEN": "Encargos",

@@ -2293,6 +2293,7 @@
     "in": "Income",
     "out": "Expense",
     "empty": "No entries.",
+    "allGroups": "All accounts",
     "kind": {
       "MIETE": "Rent",
       "NEBENKOSTEN": "Service charges",

@@ -71,7 +71,7 @@ const CHARGE_SORT: Record<string, (r: ChargeRow) => SortValue> = {
 export default async function FinancesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; tab?: string; page?: string; sort?: string; prop?: string; y?: string } & TxnFilter>;
+  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; tab?: string; page?: string; sort?: string; prop?: string; y?: string; g?: string } & TxnFilter>;
 }) {
   const sp = await searchParams;
   // Such-/Filterkriterien der Transaktionen (#62)
@@ -705,7 +705,7 @@ export default async function FinancesPage({
       )}
       {/* Kontenplan und Einnahmen-Ausgaben-Übersicht (#202) */}
       {tab === "chart" && <CostAccountsTab tenantId={tenantId} />}
-      {tab === "ea" && <EaTab tenantId={tenantId} propertyId={sp.prop} year={sp.y} locale={locale} currency={currency} df={df} />}
+      {tab === "ea" && <EaTab tenantId={tenantId} propertyId={sp.prop} year={sp.y} group={sp.g} locale={locale} currency={currency} df={df} />}
     </div>
   );
 }

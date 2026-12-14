@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Download } from "lucide-react";
+import { Download, X } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { money, date } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ export async function EaTab({
   tenantId,
   propertyId,
   year: yearParam,
+  group,
   locale,
   currency,
   df,
@@ -23,6 +24,8 @@ export async function EaTab({
   tenantId: string;
   propertyId?: string;
   year?: string;
+  /** Gruppe für die Details: „in:<Art>“, „acc:<id>“ oder „type:<TYP>“ */
+  group?: string;
   locale: string;
   currency: string;
   df: string;
@@ -38,6 +41,7 @@ export async function EaTab({
   const filter = (
     <form className="flex flex-wrap items-center gap-2" method="get">
       <input type="hidden" name="tab" value="ea" />
+      {group && <input type="hidden" name="g" value={group} />}
       <select name="prop" defaultValue={prop?.id} className={selectCls} aria-label={t("ea.property")}>
         {properties.map((p) => (
           <option key={p.id} value={p.id}>
@@ -66,10 +70,18 @@ export async function EaTab({
   if (!prop) return <Card><CardContent className="p-6 text-sm text-muted-foreground">{t("ea.empty")}</CardContent></Card>;
 
   const ea = await loadEa(tenantId, prop.id, year, { type: (k) => t(`costType.${k}`), income: (k) => t(`ea.kind.${k}`) });
+  const selected = group ? [...ea.income, ...ea.expenses].find((s) => s.group === group) ?? { group, label: "" } : null;
+  const journal = group ? ea.rows.filter((r) => r.group === group) : ea.rows;
+  const base = `?tab=ea&prop=${prop.id}&y=${year}`;
+  const groupHref = (g: string) => `${base}&g=${encodeURIComponent(g)}#ea-journal`;
   const sumRows = (rows: EaSum[]) =>
     rows.map((s) => (
-      <TableRow key={s.group}>
-        <TableCell>{s.label}</TableCell>
+      <TableRow key={s.group} className={s.group === group ? "bg-muted" : ""}>
+        <TableCell>
+          <a href={groupHref(s.group)} className="hover:underline" data-testid={`ea-group-${s.group}`}>
+            {s.label}
+          </a>
+        </TableCell>
         <TableCell className="text-right tabular-nums text-muted-foreground">{s.count}</TableCell>
         <TableCell className="text-right tabular-nums">{m(s.amount)}</TableCell>
       </TableRow>
@@ -115,12 +127,20 @@ export async function EaTab({
       <p className="text-right text-base font-semibold" data-testid="ea-result">
         {t("ea.result")}: {m(ea.result)}
       </p>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("ea.journal")}</CardTitle>
+      <Card id="ea-journal">
+        <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+          <CardTitle className="text-base">
+            {t("ea.journal")}
+            {selected?.label && ` – ${selected.label}`}
+          </CardTitle>
+          {group && (
+            <Button size="icon-sm" variant="ghost" aria-label={t("ea.allGroups")} data-testid="ea-group-reset" render={<a href={`${base}#ea-journal`} />}>
+              <X className="size-4" />
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="p-0">
-          {ea.rows.length === 0 ? (
+          {journal.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("ea.empty")}</p>
           ) : (
             <Table>
@@ -134,7 +154,7 @@ export async function EaTab({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {ea.rows.map((r) => (
+                {journal.map((r) => (
                   <TableRow key={`${r.kind}${r.id}`}>
                     <TableCell className="tabular-nums">{date(r.date, df)}</TableCell>
                     <TableCell>{r.groupLabel}</TableCell>

@@ -2293,6 +2293,7 @@
     "in": "Einnahme",
     "out": "Ausgabe",
     "empty": "Keine Buchungen.",
+    "allGroups": "Alle Konten",
     "kind": {
       "MIETE": "Miete",
       "NEBENKOSTEN": "Umlagen",
