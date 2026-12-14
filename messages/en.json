@@ -1685,7 +1685,12 @@
     "entries": "Cost entries",
     "empty": "No custom accounts.",
     "import": "Import chart of accounts",
-    "file": "CSV file"
+    "file": "CSV file",
+    "assign": "Assign entries",
+    "assignMatch": "Matching",
+    "assignConflict": "Different cost type",
+    "select": "Select",
+    "bulkAssign": "Assign account"
   },
   "ea": {
     "property": "Property",

@@ -1,5 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
-import { accountLabel } from "@/lib/cost-account";
+import { accountLabel, accountOptions } from "@/lib/cost-account";
+import { assignCostAccount } from "@/server/actions/cost-accounts";
 import { getTranslations, getLocale } from "next-intl/server";
 import { FileText, Printer, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/rbac";
@@ -57,6 +58,7 @@ export default async function StatementsPage({
   const subOpts = subcommunities.map((s) => ({ value: s.id, label: s.name }));
   const subName = new Map(subcommunities.map((s) => [s.id, s.name]));
   const costRows = st?.costs ?? [];
+  const costAccounts = await prisma.costAccount.findMany({ where: { tenantId: user.tenantId }, select: { id: true, number: true, name: true, costType: true, active: true } });
   const lines = st?.units ?? [];
   const totalUmlage = st?.totalUmlage ?? 0;
   const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
@@ -140,6 +142,7 @@ export default async function StatementsPage({
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-8" />
                   <TableHead>{t("fields.type")}</TableHead>
                   <TableHead>{t("statements.method")}</TableHead>
                   <TableHead>{t("statements.umlagefaehig")}</TableHead>
@@ -150,6 +153,10 @@ export default async function StatementsPage({
               <TableBody>
                 {costRows.map((c) => (
                   <TableRow key={c.id}>
+                    <TableCell>
+                      {/* Mehrfachauswahl für „Konto zuweisen“ (#203) */}
+                      <input type="checkbox" name="ids" value={c.id} form="bulk-account" className="size-4" aria-label={t("costAccounts.select")} />
+                    </TableCell>
                     <TableCell>
                       {c.account ? (
                         <>
@@ -189,6 +196,23 @@ export default async function StatementsPage({
                 ))}
               </TableBody>
             </Table>
+          )}
+          {costRows.length > 0 && (
+            <form id="bulk-account" action={assignCostAccount} className="flex flex-wrap items-center justify-end gap-2 border-t p-3">
+              <select name="account" required defaultValue="" className="h-8 rounded-md border bg-transparent px-2 text-sm" aria-label={t("costAccounts.account")}>
+                <option value="" disabled>
+                  {t("costAccounts.account")}
+                </option>
+                {accountOptions(costAccounts, (k) => t(`costType.${k}`)).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <Button size="sm" variant="outline" type="submit">
+                {t("costAccounts.bulkAssign")}
+              </Button>
+            </form>
           )}
         </CardContent>
       </Card>

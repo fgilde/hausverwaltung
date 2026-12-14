@@ -1685,7 +1685,12 @@
     "entries": "Lançamentos",
     "empty": "Nenhuma conta própria.",
     "import": "Importar plano de contas",
-    "file": "Arquivo CSV"
+    "file": "Arquivo CSV",
+    "assign": "Atribuir lançamentos",
+    "assignMatch": "Correspondentes",
+    "assignConflict": "Outro tipo de custo",
+    "select": "Selecionar",
+    "bulkAssign": "Atribuir conta"
   },
   "ea": {
     "property": "Imóvel",

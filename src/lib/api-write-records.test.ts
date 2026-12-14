@@ -6,7 +6,7 @@ const db = vi.hoisted(() => {
   const m = () => ({ delete: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), count: vi.fn(), createMany: vi.fn() });
   const d = {
     payment: m(), charge: m(), document: m(), costEntry: m(), costUnitShare: m(), unit: m(), property: m(), subcommunity: m(),
-    meter: m(), meterReading: m(),
+    meter: m(), meterReading: m(), costAccount: m(), expenseRule: m(),
     $transaction: vi.fn(),
   };
   d.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(d) : Promise.all(arg as Promise<unknown>[])));
@@ -228,5 +228,36 @@ describe("Zählerwechsel (#141)", () => {
     db.meter.findFirst.mockResolvedValue(null);
     await expect(runOperation(p, "exchange_meter", { meterId: "fremd", date: "2026-06-30", finalValue: 1, serialNo: "X", initialValue: 0 })).rejects.toThrow(/nicht gefunden/);
     expect(db.meter.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("Kontenplan über API/MCP (#203)", () => {
+  it("cost-account anlegen, doppelte Nummer abgelehnt", async () => {
+    db.costAccount.findFirst.mockResolvedValueOnce(null);
+    db.costAccount.create.mockResolvedValueOnce({ id: "a1" });
+    await expect(apiCreate(p, "cost-account", { number: 4080, name: "Allgemeinstrom", costType: "BELEUCHTUNG" })).resolves.toEqual({ id: "a1" });
+    expect(db.costAccount.create).toHaveBeenCalledWith({ data: { number: 4080, name: "Allgemeinstrom", costType: "BELEUCHTUNG", active: true, tenantId: "t1" } });
+    db.costAccount.findFirst.mockResolvedValueOnce({ id: "a0" });
+    await expect(apiCreate(p, "cost-account", { number: 4080, name: "Doppelt", costType: "SONSTIGE" })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("Kostenart des Kontos ändern überträgt sie auf Positionen und Regeln", async () => {
+    db.costAccount.updateMany.mockResolvedValueOnce({ count: 1 });
+    await apiUpdate(p, "cost-account", "a1", { costType: "SONSTIGE" });
+    expect(db.costEntry.updateMany).toHaveBeenCalledWith({ where: { tenantId: "t1", accountId: "a1" }, data: { type: "SONSTIGE" } });
+    expect(db.expenseRule.updateMany).toHaveBeenCalledWith({ where: { tenantId: "t1", accountId: "a1" }, data: { costType: "SONSTIGE" } });
+  });
+
+  it("Kostenposition auf Konto buchen: Kostenart folgt dem Konto; null löst", async () => {
+    db.costAccount.findFirst.mockResolvedValue({ id: "a1", costType: "BELEUCHTUNG" });
+    db.costEntry.findFirst.mockResolvedValue({ id: "c1", propertyId: "p1", method: "AREA" });
+    db.costEntry.updateMany.mockResolvedValue({ count: 1 });
+    await apiUpdate(p, "cost", "c1", { accountId: "a1" });
+    expect(db.costEntry.updateMany).toHaveBeenLastCalledWith({ where: { id: "c1", tenantId: "t1" }, data: { accountId: "a1", type: "BELEUCHTUNG" } });
+    await apiUpdate(p, "cost", "c1", { accountId: null });
+    expect(db.costEntry.updateMany).toHaveBeenLastCalledWith({ where: { id: "c1", tenantId: "t1" }, data: { accountId: null } });
+    db.costAccount.findFirst.mockResolvedValueOnce(null);
+    await expect(apiUpdate(p, "cost", "c1", { accountId: "fremd" })).rejects.toMatchObject({ status: 400 });
+    db.costAccount.findFirst.mockReset();
   });
 });

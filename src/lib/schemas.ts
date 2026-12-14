@@ -345,6 +345,20 @@ export const costEntrySchema = z.object({
     .optional()
     .transform((v) => (v ? Math.min(100, Math.max(0, parseInt(v, 10))) : undefined)),
   note: optionalStr,
+  accountId: optionalStr, // Konto aus dem Kontenplan (#202, #203); die Kostenart folgt dem Konto
+});
+
+// Eigenes Konto im Kontenplan (#202), über REST/MCP anlegbar (#203)
+export const costAccountSchema = z.object({
+  number: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? Number(v) : null))
+    .refine((v) => v === null || Number.isInteger(v), "number: ganze Zahl erwartet"),
+  name: z.string().trim().min(1, "name: darf nicht leer sein"),
+  costType: costEntrySchema.shape.type,
+  active: z.enum(["true", "false"]).optional().transform((v) => v !== "false"),
 });
 
 export const ownerSchema = z.object({

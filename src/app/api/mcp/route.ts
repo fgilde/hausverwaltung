@@ -101,7 +101,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_costs",
     description:
-      "Kostenpositionen (Betriebskosten, Grundlage von Abrechnung und Anlage V) mit Betrag, Schlüssel, Umlagefähigkeit, Untergemeinschaft, Einheitstypen, Verbrauchsanteil, CO2, externer Abrechnung, Notiz und Festanteilen (unitShares bei CUSTOM). Optional propertyId und year. Vor dem Anlegen prüfen, um Dubletten zu vermeiden.",
+      "Kostenpositionen (Betriebskosten, Grundlage von Abrechnung und Anlage V) mit Konto aus dem Kontenplan (accountId, account), Betrag, Schlüssel, Umlagefähigkeit, Untergemeinschaft, Einheitstypen, Verbrauchsanteil, CO2, externer Abrechnung, Notiz und Festanteilen (unitShares bei CUSTOM). Optional propertyId und year. Vor dem Anlegen prüfen, um Dubletten zu vermeiden.",
     inputSchema: obj({ propertyId: str, year: int }),
     run: (p, a) => data.listCosts(p.tenantId, { propertyId: a.propertyId ? String(a.propertyId) : undefined, year: Number(a.year) || undefined }),
   },
@@ -125,6 +125,13 @@ const TOOLS: Tool[] = [
         })),
       };
     },
+  },
+  {
+    name: "list_cost_accounts",
+    description:
+      "Eigener Kontenplan (#202): Konten mit Nummer, Bezeichnung, Kostenart (costType), aktiv und Anzahl zugeordneter Kostenpositionen. Kostenpositionen ohne accountId laufen auf dem Standardkonto ihrer Kostenart. Anlegen/Ändern über create_record/update_record mit entity cost-account; Kostenposition zuordnen über update_record entity cost mit accountId (die Kostenart folgt dem Konto, null löst die Zuordnung).",
+    inputSchema: obj({}),
+    run: (p) => data.listCostAccounts(p.tenantId),
   },
   {
     name: "list_accounts",

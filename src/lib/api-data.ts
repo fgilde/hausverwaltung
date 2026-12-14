@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { accountLabel } from "@/lib/cost-account";
 import { contentSnippet } from "@/lib/search-snippet";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 
@@ -304,7 +305,11 @@ export async function listMeters(tenantId: string, f: { meterId?: string; since?
 export async function listCosts(tenantId: string, f: { propertyId?: string; year?: number } = {}) {
   const rows = await prisma.costEntry.findMany({
     where: { tenantId, ...(f.propertyId ? { propertyId: f.propertyId } : {}), ...(f.year ? { year: f.year } : {}) },
-    include: { unitShares: { include: { unit: { select: { label: true } } } }, _count: { select: { documents: true } } },
+    include: {
+      unitShares: { include: { unit: { select: { label: true } } } },
+      account: { select: { number: true, name: true } },
+      _count: { select: { documents: true } },
+    },
     orderBy: [{ year: "desc" }, { type: "asc" }],
   });
   return rows.map((c) => ({
@@ -312,6 +317,8 @@ export async function listCosts(tenantId: string, f: { propertyId?: string; year
     propertyId: c.propertyId,
     year: c.year,
     type: c.type,
+    accountId: c.accountId, // Kontenplan (#202, #203); null = Standardkonto der Kostenart
+    account: c.account ? accountLabel(c.account) : null,
     amount: num(c.amount),
     method: c.method,
     umlagefaehig: c.umlagefaehig,
@@ -328,6 +335,16 @@ export async function listCosts(tenantId: string, f: { propertyId?: string; year
     unitShares: c.unitShares.map((s) => ({ unitId: s.unitId, unit: s.unit.label, value: num(s.value) })),
     documentCount: c._count.documents,
   }));
+}
+
+/** Eigener Kontenplan (#202, #203) mit Anzahl der zugeordneten Kostenpositionen. */
+export async function listCostAccounts(tenantId: string) {
+  const [rows, usage] = await Promise.all([
+    prisma.costAccount.findMany({ where: { tenantId }, orderBy: [{ number: "asc" }, { name: "asc" }] }),
+    prisma.costEntry.groupBy({ by: ["accountId"], where: { tenantId, accountId: { not: null } }, _count: true }),
+  ]);
+  const used = new Map(usage.map((u) => [u.accountId, u._count]));
+  return rows.map((a) => ({ id: a.id, number: a.number, name: a.name, costType: a.costType, active: a.active, costCount: used.get(a.id) ?? 0 }));
 }
 
 export async function listAccounts(tenantId: string) {

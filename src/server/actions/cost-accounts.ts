@@ -6,7 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { COST_TYPES, parseAccountsCsv } from "@/lib/cost-account";
+import { COST_TYPES, noteMatches, parseAccountChoice, parseAccountsCsv } from "@/lib/cost-account";
 import type { ActionState } from "@/lib/schemas";
 
 // Kontenplan (#202): eigene Konten anlegen, ändern, löschen und aus CSV übernehmen.
@@ -89,4 +89,38 @@ export async function importCostAccounts(_p: ActionState, fd: FormData): Promise
   await audit(user, "CREATE", "CostAccount", null, `Import: ${created} neu, ${updated} aktualisiert`);
   revalidatePath("/", "layout");
   return { ok: true, info: `${created + updated}` };
+}
+
+/** Mehrere Kostenpositionen einem Konto bzw. dem Standardkonto einer Kostenart zuweisen (#203). */
+export async function assignCostAccount(fd: FormData): Promise<void> {
+  const user = await requireWriter();
+  const ids = [...new Set(fd.getAll("ids").map(String))].filter(Boolean);
+  const choice = parseAccountChoice(String(fd.get("account") ?? ""));
+  if (!ids.length || !choice) return;
+  let data: { accountId: string | null; type: (typeof COST_TYPES)[number] };
+  if ("accountId" in choice) {
+    const a = await prisma.costAccount.findFirst({ where: { id: choice.accountId, tenantId: user.tenantId }, select: { id: true, costType: true } });
+    if (!a) return;
+    data = { accountId: a.id, type: a.costType };
+  } else data = { accountId: null, type: choice.type };
+  const n = await prisma.costEntry.updateMany({ where: { id: { in: ids }, tenantId: user.tenantId }, data });
+  await audit(user, "UPDATE", "CostEntry", null, `Konto zugewiesen: ${n.count} Position(en)`);
+  revalidatePath("/", "layout");
+}
+
+/** Positionen ohne Konto, deren Notiz mit „Konto <Nummer>“ beginnt, dem Konto zuordnen (#203). Abweichende Kostenart bleibt unberührt. */
+export async function assignAccountByNote(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const account = await prisma.costAccount.findFirst({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  if (!account || account.number == null) return fail("Konto nicht gefunden");
+  const costs = await prisma.costEntry.findMany({
+    where: { tenantId: user.tenantId, accountId: null, note: { startsWith: `Konto ${account.number} ` } },
+    select: { id: true, note: true, type: true, amount: true },
+  });
+  const { match } = noteMatches(account, costs.map((c) => ({ ...c, amount: Number(c.amount) })));
+  if (!match.length) return fail("Keine passenden Positionen");
+  const n = await prisma.costEntry.updateMany({ where: { id: { in: match }, tenantId: user.tenantId, accountId: null }, data: { accountId: account.id } });
+  await audit(user, "UPDATE", "CostAccount", account.id, `Positionen zugeordnet: ${n.count}`);
+  revalidatePath("/", "layout");
+  return { ok: true, info: String(n.count) };
 }
