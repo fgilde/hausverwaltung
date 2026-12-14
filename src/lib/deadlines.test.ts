@@ -64,6 +64,14 @@ describe("collectDeadlines", () => {
       "2026-12-31 Haus A 2025",
     ]);
   });
+  it("abweichender Abrechnungszeitraum: Frist 12 Monate nach dessen Ende", () => {
+    const input: DeadlineInput = {
+      ...empty,
+      properties: [{ id: "p1", name: "Haus A", management: "MIET", billingStartMonth: 5, leases: [{ startDate: d("2024-05-01"), endDate: null }] }],
+    };
+    const r = collectDeadlines(input, d("2026-01-01"), d("2027-12-31"));
+    expect(r.map((x) => `${iso(x.date)} ${x.params.year}`)).toEqual(["2026-04-30 2024/25", "2027-04-30 2025/26"]);
+  });
   it("Versicherung, offene Aufgaben und Wartung; erledigte Aufgaben nicht", () => {
     const input: DeadlineInput = {
       ...empty,

@@ -14,7 +14,7 @@ export async function loadDeadlines(tenantId: string, from: Date, to: Date): Pro
     }),
     prisma.property.findMany({
       where: { tenantId },
-      select: { id: true, name: true, management: true, buildings: { select: { units: { select: { leases: { select: { startDate: true, endDate: true } } } } } } },
+      select: { id: true, name: true, management: true, billingStartMonth: true, buildings: { select: { units: { select: { leases: { select: { startDate: true, endDate: true } } } } } } },
     }),
     prisma.insurance.findMany({ where: { tenantId, endDate: { gte: from, lte: to } }, select: { id: true, insurer: true, endDate: true, property: { select: { name: true } } } }),
     prisma.task.findMany({ where: { tenantId, done: false, dueDate: { gte: from, lte: to } }, select: { id: true, title: true, dueDate: true, done: true } }),
@@ -27,7 +27,7 @@ export async function loadDeadlines(tenantId: string, from: Date, to: Date): Pro
         adjustments: l.adjustments.map((a) => ({ ...a, status: a.status ?? null })),
       })),
       properties: properties.map((p) => ({
-        id: p.id, name: p.name, management: p.management,
+        id: p.id, name: p.name, management: p.management, billingStartMonth: p.billingStartMonth,
         leases: p.buildings.flatMap((b) => b.units.flatMap((u) => u.leases)),
       })),
       insurances: insurances.map((i) => ({ id: i.id, insurer: i.insurer, endDate: i.endDate, property: i.property.name })),

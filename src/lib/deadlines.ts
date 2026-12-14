@@ -3,6 +3,7 @@
 // Reine Funktion, damit Kalenderseite und ICS-Abo dieselben Fristen zeigen.
 
 import { lastRentChange, type RentStep } from "@/lib/rent-increase";
+import { billingPeriod } from "@/lib/billing-period";
 
 export type DeadlineKind =
   | "LEASE_END"
@@ -33,7 +34,7 @@ export type DeadlineLease = {
 
 export type DeadlineInput = {
   leases: DeadlineLease[];
-  properties: { id: string; name: string; management: string; leases: { startDate: Date; endDate: Date | null }[] }[];
+  properties: { id: string; name: string; management: string; billingStartMonth?: number | null; leases: { startDate: Date; endDate: Date | null }[] }[];
   insurances: { id: string; insurer: string; property: string; endDate: Date | null }[];
   tasks: { id: string; title: string; dueDate: Date | null; done: boolean }[];
   maintenance: { id: string; title: string; property: string; nextDue: Date }[];
@@ -77,14 +78,14 @@ export function collectDeadlines(input: DeadlineInput, from: Date, to: Date): De
   }
 
   // Betriebskostenabrechnung: spätestens 12 Monate nach Ende des Abrechnungszeitraums (§ 556 Abs. 3 BGB).
-  // Abrechnungszeitraum = Kalenderjahr; WEG-Objekte haben keine gesetzliche Frist.
+  // Abrechnungszeitraum des Objekts (Startmonat, sonst Kalenderjahr); WEG-Objekte haben keine gesetzliche Frist.
   for (const p of input.properties) {
     if (p.management === "WEG") continue;
     for (let y = from.getUTCFullYear() - 2; y <= to.getUTCFullYear() - 1; y++) {
-      const yStart = new Date(Date.UTC(y, 0, 1));
-      const yEnd = new Date(Date.UTC(y, 11, 31));
-      if (!p.leases.some((l) => l.startDate <= yEnd && (!l.endDate || l.endDate >= yStart))) continue;
-      add({ kind: "STATEMENT_DUE", date: new Date(Date.UTC(y + 1, 11, 31)), params: { property: p.name, year: String(y) }, href: `/statements`, id: `statement-${p.id}-${y}` });
+      const bp = billingPeriod(y, p.billingStartMonth ?? 1);
+      if (!p.leases.some((l) => l.startDate < bp.endExclusive && (!l.endDate || l.endDate >= bp.start))) continue;
+      const due = new Date(Date.UTC(y + 2, bp.startMonth - 1, 0));
+      add({ kind: "STATEMENT_DUE", date: due, params: { property: p.name, year: bp.label }, href: `/statements`, id: `statement-${p.id}-${y}` });
     }
   }
 
