@@ -6,7 +6,7 @@ const db = vi.hoisted(() => {
   const m = () => ({ delete: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), count: vi.fn(), createMany: vi.fn() });
   const d = {
     payment: m(), charge: m(), document: m(), costEntry: m(), costUnitShare: m(), unit: m(), property: m(), subcommunity: m(),
-    meter: m(), meterReading: m(), costAccount: m(), expenseRule: m(),
+    meter: m(), meterReading: m(), costAccount: m(), expenseRule: m(), costBooking: { ...m(), aggregate: vi.fn() },
     $transaction: vi.fn(),
   };
   d.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(d) : Promise.all(arg as Promise<unknown>[])));
@@ -261,3 +261,33 @@ describe("Kontenplan über API/MCP (#203)", () => {
     db.costAccount.findFirst.mockReset();
   });
 });
+
+describe("Einzelbuchungen über API/MCP (#204)", () => {
+  it("anlegen führt den Betrag der Kostenposition nach; gleiche externalId legt nichts doppelt an", async () => {
+    db.costEntry.findFirst.mockResolvedValue({ id: "c1" });
+    db.costBooking.findFirst.mockResolvedValueOnce(null);
+    db.costBooking.create.mockResolvedValueOnce({ id: "b1" });
+    db.costBooking.aggregate.mockResolvedValueOnce({ _count: 2, _sum: { amount: 26 } });
+    await expect(apiCreate(p, "cost-booking", { costEntryId: "c1", date: "2025-05-08", amount: 13, text: "Abschlag", externalId: "alt-zeile-7352" })).resolves.toEqual({ id: "b1" });
+    expect(db.costEntry.updateMany).toHaveBeenCalledWith({ where: { id: "c1", tenantId: "t1" }, data: { amount: 26 } });
+    db.costBooking.findFirst.mockResolvedValueOnce({ id: "b1" });
+    await expect(apiCreate(p, "cost-booking", { costEntryId: "c1", date: "2025-05-08", amount: 13, externalId: "alt-zeile-7352" })).resolves.toEqual({ id: "b1", existing: true });
+    expect(db.costBooking.create).toHaveBeenCalledTimes(1);
+    db.costEntry.findFirst.mockReset();
+  });
+
+  it("fremde Kostenposition und Betrag 0 abgelehnt", async () => {
+    db.costEntry.findFirst.mockResolvedValueOnce(null);
+    await expect(apiCreate(p, "cost-booking", { costEntryId: "fremd", date: "2025-05-08", amount: 13 })).rejects.toMatchObject({ status: 400 });
+    await expect(apiCreate(p, "cost-booking", { costEntryId: "c1", date: "2025-05-08", amount: 0 })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("löschen führt den Betrag nach; ohne verbleibende Buchungen bleibt er", async () => {
+    db.costBooking.findFirst.mockResolvedValueOnce({ id: "b1", costEntryId: "c1" });
+    db.costBooking.aggregate.mockResolvedValueOnce({ _count: 0, _sum: { amount: null } });
+    await expect(apiDelete(p, "cost-booking", "b1")).resolves.toEqual({ id: "b1", deleted: 1 });
+    expect(db.costBooking.delete).toHaveBeenCalledWith({ where: { id: "b1" } });
+    expect(db.costEntry.updateMany).not.toHaveBeenCalled();
+  });
+});
+

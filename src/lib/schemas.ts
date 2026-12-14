@@ -361,6 +361,16 @@ export const costAccountSchema = z.object({
   active: z.enum(["true", "false"]).optional().transform((v) => v !== "false"),
 });
 
+// Einzelbuchung einer Kostenposition (#204); externalId macht Importe wiederholbar
+export const costBookingSchema = z.object({
+  costEntryId: z.string().min(1),
+  date: z.coerce.date(),
+  amount: z.coerce.number().refine((v) => Number.isFinite(v) && v !== 0, "amount: Betrag ungleich 0 erwartet"),
+  text: optionalStr,
+  paymentId: optionalStr,
+  externalId: optionalStr,
+});
+
 export const ownerSchema = z.object({
   personId: z.string().min(1),
   unitId: z.string().min(1),

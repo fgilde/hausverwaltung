@@ -9,6 +9,7 @@ import { recordTicketUpdate, type TicketChange } from "@/lib/ticket-history";
 import { editPayment, deletePayment } from "@/lib/payment-edit";
 import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
+import { syncCostAmount } from "@/lib/cost-booking-db";
 
 // Generische, mandanten-gescopte Schreibschicht für REST-API + MCP.
 // Nutzt dieselben zod-Schemas wie die Server Actions (Feld-Whitelist, Enums,
@@ -31,7 +32,7 @@ type Def = {
   update?: z.ZodTypeAny; // fehlt → nicht aktualisierbar
   relations?: Record<string, string>; // Feld → Delegate für Tenant-Prüfung
   custom?: boolean; // Json-Feld `custom` erlaubt
-  special?: "lease" | "resolution" | "agenda" | "user" | "document" | "ticket" | "payment" | "cost" | "subcommunity" | "costAccount";
+  special?: "lease" | "resolution" | "agenda" | "user" | "document" | "ticket" | "payment" | "cost" | "subcommunity" | "costAccount" | "costBooking";
   upsertBy?: string[]; // Felder für Upsert-Where (statt create)
 };
 
@@ -107,6 +108,11 @@ export const REGISTRY: Record<string, Def> = {
   cost: { model: "costEntry", create: S.costEntrySchema, update: S.costEntrySchema, relations: { propertyId: "property", subcommunityId: "subcommunity", accountId: "costAccount" }, special: "cost" },
   // Kontenplan (#202, #203): Nummer je Mandant eindeutig; geänderte Kostenart gilt für alle Positionen und Regeln des Kontos
   "cost-account": { model: "costAccount", create: S.costAccountSchema, update: S.costAccountSchema, special: "costAccount" },
+  // Einzelbuchungen (#204): Betrag der Kostenposition = Summe; gleiche externalId legt nichts doppelt an
+  "cost-booking": {
+    model: "costBooking", create: S.costBookingSchema, update: S.costBookingSchema.omit({ costEntryId: true, externalId: true }),
+    relations: { costEntryId: "costEntry", paymentId: "payment" }, special: "costBooking",
+  },
   // Untergemeinschaft einer WEG (#134); Einheiten über die Operation assign_subcommunity_units
   subcommunity: { model: "subcommunity", create: S.subcommunitySchema, update: S.subcommunitySchema.pick({ name: true }), special: "subcommunity" },
   "economic-plan": { model: "economicPlan", create: S.economicPlanSchema, relations: { propertyId: "property" }, upsertBy: ["propertyId", "year"] },
@@ -262,6 +268,16 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
     return { id: row.id };
   }
 
+  if (def.special === "costBooking") {
+    if (data.externalId) {
+      const hit = await db.costBooking.findFirst({ where: { tenantId, externalId: data.externalId }, select: { id: true } });
+      if (hit) return { id: hit.id, existing: true };
+    }
+    const row = await db.costBooking.create({ data: { ...data, tenantId } });
+    await syncCostAmount(tenantId, String(data.costEntryId));
+    return { id: row.id };
+  }
+
   if (def.special === "subcommunity") {
     if (!(await db.property.findFirst({ where: { id: data.propertyId, tenantId, management: "WEG" }, select: { id: true } })))
       throw new ApiWriteError("propertyId: kein WEG-Objekt des Mandanten", 400);
@@ -355,6 +371,10 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
       db.costUnitShare.deleteMany({ where: { costEntryId: id } }),
       db.costUnitShare.createMany({ data: shares.map((x) => ({ ...x, costEntryId: id })) }),
     ]);
+  }
+  if (def.special === "costBooking") {
+    const b = await db.costBooking.findFirst({ where: { id, tenantId: p.tenantId }, select: { costEntryId: true } });
+    if (b) await syncCostAmount(p.tenantId, b.costEntryId);
   }
   if (def.special === "costAccount" && data.costType) {
     await db.$transaction([
@@ -457,6 +477,14 @@ export async function apiDelete(p: ApiPrincipal, entity: string, id: string) {
     await deleteFile(doc.storageKey);
     await db.document.delete({ where: { id: doc.id } });
     await audit(actorOf(p), "DELETE", "Document", id, `API: ${doc.name}`);
+    return { id, deleted: 1 };
+  }
+
+  if (def.special === "costBooking") {
+    const b = await db.costBooking.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, costEntryId: true } });
+    if (!b) throw new ApiWriteError("Nicht gefunden", 404);
+    await db.costBooking.delete({ where: { id: b.id } });
+    await syncCostAmount(p.tenantId, b.costEntryId);
     return { id, deleted: 1 };
   }
 

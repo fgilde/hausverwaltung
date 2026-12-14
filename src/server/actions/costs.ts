@@ -8,6 +8,7 @@ import { subcommunityValid } from "@/server/weg";
 import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
 import { parseAccountChoice } from "@/lib/cost-account";
+import { bookingTotal } from "@/lib/cost-booking-db";
 import type { UnitType } from "@prisma/client";
 
 const UNIT_TYPES: UnitType[] = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
@@ -63,6 +64,9 @@ export async function updateCost(_p: ActionState, fd: FormData): Promise<ActionS
   const r = await parseCost(fd, user.tenantId);
   if (!r.data) return { error: r.error };
   const { propertyId, year, ...data } = r.data;
+  // Mit Einzelbuchungen (#204) bleibt der Betrag deren Summe
+  const booked = await bookingTotal(user.tenantId, id);
+  if (booked.count) data.amount = booked.sum;
   const res = await prisma.costEntry.updateMany({
     where: { id, tenantId: user.tenantId, propertyId, year },
     data: {

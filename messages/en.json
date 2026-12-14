@@ -1713,5 +1713,11 @@
       "HAUSGELD": "Owner contributions",
       "SONSTIGES": "Other income"
     }
+  },
+  "costBookings": {
+    "add": "Add booking",
+    "date": "Date",
+    "text": "Text",
+    "count": "{count, plural, one {# booking} other {# bookings}}"
   }
 }

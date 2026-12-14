@@ -1713,5 +1713,11 @@
       "HAUSGELD": "Hausgeld",
       "SONSTIGES": "Sonstige Einnahmen"
     }
+  },
+  "costBookings": {
+    "add": "Buchung hinzufügen",
+    "date": "Datum",
+    "text": "Text",
+    "count": "{count, plural, one {# Buchung} other {# Buchungen}}"
   }
 }

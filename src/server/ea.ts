@@ -27,11 +27,15 @@ export async function loadEa(
       },
     }),
     prisma.costEntry.findMany({
-      where: { tenantId, propertyId, OR: [{ year: { gte: year - 1, lte: year + 1 } }, { payment: { date: { gte: from, lt: to } } }] },
+      where: {
+        tenantId, propertyId,
+        OR: [{ year: { gte: year - 1, lte: year + 1 } }, { payment: { date: { gte: from, lt: to } } }, { bookings: { some: { date: { gte: from, lt: to } } } }],
+      },
       select: {
         id: true, year: true, type: true, amount: true, serviceStart: true, note: true,
         payment: { select: { date: true } },
         account: { select: { id: true, number: true, name: true } },
+        bookings: { select: { id: true, date: true, amount: true, text: true }, orderBy: { date: "asc" } },
       },
     }),
   ]);
@@ -53,6 +57,7 @@ export async function loadEa(
     // eigene Konten nach Nummer zuerst, dann die Standardkonten nach Name
     sortKey: c.account ? `0${String(c.account.number ?? 999999999).padStart(9, "0")}${c.account.name}` : `1${labels.type(c.type)}`,
     text: c.note ?? "",
+    bookings: c.bookings.map((b) => ({ id: b.id, date: b.date, amount: Number(b.amount), text: b.text })),
   }));
   return buildEa({ year, payments: pay, costs: cost, incomeLabel: labels.income });
 }

@@ -127,6 +127,13 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: "list_cost_bookings",
+    description:
+      "Einzelbuchungen einer Kostenposition (#204) mit Datum, Betrag, Text, verknüpfter Zahlung (paymentId) und externalId. Hat eine Position Buchungen, ist ihr Betrag deren Summe. Anlegen/Ändern/Löschen über create_record/update_record/delete_record mit entity cost-booking (Felder costEntryId, date, amount, text, paymentId, externalId; gleiche externalId legt nichts doppelt an).",
+    inputSchema: obj({ costId: str }, ["costId"]),
+    run: (p, a) => data.listCostBookings(p.tenantId, String(a.costId)),
+  },
+  {
     name: "list_cost_accounts",
     description:
       "Eigener Kontenplan (#202): Konten mit Nummer, Bezeichnung, Kostenart (costType), aktiv und Anzahl zugeordneter Kostenpositionen. Kostenpositionen ohne accountId laufen auf dem Standardkonto ihrer Kostenart. Anlegen/Ändern über create_record/update_record mit entity cost-account; Kostenposition zuordnen über update_record entity cost mit accountId (die Kostenart folgt dem Konto, null löst die Zuordnung).",

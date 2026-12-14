@@ -2,6 +2,7 @@
 // Einnahmen: Zahlungen auf Sollstellungen des Objekts (Kaution als durchlaufender Posten nicht);
 // Erstattungen an Mieter mindern die Einnahmen ihrer Art. Ausgaben: Kostenpositionen; Datum der
 // verknüpften Zahlung, sonst Beginn des Leistungszeitraums, sonst 31.12. des Kostenjahres.
+// Hat eine Kostenposition Einzelbuchungen (#204), zählt stattdessen jede Buchung mit ihrem Datum.
 
 export const INCOME_KINDS = ["MIETE", "NEBENKOSTEN", "HAUSGELD", "SONSTIGES"] as const;
 
@@ -17,6 +18,7 @@ export type EaCost = {
   accountLabel: string;
   sortKey: string;
   text: string;
+  bookings?: { id: string; date: Date; amount: number; text: string | null }[];
 };
 export type EaRow = { id: string; date: Date; kind: "IN" | "OUT"; group: string; groupLabel: string; text: string; amount: number };
 export type EaSum = { group: string; label: string; kind: "IN" | "OUT"; amount: number; count: number };
@@ -40,10 +42,14 @@ export function buildEa(o: { year: number; payments: EaPayment[]; costs: EaCost[
   }
   const order = new Map<string, string>();
   for (const c of o.costs) {
-    const date = costDate(c);
-    if (!inYear(date)) continue;
-    order.set(c.account, c.sortKey);
-    rows.push({ id: c.id, date, kind: "OUT", group: c.account, groupLabel: c.accountLabel, text: c.text, amount: cents(c.amount) });
+    const parts = c.bookings?.length
+      ? c.bookings.map((b) => ({ id: b.id, date: b.date, text: b.text || c.text, amount: b.amount }))
+      : [{ id: c.id, date: costDate(c), text: c.text, amount: c.amount }];
+    for (const b of parts) {
+      if (!inYear(b.date)) continue;
+      order.set(c.account, c.sortKey);
+      rows.push({ id: b.id, date: b.date, kind: "OUT", group: c.account, groupLabel: c.accountLabel, text: b.text, amount: cents(b.amount) });
+    }
   }
   rows.sort((a, b) => +a.date - +b.date || (a.kind === b.kind ? 0 : a.kind === "IN" ? -1 : 1));
 

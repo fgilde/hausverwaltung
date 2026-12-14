@@ -308,7 +308,7 @@ export async function listCosts(tenantId: string, f: { propertyId?: string; year
     include: {
       unitShares: { include: { unit: { select: { label: true } } } },
       account: { select: { number: true, name: true } },
-      _count: { select: { documents: true } },
+      _count: { select: { documents: true, bookings: true } },
     },
     orderBy: [{ year: "desc" }, { type: "asc" }],
   });
@@ -334,7 +334,14 @@ export async function listCosts(tenantId: string, f: { propertyId?: string; year
     note: c.note,
     unitShares: c.unitShares.map((s) => ({ unitId: s.unitId, unit: s.unit.label, value: num(s.value) })),
     documentCount: c._count.documents,
+    bookingCount: c._count.bookings, // Einzelbuchungen (#204), Details über list_cost_bookings
   }));
+}
+
+/** Einzelbuchungen einer Kostenposition (#204). */
+export async function listCostBookings(tenantId: string, costId: string) {
+  const rows = await prisma.costBooking.findMany({ where: { tenantId, costEntryId: costId }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] });
+  return rows.map((b) => ({ id: b.id, costEntryId: b.costEntryId, date: day(b.date), amount: num(b.amount), text: b.text, paymentId: b.paymentId, externalId: b.externalId }));
 }
 
 /** Eigener Kontenplan (#202, #203) mit Anzahl der zugeordneten Kostenpositionen. */

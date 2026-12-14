@@ -1,6 +1,8 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { accountLabel, accountOptions } from "@/lib/cost-account";
 import { assignCostAccount } from "@/server/actions/cost-accounts";
+import { AddBookingDialog, BookingList } from "@/components/cost-bookings";
+import { getDateLocale } from "@/lib/date-locale";
 import { getTranslations, getLocale } from "next-intl/server";
 import { FileText, Printer, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/rbac";
@@ -58,6 +60,7 @@ export default async function StatementsPage({
   const subOpts = subcommunities.map((s) => ({ value: s.id, label: s.name }));
   const subName = new Map(subcommunities.map((s) => [s.id, s.name]));
   const costRows = st?.costs ?? [];
+  const df = await getDateLocale(locale);
   const costAccounts = await prisma.costAccount.findMany({ where: { tenantId: user.tenantId }, select: { id: true, number: true, name: true, costType: true, active: true } });
   const lines = st?.units ?? [];
   const totalUmlage = st?.totalUmlage ?? 0;
@@ -166,6 +169,7 @@ export default async function StatementsPage({
                         t(`costType.${c.type}`)
                       )}
                       {c.note ? ` · ${c.note}` : ""}
+                      <BookingList bookings={c.bookings} locale={locale} currency={currency} df={df} />
                       {c.serviceShare && (
                         <span className="block text-xs text-muted-foreground">
                           {t("statements.serviceShare", {
@@ -188,6 +192,7 @@ export default async function StatementsPage({
                       <div className="flex justify-end">
                         {/* Rechnungen zur Position (#99) */}
                         <LinkedDocs link={`cost:${c.id}`} count={c.documentCount} preset={{ propertyId, category: "RECHNUNG" }} />
+                        <AddBookingDialog costEntryId={c.id} />
                         <CostDialog propertyId={propertyId} year={c.year} subcommunities={subOpts} cost={{ ...c, amount: c.fullAmount }} />
                         <DeleteButton action={deleteCost} id={c.id} />
                       </div>

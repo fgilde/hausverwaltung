@@ -1713,5 +1713,11 @@
       "HAUSGELD": "Taxa condominial",
       "SONSTIGES": "Outras receitas"
     }
+  },
+  "costBookings": {
+    "add": "Adicionar lançamento",
+    "date": "Data",
+    "text": "Texto",
+    "count": "{count, plural, one {# lançamento} other {# lançamentos}}"
   }
 }
