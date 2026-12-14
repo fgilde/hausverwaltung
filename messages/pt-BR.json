@@ -2245,7 +2245,9 @@
         "G": "G",
         "H": "H"
       }
-    }
+    },
+    "house": "Prédio",
+    "houseTitle": "Arquivo do prédio"
   },
   "table": {
     "search": "Pesquisar na tabela …",
@@ -2306,5 +2308,13 @@
     "date": "Data",
     "text": "Texto",
     "count": "{count, plural, one {# lançamento} other {# lançamentos}}"
+  },
+  "contractors": {
+    "address": "Endereço",
+    "website": "Site",
+    "bankName": "Nome nas transações bancárias",
+    "note": "Observação",
+    "payments": "Lançamentos",
+    "noPayments": "Nenhum lançamento"
   }
 }

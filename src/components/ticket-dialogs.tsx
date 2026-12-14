@@ -123,7 +123,17 @@ export async function ContractorDialog({
   contractor,
 }: {
   /** vorhandener Handwerker: Bearbeiten (#97) */
-  contractor?: { id: string; name: string; trade: string; email: string | null; phone: string | null };
+  contractor?: {
+    id: string;
+    name: string;
+    trade: string;
+    email: string | null;
+    phone: string | null;
+    address?: string | null;
+    website?: string | null;
+    bankName?: string | null;
+    note?: string | null;
+  };
 } = {}) {
   const t = await getTranslations();
   return (
@@ -147,6 +157,10 @@ export async function ContractorDialog({
       <TextField name="trade" label={t("tickets.trade")} defaultValue={contractor?.trade} />
       <TextField name="email" label={t("fields.email")} type="email" required={false} defaultValue={contractor?.email ?? undefined} />
       <TextField name="phone" label={t("fields.phone")} required={false} defaultValue={contractor?.phone ?? undefined} />
+      <TextField name="address" label={t("contractors.address")} required={false} defaultValue={contractor?.address ?? undefined} />
+      <TextField name="website" label={t("contractors.website")} required={false} defaultValue={contractor?.website ?? undefined} />
+      <TextField name="bankName" label={t("contractors.bankName")} required={false} defaultValue={contractor?.bankName ?? undefined} />
+      <TextAreaField name="note" label={t("contractors.note")} rows={2} defaultValue={contractor?.note ?? undefined} />
     </CrudDialog>
   );
 }

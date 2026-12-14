@@ -8,6 +8,7 @@ import { saveFile } from "@/lib/storage";
 import { deleteDocumentStorage } from "@/lib/document-file";
 import { parseDecimal, type ActionState } from "@/lib/schemas";
 import { MEASURE_KINDS, MEASURE_TAX, parseFeatures } from "@/lib/unit-file";
+import { LOCATIONS } from "@/lib/rent-index";
 
 const str = (v: FormDataEntryValue | null) => String(v ?? "").trim();
 const day = (v: FormDataEntryValue | null) => {
@@ -20,27 +21,49 @@ function done(): ActionState {
   revalidatePath("/", "layout");
   return { ok: true };
 }
-const unitOf = (tenantId: string, id: string) =>
-  prisma.unit.findFirst({
-    where: { id, tenantId },
-    select: { id: true, building: { select: { propertyId: true } } },
+/** Akte einer Einheit (unitId) oder des Hauses (propertyId, Hausakte). */
+type Scope = { unitId: string | null; propertyId: string };
+async function scopeOf(tenantId: string, fd: FormData): Promise<Scope | null> {
+  const unitId = str(fd.get("unitId"));
+  if (unitId) {
+    const u = await prisma.unit.findFirst({
+      where: { id: unitId, tenantId },
+      select: { id: true, building: { select: { propertyId: true } } },
+    });
+    return u ? { unitId: u.id, propertyId: u.building.propertyId } : null;
+  }
+  const p = await prisma.property.findFirst({
+    where: { id: str(fd.get("propertyId")), tenantId },
+    select: { id: true },
   });
+  return p ? { unitId: null, propertyId: p.id } : null;
+}
 
-/** Ausstattung der Einheit speichern. */
+/** Ausstattung der Einheit bzw. des Hauses speichern (am Haus auch die Wohnlage). */
 export async function saveFeatures(
   _p: ActionState,
   fd: FormData,
 ): Promise<ActionState> {
   const user = await requireWriter();
-  const unit = await unitOf(user.tenantId, str(fd.get("unitId")));
-  if (!unit) return { error: "Einheit nicht gefunden" };
+  const scope = await scopeOf(user.tenantId, fd);
+  if (!scope) return { error: "Nicht gefunden" };
   const f = parseFeatures((k) =>
     fd.get(k) == null ? null : String(fd.get(k)),
   );
   if ("error" in f) return { error: String(f.error) };
-  await prisma.unit.update({
-    where: { id: unit.id },
-    data: { features: f as Prisma.InputJsonValue },
+  if (scope.unitId) {
+    await prisma.unit.update({
+      where: { id: scope.unitId },
+      data: { features: f as Prisma.InputJsonValue },
+    });
+    return done();
+  }
+  const wohnlage = str(fd.get("wohnlage"));
+  if (wohnlage && !(LOCATIONS as readonly string[]).includes(wohnlage))
+    return { error: "Ungültige Wohnlage" };
+  await prisma.property.update({
+    where: { id: scope.propertyId },
+    data: { features: f as Prisma.InputJsonValue, wohnlage: wohnlage || null },
   });
   return done();
 }
@@ -52,8 +75,8 @@ export async function saveMeasure(
 ): Promise<ActionState> {
   const user = await requireWriter();
   const id = str(fd.get("id"));
-  const unit = await unitOf(user.tenantId, str(fd.get("unitId")));
-  if (!unit) return { error: "Einheit nicht gefunden" };
+  const scope = await scopeOf(user.tenantId, fd);
+  if (!scope) return { error: "Nicht gefunden" };
   const title = str(fd.get("title")).slice(0, 200);
   const kind = str(fd.get("kind"));
   const tax = str(fd.get("tax")) || "SOFORT";
@@ -106,13 +129,13 @@ export async function saveMeasure(
   };
   if (id) {
     const r = await prisma.unitMeasure.updateMany({
-      where: { id, tenantId: user.tenantId, unitId: unit.id },
+      where: { id, tenantId: user.tenantId, unitId: scope.unitId, propertyId: scope.propertyId },
       data,
     });
     if (!r.count) return { error: "Nicht gefunden" };
   } else {
     await prisma.unitMeasure.create({
-      data: { ...data, tenantId: user.tenantId, unitId: unit.id },
+      data: { ...data, tenantId: user.tenantId, unitId: scope.unitId, propertyId: scope.propertyId },
     });
   }
   return done();
@@ -194,8 +217,8 @@ export async function uploadUnitPhotos(
   const user = await requireWriter();
   // Grundrisse: gleicher Upload, Kategorie GRUNDRISS, auch PDF
   const plan = fd.get("kind") === "GRUNDRISS";
-  const unit = await unitOf(user.tenantId, str(fd.get("unitId")));
-  if (!unit) return { error: "Einheit nicht gefunden" };
+  const scope = await scopeOf(user.tenantId, fd);
+  if (!scope) return { error: "Nicht gefunden" };
   const files = fd
     .getAll("files")
     .filter((f): f is File => f instanceof File && f.size > 0);
@@ -210,7 +233,7 @@ export async function uploadUnitPhotos(
   if (
     measureId &&
     !(await prisma.unitMeasure.findFirst({
-      where: { id: measureId, tenantId: user.tenantId, unitId: unit.id },
+      where: { id: measureId, tenantId: user.tenantId, unitId: scope.unitId, propertyId: scope.propertyId },
     }))
   )
     return { error: "Maßnahme nicht gefunden" };
@@ -222,7 +245,8 @@ export async function uploadUnitPhotos(
     (await prisma.document.count({
       where: {
         tenantId: user.tenantId,
-        unitId: unit.id,
+        propertyId: scope.propertyId,
+        unitId: scope.unitId,
         category: "FOTO",
         coverPhoto: true,
       },
@@ -231,8 +255,8 @@ export async function uploadUnitPhotos(
     await prisma.document.create({
       data: {
         tenantId: user.tenantId,
-        propertyId: unit.building.propertyId,
-        unitId: unit.id,
+        propertyId: scope.propertyId,
+        unitId: scope.unitId,
         measureId,
         category: plan ? "GRUNDRISS" : "FOTO",
         name: f.name.slice(0, 200),
@@ -257,12 +281,12 @@ export async function updatePhoto(fd: FormData): Promise<void> {
     where: { id: str(fd.get("id")), tenantId: user.tenantId, category: "FOTO" },
   });
   if (!doc) return;
-  if (fd.get("cover") === "1" && doc.unitId) {
+  if (fd.get("cover") === "1" && (doc.unitId || doc.propertyId)) {
     await prisma.$transaction([
       prisma.document.updateMany({
         where: {
           tenantId: user.tenantId,
-          unitId: doc.unitId,
+          ...(doc.unitId ? { unitId: doc.unitId } : { propertyId: doc.propertyId, unitId: null }),
           category: "FOTO",
         },
         data: { coverPhoto: false },

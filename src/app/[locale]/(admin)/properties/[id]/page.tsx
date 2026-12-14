@@ -38,6 +38,7 @@ import {
 } from "@/components/entity-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { PropertyYieldCard } from "@/components/property-yield";
+import { PropertyFile } from "@/components/unit-file";
 import { deleteProperty, deleteBuilding, deleteUnit } from "@/server/actions/objects";
 
 export default async function PropertyDetailPage({
@@ -457,6 +458,9 @@ export default async function PropertyDetailPage({
           df={df}
         />
       )}
+
+      {/* Hausakte: Ausstattung, Energieausweis, Wohnlage, Maßnahmen am Haus und aller Wohnungen, Fotos */}
+      <PropertyFile propertyId={property.id} tenantId={user.tenantId} canWrite={roleAllows(user.role, WRITE_ROLES)} fmt={{ locale, currency, df }} />
 
       {/* Notizen (#89) */}
       <Card>

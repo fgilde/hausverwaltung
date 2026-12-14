@@ -537,7 +537,17 @@ export async function listTasks(tenantId: string) {
 
 export async function listContractors(tenantId: string) {
   const rows = await prisma.contractor.findMany({ where: { tenantId }, orderBy: { name: "asc" } });
-  return rows.map((c) => ({ id: c.id, name: c.name, trade: c.trade, email: c.email, phone: c.phone }));
+  return rows.map((c) => ({
+    id: c.id,
+    name: c.name,
+    trade: c.trade,
+    email: c.email,
+    phone: c.phone,
+    address: c.address,
+    website: c.website,
+    bankName: c.bankName,
+    note: c.note,
+  }));
 }
 
 export async function listMaintenanceContracts(tenantId: string) {

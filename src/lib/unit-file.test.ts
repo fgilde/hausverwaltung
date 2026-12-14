@@ -93,3 +93,16 @@ describe("Maßnahmen", () => {
     expect(spreadPerYear(10000, 6)).toBeNull();
   });
 });
+
+describe("Hausakte", () => {
+  it("Energieausweis vom Haus, solange die Einheit keinen eigenen hat", async () => {
+    const { withHouseFeatures } = await import("./unit-file");
+    const house = { energyType: "VERBRAUCH", energyValue: 120, heating: "ETAGE" };
+    expect(withHouseFeatures({ shower: true }, house)).toEqual({
+      features: { shower: true, energyType: "VERBRAUCH", energyValue: 120 },
+      inherited: ["energy"],
+    });
+    expect(withHouseFeatures({ energyClass: "C" }, house)).toEqual({ features: { energyClass: "C" }, inherited: [] });
+    expect(withHouseFeatures({}, { heating: "ETAGE" })).toEqual({ features: {}, inherited: [] });
+  });
+});
