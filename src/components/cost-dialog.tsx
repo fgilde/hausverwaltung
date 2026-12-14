@@ -19,6 +19,7 @@ export type CostEdit = {
   type: string;
   accountId?: string | null;
   amount: number;
+  bookings?: unknown[]; // Einzelbuchungen (#204): Betrag = Summe, nicht direkt änderbar
   method: string;
   umlagefaehig: boolean;
   subcommunityId: string | null;
@@ -114,7 +115,7 @@ export async function CostDialog({
         </>
       )}
       <SelectField name="account" label={t("costAccounts.account")} options={accountOpts} defaultValue={cost ? accountChoice(cost) : undefined} />
-      <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" defaultValue={cost?.amount ?? defaults?.amount} />
+      <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" defaultValue={cost?.amount ?? defaults?.amount} readOnly={!!cost?.bookings?.length} />
       <SelectField name="method" label={t("statements.method")} options={methodOpts} defaultValue={cost?.method} />
       {subcommunities.length > 0 && (
         <ScopeField subcommunities={subcommunities} label={t("weg.scope")} wholeLabel={t("weg.wholeCommunity")} defaultValue={cost?.subcommunityId} />

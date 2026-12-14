@@ -2268,7 +2268,12 @@
     "entries": "Lançamentos",
     "empty": "Nenhuma conta própria.",
     "import": "Importar plano de contas",
-    "file": "Arquivo CSV"
+    "file": "Arquivo CSV",
+    "assign": "Atribuir lançamentos",
+    "assignMatch": "Correspondentes",
+    "assignConflict": "Outro tipo de custo",
+    "select": "Selecionar",
+    "bulkAssign": "Atribuir conta"
   },
   "ea": {
     "property": "Imóvel",
@@ -2291,5 +2296,11 @@
       "HAUSGELD": "Taxa condominial",
       "SONSTIGES": "Outras receitas"
     }
+  },
+  "costBookings": {
+    "add": "Adicionar lançamento",
+    "date": "Data",
+    "text": "Texto",
+    "count": "{count, plural, one {# lançamento} other {# lançamentos}}"
   }
 }

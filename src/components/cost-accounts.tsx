@@ -1,5 +1,5 @@
-import { getTranslations } from "next-intl/server";
-import { Pencil, Plus, Upload } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
+import { Link2, Pencil, Plus, Upload } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
 import { DeleteButton } from "@/components/delete-button";
-import { COST_TYPES } from "@/lib/cost-account";
-import { saveCostAccount, deleteCostAccount, importCostAccounts } from "@/server/actions/cost-accounts";
+import { COST_TYPES, noteMatches } from "@/lib/cost-account";
+import { money } from "@/lib/format";
+import { saveCostAccount, deleteCostAccount, importCostAccounts, assignAccountByNote } from "@/server/actions/cost-accounts";
 
 type Account = { id: string; number: number | null; name: string; costType: string; active: boolean };
 
@@ -77,14 +78,54 @@ async function ImportDialog() {
   );
 }
 
+/** Positionen mit „Konto <Nummer>“ in der Notiz zuordnen, mit Vorschau (#203). */
+async function AssignDialog({ account, preview }: { account: Account; preview: ReturnType<typeof noteMatches> }) {
+  const t = await getTranslations();
+  const locale = await getLocale();
+  const m = (n: number) => money(n, locale);
+  return (
+    <CrudDialog
+      trigger={
+        <Button variant="ghost" size="icon" aria-label={t("costAccounts.assign")} title={t("costAccounts.assign")} data-testid={`assign-${account.number}`}>
+          <Link2 className="size-4" />
+        </Button>
+      }
+      title={`${t("costAccounts.assign")}: ${account.number} ${account.name}`}
+      action={assignAccountByNote}
+      submitLabel={t("costAccounts.assign")}
+    >
+      <input type="hidden" name="id" value={account.id} />
+      <Table>
+        <TableBody>
+          <TableRow>
+            <TableCell>{t("costAccounts.assignMatch")}</TableCell>
+            <TableCell className="text-right tabular-nums" data-testid="assign-match">{preview.match.length}</TableCell>
+            <TableCell className="text-right tabular-nums">{m(preview.matchSum)}</TableCell>
+          </TableRow>
+          {preview.conflict.length > 0 && (
+            <TableRow className="text-destructive">
+              <TableCell>{t("costAccounts.assignConflict")}</TableCell>
+              <TableCell className="text-right tabular-nums" data-testid="assign-conflict">{preview.conflict.length}</TableCell>
+              <TableCell className="text-right tabular-nums">{m(preview.conflictSum)}</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </CrudDialog>
+  );
+}
+
 /** Kontenplan (#202): eigene Konten mit Zuordnung zur Kostenart. */
 export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
   const t = await getTranslations();
-  const [accounts, usage] = await Promise.all([
+  const [accounts, usage, open] = await Promise.all([
     prisma.costAccount.findMany({ where: { tenantId }, orderBy: [{ number: "asc" }, { name: "asc" }] }),
     prisma.costEntry.groupBy({ by: ["accountId"], where: { tenantId, accountId: { not: null } }, _count: true }),
+    // Positionen ohne Konto mit Kontonummer in der Notiz (Import aus Altprogramm, #203)
+    prisma.costEntry.findMany({ where: { tenantId, accountId: null, note: { startsWith: "Konto " } }, select: { id: true, note: true, type: true, amount: true } }),
   ]);
   const used = new Map(usage.map((u) => [u.accountId, u._count]));
+  const openCosts = open.map((c) => ({ ...c, amount: Number(c.amount) }));
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
@@ -119,6 +160,10 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
                   <TableCell className="text-right tabular-nums">{used.get(a.id) ?? 0}</TableCell>
                   <TableCell>
                     <div className="flex justify-end">
+                      {(() => {
+                        const preview = noteMatches(a, openCosts);
+                        return preview.match.length + preview.conflict.length > 0 ? <AssignDialog account={a} preview={preview} /> : null;
+                      })()}
                       <AccountDialog account={a} />
                       <DeleteButton action={deleteCostAccount} id={a.id} />
                     </div>

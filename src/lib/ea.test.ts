@@ -42,4 +42,22 @@ describe("Einnahmen-Ausgaben-Übersicht (#202)", () => {
     expect(ea.result).toBe(500);
     expect(ea.rows.at(-1)).toMatchObject({ id: "c3", date: d("2026-12-31"), kind: "OUT" });
   });
+
+  it("Einzelbuchungen (#204): jede Buchung mit eigenem Datum, nur die des Jahres", () => {
+    const ea = buildEa({
+      year: 2026, incomeLabel: kind, payments: [],
+      costs: [cost("c1", {
+        year: 2025, amount: 51, account: "acc:a", accountLabel: "4080 Allgemeinstrom", sortKey: "0", text: "Konto 4080",
+        bookings: [
+          { id: "b1", date: d("2025-12-08"), amount: 13, text: "Abschlag 12/25" },
+          { id: "b2", date: d("2026-01-08"), amount: 13, text: "Abschlag 01/26" },
+          { id: "b3", date: d("2026-02-08"), amount: 30, text: null },
+          { id: "b4", date: d("2026-03-01"), amount: -5, text: "Gutschrift" },
+        ],
+      })],
+    });
+    expect(ea.expenses).toEqual([{ group: "acc:a", label: "4080 Allgemeinstrom", kind: "OUT", amount: 38, count: 3 }]);
+    expect(ea.rows.map((r) => [r.id, r.text])).toEqual([["b2", "Abschlag 01/26"], ["b3", "Konto 4080"], ["b4", "Gutschrift"]]);
+  });
 });
+

@@ -2268,7 +2268,12 @@
     "entries": "Kostenpositionen",
     "empty": "Keine eigenen Konten.",
     "import": "Kontenplan importieren",
-    "file": "CSV-Datei"
+    "file": "CSV-Datei",
+    "assign": "Positionen zuordnen",
+    "assignMatch": "Passend",
+    "assignConflict": "Andere Kostenart",
+    "select": "Auswählen",
+    "bulkAssign": "Konto zuweisen"
   },
   "ea": {
     "property": "Objekt",
@@ -2291,5 +2296,11 @@
       "HAUSGELD": "Hausgeld",
       "SONSTIGES": "Sonstige Einnahmen"
     }
+  },
+  "costBookings": {
+    "add": "Buchung hinzufügen",
+    "date": "Datum",
+    "text": "Text",
+    "count": "{count, plural, one {# Buchung} other {# Buchungen}}"
   }
 }

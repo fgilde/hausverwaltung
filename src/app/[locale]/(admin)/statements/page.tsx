@@ -1,5 +1,8 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
-import { accountLabel } from "@/lib/cost-account";
+import { accountLabel, accountOptions } from "@/lib/cost-account";
+import { assignCostAccount } from "@/server/actions/cost-accounts";
+import { AddBookingDialog, BookingList } from "@/components/cost-bookings";
+import { getDateLocale } from "@/lib/date-locale";
 import { getTranslations, getLocale } from "next-intl/server";
 import { CalendarRange, ChevronRight, CircleAlert, FileText, Lock, Printer, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/rbac";
@@ -12,7 +15,6 @@ import { statementChecks, type StatementCheck } from "@/lib/statement-checks";
 import { statementDeadline } from "@/lib/statement-run";
 import { StatementLineDialog, StatementRunButtons, type StatementLineInfo } from "@/components/statement-workflow";
 import { date as fmtDate } from "@/lib/format";
-import { getDateLocale } from "@/lib/date-locale";
 import { billingPeriodLabel } from "@/lib/billing-period";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -68,6 +70,7 @@ export default async function StatementsPage({
   const subOpts = subcommunities.map((s) => ({ value: s.id, label: s.name }));
   const subName = new Map(subcommunities.map((s) => [s.id, s.name]));
   const costRows = live?.costs ?? [];
+  const costAccounts = await prisma.costAccount.findMany({ where: { tenantId: user.tenantId }, select: { id: true, number: true, name: true, costType: true, active: true } });
   const lines = st?.units ?? [];
   const totalUmlage = live?.totalUmlage ?? 0;
   const checkCost = (c: { type: string; amount: number; umlagefaehig: boolean; serviceStart: Date | null; serviceEnd: Date | null }) => ({
@@ -304,6 +307,7 @@ export default async function StatementsPage({
 <Table>
               <TableHeader>
                 <TableRow>
+                  <SortHead csv={false} className="w-8" />
                   <SortHead col="type">{t("fields.type")}</SortHead>
                   <SortHead col="method">{t("statements.method")}</SortHead>
                   <SortHead col="umlage">{t("statements.umlagefaehig")}</SortHead>
@@ -312,9 +316,13 @@ export default async function StatementsPage({
                   <SortHead csv={false} className="w-16 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={6}>
+              <DataBody colSpan={7}>
                 {costRows.map((c) => (
                   <DataRow key={c.id} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: costRows.find((x) => x.type === c.type)?.id === c.id ? (prevByType.get(c.type) ?? null) : null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
+                    <TableCell>
+                      {/* Mehrfachauswahl für „Konto zuweisen“ (#203) */}
+                      <input type="checkbox" name="ids" value={c.id} form="bulk-account" className="size-4" aria-label={t("costAccounts.select")} />
+                    </TableCell>
                     <TableCell>
                       {c.account ? (
                         <>
@@ -324,6 +332,7 @@ export default async function StatementsPage({
                         t(`costType.${c.type}`)
                       )}
                       {c.note ? ` · ${c.note}` : ""}
+                      <BookingList bookings={c.bookings} locale={locale} currency={currency} df={df} />
                       {c.serviceShare && (
                         <span className="block text-xs text-muted-foreground">
                           {t("statements.serviceShare", {
@@ -350,6 +359,7 @@ export default async function StatementsPage({
                       <div className="flex justify-end">
                         {/* Rechnungen zur Position (#99) */}
                         <LinkedDocs link={`cost:${c.id}`} count={c.documentCount} preset={{ propertyId, category: "RECHNUNG" }} />
+                        <AddBookingDialog costEntryId={c.id} />
                         <CostDialog propertyId={propertyId} year={c.year} subcommunities={subOpts} cost={{ ...c, amount: c.fullAmount }} />
                         <DeleteButton action={deleteCost} id={c.id} />
                       </div>
@@ -359,6 +369,23 @@ export default async function StatementsPage({
               </DataBody>
             </Table>
 </DataTable>
+          )}
+          {costRows.length > 0 && (
+            <form id="bulk-account" action={assignCostAccount} className="flex flex-wrap items-center justify-end gap-2 border-t p-3">
+              <select name="account" required defaultValue="" className="h-8 rounded-md border bg-transparent px-2 text-sm" aria-label={t("costAccounts.account")}>
+                <option value="" disabled>
+                  {t("costAccounts.account")}
+                </option>
+                {accountOptions(costAccounts, (k) => t(`costType.${k}`)).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <Button size="sm" variant="outline" type="submit">
+                {t("costAccounts.bulkAssign")}
+              </Button>
+            </form>
           )}
         </CardContent>
       </Card>

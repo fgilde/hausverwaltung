@@ -61,3 +61,20 @@ export function parseAccountsCsv(text: string, typeLabel: (t: string) => string)
   }
   return out.length ? { accounts: out } : { error: "Keine Konten in der Datei" };
 }
+
+/** Kontonummer aus einer Import-Notiz „Konto 4080 Allgemeinstrom; …“ (#203), sonst null. */
+export function noteAccountNumber(note: string | null | undefined): number | null {
+  const m = /^Konto (\d+)\s/.exec(note ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+type NoteCost = { id: string; note: string | null; type: string; amount: number };
+
+/** Positionen ohne Konto, deren Notiz auf die Kontonummer verweist (#203); abweichende Kostenart getrennt. */
+export function noteMatches(account: { number: number | null; costType: string }, costs: NoteCost[]) {
+  const hits = account.number == null ? [] : costs.filter((c) => noteAccountNumber(c.note) === account.number);
+  const match = hits.filter((c) => c.type === account.costType);
+  const conflict = hits.filter((c) => c.type !== account.costType);
+  const sum = (xs: NoteCost[]) => Math.round(xs.reduce((a, c) => a + c.amount, 0) * 100) / 100;
+  return { match: match.map((c) => c.id), matchSum: sum(match), conflict: conflict.map((c) => c.id), conflictSum: sum(conflict) };
+}
