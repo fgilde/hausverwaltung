@@ -413,6 +413,7 @@ model Unit {
   documents            Document[]
   measures             UnitMeasure[] // Maßnahmen der Wohnungsakte (Issue 07)
   features             Json            @default("{}") // Ausstattung (Issue 07), Schlüssel siehe lib/unit-file
+  listingText          String? // Inseratstext (Wohnungsakte), leer = aus Stammdaten erzeugen
   tenantChanges        TenantChange[] // Mieterwechsel (Issue 06)
   custom               Json            @default("{}")
   noteEntries          Note[] // Notizen (#89)

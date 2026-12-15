@@ -1147,7 +1147,8 @@
     "linkCost": "Custos",
     "linkNote": "Nota",
     "replaceFile": "Substituir arquivo",
-    "replaceFileHint": "Nova versão, por exemplo após reconhecimento de texto (OCR). Os vínculos são mantidos, o arquivo antigo é excluído."
+    "replaceFileHint": "Nova versão, por exemplo após reconhecimento de texto (OCR). Os vínculos são mantidos, o arquivo antigo é excluído.",
+    "assignAlso": "Atribuir também"
   },
   "documentCategory": {
     "VERTRAG": "Contrato",
@@ -2340,5 +2341,54 @@
     "note": "Observação",
     "payments": "Lançamentos",
     "noPayments": "Nenhum lançamento"
+  },
+  "unitListing": {
+    "title": "Anúncio",
+    "edit": "Editar anúncio",
+    "text": "Texto",
+    "reset": "Gerar novamente",
+    "edited": "editado",
+    "export": "Exportar",
+    "headline": "Apartamento de {area} m² em {city}",
+    "headlineRooms": "Apartamento de {rooms} cômodos, {area} m², {city}",
+    "rentCold": "Aluguel base",
+    "prepayment": "Encargos",
+    "rentWarm": "Aluguel total",
+    "available": "Disponível a partir de",
+    "buildYear": "Ano de construção",
+    "location": "Localização",
+    "features": "Características",
+    "energy": "Certificado energético"
+  },
+  "unitEconomics": {
+    "title": "Rentabilidade",
+    "share": "Participação na área",
+    "price": "Parcela do preço de compra",
+    "investment": "Parcela do investimento",
+    "rentAnnual": "Aluguel base anual",
+    "costs": "Custos não repassáveis {year}, parcela",
+    "noi": "Resultado líquido",
+    "gross": "Rentabilidade bruta",
+    "net": "Rentabilidade líquida",
+    "factor": "Fator preço/aluguel",
+    "measures": "Total de obras"
+  },
+  "unitDossier": {
+    "pdf": "Pasta em PDF",
+    "title": "Pasta da unidade {unit}",
+    "property": "Imóvel",
+    "unit": "Unidade",
+    "area": "Área útil",
+    "rooms": "Cômodos",
+    "renters": "Inquilinos",
+    "vacant": "Vago",
+    "since": "Início do contrato",
+    "date": "Data",
+    "kind": "Tipo",
+    "amount": "Custos",
+    "document": "Documento",
+    "category": "Categoria",
+    "year": "Ano",
+    "page": "Página {n} de {of}"
   }
 }

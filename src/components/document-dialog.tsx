@@ -62,11 +62,18 @@ export async function DocumentDialog({
       title={edit ? t("documents.edit") : t("documents.upload")}
       action={edit ? updateDocument : uploadDocument}
       submitLabel={edit ? t("common.save") : t("documents.upload")}
+      extraActions={
+        edit ? (
+          <Button type="submit" variant="outline" name="intent" value="copy">
+            {t("documents.assignAlso")}
+          </Button>
+        ) : undefined
+      }
     >
       {edit ? (
         <>
           <input type="hidden" name="id" value={doc!.id} />
-          <TextField name="file" label={t("documents.replaceFile")} type="file" />
+          <TextField name="file" label={t("documents.replaceFile")} type="file" required={false} />
           <p className="-mt-2 text-xs text-muted-foreground">{t("documents.replaceFileHint")}</p>
         </>
       ) : (

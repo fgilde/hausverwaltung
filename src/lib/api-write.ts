@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { roleAllows, WRITE_ROLES, assignableRoles, canDeleteUser, type SessionUser } from "@/lib/rbac";
 import type { ApiPrincipal } from "@/lib/api-auth";
 import * as S from "@/lib/schemas";
-import { deleteFile } from "@/lib/storage";
+import { deleteDocumentStorage } from "@/lib/document-file";
 import { audit } from "@/lib/audit";
 import { recordTicketUpdate, type TicketChange } from "@/lib/ticket-history";
 import { editPayment, deletePayment } from "@/lib/payment-edit";
@@ -476,8 +476,8 @@ export async function apiDelete(p: ApiPrincipal, entity: string, id: string) {
     // wie in der Oberfläche hart: Datei im Storage und Datensatz
     const doc = await db.document.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, name: true, storageKey: true } });
     if (!doc) throw new ApiWriteError("Nicht gefunden", 404);
-    await deleteFile(doc.storageKey);
     await db.document.delete({ where: { id: doc.id } });
+    await deleteDocumentStorage(doc.storageKey);
     await audit(actorOf(p), "DELETE", "Document", id, `API: ${doc.name}`);
     return { id, deleted: 1 };
   }

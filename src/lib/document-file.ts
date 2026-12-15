@@ -6,9 +6,13 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 
 export class DocumentFileError extends Error {}
 
-/** Datei eines Dokuments löschen, außer ein Mail-Anhang (#50) nutzt sie noch (übernommene Anhänge teilen die Datei). */
+/**
+ * Datei eines Dokuments löschen, außer ein Mail-Anhang (#50) oder ein weiteres Dokument
+ * (mehrfach zugeordnet) nutzt sie noch. Erst nach dem Löschen bzw. Umhängen des Datensatzes aufrufen.
+ */
 export async function deleteDocumentStorage(storageKey: string): Promise<void> {
   if (await prisma.inboundEmailAttachment.count({ where: { storageKey } })) return;
+  if (await prisma.document.count({ where: { storageKey } })) return;
   await deleteFile(storageKey);
 }
 

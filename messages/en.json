@@ -1147,7 +1147,8 @@
     "linkCost": "Costs",
     "linkNote": "Note",
     "replaceFile": "Replace file",
-    "replaceFileHint": "New version, e.g. after text recognition (OCR). Links are kept, the old file is deleted."
+    "replaceFileHint": "New version, e.g. after text recognition (OCR). Links are kept, the old file is deleted.",
+    "assignAlso": "Also assign"
   },
   "documentCategory": {
     "VERTRAG": "Contract",
@@ -2340,5 +2341,54 @@
     "note": "Note",
     "payments": "Transactions",
     "noPayments": "No transactions"
+  },
+  "unitListing": {
+    "title": "Listing",
+    "edit": "Edit listing",
+    "text": "Text",
+    "reset": "Regenerate",
+    "edited": "edited",
+    "export": "Export",
+    "headline": "{area} m² apartment in {city}",
+    "headlineRooms": "{rooms}-room apartment, {area} m², {city}",
+    "rentCold": "Base rent",
+    "prepayment": "Service charges",
+    "rentWarm": "Total rent",
+    "available": "Available from",
+    "buildYear": "Year built",
+    "location": "Location",
+    "features": "Features",
+    "energy": "Energy certificate"
+  },
+  "unitEconomics": {
+    "title": "Economics",
+    "share": "Area share",
+    "price": "Purchase price share",
+    "investment": "Investment share",
+    "rentAnnual": "Base rent p. a.",
+    "costs": "Non-recoverable costs {year}, share",
+    "noi": "Net operating income",
+    "gross": "Gross yield",
+    "net": "Net yield",
+    "factor": "Price-to-rent factor",
+    "measures": "Measures total"
+  },
+  "unitDossier": {
+    "pdf": "File as PDF",
+    "title": "Unit file {unit}",
+    "property": "Property",
+    "unit": "Unit",
+    "area": "Living area",
+    "rooms": "Rooms",
+    "renters": "Tenants",
+    "vacant": "Vacant",
+    "since": "Lease start",
+    "date": "Date",
+    "kind": "Type",
+    "amount": "Costs",
+    "document": "Document",
+    "category": "Category",
+    "year": "Year",
+    "page": "Page {n} of {of}"
   }
 }

@@ -319,3 +319,13 @@ export async function deletePhoto(fd: FormData): Promise<void> {
   await deleteDocumentStorage(doc.storageKey);
   revalidatePath("/", "layout");
 }
+
+/** Inseratstext speichern; „Neu erzeugen“ (intent=reset) oder leerer Text = wieder aus den Stammdaten. */
+export async function saveListingText(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const unit = await prisma.unit.findFirst({ where: { id: str(fd.get("unitId")), tenantId: user.tenantId }, select: { id: true } });
+  if (!unit) return { error: "Nicht gefunden" };
+  const text = fd.get("intent") === "reset" ? "" : String(fd.get("listingText") ?? "").replace(/\r\n/g, "\n").trim();
+  await prisma.unit.update({ where: { id: unit.id }, data: { listingText: text || null } });
+  return done();
+}
