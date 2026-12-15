@@ -5,6 +5,7 @@ const prisma = {
   document: {
     findFirst: vi.fn(async ({ where }: { where: { id: string; tenantId: string } }) => (where.tenantId === "t1" && where.id === "d1" ? doc : null)),
     update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: "d1", name: data.name, mime: data.mime, size: data.size })),
+    count: vi.fn(async () => 0),
   },
   inboundEmailAttachment: { count: vi.fn(async () => 0) },
 };
@@ -31,6 +32,13 @@ describe("replaceDocumentFile (#148)", () => {
     await replaceDocumentFile("t1", "d1", Buffer.from("%PDF-ocr"));
     expect(storage.deleteFile).not.toHaveBeenCalled();
     expect(prisma.document.update.mock.calls[0][0].data.ocrAt).toBeNull();
+  });
+
+  it("Datei bleibt, solange ein weiteres Dokument (mehrfach zugeordnet) sie nutzt", async () => {
+    prisma.document.count.mockResolvedValueOnce(1);
+    await replaceDocumentFile("t1", "d1", Buffer.from("%PDF-ocr"));
+    expect(prisma.document.count).toHaveBeenCalledWith({ where: { storageKey: "alt.pdf" } });
+    expect(storage.deleteFile).not.toHaveBeenCalled();
   });
 
   it("anderer Mandant: null, nichts gespeichert", async () => {

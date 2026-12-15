@@ -1147,7 +1147,8 @@
     "linkCost": "Kosten",
     "linkNote": "Notiz",
     "replaceFile": "Datei ersetzen",
-    "replaceFileHint": "Neue Fassung, z. B. nach Texterkennung (OCR). Verknüpfungen bleiben erhalten, die alte Datei wird gelöscht."
+    "replaceFileHint": "Neue Fassung, z. B. nach Texterkennung (OCR). Verknüpfungen bleiben erhalten, die alte Datei wird gelöscht.",
+    "assignAlso": "Zusätzlich zuordnen"
   },
   "documentCategory": {
     "VERTRAG": "Vertrag",
@@ -2340,5 +2341,54 @@
     "note": "Notiz",
     "payments": "Buchungen",
     "noPayments": "Keine Buchungen"
+  },
+  "unitListing": {
+    "title": "Inserat",
+    "edit": "Inserat bearbeiten",
+    "text": "Text",
+    "reset": "Neu erzeugen",
+    "edited": "bearbeitet",
+    "export": "Export",
+    "headline": "{area} m² Wohnung in {city}",
+    "headlineRooms": "{rooms}-Zimmer-Wohnung, {area} m², {city}",
+    "rentCold": "Kaltmiete",
+    "prepayment": "Nebenkosten",
+    "rentWarm": "Warmmiete",
+    "available": "Frei ab",
+    "buildYear": "Baujahr",
+    "location": "Lage",
+    "features": "Ausstattung",
+    "energy": "Energieausweis"
+  },
+  "unitEconomics": {
+    "title": "Wirtschaftlichkeit",
+    "share": "Flächenanteil",
+    "price": "Kaufpreisanteil",
+    "investment": "Investition anteilig",
+    "rentAnnual": "Kaltmiete p. a.",
+    "costs": "Nicht umlagefähige Kosten {year} anteilig",
+    "noi": "Reinertrag",
+    "gross": "Bruttorendite",
+    "net": "Nettorendite",
+    "factor": "Kaufpreisfaktor",
+    "measures": "Maßnahmen gesamt"
+  },
+  "unitDossier": {
+    "pdf": "Akte als PDF",
+    "title": "Wohnungsakte {unit}",
+    "property": "Objekt",
+    "unit": "Wohnung",
+    "area": "Wohnfläche",
+    "rooms": "Zimmer",
+    "renters": "Mieter",
+    "vacant": "Leerstand",
+    "since": "Mietbeginn",
+    "date": "Datum",
+    "kind": "Art",
+    "amount": "Kosten",
+    "document": "Dokument",
+    "category": "Kategorie",
+    "year": "Jahr",
+    "page": "Seite {n} von {of}"
   }
 }

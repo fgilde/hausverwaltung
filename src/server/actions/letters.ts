@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, requireWriter, type SessionUser } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { encryptSecret } from "@/lib/crypto";
-import { deleteFile, saveFile } from "@/lib/storage";
+import { saveFile } from "@/lib/storage";
+import { deleteDocumentStorage } from "@/lib/document-file";
 import { isEmptyHtml } from "@/server/mail-sanitize";
 import type { ActionState } from "@/lib/schemas";
 import { pingenPing } from "@/lib/adapters/pingen";
@@ -313,7 +314,7 @@ export async function deleteLetter(fd: FormData): Promise<void> {
   // Das erzeugte Brief-PDF mitlöschen (#70), sonst bleibt es verwaist in den Dokumenten.
   if (letter.document) {
     await prisma.document.delete({ where: { id: letter.document.id } });
-    await deleteFile(letter.document.storageKey).catch(() => {});
+    await deleteDocumentStorage(letter.document.storageKey).catch(() => {});
   }
   await audit(user, "DELETE", "Letter", id);
   revalidatePath("/", "layout");

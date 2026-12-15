@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Camera, FileText, Hammer, Pencil, Plus, Star } from "lucide-react";
+import { Camera, Download, FileText, Hammer, Megaphone, Pencil, Plus, Star, TrendingUp } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
@@ -17,6 +17,8 @@ import {
   type Features,
 } from "@/lib/unit-file";
 import { LOCATIONS } from "@/lib/rent-index";
+import { loadUnitDossier } from "@/server/unit-dossier";
+import { listingFor } from "@/server/unit-dossier-export";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +37,7 @@ import {
   deleteMeasureCost,
   deletePhoto,
   saveFeatures,
+  saveListingText,
   saveMeasure,
   updatePhoto,
   uploadUnitPhotos,
@@ -166,11 +169,28 @@ async function AssetFile({ scope, tenantId, canWrite, fmt }: FileProps & { scope
     tickets: tickets.map((x) => ({ value: x.id, label: x.title })),
   };
 
+  const unitId = "unitId" in scope ? scope.unitId : null;
+  const dossier = unitId && canWrite ? await loadUnitDossier(tenantId, unitId) : null;
+  const listing = dossier ? await listingFor(dossier, fmt.currency) : null;
+
   return (
     <div className="space-y-6">
-      <h2 className="text-lg font-semibold tracking-tight">
-        {isUnit ? t("unitFile.title") : t("unitFile.houseTitle")}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold tracking-tight">
+          {isUnit ? t("unitFile.title") : t("unitFile.houseTitle")}
+        </h2>
+        {dossier && (
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="unit-file-pdf"
+            render={<a href={`/api/unit-file/${unitId}/pdf?locale=${fmt.locale}`} />}
+          >
+            <Download className="size-4" />
+            {t("unitDossier.pdf")}
+          </Button>
+        )}
+      </div>
       {isUnit ? (
         <FeaturesCard
           scope={scope}
@@ -191,6 +211,10 @@ async function AssetFile({ scope, tenantId, canWrite, fmt }: FileProps & { scope
           canWrite={canWrite}
           df={fmt.df}
         />
+      )}
+      {dossier && <EconomicsCard e={dossier.economics} m={m} />}
+      {dossier && listing && (
+        <ListingCard unitId={dossier.unit.id} text={listing.text} edited={dossier.listingText != null} />
       )}
       <MeasuresCard
         scope={scope}
@@ -988,6 +1012,97 @@ async function PhotosCard({
             {t("unitFile.toDocuments")}
           </Link>
         </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+async function EconomicsCard({
+  e,
+  m,
+}: {
+  e: NonNullable<Awaited<ReturnType<typeof loadUnitDossier>>>["economics"];
+  m: (x: number) => string;
+}) {
+  const t = await getTranslations("unitEconomics");
+  const pc = (x: number | null) => (x == null ? "–" : `${x.toFixed(2).replace(".", ",")} %`);
+  const rows: [string, string][] = [
+    [t("share"), pc(e.share)],
+    [t("price"), e.price != null ? m(e.price) : "–"],
+    [t("investment"), e.investment != null ? m(e.investment) : "–"],
+    [t("rentAnnual"), m(e.rentColdAnnual)],
+    [t("costs", { year: e.basisYear ?? "–" }), m(e.costsShare)],
+    [t("noi"), m(e.noi)],
+    [t("gross"), pc(e.gross)],
+    [t("net"), pc(e.net)],
+    [t("factor"), e.factor != null ? String(e.factor).replace(".", ",") : "–"],
+    [t("measures"), m(e.measureCosts)],
+  ];
+  return (
+    <Card data-testid="unit-economics">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <TrendingUp className="size-4" />
+          {t("title")}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-4 border-b border-dashed py-0.5">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+async function ListingCard({ unitId, text, edited }: { unitId: string; text: string; edited: boolean }) {
+  const t = await getTranslations();
+  return (
+    <Card data-testid="unit-listing">
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Megaphone className="size-4" />
+          {t("unitListing.title")}
+          {edited && <Badge variant="secondary">{t("unitListing.edited")}</Badge>}
+        </CardTitle>
+        <div className="flex gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="listing-export"
+            render={<a href={`/api/unit-file/${unitId}/listing`} />}
+          >
+            <Download className="size-4" />
+            {t("unitListing.export")}
+          </Button>
+          <CrudDialog
+            trigger={
+              <Button variant="ghost" size="icon" aria-label={t("unitListing.edit")} title={t("unitListing.edit")}>
+                <Pencil className="size-4" />
+              </Button>
+            }
+            title={t("unitListing.edit")}
+            action={saveListingText}
+            extraActions={
+              edited ? (
+                <Button type="submit" variant="outline" name="intent" value="reset">
+                  {t("unitListing.reset")}
+                </Button>
+              ) : undefined
+            }
+          >
+            <input type="hidden" name="unitId" value={unitId} />
+            <TextAreaField name="listingText" label={t("unitListing.text")} defaultValue={text} rows={16} />
+          </CrudDialog>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <pre className="whitespace-pre-wrap font-sans text-sm">{text}</pre>
       </CardContent>
     </Card>
   );
