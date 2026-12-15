@@ -82,7 +82,8 @@ export default async function FinancesPage({
   // Sortierung per Spaltenkopf (DataTable im Server-Modus), gilt über alle Seiten
   const sort = parseSort(sp.sort);
   const paySort = sort && PAYMENT_ORDER[sort.col] ? sort : { col: "date", dir: "desc" as const };
-  const statusFilter = sp.status ?? "";
+  // Standard: nur Unbezahltes (offen, teilweise, überfällig); „ALL“ zeigt auch Bezahltes
+  const statusFilter = sp.status || "UNPAID";
   const typeFilter = sp.type ?? "";
   const leaseFilter = sp.lease ?? "";
   const yearFilter = sp.year ?? "";
@@ -165,7 +166,7 @@ export default async function FinancesPage({
   const years = [...new Set(charges.map((c) => c.period.getUTCFullYear()))].sort((a, b) => b - a);
   const visibleRows = rows.filter(
     (r) =>
-      (!statusFilter || r.status === statusFilter) &&
+      (statusFilter === "ALL" || (statusFilter === "UNPAID" ? r.status !== "PAID" : r.status === statusFilter)) &&
       (!typeFilter || r.c.type === typeFilter) &&
       (!leaseFilter || r.c.leaseId === leaseFilter) &&
       (!yearFilter || r.c.period.getUTCFullYear() === Number(yearFilter)),
@@ -180,6 +181,7 @@ export default async function FinancesPage({
   const chargePages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
   const pagedRows = visibleRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const paymentPages = Math.max(1, Math.ceil(paymentCount / PAGE_SIZE));
+  const toReview = tab === "payments" ? await prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null } }) : 0;
   const filters = { status: statusFilter, type: typeFilter, lease: leaseFilter, year: yearFilter };
   const href = (to: Tab, p = 1, keepFilters = false) => {
     const q = new URLSearchParams();
@@ -284,7 +286,8 @@ export default async function FinancesPage({
               defaultValue={statusFilter}
               className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
             >
-              <option value="">{t("finances.allStatus")}</option>
+              <option value="UNPAID">{t("finances.statusUNPAID")}</option>
+              <option value="ALL">{t("finances.allStatus")}</option>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>{t(`finances.status${s}`)}</option>
               ))}
@@ -429,7 +432,14 @@ export default async function FinancesPage({
       {/* Kontobewegungen (#23) */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t("finances.transactions")}</CardTitle>
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="text-base">{t("finances.transactions")}</CardTitle>
+            {toReview > 0 && (
+              <Button size="sm" data-testid="review-start" render={<Link href="/finances/review" />}>
+                {t("review.start")} <Badge variant="secondary">{toReview}</Badge>
+              </Button>
+            )}
+          </div>
           <p className="text-xs text-muted-foreground">
             {t("finances.transIn")}: {money(txnSummary.inTotal, locale, currency)} · {t("finances.transOut")}:{" "}
             {money(txnSummary.outTotal, locale, currency)} · {t("finances.transNet")}: {money(txnSummary.net, locale, currency)}

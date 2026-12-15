@@ -114,7 +114,8 @@
     "chartZahlung": "Zahlungseingang",
     "chartOccupancy": "Auslastung",
     "generateReminders": "Erinnerungen erzeugen",
-    "remindersCreated": "Fristen als Aufgaben erfasst."
+    "remindersCreated": "Fristen als Aufgaben erfasst.",
+    "insightReview": "{count, plural, one {# neuer Umsatz} other {# neue Umsätze}} zu prüfen"
   },
   "settings": {
     "currency": "Buchungswährung",
@@ -905,7 +906,8 @@
     "remaining": "Rest",
     "assignHint": "Eine Zahlung kann mehrere Sollstellungen begleichen, z. B. Kaltmiete und Nebenkosten. Je Sollstellung entsteht eine Teilbuchung; ein nicht zugeordneter Rest bleibt als eigene Buchung ohne Sollstellung.",
     "tab_chart": "Kontenplan",
-    "tab_ea": "E/A"
+    "tab_ea": "E/A",
+    "statusUNPAID": "Unbezahlt"
   },
   "accountType": {
     "BANK": "Bankkonto",
@@ -2390,5 +2392,44 @@
     "category": "Kategorie",
     "year": "Jahr",
     "page": "Seite {n} von {of}"
+  },
+  "review": {
+    "title": "Umsätze prüfen",
+    "open": "{count} offen",
+    "back": "Kontobewegungen",
+    "allDone": "Alle Umsätze sind geprüft.",
+    "onlySkipped": "{count} übersprungen",
+    "restart": "Übersprungene anzeigen",
+    "payer": "Zahler",
+    "payee": "Empfänger",
+    "reference": "Verwendungszweck",
+    "note": "Notiz",
+    "contractor": "Handwerker",
+    "auto": "Zugeordnet",
+    "rest": "ohne Sollstellung",
+    "ruleHit": "Regel „{name}“",
+    "ok": "Passt",
+    "change": "Ändern",
+    "skip": "Überspringen",
+    "charges": "Sollstellungen",
+    "noCharges": "Keine offenen Sollstellungen",
+    "cost": "Kosten",
+    "credit": "Gutschrift auf Kosten",
+    "measure": "Maßnahme",
+    "partner": "Gesellschafter",
+    "transfer": "Umbuchung",
+    "toAccount": "Gegenkonto",
+    "other": "Ohne Zuordnung",
+    "markDone": "Erledigt",
+    "assign": "Zuordnen",
+    "property": "Objekt",
+    "costAccount": "Kostenart / Konto",
+    "unit": "Wohnung",
+    "wholeProperty": "ganzes Objekt",
+    "umlage": "Umlagefähig",
+    "byAccount": "Vorgabe",
+    "rule": "Regel für künftige Umsätze",
+    "fromLast": "wie zuletzt",
+    "start": "Umsätze prüfen"
   }
 }

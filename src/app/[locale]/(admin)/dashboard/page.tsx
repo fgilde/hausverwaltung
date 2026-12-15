@@ -120,6 +120,8 @@ export default async function DashboardPage() {
   ];
 
   const insights: { text: string; href: string }[] = [];
+  const toReview = await prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null } });
+  if (toReview > 0) insights.push({ text: t("dashboard.insightReview", { count: toReview }), href: "/finances/review" });
   if (overdueCount > 0) insights.push({ text: t("dashboard.insightOverdue", { count: overdueCount }), href: "/finances?status=OVERDUE" });
   if (expiringLeases.length > 0) insights.push({ text: t("dashboard.insightExpiring", { count: expiringLeases.length }), href: "/leases" });
   if (openTickets > 0) insights.push({ text: t("dashboard.insightTickets", { count: openTickets }), href: "/tickets" });

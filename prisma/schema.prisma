@@ -813,7 +813,8 @@ model Account {
   iban      String?
   balance   Decimal?    @db.Decimal(14, 2) // Kontostand laut Bank (Bank-Sync, #57)
   balanceAt DateTime? // Stand des Kontostands
-  payments  Payment[]
+  payments  Payment[]   @relation("PaymentAccount")
+  transfers Payment[]   @relation("PaymentTransfer") // Umbuchungen von/auf dieses Konto
   deposits  Deposit[]
   bankLinks BankLink[]
   createdAt DateTime    @default(now())
@@ -904,38 +905,42 @@ enum PaymentDirection {
 }
 
 model Payment {
-  id               String            @id @default(cuid())
-  tenantId         String
-  accountId        String?
-  account          Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  chargeId         String?
-  charge           Charge?           @relation(fields: [chargeId], references: [id], onDelete: SetNull)
-  date             DateTime
-  amount           Decimal           @db.Decimal(10, 2)
-  direction        PaymentDirection  @default(EINGANG)
-  reference        String?
-  counterparty     String? // Zahler (Eingang) bzw. Empfänger (Ausgang) laut Bank, #60
-  counterpartyIban String?
-  externalId       String? // Bank-Sync-Transaktions-ID (Dedup)
-  note             String? // manuelle Notiz zur Kontobewegung
+  id                String            @id @default(cuid())
+  tenantId          String
+  accountId         String?
+  account           Account?          @relation("PaymentAccount", fields: [accountId], references: [id], onDelete: SetNull)
+  // Umsatz-Assistent: geprüft am (null = noch durchzugehen); Umbuchung von/auf eigenes Konto
+  reviewedAt        DateTime?
+  transferAccountId String?
+  transferAccount   Account?          @relation("PaymentTransfer", fields: [transferAccountId], references: [id], onDelete: SetNull)
+  chargeId          String?
+  charge            Charge?           @relation(fields: [chargeId], references: [id], onDelete: SetNull)
+  date              DateTime
+  amount            Decimal           @db.Decimal(10, 2)
+  direction         PaymentDirection  @default(EINGANG)
+  reference         String?
+  counterparty      String? // Zahler (Eingang) bzw. Empfänger (Ausgang) laut Bank, #60
+  counterpartyIban  String?
+  externalId        String? // Bank-Sync-Transaktions-ID (Dedup)
+  note              String? // manuelle Notiz zur Kontobewegung
   // Teilbetrag einer aufgeteilten Bankbuchung (#106); Summe mit dem Original = Betrag laut Bank
-  statementCredit  StatementRunLine? @relation("StatementCredit")
-  splitFromId      String?
-  splitFrom        Payment?          @relation("PaymentSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
-  splits           Payment[]         @relation("PaymentSplit")
-  documents        Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
-  measureCost      MeasureCost? // als Kosten einer Maßnahme der Wohnungsakte
-  partnerEntry     PartnerEntry? // Einlage, Entnahme oder Erstattung eines Gesellschafters
+  statementCredit   StatementRunLine? @relation("StatementCredit")
+  splitFromId       String?
+  splitFrom         Payment?          @relation("PaymentSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
+  splits            Payment[]         @relation("PaymentSplit")
+  documents         Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
+  measureCost       MeasureCost? // als Kosten einer Maßnahme der Wohnungsakte
+  partnerEntry      PartnerEntry? // Einlage, Entnahme oder Erstattung eines Gesellschafters
   // Wiederkehrende Ausgabe (Issue 03): erkannte Regel und ggf. daraus erfasste Kostenposition
-  expenseRuleId    String?
-  expenseRule      ExpenseRule?      @relation(fields: [expenseRuleId], references: [id], onDelete: SetNull)
-  costEntry        CostEntry?
-  createdAt        DateTime          @default(now())
+  expenseRuleId     String?
+  expenseRule       ExpenseRule?      @relation(fields: [expenseRuleId], references: [id], onDelete: SetNull)
+  costEntry         CostEntry?
+  createdAt         DateTime          @default(now())
+  costBookings      CostBooking[] // Einzelbuchungen, die diese Zahlung belegen (#204)
 
   @@unique([tenantId, externalId])
   @@index([tenantId])
   @@index([chargeId])
-  costBookings CostBooking[] // Einzelbuchungen, die diese Zahlung belegen (#204)
 }
 
 model SepaMandate {
@@ -1534,14 +1539,14 @@ model CostEntry {
   externalProvider    String?
   externalDate        DateTime?
   unitShares          CostUnitShare[] // Festanteil je Einheit bei Schlüssel CUSTOM (#120)
-  bookings     CostBooking[] // Einzelbuchungen (#204); Betrag = Summe, sobald vorhanden
-  taxDeductible Decimal?      @db.Decimal(12, 2) // Werbungskosten in der Anlage V, falls nur ein Teil abziehbar (#205)
+  bookings            CostBooking[] // Einzelbuchungen (#204); Betrag = Summe, sobald vorhanden
+  taxDeductible       Decimal?           @db.Decimal(12, 2) // Werbungskosten in der Anlage V, falls nur ein Teil abziehbar (#205)
   // aus einer Bankbuchung erfasst (wiederkehrende Ausgabe, Issue 03)
   paymentId           String?            @unique
   payment             Payment?           @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   // eigenes Konto aus dem Kontenplan (#202); ohne = Standardkonto der Kostenart
-  accountId    String?
-  account      CostAccount?       @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId           String?
+  account             CostAccount?       @relation(fields: [accountId], references: [id], onDelete: SetNull)
   note                String?
   documents           Document[] // hinterlegte Dokumente (#99)
   partnerEntry        PartnerEntry? // aus einer Auslage eines Gesellschafters entstanden
@@ -1874,17 +1879,17 @@ model MeasureCost {
 // Kontenplan (#202): eigene Konten als benannte Unterart einer Kostenart, z. B. „4080 Allgemeinstrom“ → Beleuchtung.
 // Abrechnung und Anlage V rechnen weiter über die Kostenart.
 model CostAccount {
-  id        String        @id @default(cuid())
-  tenantId  String
-  number    Int?
-  name      String
-  costType  CostType
+  id           String              @id @default(cuid())
+  tenantId     String
+  number       Int?
+  name         String
+  costType     CostType
   umlagefaehig Boolean? // Vorgabe für neue Kostenpositionen (#206)
   method       AllocationMethodDb? // Vorgabe Verteilerschlüssel (#206)
-  active    Boolean       @default(true)
-  costs     CostEntry[]
-  rules     ExpenseRule[]
-  createdAt DateTime      @default(now())
+  active       Boolean             @default(true)
+  costs        CostEntry[]
+  rules        ExpenseRule[]
+  createdAt    DateTime            @default(now())
 
   @@unique([tenantId, number])
   @@index([tenantId])

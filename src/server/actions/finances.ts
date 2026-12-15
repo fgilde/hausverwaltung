@@ -146,7 +146,7 @@ export async function createPayment(_p: ActionState, fd: FormData): Promise<Acti
     const c = await prisma.charge.findFirst({ where: { id: r.data.chargeId, tenantId: user.tenantId }, select: { id: true } });
     if (!c) return fail("Sollstellung nicht gefunden");
   }
-  await prisma.payment.create({ data: { ...r.data, tenantId: user.tenantId } });
+  await prisma.payment.create({ data: { ...r.data, tenantId: user.tenantId, reviewedAt: new Date() } }); // von Hand erfasst = geprüft
   return done();
 }
 export async function deletePayment(fd: FormData): Promise<void> {

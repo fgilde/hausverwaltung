@@ -114,7 +114,8 @@
     "chartZahlung": "Payments received",
     "chartOccupancy": "Occupancy",
     "generateReminders": "Generate reminders",
-    "remindersCreated": "Deadlines added as tasks."
+    "remindersCreated": "Deadlines added as tasks.",
+    "insightReview": "{count, plural, one {# new transaction} other {# new transactions}} to review"
   },
   "settings": {
     "currency": "Ledger currency",
@@ -905,7 +906,8 @@
     "remaining": "Remaining",
     "assignHint": "One payment can settle several charges, e.g. base rent and service charges. Each charge gets a partial booking; an unassigned remainder stays as a separate booking without a charge.",
     "tab_chart": "Chart of accounts",
-    "tab_ea": "Income/expenses"
+    "tab_ea": "Income/expenses",
+    "statusUNPAID": "Unpaid"
   },
   "accountType": {
     "BANK": "Bank account",
@@ -2390,5 +2392,44 @@
     "category": "Category",
     "year": "Year",
     "page": "Page {n} of {of}"
+  },
+  "review": {
+    "title": "Review transactions",
+    "open": "{count} open",
+    "back": "Account transactions",
+    "allDone": "All transactions are reviewed.",
+    "onlySkipped": "{count} skipped",
+    "restart": "Show skipped",
+    "payer": "Payer",
+    "payee": "Payee",
+    "reference": "Reference",
+    "note": "Note",
+    "contractor": "Contractor",
+    "auto": "Assigned",
+    "rest": "without charge",
+    "ruleHit": "Rule “{name}”",
+    "ok": "Looks good",
+    "change": "Change",
+    "skip": "Skip",
+    "charges": "Charges",
+    "noCharges": "No open charges",
+    "cost": "Costs",
+    "credit": "Credit on costs",
+    "measure": "Measure",
+    "partner": "Partner",
+    "transfer": "Transfer",
+    "toAccount": "Other account",
+    "other": "No assignment",
+    "markDone": "Done",
+    "assign": "Assign",
+    "property": "Property",
+    "costAccount": "Cost type / account",
+    "unit": "Unit",
+    "wholeProperty": "whole property",
+    "umlage": "Recoverable",
+    "byAccount": "Default",
+    "rule": "Rule for future transactions",
+    "fromLast": "as last time",
+    "start": "Review transactions"
   }
 }

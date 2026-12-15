@@ -114,7 +114,8 @@
     "chartZahlung": "Pagamentos recebidos",
     "chartOccupancy": "Ocupação",
     "generateReminders": "Gerar lembretes",
-    "remindersCreated": "Prazos adicionados como tarefas."
+    "remindersCreated": "Prazos adicionados como tarefas.",
+    "insightReview": "{count, plural, one {# nova transação} other {# novas transações}} para revisar"
   },
   "settings": {
     "currency": "Moeda contábil",
@@ -905,7 +906,8 @@
     "remaining": "Restante",
     "assignHint": "Um pagamento pode quitar várias cobranças, p. ex. aluguel e despesas. Cada cobrança recebe um lançamento parcial; o restante não atribuído fica como lançamento separado sem cobrança.",
     "tab_chart": "Plano de contas",
-    "tab_ea": "Receitas/despesas"
+    "tab_ea": "Receitas/despesas",
+    "statusUNPAID": "Não pago"
   },
   "accountType": {
     "BANK": "Conta bancária",
@@ -2390,5 +2392,44 @@
     "category": "Categoria",
     "year": "Ano",
     "page": "Página {n} de {of}"
+  },
+  "review": {
+    "title": "Revisar transações",
+    "open": "{count} em aberto",
+    "back": "Transações da conta",
+    "allDone": "Todas as transações foram revisadas.",
+    "onlySkipped": "{count} puladas",
+    "restart": "Mostrar puladas",
+    "payer": "Pagador",
+    "payee": "Beneficiário",
+    "reference": "Descrição",
+    "note": "Nota",
+    "contractor": "Prestador",
+    "auto": "Atribuído",
+    "rest": "sem cobrança",
+    "ruleHit": "Regra “{name}”",
+    "ok": "Está certo",
+    "change": "Alterar",
+    "skip": "Pular",
+    "charges": "Cobranças",
+    "noCharges": "Nenhuma cobrança em aberto",
+    "cost": "Custos",
+    "credit": "Crédito em custos",
+    "measure": "Obra",
+    "partner": "Sócio",
+    "transfer": "Transferência",
+    "toAccount": "Conta de contrapartida",
+    "other": "Sem atribuição",
+    "markDone": "Concluído",
+    "assign": "Atribuir",
+    "property": "Imóvel",
+    "costAccount": "Tipo de custo / conta",
+    "unit": "Unidade",
+    "wholeProperty": "imóvel inteiro",
+    "umlage": "Repassável",
+    "byAccount": "Padrão",
+    "rule": "Regra para transações futuras",
+    "fromLast": "como da última vez",
+    "start": "Revisar transações"
   }
 }
