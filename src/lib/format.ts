@@ -4,13 +4,22 @@ export function intlLocale(locale: string): string {
   return locale === "de" ? "de-DE" : locale === "en" ? "en-US" : locale;
 }
 
+// Währungs-Default-Locale für Intl, unabhängig von UI-Sprache.
+// CZK/CHF sind regionalspezifisch genug, dass die Defaults der UI (de-DE/en-US) sie
+// falsch formatierten.
+const CURRENCY_LOCALE: Record<string, string> = {
+  CZK: "cs-CZ",
+  CHF: "de-CH",
+};
+
 export function money(value: number | string, locale = "de", currency = "EUR", pdf = false) {
   const n = typeof value === "string" ? Number(value) : value;
-  return new Intl.NumberFormat(currency === "CZK" ? "cs-CZ" : intlLocale(locale), {
+  return new Intl.NumberFormat(CURRENCY_LOCALE[currency] ?? intlLocale(locale), {
     style: "currency",
     currency,
-    // The WinAnsi PDF generator cannot encode the č in Kč.
-    ...(pdf && currency === "CZK" ? { currencyDisplay: "code" as const } : {}),
+    // The WinAnsi PDF generator cannot encode non-ASCII symbols/separators,
+    // so non-EUR ledgers print the ISO code instead of the symbol.
+    ...(pdf && currency !== "EUR" ? { currencyDisplay: "code" as const } : {}),
   }).format(n);
 }
 

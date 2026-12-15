@@ -119,11 +119,12 @@
     "currencyHint": "Applies to all properties in this workspace. Existing amounts are kept at face value.",
     "currencyConfirmation": "I confirm that any existing ledger amounts are already in the selected currency.",
     "currencyConfirmationRequired": "Confirm the existing amounts before changing currency.",
-    "currencyInvalid": "Choose EUR or CZK.",
+    "currencyInvalid": "Choose EUR, CZK or CHF.",
     "currencyStale": "The saved currency changed. Reload the page and try again.",
     "currencyOptions": {
+      "EUR": "Euro (EUR)",
       "CZK": "Czech koruna (CZK)",
-      "EUR": "Euro (EUR)"
+      "CHF": "Swiss franc (CHF)"
     },
     "title": "Settings",
     "subtitle": "Tenant and users",

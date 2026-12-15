@@ -28,3 +28,18 @@ describe("CZK ledger", () => {
     expect(matchesLedgerCurrency(undefined, "EUR")).toBe(true);
   });
 });
+
+describe("CHF ledger", () => {
+  it("formats CHF in de-CH and prints the ISO code in PDF", () => {
+    expect(money(1234.5, "en", "CHF")).toBe("CHF\u00a01'234.50");
+    expect(money(1234.5, "de", "CHF", true)).toBe("CHF\u00a01'234.50");
+    expect(simplePdf("Statement", [money(1234.5, "de", "CHF", true)]).toString("latin1"))
+      .toContain("CHF");
+  });
+
+  it("requires an explicit match in imports", () => {
+    expect(matchesLedgerCurrency("CHF", "CHF")).toBe(true);
+    expect(matchesLedgerCurrency("RON", "CHF")).toBe(false);
+    expect(matchesLedgerCurrency(undefined, "CHF")).toBe(false);
+  });
+});

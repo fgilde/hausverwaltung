@@ -4,6 +4,7 @@ import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { prisma } from "@/lib/prisma";
 import { toCsv, csvResponse } from "@/lib/csv";
+import { showCurrencyColumn } from "@/lib/currency";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 
 export async function GET() {
@@ -32,8 +33,8 @@ export async function GET() {
       r.lease.unit.label,
       warm.toFixed(2).replace(".", ","),
       r.lease.startDate.toISOString().slice(0, 10),
-      ...(currency === "CZK" ? [currency] : []),
+      ...(showCurrencyColumn(currency) ? [currency] : []),
     ];
   });
-  return csvResponse("mieter.csv", toCsv(["Name", "E-Mail", "Telefon", "Objekt", "Einheit", "Warmmiete", "Beginn", ...(currency === "CZK" ? ["Währung"] : [])], rows));
+  return csvResponse("mieter.csv", toCsv(["Name", "E-Mail", "Telefon", "Objekt", "Einheit", "Warmmiete", "Beginn", ...(showCurrencyColumn(currency) ? ["Währung"] : [])], rows));
 }

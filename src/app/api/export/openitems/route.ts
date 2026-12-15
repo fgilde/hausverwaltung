@@ -4,6 +4,7 @@ import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { prisma } from "@/lib/prisma";
 import { toCsv, csvResponse } from "@/lib/csv";
+import { showCurrencyColumn } from "@/lib/currency";
 
 export async function GET() {
   const session = await auth();
@@ -35,7 +36,7 @@ export async function GET() {
       c.dueDate.toISOString().slice(0, 10),
       Number(c.amount).toFixed(2).replace(".", ","),
       open.toFixed(2).replace(".", ","),
-      ...(currency === "CZK" ? [currency] : []),
+      ...(showCurrencyColumn(currency) ? [currency] : []),
     ]);
-  return csvResponse("offene-posten.csv", toCsv(["Einheit", "Art", "Zeitraum", "Faellig", "Betrag", "Offen", ...(currency === "CZK" ? ["Währung"] : [])], rows));
+  return csvResponse("offene-posten.csv", toCsv(["Einheit", "Art", "Zeitraum", "Faellig", "Betrag", "Offen", ...(showCurrencyColumn(currency) ? ["Währung"] : [])], rows));
 }
