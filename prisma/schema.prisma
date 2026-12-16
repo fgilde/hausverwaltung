@@ -472,6 +472,7 @@ model Person {
   address       String? // Postanschrift ohne Namen, zeilenweise (Briefe, #58)
   owners    Owner[]
   renters   Renter[]
+  residentOf LeaseResident[]
   mandates  SepaMandate[]
   users     User[]
   documents Document[]
@@ -554,6 +555,7 @@ model Lease {
   noticePeriodM Int? // Kündigungsfrist in Monaten
   paymentReference String? // Zahlungskennung (VS) für die Bankzuordnung
   occupancies   LeaseOccupancy[]
+  residents     LeaseResident[]
   renters       Renter[]
   components    RentComponent[]
   adjustments   RentAdjustment[]
@@ -1472,4 +1474,22 @@ model PropertyTax {
   createdAt      DateTime @default(now())
 
   @@index([tenantId])
+}
+
+// Mitbewohner: wohnt mit, ist aber keine Vertragspartei
+model LeaseResident {
+  id        String    @id @default(cuid())
+  tenantId  String
+  leaseId   String
+  lease     Lease     @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  personId  String?
+  person    Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  name      String?
+  moveIn    DateTime?
+  moveOut   DateTime?
+  note      String?
+  createdAt DateTime  @default(now())
+
+  @@index([tenantId])
+  @@index([leaseId])
 }

@@ -1623,5 +1623,18 @@
       "ABGELEHNT": "Declined",
       "KEINE_ANTWORT": "No answer (deadline passed)"
     }
+  },
+  "resident": {
+    "title": "Co-residents",
+    "add": "Co-resident",
+    "edit": "Edit co-resident",
+    "person": "Person",
+    "name": "Name",
+    "note": "Note",
+    "adjustPersons": "Adjust number of persons",
+    "moveIn": "Move-in",
+    "moveOut": "Move-out",
+    "movedIn": "Moved in {date}",
+    "movedOut": "Moved out {date}"
   }
 }

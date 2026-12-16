@@ -1623,5 +1623,18 @@
       "ABGELEHNT": "Abgelehnt",
       "KEINE_ANTWORT": "Keine Antwort (Frist abgelaufen)"
     }
+  },
+  "resident": {
+    "title": "Mitbewohner",
+    "add": "Mitbewohner",
+    "edit": "Mitbewohner bearbeiten",
+    "person": "Person",
+    "name": "Name",
+    "note": "Notiz",
+    "adjustPersons": "Personenzahl anpassen",
+    "moveIn": "Einzug",
+    "moveOut": "Auszug",
+    "movedIn": "Einzug {date}",
+    "movedOut": "Auszug {date}"
   }
 }

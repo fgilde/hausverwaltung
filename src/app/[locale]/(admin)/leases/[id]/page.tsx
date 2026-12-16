@@ -31,6 +31,7 @@ import {
   DepositDialog,
   RenterDialog,
   OccupancyDialog,
+  ResidentDialog,
 } from "@/components/lease-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
@@ -46,6 +47,7 @@ import {
   deleteAdjustment,
   applyAdjustment,
   deleteDeposit,
+  deleteResident,
 } from "@/server/actions/leases";
 
 export default async function LeaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -64,6 +66,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
       renters: { include: { person: true } },
       components: { orderBy: [{ type: "asc" }, { effectiveDate: { sort: "asc", nulls: "first" } }] },
       occupancies: { orderBy: { validFrom: "asc" } },
+      residents: { include: { person: { select: { firstName: true, lastName: true } } }, orderBy: [{ moveIn: { sort: "asc", nulls: "first" } }] },
       documents: { select: { id: true, name: true, category: true, createdAt: true }, orderBy: { createdAt: "desc" } },
       adjustments: { orderBy: { effectiveDate: "asc" } },
       deposit: { include: { account: true } },
@@ -183,6 +186,37 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                 </div>
               ))
             )}
+            {/* Mitbewohner ohne Vertragspartei-Status */}
+            <div className="space-y-1.5 border-t pt-3" data-testid="residents">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium">{t("resident.title")}</span>
+                <ResidentDialog leaseId={lease.id} persons={personOpts} />
+              </div>
+              {lease.residents.map((r) => (
+                <div key={r.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-sm" data-testid={`resident-${r.id}`}>
+                  <span>
+                    {r.person ? `${r.person.firstName ?? ""} ${r.person.lastName}`.trim() : r.name}
+                    {r.note && <span className="text-muted-foreground"> · {r.note}</span>}
+                    {(r.moveIn || r.moveOut) && (
+                      <span className="block text-xs text-muted-foreground">
+                        {[r.moveIn && t("resident.movedIn", { date: date(r.moveIn, df) }), r.moveOut && t("resident.movedOut", { date: date(r.moveOut, df) })]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex items-center">
+                    <ResidentDialog leaseId={lease.id} persons={personOpts} resident={r} />
+                    <form action={deleteResident}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <Button type="submit" variant="ghost" size="icon" aria-label={t("common.delete")}>
+                        <X className="size-4" />
+                      </Button>
+                    </form>
+                  </span>
+                </div>
+              ))}
+            </div>
             {/* Personenzahl je Zeitraum für die Umlage nach Personen (#90) */}
             <div className="space-y-1.5 border-t pt-3">
               <div className="flex items-center justify-between gap-2">
