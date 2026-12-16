@@ -15,7 +15,12 @@ import {
   X,
   Check,
   ChevronRight,
+  ArrowLeftRight,
+  Settings2,
 } from "lucide-react";
+import { SECTION_TILES, STAT_TILES, isStatTile, normalizeTiles, type TileKey } from "@/lib/dashboard-tiles";
+import { TilePicker } from "@/components/dashboard-tiles";
+import { saveDashboardTiles } from "@/server/actions/dashboard";
 import { Link } from "@/i18n/navigation";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
@@ -57,6 +62,13 @@ export default async function DashboardPage() {
   const sixMonthsAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
   const in90 = new Date(now.getTime() + 90 * 864e5);
   const in30 = new Date(now.getTime() + 30 * 864e5);
+
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [me, monthPayments] = await Promise.all([
+    prisma.user.findUnique({ where: { id: user.id }, select: { dashboardTiles: true } }),
+    prisma.payment.findMany({ where: { tenantId, splitFromId: null, date: { gte: monthStart } }, select: { amount: true, direction: true, chargeId: true, _count: { select: { splits: true } } } }),
+  ]);
+  const tiles = normalizeTiles(me?.dashboardTiles ?? null);
 
   const [properties, units, leases, charges, openTickets, maintenance, tasks, paymentsRecent, expiringLeases, upcomingMaint] = await Promise.all([
     prisma.property.findMany({
@@ -107,17 +119,30 @@ export default async function DashboardPage() {
 
   const unitCount = (p: (typeof properties)[number]) => p.buildings.reduce((a, b) => a + b._count.units, 0);
 
-  type Stat = { key: string; value: string; icon: typeof Building2; sub?: string };
-  const stats: Stat[] = [
-    { key: "properties", value: String(properties.length), icon: Building2 },
-    { key: "units", value: String(totalUnits), icon: DoorOpen },
-    { key: "occupied", value: String(occupied), icon: KeyRound, sub: `${t("dashboard.occupancyRate")}: ${rate}%` },
-    { key: "vacant", value: String(vacant), icon: DoorClosed },
-    { key: "monthlyRent", value: money(monthlyRent, locale, currency), icon: Banknote },
-    { key: "openItemsValue", value: money(totalOpen, locale, currency), icon: Coins },
-    { key: "openTickets", value: String(openTickets), icon: Wrench },
-    { key: "dueMaintenance", value: String(dueMaintenance), icon: CalendarClock },
-  ];
+  // verbuchte Umsätze im laufenden Monat: einer Sollstellung zugeordnet oder aufgeteilt
+  const booked = monthPayments.filter((p) => p.chargeId || p._count.splits > 0);
+  const sumDir = (dir: string) => booked.filter((p) => p.direction === dir).reduce((a, p) => a + Number(p.amount), 0);
+
+  type Stat = { value: string; icon: typeof Building2; sub?: string; href?: string };
+  const stats: Record<(typeof STAT_TILES)[number], Stat> = {
+    properties: { value: String(properties.length), icon: Building2, href: "/properties" },
+    units: { value: String(totalUnits), icon: DoorOpen, href: "/units" },
+    occupied: { value: String(occupied), icon: KeyRound, sub: `${t("dashboard.occupancyRate")}: ${rate}%` },
+    vacant: { value: String(vacant), icon: DoorClosed, href: "/leasing" },
+    monthlyRent: { value: money(monthlyRent, locale, currency), icon: Banknote },
+    openItemsValue: { value: money(totalOpen, locale, currency), icon: Coins, href: "/finances?status=OVERDUE" },
+    bookedTx: {
+      value: `${booked.length} / ${monthPayments.length}`,
+      icon: ArrowLeftRight,
+      sub: t("dashboard.bookedSub", { inc: money(sumDir("EINGANG"), locale, currency), out: money(sumDir("AUSGANG"), locale, currency) }),
+      href: "/finances?tab=payments",
+    },
+    openTickets: { value: String(openTickets), icon: Wrench, href: "/tickets" },
+    dueMaintenance: { value: String(dueMaintenance), icon: CalendarClock, href: "/tickets" },
+  };
+  const tileLabels = Object.fromEntries(
+    [...STAT_TILES, ...SECTION_TILES].map((k) => [k, t(`dashboard.tile.${k}`)]),
+  ) as Record<TileKey, string>;
 
   const insights: { text: string; href: string }[] = [];
   if (overdueCount > 0) insights.push({ text: t("dashboard.insightOverdue", { count: overdueCount }), href: "/finances?status=OVERDUE" });
@@ -142,106 +167,73 @@ export default async function DashboardPage() {
     return { label, soll, zahlung };
   });
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("dashboard.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("dashboard.subtitle")}</p>
-      </div>
+  const statCard = (k: (typeof STAT_TILES)[number]) => {
+    const st = stats[k];
+    const body = (
+      <Card key={k} className={st.href ? "h-full transition-colors hover:bg-muted/40" : "h-full"} data-testid={`dash-${k}`}>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">{tileLabels[k]}</CardTitle>
+          <st.icon className="size-4 text-muted-foreground" />
+        </CardHeader>
+        <CardContent>
+          <div className="text-2xl font-bold tabular-nums">{st.value}</div>
+          {st.sub ? <p className="text-xs text-muted-foreground">{st.sub}</p> : null}
+        </CardContent>
+      </Card>
+    );
+    return st.href ? (
+      <Link key={k} href={st.href} className="block">
+        {body}
+      </Link>
+    ) : (
+      body
+    );
+  };
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((s) => (
-          <Card key={s.key}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {t(`dashboard.${s.key}`)}
-              </CardTitle>
-              <s.icon className="size-4 text-muted-foreground" />
+  const section = (k: (typeof SECTION_TILES)[number]) => {
+    if (k === "charts")
+      return (
+        <div key={k} className="grid gap-6 lg:grid-cols-3" data-testid="dash-charts">
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="text-base">{t("dashboard.chartCashflow")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{s.value}</div>
-              {"sub" in s && s.sub ? <p className="text-xs text-muted-foreground">{s.sub}</p> : null}
+              <MonthlyBars data={monthly} locale={locale} currency={currency} labels={{ soll: t("dashboard.chartSoll"), zahlung: t("dashboard.chartZahlung") }} />
             </CardContent>
           </Card>
-        ))}
-      </div>
-
-      {/* Diagramme */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base">{t("dashboard.chartCashflow")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <MonthlyBars
-              data={monthly}
-              locale={locale}
-              currency={currency}
-              labels={{ soll: t("dashboard.chartSoll"), zahlung: t("dashboard.chartZahlung") }}
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("dashboard.chartOccupancy")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <OccupancyDonut
-              occupied={occupied}
-              vacant={vacant}
-              rate={rate}
-              labels={{ occupied: t("dashboard.occupied"), vacant: t("dashboard.vacant") }}
-            />
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Hinweise */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Lightbulb className="size-4" />
-              {t("dashboard.insights")}
-            </CardTitle>
-            <ReminderButton />
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {insights.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("dashboard.allGood")}</p>
-            ) : (
-              insights.map((i, idx) => (
-                <Link
-                  key={idx}
-                  href={i.href}
-                  className="flex items-center justify-between gap-2 rounded-md border-l-2 border-primary bg-muted/40 px-3 py-2 text-sm transition-colors hover:bg-muted"
-                >
-                  <span>{i.text}</span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                </Link>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Aufgaben */}
-        <Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("dashboard.chartOccupancy")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <OccupancyDonut occupied={occupied} vacant={vacant} rate={rate} labels={{ occupied: t("dashboard.occupied"), vacant: t("dashboard.vacant") }} />
+            </CardContent>
+          </Card>
+        </div>
+      );
+    if (k === "tasks")
+      return (
+        <Card key={k} data-testid="dash-tasks">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-base">{t("dashboard.tasks")}</CardTitle>
-            <CrudDialog
-              trigger={
-                <Button size="sm">
-                  <Plus className="size-4" />
-                  {t("dashboard.addTask")}
-                </Button>
-              }
-              title={t("dashboard.addTask")}
-              action={createTask}
-              submitLabel={t("common.create")}
-            >
-              <TextField name="title" label={t("fields.name")} />
-              <TextField name="dueDate" label={t("tickets.nextDue")} type="date" required={false} />
-            </CrudDialog>
+            <div className="flex items-center gap-2">
+              <ReminderButton />
+              <CrudDialog
+                trigger={
+                  <Button size="sm">
+                    <Plus className="size-4" />
+                    {t("dashboard.addTask")}
+                  </Button>
+                }
+                title={t("dashboard.addTask")}
+                action={createTask}
+                submitLabel={t("common.create")}
+              >
+                <TextField name="title" label={t("fields.name")} />
+                <TextField name="dueDate" label={t("tickets.nextDue")} type="date" required={false} />
+              </CrudDialog>
+            </div>
           </CardHeader>
           <CardContent className="space-y-2">
             {tasks.length === 0 ? (
@@ -252,9 +244,7 @@ export default async function DashboardPage() {
                   <div>
                     <span>{task.title}</span>
                     {task.dueDate ? (
-                      <span className={`ml-2 text-xs ${task.dueDate < now ? "text-destructive" : "text-muted-foreground"}`}>
-                        {date(task.dueDate, df)}
-                      </span>
+                      <span className={`ml-2 text-xs ${task.dueDate < now ? "text-destructive" : "text-muted-foreground"}`}>{date(task.dueDate, df)}</span>
                     ) : null}
                   </div>
                   <div className="flex items-center gap-1">
@@ -276,11 +266,10 @@ export default async function DashboardPage() {
             )}
           </CardContent>
         </Card>
-      </div>
-
-      <AiAssistant />
-
-      <Card>
+      );
+    if (k === "assistant") return <AiAssistant key={k} />;
+    return (
+      <Card key={k} data-testid="dash-propertyList">
         <CardHeader>
           <CardTitle>{t("dashboard.recentProperties")}</CardTitle>
           <CardDescription>{properties.length} · HaVeWa</CardDescription>
@@ -302,12 +291,12 @@ export default async function DashboardPage() {
               <TableBody>
                 {properties.map((p) => (
                   <TableRow key={p.id}>
-                    <TableCell className="font-medium">{p.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <Link href={`/properties/${p.id}`} className="hover:underline">{p.name}</Link>
+                    </TableCell>
                     <TableCell>{t(`propertyType.${p.type}`)}</TableCell>
                     <TableCell>
-                      <Badge variant={p.management === "WEG" ? "secondary" : "outline"}>
-                        {t(`managementType.${p.management}`)}
-                      </Badge>
+                      <Badge variant={p.management === "WEG" ? "secondary" : "outline"}>{t(`managementType.${p.management}`)}</Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {p.zip} {p.city}
@@ -320,6 +309,75 @@ export default async function DashboardPage() {
           )}
         </CardContent>
       </Card>
+    );
+  };
+
+  // aufeinanderfolgende Kennzahlen bilden ein Raster, Bereiche stehen in voller Breite
+  const blocks: (TileKey[] | TileKey)[] = [];
+  for (const k of tiles) {
+    const last = blocks.at(-1);
+    if (isStatTile(k) && Array.isArray(last)) last.push(k);
+    else blocks.push(isStatTile(k) ? [k] : k);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("dashboard.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("dashboard.subtitle")}</p>
+        </div>
+        <CrudDialog
+          trigger={
+            <Button variant="outline" size="sm" data-testid="dash-customize">
+              <Settings2 className="size-4" />
+              {t("dashboard.customize")}
+            </Button>
+          }
+          title={t("dashboard.customize")}
+          action={saveDashboardTiles}
+          submitLabel={t("common.save")}
+          extraActions={
+            <Button type="submit" name="intent" value="reset" variant="outline" data-testid="dash-reset">
+              {t("dashboard.resetTiles")}
+            </Button>
+          }
+        >
+          <TilePicker all={[...STAT_TILES, ...SECTION_TILES]} selected={tiles} labels={tileLabels} />
+        </CrudDialog>
+      </div>
+
+      {/* Hinweise oben: was jetzt zu tun ist */}
+      {insights.length > 0 ? (
+        <div className="flex flex-wrap gap-2" data-testid="dash-insights">
+          <Lightbulb className="mt-1.5 size-4 text-muted-foreground" aria-label={t("dashboard.insights")} />
+          {insights.map((i, idx) => (
+            <Link
+              key={idx}
+              href={i.href}
+              className="flex items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-sm transition-colors hover:bg-primary/10"
+            >
+              {i.text}
+              <ChevronRight className="size-3.5 text-muted-foreground" />
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="dash-insights">
+          <Lightbulb className="size-4" />
+          {t("dashboard.allGood")}
+        </p>
+      )}
+
+      {blocks.map((b) =>
+        Array.isArray(b) ? (
+          <div key={b.join()} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {b.map((k) => statCard(k as (typeof STAT_TILES)[number]))}
+          </div>
+        ) : (
+          section(b as (typeof SECTION_TILES)[number])
+        ),
+      )}
     </div>
   );
 }

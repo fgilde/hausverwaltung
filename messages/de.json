@@ -112,7 +112,25 @@
     "chartZahlung": "Zahlungseingang",
     "chartOccupancy": "Auslastung",
     "generateReminders": "Erinnerungen erzeugen",
-    "remindersCreated": "Fristen als Aufgaben erfasst."
+    "remindersCreated": "Fristen als Aufgaben erfasst.",
+    "customize": "Kacheln",
+    "resetTiles": "Standard",
+    "bookedSub": "Ein {inc} · Aus {out}",
+    "tile": {
+      "properties": "Objekte",
+      "units": "Einheiten",
+      "occupied": "Vermietet",
+      "vacant": "Leerstand",
+      "monthlyRent": "Sollmiete/Monat",
+      "openItemsValue": "Offene Posten",
+      "bookedTx": "Verbuchte Umsätze (Monat)",
+      "openTickets": "Offene Tickets",
+      "dueMaintenance": "Fällige Wartung",
+      "charts": "Diagramme",
+      "tasks": "Aufgaben & Fristen",
+      "assistant": "KI-Assistent",
+      "propertyList": "Objektliste"
+    }
   },
   "settings": {
     "currency": "Buchungswährung",
