@@ -27,7 +27,8 @@ import {
 } from "lucide-react";
 
 // weg: nur sichtbar, wenn der Mandant ein WEG-Objekt hat (#114)
-export type NavItem = { key: string; href: string; icon: LucideIcon; superAdmin?: boolean; weg?: boolean };
+// children: Unterpunkte, eingerückt unter dem Hauptpunkt; aufgeklappt, wenn einer davon aktiv ist.
+export type NavItem = { key: string; href: string; icon: LucideIcon; superAdmin?: boolean; weg?: boolean; children?: NavItem[] };
 export type NavGroup = { labelKey: string; items: NavItem[] };
 
 // href ohne Locale-Präfix — <Link> aus next-intl ergänzt es.
@@ -36,22 +37,39 @@ export const navGroups: NavGroup[] = [
     labelKey: "nav.groupManagement",
     items: [
       { key: "nav.dashboard", href: "/dashboard", icon: LayoutDashboard },
-      { key: "nav.properties", href: "/properties", icon: Building2 },
-      { key: "nav.units", href: "/units", icon: DoorOpen },
-      { key: "nav.persons", href: "/persons", icon: Users },
-      { key: "nav.leases", href: "/leases", icon: FileSignature },
-      { key: "nav.leasing", href: "/leasing", icon: Handshake },
+      {
+        key: "nav.properties",
+        href: "/properties",
+        icon: Building2,
+        children: [
+          { key: "nav.units", href: "/units", icon: DoorOpen },
+          { key: "nav.insurance", href: "/insurance", icon: ShieldCheck },
+          { key: "nav.zensus", href: "/zensus", icon: ClipboardList },
+        ],
+      },
+      {
+        key: "nav.leases",
+        href: "/leases",
+        icon: FileSignature,
+        children: [
+          { key: "nav.persons", href: "/persons", icon: Users },
+          { key: "nav.leasing", href: "/leasing", icon: Handshake },
+        ],
+      },
     ],
   },
   {
     labelKey: "nav.groupFinance",
     items: [
-      { key: "nav.finances", href: "/finances", icon: Banknote },
-      { key: "nav.dunning", href: "/dunning", icon: AlertTriangle },
+      {
+        key: "nav.finances",
+        href: "/finances",
+        icon: Banknote,
+        children: [{ key: "nav.dunning", href: "/dunning", icon: AlertTriangle }],
+      },
       { key: "nav.statements", href: "/statements", icon: Calculator },
       { key: "nav.tax", href: "/tax", icon: Percent },
-      { key: "nav.weg", href: "/weg", icon: Landmark, weg: true },
-      { key: "nav.meetings", href: "/meetings", icon: Gavel, weg: true },
+      { key: "nav.weg", href: "/weg", icon: Landmark, weg: true, children: [{ key: "nav.meetings", href: "/meetings", icon: Gavel, weg: true }] },
     ],
   },
   {
@@ -65,13 +83,6 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
-    labelKey: "nav.groupMore",
-    items: [
-      { key: "nav.insurance", href: "/insurance", icon: ShieldCheck },
-      { key: "nav.zensus", href: "/zensus", icon: ClipboardList },
-    ],
-  },
-  {
     labelKey: "nav.groupAdmin",
     items: [
       { key: "nav.reports", href: "/reports", icon: BarChart3 },
@@ -82,3 +93,25 @@ export const navGroups: NavGroup[] = [
     ],
   },
 ];
+
+/** Alle Einträge flach (Hauptpunkte und Unterpunkte). */
+export const flatNav = (groups: NavGroup[] = navGroups): NavItem[] => groups.flatMap((g) => g.items.flatMap((i) => [i, ...(i.children ?? [])]));
+
+/**
+ * Aktiver Eintrag: der längste passende Pfad; Einträge mit Query (z. B. ?tab=…) nur bei gleichem Parameter.
+ * So ist auf /dunning nur „Mahnwesen“ aktiv und bei Unterseiten nicht zusätzlich der Hauptpunkt.
+ */
+export function activeNavHref(items: NavItem[], pathname: string, search: URLSearchParams): string | null {
+  let best: { href: string; score: number } | null = null;
+  for (const i of items) {
+    const [path, query] = i.href.split("?");
+    if (!(pathname === path || pathname.startsWith(`${path}/`))) continue;
+    if (query) {
+      const q = new URLSearchParams(query);
+      if ([...q].some(([k, v]) => search.get(k) !== v)) continue;
+    }
+    const score = path.length * 10 + (query ? 1 : 0);
+    if (!best || score > best.score) best = { href: i.href, score };
+  }
+  return best?.href ?? null;
+}
