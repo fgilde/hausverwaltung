@@ -1623,5 +1623,24 @@
       "ABGELEHNT": "Declined",
       "KEINE_ANTWORT": "No answer (deadline passed)"
     }
+  },
+  "reduction": {
+    "title": "Rent reduction",
+    "add": "Reduction",
+    "edit": "Edit reduction",
+    "from": "From",
+    "to": "To",
+    "pct": "Percent",
+    "amount": "Amount per month",
+    "basis": "Basis",
+    "warm": "Gross rent",
+    "cold": "Net rent",
+    "reason": "Reason",
+    "period": "Period",
+    "extent": "Extent",
+    "open": "open",
+    "ofWarm": "of gross rent",
+    "ofCold": "of net rent",
+    "month": "month"
   }
 }

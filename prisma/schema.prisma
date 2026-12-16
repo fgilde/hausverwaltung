@@ -554,6 +554,7 @@ model Lease {
   noticePeriodM Int? // Kündigungsfrist in Monaten
   paymentReference String? // Zahlungskennung (VS) für die Bankzuordnung
   occupancies   LeaseOccupancy[]
+  reductions    RentReduction[]
   renters       Renter[]
   components    RentComponent[]
   adjustments   RentAdjustment[]
@@ -1472,4 +1473,22 @@ model PropertyTax {
   createdAt      DateTime @default(now())
 
   @@index([tenantId])
+}
+
+// Mietminderung (§ 536 BGB): mindert die monatliche Sollstellung
+model RentReduction {
+  id        String    @id @default(cuid())
+  tenantId  String
+  leaseId   String
+  lease     Lease     @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  from      DateTime
+  to        DateTime?
+  pct       Decimal?  @db.Decimal(5, 2)
+  amount    Decimal?  @db.Decimal(10, 2) // fester Betrag je Monat
+  warm      Boolean   @default(true) // Basis Bruttomiete (BGH) oder nur Kaltmiete
+  reason    String?
+  createdAt DateTime  @default(now())
+
+  @@index([tenantId])
+  @@index([leaseId])
 }

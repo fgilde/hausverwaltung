@@ -13,6 +13,7 @@ import {
   upsertDeposit,
   addRenter,
   addOccupancy,
+  saveReduction,
   answerRentIncreaseAction,
 } from "@/server/actions/leases";
 import { requestRentIncrease } from "@/server/actions/letters";
@@ -25,9 +26,9 @@ async function opts(ns: string, keys: string[]): Promise<Opt[]> {
   return keys.map((k) => ({ value: k, label: t(k) }));
 }
 
-function CreateTrigger({ label, variant }: { label: string; variant?: "outline" }) {
+function CreateTrigger({ label, variant, testId }: { label: string; variant?: "outline"; testId?: string }) {
   return (
-    <Button size="sm" variant={variant}>
+    <Button size="sm" variant={variant} data-testid={testId}>
       <Plus className="size-4" />
       {label}
     </Button>
@@ -402,6 +403,49 @@ export async function RentIncreaseAnswerDialog({ id, receivedAt }: { id: string;
       />
       <TextField name="receivedAt" label={t("rentIncrease.receivedAt")} type="date" required={false} defaultValue={receivedAt} />
       <p className="text-xs text-muted-foreground">{t("rentIncrease.answerHint")}</p>
+    </CrudDialog>
+  );
+}
+
+type ReductionEdit = { id: string; from: Date; to: Date | null; pct: unknown; amount: unknown; warm: boolean; reason: string | null };
+
+/** Mietminderung: Prozent der Warm- oder Kaltmiete oder fester Monatsbetrag. */
+export async function ReductionDialog({ leaseId, reduction }: { leaseId: string; reduction?: ReductionEdit }) {
+  const t = await getTranslations();
+  const n = (v: unknown) => (v == null ? undefined : String(v));
+  return (
+    <CrudDialog
+      trigger={
+        reduction ? (
+          <Button variant="ghost" size="icon" aria-label={t("reduction.edit")} data-testid={`reduction-edit-${reduction.id}`}>
+            <Pencil className="size-4" />
+          </Button>
+        ) : (
+          <CreateTrigger label={t("reduction.add")} variant="outline" testId="reduction-add" />
+        )
+      }
+      title={reduction ? t("reduction.edit") : t("reduction.add")}
+      action={saveReduction}
+      submitLabel={reduction ? t("common.save") : t("common.add")}
+    >
+      <input type="hidden" name="leaseId" value={leaseId} />
+      {reduction && <input type="hidden" name="id" value={reduction.id} />}
+      <div className="grid grid-cols-2 gap-4">
+        <TextField name="from" label={t("reduction.from")} type="date" defaultValue={iso(reduction?.from)} />
+        <TextField name="to" label={t("reduction.to")} type="date" required={false} defaultValue={iso(reduction?.to)} />
+        <TextField name="pct" label={t("reduction.pct")} type="number" step="0.01" required={false} defaultValue={n(reduction?.pct)} />
+        <TextField name="amount" label={t("reduction.amount")} type="number" step="0.01" required={false} defaultValue={n(reduction?.amount)} />
+      </div>
+      <SelectField
+        name="basis"
+        label={t("reduction.basis")}
+        options={[
+          { value: "WARM", label: t("reduction.warm") },
+          { value: "COLD", label: t("reduction.cold") },
+        ]}
+        defaultValue={reduction && !reduction.warm ? "COLD" : "WARM"}
+      />
+      <TextField name="reason" label={t("reduction.reason")} required={false} defaultValue={reduction?.reason ?? undefined} />
     </CrudDialog>
   );
 }

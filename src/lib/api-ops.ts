@@ -93,6 +93,7 @@ export async function generateLeaseCharges(tenantId: string, first: Date, last: 
     include: {
       components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
       adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } }, // Staffel zum Datum (#151)
+      reductions: { select: { from: true, to: true, pct: true, amount: true, warm: true } },
       charges: {
         where: { period: first, OR: [{ type: "MIETE" }, { type: "NEBENKOSTEN", description: { startsWith: NK_PREPAYMENT_DESC } }] },
         select: { id: true },

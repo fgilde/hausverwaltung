@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, recurringComponentAmountAt, rentColdAt } from "./rent-components";
+import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, recurringComponentAmountAt, reductionInMonth, rentColdAt } from "./rent-components";
 
 const d = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const c = (type: string, amount: number, effectiveDate: string | null = null, endDate: string | null = null) => ({
@@ -133,5 +133,23 @@ describe("Staffelmiete zum Datum (#151)", () => {
   it("Staffel zur Monatsmitte gilt ab dem Folgemonat", () => {
     expect(rentColdAt(500, [adj("2026-03-15", 550)], new Date("2026-03-01"))).toBe(500);
     expect(rentColdAt(500, [adj("2026-03-15", 550)], new Date("2026-04-01"))).toBe(550);
+  });
+});
+
+describe("Mietminderung", () => {
+  const base = { rentCold: 500, startDate: new Date("2026-01-01"), endDate: null, components: [{ type: "NEBENKOSTEN", amount: 100, effectiveDate: null, endDate: null }] };
+  it("ganzer Monat, Prozent der Warmmiete", () => {
+    const l = { ...base, reductions: [{ from: new Date("2026-03-01"), to: null, pct: 10, amount: null, warm: true }] };
+    expect(monthCharges(l, 2026, 3, false)).toEqual([{ type: "MIETE", amount: 540, description: "Miete, Mietminderung 10 %" }]);
+    expect(monthCharges(l, 2026, 1, false)).toEqual([{ type: "MIETE", amount: 600 }]);
+  });
+  it("anteilig nach Tagen, Basis Kaltmiete, getrennte Posten", () => {
+    // 1.–15. Juni = 15/30 Tage, 20 % von 500 = 100 → 50
+    const l = { ...base, reductions: [{ from: new Date("2026-06-01"), to: new Date("2026-06-15"), pct: 20, amount: null, warm: false }] };
+    expect(monthCharges(l, 2026, 5, true)[0]).toEqual({ type: "MIETE", amount: 450, description: "Kaltmiete, Mietminderung 20 %" });
+  });
+  it("fester Betrag", () => {
+    const l = { ...base, reductions: [{ from: new Date("2026-01-01"), to: null, pct: null, amount: 75, warm: true }] };
+    expect(reductionInMonth(l.reductions, { warm: 600, cold: 500 }, l.startDate, null, 2026, 0).amount).toBe(75);
   });
 });
