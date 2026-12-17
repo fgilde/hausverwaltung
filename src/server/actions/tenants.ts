@@ -8,6 +8,8 @@ import { requireSuperAdmin } from "@/lib/rbac";
 import { ensureDefaultAccounts } from "@/lib/accounts";
 import { ACTING_TENANT_COOKIE } from "@/lib/acting-tenant";
 import type { ActionState } from "@/lib/schemas";
+import { tenantProfileFrom } from "@/lib/tenant-profile";
+import { audit } from "@/lib/audit";
 
 // Neuen Mandanten + ersten Admin anlegen (nur Instanz-Admin).
 export async function createTenant(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -29,6 +31,19 @@ export async function createTenant(_p: ActionState, fd: FormData): Promise<Actio
     },
   });
   await ensureDefaultAccounts(prisma, tenant.id);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+// Stammdaten eines Mandanten ändern (Name, Kontakt-E-Mail, Anschrift, Telefon). Nur Instanz-Admin.
+export async function updateTenant(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireSuperAdmin();
+  const id = String(fd.get("id") ?? "").trim();
+  const profile = tenantProfileFrom(fd);
+  if ("error" in profile) return profile;
+  const { count } = await prisma.tenant.updateMany({ where: { id }, data: profile });
+  if (!count) return { error: "Mandant nicht gefunden" };
+  await audit(user, "UPDATE", "Tenant", id, `Stammdaten: ${profile.name}`);
   revalidatePath("/", "layout");
   return { ok: true };
 }

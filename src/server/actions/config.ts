@@ -12,6 +12,7 @@ import { verifyMailer } from "@/lib/adapters/mailer";
 import { verifyImap } from "@/lib/adapters/imap";
 import { clampSyncInterval, clampAttachMaxMb } from "@/lib/inbound";
 import type { ActionState } from "@/lib/schemas";
+import { tenantProfileFrom } from "@/lib/tenant-profile";
 
 const str = (v: FormDataEntryValue | null) => {
   const x = String(v ?? "").trim();
@@ -22,12 +23,10 @@ const str = (v: FormDataEntryValue | null) => {
 
 export async function updateTenantName(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole(["ADMIN"]);
-  const name = str(fd.get("name"));
-  if (!name) return { error: "Name erforderlich" };
-  const address = str(fd.get("address")) ?? null;
-  const phone = str(fd.get("phone")) ?? null;
-  await prisma.tenant.update({ where: { id: user.tenantId }, data: { name, address, phone } });
-  await audit(user, "UPDATE", "Tenant", user.tenantId, `Name: ${name}`);
+  const profile = tenantProfileFrom(fd);
+  if ("error" in profile) return profile;
+  await prisma.tenant.update({ where: { id: user.tenantId }, data: profile });
+  await audit(user, "UPDATE", "Tenant", user.tenantId, `Name: ${profile.name}`);
   revalidatePath("/", "layout");
   return { ok: true };
 }
