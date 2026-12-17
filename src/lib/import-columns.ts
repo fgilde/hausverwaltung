@@ -18,7 +18,7 @@ export function mapColumns(header: string[], spec: ColSpec): Record<string, numb
 export const PERSON_COLS: ColSpec = {
   firstName: ["firstname", "vorname"],
   lastName: ["lastname", "nachname", "name"],
-  salutation: ["salutation", "anrede", "title"],
+  salutation: ["salutation", "anrede"],
   email: ["email", "e-mail", "mail"],
   phone: ["phone", "telefon", "tel", "telefonnummer"],
   type: ["type", "typ", "art", "rolle"],

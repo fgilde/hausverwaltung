@@ -65,6 +65,9 @@ export async function editPayment(tenantId: string, id: string, e: PaymentEdit):
  * Zahlung löschen; ein Teilbetrag (#106) geht dabei an die ursprüngliche Buchung zurück. false = nicht gefunden.
  * Ein gelöschter Bankumsatz kommt beim nächsten Bank-Sync wieder: der Abruf beginnt dann spätestens an seinem Datum.
  */
+// Banken liefern ohne neue Freigabe meist nur 90 Tage: weiter zurück würde der Abruf scheitern und der Sync hängen bleiben.
+const resyncFrom = (date: Date) => new Date(Math.max(date.getTime(), Date.now() - 75 * 86_400_000));
+
 export async function deletePayment(tenantId: string, id: string): Promise<boolean> {
   const p = await prisma.payment.findFirst({ where: { id, tenantId }, select: { id: true, amount: true, splitFromId: true, accountId: true, date: true, externalId: true } });
   if (!p) return false;
@@ -73,7 +76,7 @@ export async function deletePayment(tenantId: string, id: string): Promise<boole
     ...(p.splitFromId ? [prisma.payment.update({ where: { id: p.splitFromId }, data: { amount: { increment: p.amount } } })] : []),
     prisma.payment.delete({ where: { id: p.id } }),
     ...(resync
-      ? [prisma.bankLink.updateMany({ where: { tenantId, accountId: p.accountId!, lastSyncAt: { gt: p.date } }, data: { lastSyncAt: p.date } })]
+      ? [prisma.bankLink.updateMany({ where: { tenantId, accountId: p.accountId!, lastSyncAt: { gt: resyncFrom(p.date) } }, data: { lastSyncAt: resyncFrom(p.date) } })]
       : []),
   ]);
   return true;

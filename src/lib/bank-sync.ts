@@ -39,16 +39,34 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
     where: {
       tenantId, accountId: link.accountId, splitFromId: null,
       date: { in: dates.map((d) => new Date(d)) },
-      NOT: { externalId: { startsWith: "eb:" } },
+      // NULL ausdrücklich: manuell erfasste Zahlungen haben keine externalId und fielen bei NOT allein heraus
+      OR: [{ externalId: null }, { NOT: { externalId: { startsWith: "eb:" } } }],
     },
-    select: { date: true, amount: true, direction: true, splits: { select: { amount: true } } },
+    select: { id: true, date: true, amount: true, direction: true, counterparty: true, counterpartyIban: true, splits: { select: { amount: true } } },
   });
   const otherKey = (date: string, amount: number, direction: string) => `${date}|${amount.toFixed(2)}|${direction}`;
-  const foreign = new Map<string, number>();
+  type Foreign = { id: string; iban: string | null; name: string | null };
+  const norm = (s: string | null | undefined) => s?.replace(/\s/g, "").toLowerCase() || null;
+  const foreign = new Map<string, Foreign[]>();
   for (const p of others) {
     const k = otherKey(p.date.toISOString().slice(0, 10), p.splits.reduce((t, x) => t + Number(x.amount), Number(p.amount)), p.direction);
-    foreign.set(k, (foreign.get(k) ?? 0) + 1);
+    foreign.set(k, [...(foreign.get(k) ?? []), { id: p.id, iban: norm(p.counterpartyIban), name: norm(p.counterparty) }]);
   }
+  // Schon vorhandene Buchung zur Bankzeile: gleiche Gegenseite (IBAN, sonst Name). Ist die Gegenseite der
+  // vorhandenen Buchung unbekannt, reicht Tag/Betrag/Richtung. Eine Buchung mit anderer bekannter Gegenseite
+  // zählt nicht: sonst verschluckt die Zahlung von Mieter A die gleich hohe von Mieter B am selben Tag.
+  const takeForeign = (m: { date: string; amount: number; direction: string; counterparty: string | null; counterpartyIban: string | null }): boolean => {
+    const list = foreign.get(otherKey(m.date, m.amount, m.direction));
+    if (!list?.length) return false;
+    const iban = norm(m.counterpartyIban);
+    const name = norm(m.counterparty);
+    let i = iban ? list.findIndex((f) => f.iban === iban) : -1;
+    if (i < 0 && name) i = list.findIndex((f) => !f.iban && f.name === name);
+    if (i < 0) i = list.findIndex((f) => (!f.iban && !f.name) || (!iban && !name));
+    if (i < 0) return false;
+    list.splice(i, 1);
+    return true;
+  };
 
   let imported = 0;
   let matched = 0;
@@ -73,15 +91,13 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
       },
       select: { id: true, counterparty: true },
     });
-    if (!known) {
-      const k = otherKey(m.date, m.amount, m.direction);
-      const n = foreign.get(k) ?? 0;
-      if (n > 0) {
-        foreign.set(k, n - 1);
-        continue;
-      }
-    }
+    if (!known && takeForeign({ ...m, date: m.date })) continue;
     if (known) {
+      // Altimport (Bank-Referenz statt eb:-ID) steht auch in `foreign`: dort austragen, sonst verschluckt er eine andere Buchung
+      for (const list of foreign.values()) {
+        const i = list.findIndex((f) => f.id === known.id);
+        if (i >= 0) list.splice(i, 1);
+      }
       if (!known.counterparty && m.counterparty) {
         await prisma.payment.update({ where: { id: known.id }, data: { counterparty: m.counterparty, counterpartyIban: m.counterpartyIban } });
       }

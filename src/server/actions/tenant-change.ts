@@ -329,7 +329,7 @@ export async function saveProtocol(
     let photoId = old?.photoId ?? null;
     const photo = fd.get(`meterPhoto.${m.id}`);
     if (photo instanceof File && photo.size > 0) {
-      if (!photo.type.startsWith("image/") || photo.size > 15_000_000)
+      if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(photo.type) || photo.size > 15_000_000)
         return { error: "Zählerfoto: nur Bilder bis 15 MB" };
       const buf = Buffer.from(await photo.arrayBuffer());
       const doc = await prisma.document.create({

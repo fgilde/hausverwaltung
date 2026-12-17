@@ -24,9 +24,9 @@ export function summarizeTransactions(txns: Txn[]): {
 
 export type TxnFilter = { acc?: string; from?: string; to?: string; min?: string; max?: string; dir?: string; q?: string };
 
-/** "1.234,56" / "12,5" / "12.5" → Zahl; leer oder ungültig → undefined. */
+/** "1.234,56" / "12,5" / "12.5" / "1'234.50" → Zahl; leer oder ungültig → undefined. */
 export function parseAmount(v: string | undefined): number | undefined {
-  const s = (v ?? "").trim().replace(/\s|€|Kč|CZK|CHF|EUR/gi, "");
+  const s = (v ?? "").trim().replace(/\s|'|’|€|Kč|CZK|CHF|EUR/gi, "");
   if (!s) return undefined;
   const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
   return Number.isFinite(n) ? n : undefined;

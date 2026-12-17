@@ -23,17 +23,18 @@ describe("Kündigungstermin § 573c BGB", () => {
     expect(iso(easterSunday(2025))).toBe("2025-04-20");
     expect(iso(easterSunday(2027))).toBe("2027-03-28");
   });
-  it("Werktage ohne Samstag und Feiertage", () => {
-    expect(isWorkday(d("2025-03-01"))).toBe(false); // Samstag
+  it("Werktage: Samstag zählt, Sonntag und Feiertage nicht", () => {
+    expect(isWorkday(d("2025-03-01"))).toBe(true); // Samstag
+    expect(isWorkday(d("2025-03-02"))).toBe(false); // Sonntag
     expect(isWorkday(d("2025-01-01"))).toBe(false); // Neujahr
     expect(isWorkday(d("2025-03-03"))).toBe(true);
   });
   it("Zugang bis zum 3. Werktag → Ende des übernächsten Monats", () => {
-    // März 2025: 1. Sa, 2. So → Werktage 3., 4., 5.
-    expect(iso(noticeEnd(d("2025-03-05")))).toBe("2025-05-31");
-    expect(iso(noticeEnd(d("2025-03-06")))).toBe("2025-06-30");
+    // März 2025: 1. Sa zählt mit, 2. So → Werktage 1., 3., 4.
+    expect(iso(noticeEnd(d("2025-03-04")))).toBe("2025-05-31");
+    expect(iso(noticeEnd(d("2025-03-05")))).toBe("2025-06-30");
   });
-  it("Feiertag verschiebt den 3. Werktag (Januar 2025: 2., 3., 6.)", () => {
+  it("Feiertag verschiebt den 3. Werktag; ein Samstag als dritter Werktag zählt nicht (Januar 2025: 2., 3., 6.)", () => {
     expect(iso(noticeEnd(d("2025-01-06")))).toBe("2025-03-31");
     expect(iso(noticeEnd(d("2025-01-07")))).toBe("2025-04-30");
   });

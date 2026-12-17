@@ -92,6 +92,8 @@ export async function reviewCost(fd: FormData) {
   const p = await paymentOf(user.tenantId, fd);
   if (!p) return back(fd, "Buchung nicht gefunden");
   if (await prisma.costEntry.findFirst({ where: { paymentId: p.id }, select: { id: true } })) return back(fd, "Die Buchung hat schon eine Kostenposition");
+  // eine zugeordnete Mietzahlung darf nicht zusätzlich als Kostenposition landen
+  if (p.chargeId || (await prisma.payment.count({ where: { splitFromId: p.id } }))) return back(fd, "Die Buchung ist schon einer Sollstellung zugeordnet");
   const property = await prisma.property.findFirst({ where: { id: str(fd.get("propertyId")), tenantId: user.tenantId }, select: { id: true, billingStartMonth: true } });
   if (!property) return back(fd, "Objekt auswählen");
   const choice = parseAccountChoice(str(fd.get("account")));
@@ -188,6 +190,8 @@ export async function reviewTransfer(fd: FormData) {
   const mirror = await prisma.payment.findFirst({
     where: {
       tenantId: user.tenantId, accountId: other.id, direction: dir, amount: p.amount, splitFromId: null, transferAccountId: null,
+      // nur ungeprüfte, nicht zugeordnete Buchungen kommen als Gegenbuchung in Frage
+      reviewedAt: null, chargeId: null, costEntry: null, splits: { none: {} },
       date: { gte: new Date(p.date.getTime() - 5 * day), lte: new Date(p.date.getTime() + 5 * day) },
     },
     orderBy: { date: "asc" },

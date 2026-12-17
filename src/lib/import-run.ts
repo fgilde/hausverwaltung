@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { personSchema, propertySchema, unitSchema } from "@/lib/schemas";
 import { normalizeEnum, PROPERTY_TYPE_MAP, MANAGEMENT_MAP, UNIT_TYPE_MAP } from "@/lib/import-columns";
 import { recordReading } from "@/lib/meter-readings";
+import { parseSalutation } from "@/lib/greeting";
 
 // Geteilte Zeilen-Verarbeitung für CSV-Importe (Auto-Header wie manuelles
 // Mapping). `cols` bildet Feld → Spaltenindex (-1 = nicht vorhanden).
@@ -39,7 +40,8 @@ export async function runPersonImport(rows: string[][], cols: Cols, tenantId: st
     const raw = {
       firstName: at(r, cols.firstName) ?? "",
       lastName: at(r, cols.lastName) ?? "",
-      salutation: at(r, cols.salutation),
+      // unbekannte Anrede (Dr., Eheleute, Familie …) bleibt leer, die Zeile wird trotzdem importiert
+      salutation: parseSalutation(at(r, cols.salutation)) ?? "",
       email: at(r, cols.email),
       phone: at(r, cols.phone),
       note: at(r, cols.note),

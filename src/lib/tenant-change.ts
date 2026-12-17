@@ -39,11 +39,14 @@ export function federalHolidays(year: number): Set<string> {
   ]);
 }
 
-/** Werktag im Sinne von § 573c BGB: Montag bis Freitag ohne bundesweite Feiertage (Samstag zählt nicht, BGH VIII ZR 91/09). */
+/**
+ * Werktag im Sinne von § 573c BGB: Montag bis Samstag ohne bundesweite Feiertage. Der Samstag zählt bei der
+ * Karenzzeit mit (BGH VIII ZR 206/04); anders als bei der Mietzahlung nach § 556b.
+ */
 export function isWorkday(d: Date): boolean {
   const wd = d.getUTCDay();
   return (
-    wd !== 0 && wd !== 6 && !federalHolidays(d.getUTCFullYear()).has(ymd(d))
+    wd !== 0 && !federalHolidays(d.getUTCFullYear()).has(ymd(d))
   );
 }
 
@@ -60,7 +63,10 @@ export function noticeEnd(received: Date, months = 3): Date {
   for (let day = 1; day <= 31 && !third; day++) {
     const d = utc(y, m, day);
     if (d.getUTCMonth() !== m) break;
-    if (isWorkday(d) && ++workdays === 3) third = d;
+    if (!isWorkday(d)) continue;
+    // Fiele der dritte Werktag auf einen Samstag, läuft die Karenzzeit erst am nächsten Werktag ab (§ 193 BGB)
+    if (d.getUTCDay() === 6 && workdays === 2) continue;
+    if (++workdays === 3) third = d;
   }
   const inTime = third != null && received <= third;
   // Monat des Zugangs zählt mit, wenn rechtzeitig: Ende = letzter Tag von Monat m + months - 1
