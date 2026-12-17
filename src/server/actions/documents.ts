@@ -78,7 +78,7 @@ export async function updateDocument(_p: ActionState, fd: FormData): Promise<Act
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
   const { name, category, propertyId, unitId, personId } = r.data;
 
-  const doc = await prisma.document.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true } });
+  const doc = await prisma.document.findFirst({ where: { id, tenantId: user.tenantId } });
   if (!doc) return { error: "Dokument nicht gefunden" };
 
   // Zuordnungen müssen zum Mandanten gehören.
@@ -91,6 +91,34 @@ export async function updateDocument(_p: ActionState, fd: FormData): Promise<Act
   // Vorgang nur ändern, wenn das Formular ihn mitschickt (#99)
   const link = fd.has("link") ? await resolveDocumentLink(user.tenantId, fd.get("link")) : { data: {}, error: undefined };
   if (!link.data) return { error: link.error };
+
+  // Zusätzlich zuordnen: neuer Datensatz auf dieselbe Datei, das Original bleibt unverändert
+  if (fd.get("intent") === "copy") {
+    const text = await prisma.document.findUnique({ where: { id: doc.id }, select: { content: true } });
+    await prisma.document.create({
+      data: {
+        tenantId: user.tenantId,
+        name,
+        category: category as never,
+        propertyId: propertyId ?? null,
+        unitId: unitId ?? null,
+        personId: personId ?? null,
+        ...link.data,
+        mime: doc.mime,
+        size: doc.size,
+        storageKey: doc.storageKey,
+        eInvoice: doc.eInvoice,
+        invoiceNo: doc.invoiceNo,
+        invoiceCurrency: doc.invoiceCurrency,
+        invoiceTotal: doc.invoiceTotal,
+        ocrAt: doc.ocrAt,
+        content: text?.content ?? null,
+        contentAt: doc.contentAt,
+      },
+    });
+    revalidatePath("/", "layout");
+    return { ok: true };
+  }
 
   // Datei ersetzen (#148), z. B. durch eine OCR-Fassung: id und Verknüpfungen bleiben
   const file = fd.get("file");
@@ -123,8 +151,8 @@ export async function deleteDocument(fd: FormData): Promise<void> {
   const id = String(fd.get("id") ?? "");
   const doc = await prisma.document.findFirst({ where: { id, tenantId: user.tenantId } });
   if (doc) {
-    await deleteDocumentStorage(doc.storageKey);
     await prisma.document.delete({ where: { id: doc.id } });
+    await deleteDocumentStorage(doc.storageKey);
   }
   revalidatePath("/", "layout");
 }

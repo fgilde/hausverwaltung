@@ -5,19 +5,14 @@ import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { PersonDialog } from "@/components/entity-dialogs";
 import { ImportDialog } from "@/components/import-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { deletePerson } from "@/server/actions/persons";
 import { PhoneLink } from "@/components/phone-link";
+import { unitSortKey } from "@/lib/data-table";
 
 const GROUPS = ["MIETER", "EIGENTUEMER", "INTERESSENT", "HANDWERKER", "MAKLER", "BANK", "SONSTIGE"] as const;
 const TENANT_STATUS = ["active", "ended"] as const;
@@ -175,23 +170,35 @@ export default async function PersonsPage({
           {persons.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("persons.empty")}</p>
           ) : (
+            <DataTable csvName={t("persons.title")} defaultSort="name:asc">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.lastName")}</TableHead>
-                  <TableHead>{t("fields.firstName")}</TableHead>
-                  <TableHead>{t("persons.group")}</TableHead>
-                  <TableHead>{t("units.property")} / {t("leases.unit")}</TableHead>
-                  <TableHead>{t("fields.email")}</TableHead>
-                  <TableHead>{t("fields.phone")}</TableHead>
-                  <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="name">{t("fields.lastName")}</SortHead>
+                  <SortHead col="first">{t("fields.firstName")}</SortHead>
+                  <SortHead col="group">{t("persons.group")}</SortHead>
+                  <SortHead col="place">{t("units.property")} / {t("leases.unit")}</SortHead>
+                  <SortHead col="email">{t("fields.email")}</SortHead>
+                  <SortHead>{t("fields.phone")}</SortHead>
+                  <SortHead className="w-24 text-right" csv={false}>{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={7}>
                 {persons.map((p) => {
                   const places = placesOf(p);
+                  const placeText = places.map((x) => `${x.property.name}${x.unit ? ` · ${x.unit.label}` : ""}`).join(", ");
                   return (
-                  <TableRow key={p.id}>
+                  <DataRow
+                    key={p.id}
+                    sort={{
+                      name: `${p.lastName} ${p.firstName}`,
+                      first: `${p.firstName} ${p.lastName}`,
+                      group: t(`personType.${p.type}`),
+                      place: places[0] ? unitSortKey(places[0].property.name, places[0].unit?.label ?? "") : null,
+                      email: p.email,
+                    }}
+                    search={`${p.lastName} ${p.firstName} ${t(`personType.${p.type}`)} ${placeText} ${p.email ?? ""} ${p.phone ?? ""} ${p.iban ?? ""}`}
+                  >
                     <TableCell className="font-medium">
                       <Link href={`/persons/${p.id}`} className="hover:underline">
                         {p.lastName}
@@ -242,11 +249,12 @@ export default async function PersonsPage({
                         <DeleteButton action={deletePerson} id={p.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                   );
                 })}
-              </TableBody>
+              </DataBody>
             </Table>
+            </DataTable>
           )}
         </CardContent>
       </Card>

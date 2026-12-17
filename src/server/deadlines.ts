@@ -1,0 +1,40 @@
+import { prisma } from "@/lib/prisma";
+import { collectDeadlines, type Deadline } from "@/lib/deadlines";
+
+/** Fristen eines Mandanten im Zeitraum (Kalenderseite und ICS-Abo). */
+export async function loadDeadlines(tenantId: string, from: Date, to: Date): Promise<Deadline[]> {
+  const [leases, properties, insurances, tasks, maintenance] = await Promise.all([
+    prisma.lease.findMany({
+      where: { tenantId, OR: [{ endDate: null }, { endDate: { gte: from } }] },
+      select: {
+        id: true, startDate: true, endDate: true,
+        unit: { select: { label: true, building: { select: { property: { select: { name: true } } } } } },
+        adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
+      },
+    }),
+    prisma.property.findMany({
+      where: { tenantId },
+      select: { id: true, name: true, management: true, billingStartMonth: true, buildings: { select: { units: { select: { leases: { select: { startDate: true, endDate: true } } } } } } },
+    }),
+    prisma.insurance.findMany({ where: { tenantId, endDate: { gte: from, lte: to } }, select: { id: true, insurer: true, endDate: true, property: { select: { name: true } } } }),
+    prisma.task.findMany({ where: { tenantId, done: false, dueDate: { gte: from, lte: to } }, select: { id: true, title: true, dueDate: true, done: true } }),
+    prisma.maintenanceContract.findMany({ where: { tenantId, nextDue: { gte: from, lte: to } }, select: { id: true, title: true, nextDue: true, property: { select: { name: true } } } }),
+  ]);
+  return collectDeadlines(
+    {
+      leases: leases.map((l) => ({
+        id: l.id, startDate: l.startDate, endDate: l.endDate, unit: l.unit.label, property: l.unit.building.property.name,
+        adjustments: l.adjustments.map((a) => ({ ...a, status: a.status ?? null })),
+      })),
+      properties: properties.map((p) => ({
+        id: p.id, name: p.name, management: p.management, billingStartMonth: p.billingStartMonth,
+        leases: p.buildings.flatMap((b) => b.units.flatMap((u) => u.leases)),
+      })),
+      insurances: insurances.map((i) => ({ id: i.id, insurer: i.insurer, endDate: i.endDate, property: i.property.name })),
+      tasks,
+      maintenance: maintenance.map((m) => ({ id: m.id, title: m.title, nextDue: m.nextDue, property: m.property.name })),
+    },
+    from,
+    to,
+  );
+}

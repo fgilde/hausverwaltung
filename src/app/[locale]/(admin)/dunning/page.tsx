@@ -5,15 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableFooter, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 
 const DAY = 86_400_000;
 
@@ -103,21 +96,22 @@ export default async function DunningPage({
           {rows.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("dunning.empty")}</p>
           ) : (
-            <Table>
+            <DataTable search={false} csvName={t("dunning.title")} defaultSort="debt:desc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("dunning.property")}</TableHead>
-                  <TableHead className="text-right">{t("dunning.debtors")}</TableHead>
-                  <TableHead className="text-right">{t("dunning.openItems")}</TableHead>
-                  <TableHead className="text-right">{t("dunning.dunned")}</TableHead>
-                  <TableHead className="text-right">{t("dunning.notDunned")}</TableHead>
-                  <TableHead className="text-right">{t("dunning.maxDelay")}</TableHead>
-                  <TableHead className="text-right">{t("dunning.debt")}</TableHead>
+                  <SortHead col="name">{t("dunning.property")}</SortHead>
+                  <SortHead col="debtors" firstDir="desc" className="text-right">{t("dunning.debtors")}</SortHead>
+                  <SortHead col="open" firstDir="desc" className="text-right">{t("dunning.openItems")}</SortHead>
+                  <SortHead col="dunned" firstDir="desc" className="text-right">{t("dunning.dunned")}</SortHead>
+                  <SortHead col="notDunned" firstDir="desc" className="text-right">{t("dunning.notDunned")}</SortHead>
+                  <SortHead col="delay" firstDir="desc" className="text-right">{t("dunning.maxDelay")}</SortHead>
+                  <SortHead col="debt" firstDir="desc" className="text-right">{t("dunning.debt")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={7}>
                 {rows.map((r) => (
-                  <TableRow key={r.propertyId}>
+                  <DataRow key={r.propertyId} sort={{ name: r.name, debtors: r.debitoren.size, open: r.opOpen, dunned: r.opGemahnt, notDunned: r.opNichtGemahnt, delay: r.maxVerzug, debt: r.schuld }} search={r.name}>
                     <TableCell className="font-medium">{r.name}</TableCell>
                     <TableCell className="text-right">{r.debitoren.size}</TableCell>
                     <TableCell className="text-right">{r.opOpen}</TableCell>
@@ -125,9 +119,9 @@ export default async function DunningPage({
                     <TableCell className="text-right text-destructive">{r.opNichtGemahnt}</TableCell>
                     <TableCell className="text-right">{r.maxVerzug}</TableCell>
                     <TableCell className="text-right font-medium">{money(r.schuld, locale, currency)}</TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
               <TableFooter>
                 <TableRow>
                   <TableCell className="font-semibold">{t("dunning.total")}</TableCell>
@@ -138,6 +132,7 @@ export default async function DunningPage({
                 </TableRow>
               </TableFooter>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

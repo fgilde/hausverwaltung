@@ -100,9 +100,15 @@ describe("paid prepayments (#113)", () => {
     expect(paid(d("2026-01-01"), [rent(0, 500), rent(1, 250), rent(2, 0)])).toBe(150);
   });
 
-  it("separate prepayment charge counts what was paid on it", () => {
+  it("separate prepayment charge counts everything paid on it, also above the agreed amount", () => {
     const nk = (m: number, p: number) => ({ type: "NEBENKOSTEN", dueDate: due(m), amount: 100, paid: p, description: "Nebenkosten-Vorauszahlung" });
-    expect(paid(d("2026-01-01"), [nk(0, 100), nk(1, 120), nk(2, 40), { type: "MIETE", dueDate: due(2), amount: 400, paid: 0 }])).toBe(240);
+    expect(paid(d("2026-01-01"), [nk(0, 100), nk(1, 120), nk(2, 40), { type: "MIETE", dueDate: due(2), amount: 400, paid: 0 }])).toBe(260);
+  });
+
+  it("overpaid rent is not counted as prepayment", () => {
+    const nk = { type: "NEBENKOSTEN", dueDate: due(0), amount: 100, paid: 100, description: "Nebenkosten-Vorauszahlung" };
+    expect(paid(d("2026-01-01"), [nk, { type: "MIETE", dueDate: due(0), amount: 400, paid: 450 }])).toBe(100);
+    expect(paid(d("2026-01-01"), [{ type: "MIETE", dueDate: due(0), amount: 500, paid: 600 }])).toBe(100);
   });
 
   it("no charges means nothing paid; other years are ignored", () => {

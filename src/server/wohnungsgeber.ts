@@ -58,7 +58,7 @@ export async function wohnungsgeberPdf(tenantId: string, leaseId: string, opt: W
     landlordName: clip(opt.name) || property.tenant.name,
     landlordAddress: clip(opt.address) || property.tenant.address || "—",
     landlordContact: tenantContact(property.tenant),
-    tenantNames: lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`),
+    tenantNames: lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()),
     dwellingAddress: `${property.street}, ${property.zip} ${property.city} · ${property.name} · ${lease.unit.label}`,
     moveInDate: lease.startDate,
     place: clip(opt.place),

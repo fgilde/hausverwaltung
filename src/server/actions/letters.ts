@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, requireWriter, type SessionUser } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { encryptSecret } from "@/lib/crypto";
-import { deleteFile, saveFile } from "@/lib/storage";
+import { saveFile } from "@/lib/storage";
+import { deleteDocumentStorage } from "@/lib/document-file";
 import { isEmptyHtml } from "@/server/mail-sanitize";
 import type { ActionState } from "@/lib/schemas";
 import { pingenPing } from "@/lib/adapters/pingen";
@@ -22,7 +23,7 @@ import { dunningLetterBody } from "@/lib/dunning";
 import { dunningFor } from "@/server/dunning";
 import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
 import { deliverLetter, queueLetter, type QueueResult } from "@/server/outbox";
-import { computeStatement } from "@/server/statements";
+import { ensureStatementRun, markStatementSent } from "@/server/statement-runs";
 import { statementPdfFor } from "@/server/statement-pdf";
 import { money } from "@/lib/format";
 import { getTenantCurrency } from "@/lib/tenant-currency";
@@ -132,7 +133,7 @@ export async function letterWohnungsgeber(_p: ActionState, fd: FormData): Promis
   if (!first) return { error: "Kein Mieter am Vertrag hinterlegt" };
   const address = await postalAddress(user.tenantId, first.id);
   if (address.length < 3) return { error: "Für den Mieter ist keine Anschrift hinterlegt" };
-  const names = lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ");
+  const names = lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ");
   const doc = await fileWohnungsgeber(user.tenantId, res);
   const letter = await storeLetter(user, {
     personId: first.id, propertyId: property.id,
@@ -225,9 +226,11 @@ export async function letterStatementToTenants(_p: ActionState, fd: FormData): P
   const user = await requireWriter();
   const propertyId = str(fd.get("propertyId"));
   const year = Number(fd.get("year")) || new Date().getFullYear();
-  const st = await computeStatement(user.tenantId, propertyId, year);
+  // Versand schreibt die Abrechnung fest: PDF, Buchung und Übersicht beziehen sich auf diesen Stand
+  const { st, run } = await ensureStatementRun(user.tenantId, propertyId, year, user.email);
   if (!st.property) return { error: "Objekt nicht gefunden" };
   const units = st.units.filter((u) => u.leaseId && !u.flatRate && u.renterPersonIds.length); // Pauschale: keine Abrechnung (#110)
+  const sentKeys: string[] = [];
   const addressees = new Map((await letterRecipients(user.tenantId, [...new Set(units.flatMap((u) => u.renterPersonIds))])).map((r) => [r.id, r]));
   const ids: string[] = [];
   const skipped: string[] = [];
@@ -241,15 +244,19 @@ export async function letterStatementToTenants(_p: ActionState, fd: FormData): P
     // ponytail: rechnet die Abrechnung je Mietverhältnis neu, wie der Mailversand
     const single = await statementPdfFor(user.tenantId, propertyId, year, u.key);
     if (!single) continue;
-    const subject = `Betriebskostenabrechnung ${year} · ${u.label}`;
+    const subject = `Betriebskostenabrechnung ${st.period.label} · ${u.label}`; // "2025" bzw. "2025/26", wie der Mailversand
     const letter = await storeLetter(user, {
       personId: letters[0].personId, propertyId, recipient: letters[0].recipient, subject, body: subject, place: "", date: "", attachmentIds: [],
-      pdf: { data: single.pdf, name: `Abrechnung ${year} - ${u.label}.pdf`, category: "ABRECHNUNG", leaseId: u.leaseId, unitId: u.id },
+      pdf: { data: single.pdf, name: `Abrechnung ${st.period.label.replace("/", "-")} - ${u.label}.pdf`, category: "ABRECHNUNG", leaseId: u.leaseId, unitId: u.id },
     });
     ids.push(letter.id);
+    sentKeys.push(u.key);
   }
   if (ids.length === 0) return { error: skipped.length ? `Keine vollständige Anschrift hinterlegt: ${skipped.join(", ")}` : "Keine Abrechnungen zu versenden" };
-  return queueMany(user, ids, fd, skipped);
+  const res = await queueMany(user, ids, fd, skipped);
+  // ponytail: als versendet gilt das Einplanen; ohne Versandweg (Entwurf) wird der Versand von Hand vermerkt
+  if (!res.error && providerOf(fd)) await markStatementSent(run.id, sentKeys);
+  return res;
 }
 
 /** Bereits erstellten Brief (Entwurf oder fehlgeschlagen) versenden. */
@@ -307,7 +314,7 @@ export async function deleteLetter(fd: FormData): Promise<void> {
   // Das erzeugte Brief-PDF mitlöschen (#70), sonst bleibt es verwaist in den Dokumenten.
   if (letter.document) {
     await prisma.document.delete({ where: { id: letter.document.id } });
-    await deleteFile(letter.document.storageKey).catch(() => {});
+    await deleteDocumentStorage(letter.document.storageKey).catch(() => {});
   }
   await audit(user, "DELETE", "Letter", id);
   revalidatePath("/", "layout");

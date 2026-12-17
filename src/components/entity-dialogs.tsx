@@ -1,5 +1,5 @@
 import { Plus, Pencil, Repeat } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/rbac";
@@ -59,6 +59,8 @@ type PropertyData = {
   feeValue?: string;
   areaModel?: boolean;
   totalArea?: string;
+  /** Abrechnungszeitraum ab Monat 1–12 */
+  billingStartMonth?: number;
   custom?: Record<string, string>;
   /** Steuer (#103) */
   buildYear?: number | null;
@@ -78,6 +80,15 @@ const landlordOptions = cache(async (tenantId: string) =>
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
   })).map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` })),
 );
+
+/** Monatsnamen in der Sprache der Oberfläche für den Startmonat des Abrechnungszeitraums. */
+async function monthOptions() {
+  const locale = await getLocale();
+  return Array.from({ length: 12 }, (_, i) => ({
+    value: String(i + 1),
+    label: new Date(Date.UTC(2000, i, 1)).toLocaleDateString(locale, { month: "long", timeZone: "UTC" }),
+  }));
+}
 
 /** AfA-Felder eines Objekts für PropertyDialog (#103). */
 export function propertyTaxData(p: { buildYear: number | null; afaBasis: unknown; afaStart: Date | null; afaRate: unknown; afaDegressive: boolean }) {
@@ -153,7 +164,7 @@ export async function PropertyDialog({
           name="feeType"
           label={t("fee.type")}
           defaultValue={property?.feeType ?? "PAUSCHAL"}
-          options={await opts("feeType", ["PAUSCHAL", "PRO_EINHEIT", "PROZENT"])}
+          options={await opts("feeType", ["PAUSCHAL", "PRO_EINHEIT", "PROZENT", "KEINE"])}
         />
         <TextField
           name="feeValue"
@@ -183,6 +194,12 @@ export async function PropertyDialog({
           defaultValue={property?.totalArea}
         />
       </div>
+      <SelectField
+        name="billingStartMonth"
+        label={t("properties.billingStartMonth")}
+        defaultValue={String(property?.billingStartMonth ?? 1)}
+        options={await monthOptions()}
+      />
       <p className="pt-2 text-sm font-medium">{t("tax.section")}</p>
       <div className="grid grid-cols-2 gap-4">
         <TextField name="afaBasis" label={t("tax.afaBasis")} type="number" step="0.01" required={false} defaultValue={property?.afaBasis} />
@@ -247,6 +264,9 @@ type UnitData = {
   rooms?: string;
   mea?: string;
   excludeFromOccupancy?: boolean;
+  wohnlage?: string | null;
+  rentIndexAdjust?: string;
+  rentIndexNote?: string | null;
   custom?: Record<string, string>;
 };
 
@@ -312,6 +332,17 @@ export async function UnitDialog({
           <span className="block text-xs text-muted-foreground">{t("units.excludeFromOccupancyHint")}</span>
         </span>
       </label>
+      {/* Wohnwertmerkmale für den Mietspiegel (Issue 04) */}
+      <div className="grid grid-cols-2 gap-4">
+        <SelectField
+          name="wohnlage"
+          label={t("rentIndex.location")}
+          defaultValue={unit?.wohnlage ?? ""}
+          options={[{ value: "", label: t("common.none") }, ...["EINFACH", "MITTEL", "GUT"].map((l) => ({ value: l, label: t(`rentIndex.loc.${l}`) }))]}
+        />
+        <TextField name="rentIndexAdjust" label={t("rentIndex.adjust")} type="number" step="0.01" required={false} defaultValue={unit?.rentIndexAdjust} />
+      </div>
+      <TextAreaField name="rentIndexNote" label={t("rentIndex.features")} rows={2} defaultValue={unit?.rentIndexNote ?? ""} />
       <CustomFields defs={customDefs} values={unit?.custom} />
     </CrudDialog>
   );
@@ -349,7 +380,7 @@ export async function PersonDialog({
     >
       {edit && <input type="hidden" name="id" value={person!.id} />}
       <div className="grid grid-cols-2 gap-4">
-        <TextField name="firstName" label={t("fields.firstName")} defaultValue={person?.firstName} />
+        <TextField name="firstName" label={t("fields.firstName")} required={false} defaultValue={person?.firstName} />
         <TextField name="lastName" label={t("fields.lastName")} defaultValue={person?.lastName} />
       </div>
       <TextField

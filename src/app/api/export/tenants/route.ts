@@ -25,7 +25,7 @@ export async function GET() {
   const rows = renters.map((r) => {
     const warm = Number(r.lease.rentCold) + recurringComponentAmountAt(r.lease.components, new Date());
     return [
-      `${r.person.firstName} ${r.person.lastName}`,
+      `${r.person.firstName} ${r.person.lastName}`.trim(),
       r.person.email ?? "",
       r.person.phone ?? "",
       r.lease.unit.building.property.name,

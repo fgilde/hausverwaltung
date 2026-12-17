@@ -11,7 +11,10 @@ import {
   adjustComponent,
   createAdjustment,
   upsertDeposit,
+  createDepositCharges,
+  addDepositDeduction,
   addRenter,
+  updateRenter,
   addOccupancy,
   answerRentIncreaseAction,
 } from "@/server/actions/leases";
@@ -43,6 +46,7 @@ type LeaseData = {
   personCount: number;
   noticePeriodM: number | null;
   paymentReference: string | null;
+  note?: string | null;
   custom?: Record<string, string>;
 };
 
@@ -143,6 +147,7 @@ export async function LeaseDialog({
         required={false}
         defaultValue={lease?.paymentReference ?? undefined}
       />
+      <TextAreaField name="note" label={t("fields.note")} rows={3} defaultValue={lease?.note ?? ""} />
       <CustomFields defs={customDefs} values={lease?.custom} />
     </CrudDialog>
   );
@@ -296,6 +301,57 @@ export async function DepositDialog({
   );
 }
 
+/** Kaution als Sollstellung anlegen: Einmalzahlung oder Raten (§ 551 Abs. 2 BGB). */
+export async function DepositChargesDialog({ leaseId }: { leaseId: string }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={<CreateTrigger label={t("deposit.createCharges")} variant="outline" />}
+      title={t("deposit.createCharges")}
+      action={createDepositCharges}
+      submitLabel={t("common.create")}
+    >
+      <input type="hidden" name="leaseId" value={leaseId} />
+      <SelectField
+        name="count"
+        label={t("deposit.installments")}
+        defaultValue="3"
+        options={[
+          { value: "1", label: t("deposit.installments1") },
+          { value: "2", label: t("deposit.installmentsN", { n: 2 }) },
+          { value: "3", label: t("deposit.installmentsN", { n: 3 }) },
+        ]}
+      />
+    </CrudDialog>
+  );
+}
+
+/** Position der Kautionsabrechnung: Abzug oder Einbehalt für die ausstehende NK-Abrechnung. */
+export async function DepositDeductionDialog({ depositId }: { depositId: string }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={<CreateTrigger label={t("deposit.addDeduction")} variant="outline" />}
+      title={t("deposit.addDeduction")}
+      action={addDepositDeduction}
+      submitLabel={t("common.add")}
+    >
+      <input type="hidden" name="depositId" value={depositId} />
+      <SelectField
+        name="kind"
+        label={t("fields.type")}
+        defaultValue="ABZUG"
+        options={[
+          { value: "ABZUG", label: t("depositDeduction.ABZUG") },
+          { value: "EINBEHALT", label: t("depositDeduction.EINBEHALT") },
+        ]}
+      />
+      <TextField name="label" label={t("deposit.deductionLabel")} />
+      <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" />
+    </CrudDialog>
+  );
+}
+
 // Personenzahl ändert sich im laufenden Vertrag, z. B. Partner zieht ein (#90).
 export async function OccupancyDialog({ leaseId }: { leaseId: string }) {
   const t = await getTranslations();
@@ -325,6 +381,33 @@ export async function RenterDialog({ leaseId, persons }: { leaseId: string; pers
     >
       <input type="hidden" name="leaseId" value={leaseId} />
       <SelectField name="personId" label={t("leases.selectPerson")} options={persons} />
+      <div className="grid grid-cols-2 gap-4">
+        <TextField name="moveIn" label={t("renter.moveIn")} type="date" required={false} />
+        <TextField name="moveOut" label={t("renter.moveOut")} type="date" required={false} />
+      </div>
+    </CrudDialog>
+  );
+}
+
+/** Ein-/Auszug eines Mitmieters, wenn er vom Vertrag abweicht. */
+export async function RenterDatesDialog({ id, moveIn, moveOut }: { id: string; moveIn: Date | null; moveOut: Date | null }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={
+        <Button variant="ghost" size="icon" aria-label={t("renter.editDates")} title={t("renter.editDates")}>
+          <Pencil className="size-4" />
+        </Button>
+      }
+      title={t("renter.editDates")}
+      action={updateRenter}
+      submitLabel={t("common.save")}
+    >
+      <input type="hidden" name="id" value={id} />
+      <div className="grid grid-cols-2 gap-4">
+        <TextField name="moveIn" label={t("renter.moveIn")} type="date" required={false} defaultValue={iso(moveIn)} />
+        <TextField name="moveOut" label={t("renter.moveOut")} type="date" required={false} defaultValue={iso(moveOut)} />
+      </div>
     </CrudDialog>
   );
 }
@@ -335,19 +418,25 @@ export async function RentIncreaseDialog({
   effectiveGuess,
   capBase,
   capPercent,
+  newRent,
+  reason,
+  triggerLabel,
 }: {
   leaseId: string;
   effectiveGuess: string; // Schätzung: Beginn des dritten Monats nach Zugang in ein paar Tagen
   capBase?: number | null;
   capPercent: number;
+  newRent?: number | null; // Vorschlag aus dem Mietspiegel (Issue 04)
+  reason?: string; // Begründung mit Bezug auf das Mietspiegelfeld
+  triggerLabel?: string;
 }) {
   const t = await getTranslations();
   return (
-    <CrudDialog trigger={<CreateTrigger label={t("rentIncrease.new")} variant="outline" />} title={t("rentIncrease.new")} action={createAdjustment} submitLabel={t("common.create")}>
+    <CrudDialog trigger={<CreateTrigger label={triggerLabel ?? t("rentIncrease.new")} variant="outline" />} title={t("rentIncrease.new")} action={createAdjustment} submitLabel={t("common.create")}>
       <input type="hidden" name="leaseId" value={leaseId} />
       <input type="hidden" name="type" value="ZUSTIMMUNG" />
-      <TextField name="newRentCold" label={t("adjustment.newRent")} type="number" step="0.01" />
-      <TextAreaField name="reason" label={t("rentIncrease.reason")} required rows={3} />
+      <TextField name="newRentCold" label={t("adjustment.newRent")} type="number" step="0.01" defaultValue={newRent ?? undefined} />
+      <TextAreaField name="reason" label={t("rentIncrease.reason")} required rows={reason ? 6 : 3} defaultValue={reason} />
       <p className="text-xs text-muted-foreground">{t("rentIncrease.reasonHint")}</p>
       <div className="grid grid-cols-2 gap-4">
         <TextField name="effectiveDate" label={t("rentIncrease.plannedFrom")} type="date" defaultValue={effectiveGuess} />

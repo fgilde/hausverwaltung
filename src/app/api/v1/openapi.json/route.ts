@@ -247,7 +247,7 @@ const spec = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["firstName", "lastName"],
+                required: ["lastName"],
                 properties: {
                   firstName: { type: "string" },
                   lastName: { type: "string" },

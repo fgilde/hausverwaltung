@@ -65,7 +65,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
     where: { tenantId: user.tenantId, email: { in: outAddrs, mode: "insensitive" } },
     select: { email: true, firstName: true, lastName: true },
   });
-  const nameOf = new Map(contacts.map((c) => [c.email!.toLowerCase(), `${c.firstName} ${c.lastName}`]));
+  const nameOf = new Map(contacts.map((c) => [c.email!.toLowerCase(), `${c.firstName} ${c.lastName}`.trim()]));
   const toLabel = (to: string) =>
     to.split(/[,;]/).map((a) => a.trim()).filter(Boolean).map((a) => addr(nameOf.get(a.toLowerCase()), a)).join(", ");
 
@@ -79,7 +79,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
   const replyTarget = lastIn ?? last;
   const replyTo = lastIn ? lastIn.fromAddress : last.dir === "out" ? last.toAddress : "";
   const counterpart = lastIn
-    ? lastIn.person ? `${lastIn.person.firstName} ${lastIn.person.lastName}` : lastIn.fromName || lastIn.fromAddress
+    ? lastIn.person ? `${lastIn.person.firstName} ${lastIn.person.lastName}`.trim() : lastIn.fromName || lastIn.fromAddress
     : first.dir === "out" ? first.toAddress : "";
 
   return (
@@ -133,7 +133,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
         {messages.map((m) => {
           const from =
             m.dir === "in"
-              ? addr(m.person ? `${m.person.firstName} ${m.person.lastName}` : m.fromName, m.fromAddress)
+              ? addr(m.person ? `${m.person.firstName} ${m.person.lastName}`.trim() : m.fromName, m.fromAddress)
               : m.sentBy?.name
                 ? `${m.sentBy.name} · ${own.from}`
                 : own.from;

@@ -15,13 +15,13 @@ async function leaseRent(tenantId: string, leaseId: string, exceptId?: string) {
       startDate: true, rentCold: true,
       unit: { select: { building: { select: { property: { select: { rentCapPercent: true } } } } } },
       adjustments: {
-        where: { ...(exceptId ? { id: { not: exceptId } } : {}), OR: [{ applied: true }, { type: "ZUSTIMMUNG", status: "ZUGESTIMMT" }] },
-        select: { effectiveDate: true, newRentCold: true, applied: true },
+        where: { ...(exceptId ? { id: { not: exceptId } } : {}), OR: [{ applied: true }, { type: "STAFFEL" }, { type: "INDEX" }, { type: "ZUSTIMMUNG", status: "ZUGESTIMMT" }] },
+        select: { type: true, effectiveDate: true, newRentCold: true, applied: true },
       },
     },
   });
   if (!lease) return null;
-  const steps: RentStep[] = lease.adjustments.map((a) => ({ effectiveDate: a.effectiveDate, newRentCold: Number(a.newRentCold) }));
+  const steps: RentStep[] = lease.adjustments.filter((a) => a.type !== "INDEX" || a.applied).map((a) => ({ effectiveDate: a.effectiveDate, newRentCold: Number(a.newRentCold) }));
   return { lease, steps, initialRent: initialRent(Number(lease.rentCold), lease.adjustments), capPercent: lease.unit.building.property.rentCapPercent };
 }
 
@@ -42,6 +42,10 @@ export function capBaseFor(effectiveDate: Date, steps: RentStep[], initial: numb
 export async function createRentIncrease(tenantId: string, input: z.infer<typeof rentIncreaseSchema>): Promise<{ error: string } | { id: string }> {
   const r = await leaseRent(tenantId, input.leaseId);
   if (!r) return { error: "Vertrag nicht gefunden" };
+  // § 557a Abs. 2 / § 557b Abs. 2 BGB: keine Erhöhung nach § 558 bei Indexmiete und während der Staffel.
+  if (r.lease.adjustments.some((a) => a.type === "INDEX")) return { error: "Bei Indexmiete ist keine Erhöhung nach § 558 BGB möglich (§ 557b Abs. 2)" };
+  if (r.lease.adjustments.some((a) => a.type === "STAFFEL" && a.effectiveDate >= input.effectiveDate))
+    return { error: "Während der Staffelmiete ist keine Erhöhung nach § 558 BGB möglich (§ 557a Abs. 2)" };
   const currentRent = rentAt(input.effectiveDate, r.steps, Number(r.lease.rentCold)) ?? Number(r.lease.rentCold);
   const capBase = capBaseFor(input.effectiveDate, r.steps, r.initialRent, input.capBase);
   if (capBase == null) return { error: "Kaltmiete vor drei Jahren angeben (Bezugsgröße der Kappungsgrenze)" };

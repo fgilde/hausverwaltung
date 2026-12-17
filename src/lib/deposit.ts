@@ -31,3 +31,40 @@ export function depositInterest(
   const interest = capital * (1 + (ratePct * days) / (100 * 365)) - amount;
   return Math.round(interest * 100) / 100;
 }
+
+/** Höchstbetrag der Mietsicherheit: drei Monatsmieten ohne Vorauszahlungen (§ 551 Abs. 1 BGB). */
+export function depositCap(rentCold: number): number {
+  return Math.round(rentCold * 3 * 100) / 100;
+}
+
+export type DepositInstallment = { no: number; of: number; amount: number; dueDate: Date };
+
+/**
+ * Raten nach § 551 Abs. 2 BGB: bis zu drei gleiche Monatsraten, die erste zu Beginn des
+ * Mietverhältnisses, die weiteren mit den unmittelbar folgenden Mieten (fällig am 3. des Monats,
+ * wie die Sollstellungen). Rundungscent in die letzte Rate.
+ */
+export function depositInstallments(amount: number, leaseStart: Date, count: 1 | 2 | 3 = 3): DepositInstallment[] {
+  const cents = Math.round(amount * 100);
+  const part = Math.floor(cents / count);
+  return Array.from({ length: count }, (_, i) => ({
+    no: i + 1,
+    of: count,
+    amount: (i === count - 1 ? cents - part * (count - 1) : part) / 100,
+    dueDate: i === 0 ? leaseStart : new Date(Date.UTC(leaseStart.getUTCFullYear(), leaseStart.getUTCMonth() + i, 3)),
+  }));
+}
+
+export type DepositDeductionLike = { amount: unknown; kind: string };
+
+/**
+ * Kautionsabrechnung: Kaution + Zinsen − Abzüge (z. B. Schäden, offene Miete) − Einbehalt
+ * (für die noch ausstehende Nebenkostenabrechnung). Negativ = Forderung gegen den Mieter.
+ */
+export function depositSettlement(amount: number, interest: number, deductions: DepositDeductionLike[]) {
+  const sum = (k: string) => Math.round(deductions.filter((d) => d.kind === k).reduce((s, d) => s + Number(d.amount), 0) * 100) / 100;
+  const deducted = sum("ABZUG");
+  const retained = sum("EINBEHALT");
+  const payout = Math.round((amount + interest - deducted - retained) * 100) / 100;
+  return { total: Math.round((amount + interest) * 100) / 100, deducted, retained, payout };
+}

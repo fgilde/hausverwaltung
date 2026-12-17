@@ -8,14 +8,9 @@ import { computeWeg } from "@/server/weg";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { unitSortKey } from "@/lib/data-table";
 import { OwnerDialog, PlanDialog, ReserveDialog, ReserveTxDialog, SubcommunityDialog } from "@/components/weg-dialogs";
 import { WegObligations, type ObligationSearchParams } from "@/components/weg-obligations";
 import { CostDialog } from "@/components/cost-dialog";
@@ -79,7 +74,7 @@ export default async function WegPage({
   const scopeLabel = (id: string | null) => (id ? (subName.get(id) ?? "—") : t("weg.wholeCommunity"));
   const unitOpts = units.map((u) => ({ value: u.id, label: u.label }));
   const subOpts = subcommunities.map((s) => ({ value: s.id, label: s.name }));
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
   const unitById = new Map(units.map((u) => [u.id, u]));
 
   return (
@@ -188,21 +183,22 @@ export default async function WegPage({
           {owners.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("weg.noOwners")}</p>
           ) : (
-            <Table>
+            <DataTable id="owners" csvName={t("weg.owners")} defaultSort="unit:asc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("weg.owners")}</TableHead>
-                  <TableHead>{t("leases.unit")}</TableHead>
-                  {subcommunities.length > 0 && <TableHead>{t("weg.subcommunity")}</TableHead>}
-                  <TableHead className="text-right">MEA</TableHead>
-                  <TableHead className="text-right">{t("weg.share")}</TableHead>
-                  <TableHead className="text-right">{t("weg.monthlyHausgeld")}</TableHead>
-                  <TableHead className="w-16 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="owner">{t("weg.owners")}</SortHead>
+                  <SortHead col="unit">{t("leases.unit")}</SortHead>
+                  {subcommunities.length > 0 && <SortHead col="sub">{t("weg.subcommunity")}</SortHead>}
+                  <SortHead col="mea" firstDir="desc" className="text-right">MEA</SortHead>
+                  <SortHead col="share" firstDir="desc" className="text-right">{t("weg.share")}</SortHead>
+                  <SortHead col="hausgeld" firstDir="desc" className="text-right">{t("weg.monthlyHausgeld")}</SortHead>
+                  <SortHead csv={false} className="w-16 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={7}>
                 {owners.map((o) => (
-                  <TableRow key={o.id}>
+                  <DataRow key={o.id} sort={{ owner: `${o.person.lastName} ${o.person.firstName}`, unit: unitSortKey("", o.unit.label), sub: o.unit.subcommunityId ? subName.get(o.unit.subcommunityId) : null, mea: o.unit.mea == null ? null : Number(o.unit.mea), share: Number(o.share), hausgeld: o.line.hausgeld }} search={`${o.person.firstName} ${o.person.lastName} ${o.unit.label}`}>
                     <TableCell className="font-medium">
                       {o.person.firstName} {o.person.lastName}
                     </TableCell>
@@ -220,10 +216,11 @@ export default async function WegPage({
                         <DeleteButton action={deleteOwner} id={o.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>
@@ -265,7 +262,7 @@ export default async function WegPage({
             value: owner.id,
             unitId: owner.unitId,
             personId: owner.personId,
-            label: `${owner.unit.label} · ${owner.person.firstName} ${owner.person.lastName}`,
+            label: `${owner.unit.label} · ${`${owner.person.firstName} ${owner.person.lastName}`.trim()}`,
           }))} />
       )}
 
@@ -279,19 +276,20 @@ export default async function WegPage({
         </CardHeader>
         <CardContent className="space-y-4 p-0">
           {costs.length > 0 && (
-            <Table>
+            <DataTable id="costs" defaultSort="item:asc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("weg.costItem")}</TableHead>
-                  <TableHead>{t("weg.scope")}</TableHead>
-                  <TableHead>{t("statements.method")}</TableHead>
-                  <TableHead className="text-right">{t("fields.amount")}</TableHead>
-                  <TableHead className="w-16" />
+                  <SortHead col="item">{t("weg.costItem")}</SortHead>
+                  <SortHead col="scope">{t("weg.scope")}</SortHead>
+                  <SortHead col="method">{t("statements.method")}</SortHead>
+                  <SortHead col="amount" firstDir="desc" className="text-right">{t("fields.amount")}</SortHead>
+                  <SortHead className="w-16" />
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={5}>
                 {costs.map((c) => (
-                  <TableRow key={c.id}>
+                  <DataRow key={c.id} sort={{ item: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, scope: scopeLabel(c.subcommunityId), method: t(`allocationMethod.${c.method}`), amount: Number(c.amount) }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${scopeLabel(c.subcommunityId)}`}>
                     <TableCell className="font-medium">
                       {t(`costType.${c.type}`)}
                       {c.note && <span className="font-normal text-muted-foreground"> · {c.note}</span>}
@@ -313,33 +311,36 @@ export default async function WegPage({
                           subcommunities={subOpts}
                           cost={{
                             ...c, amount: Number(c.amount), co2Cost: c.co2Cost == null ? null : Number(c.co2Cost),
+                            taxDeductible: c.taxDeductible == null ? null : Number(c.taxDeductible),
                             shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
                           }}
                         />
                         <DeleteButton action={deleteCost} id={c.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
           {owners.length === 0 || actualTotal === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("weg.noActual")}</p>
           ) : (
-            <Table>
+            <DataTable id="actual" csvName={t("weg.title")} defaultSort="unit:asc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("weg.owners")}</TableHead>
-                  <TableHead>{t("leases.unit")}</TableHead>
-                  <TableHead className="text-right">{t("statements.allocated")}</TableHead>
-                  <TableHead className="text-right">{t("weg.yearlyHausgeld")}</TableHead>
-                  <TableHead className="text-right">{t("statements.balance")}</TableHead>
+                  <SortHead col="owner">{t("weg.owners")}</SortHead>
+                  <SortHead col="unit">{t("leases.unit")}</SortHead>
+                  <SortHead col="allocated" firstDir="desc" className="text-right">{t("statements.allocated")}</SortHead>
+                  <SortHead col="hausgeld" firstDir="desc" className="text-right">{t("weg.yearlyHausgeld")}</SortHead>
+                  <SortHead col="balance" firstDir="desc" className="text-right">{t("statements.balance")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={5}>
                 {owners.map((o) => (
-                  <TableRow key={o.id}>
+                  <DataRow key={o.id} sort={{ owner: `${o.person.lastName} ${o.person.firstName}`, unit: unitSortKey("", o.unit.label), allocated: o.line.allocated, hausgeld: o.line.hausgeld, balance: o.line.balance }} search={`${o.person.firstName} ${o.person.lastName} ${o.unit.label}`}>
                     <TableCell className="font-medium">
                       {o.person.firstName} {o.person.lastName}
                     </TableCell>
@@ -351,7 +352,7 @@ export default async function WegPage({
                         {money(o.line.balance, locale, currency)}
                       </Badge>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
                 {unassigned.map((x) => (
                   <TableRow key={x.unit.id} className="text-muted-foreground">
@@ -362,8 +363,9 @@ export default async function WegPage({
                     <TableCell />
                   </TableRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

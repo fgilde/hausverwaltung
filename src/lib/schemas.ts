@@ -52,7 +52,7 @@ export const propertySchema = z.object({
   meaTotal: optionalNum
     .refine((v) => v === undefined || v > 0, "MEA-Summe muss größer 0 sein")
     .transform((v) => (v === undefined ? undefined : round4(v))),
-  feeType: z.enum(["PAUSCHAL", "PRO_EINHEIT", "PROZENT"]),
+  feeType: z.enum(["PAUSCHAL", "PRO_EINHEIT", "PROZENT", "KEINE"]),
   feeValue: optionalNum,
   // Eigentümer/Vermieter, wenn nicht der Mandant (#121); leer = Mandant ist selbst Vermieter
   landlordId: optionalStr.transform((v) => v ?? null),
@@ -61,6 +61,9 @@ export const propertySchema = z.object({
     .optional()
     .transform((v) => v === "true"),
   totalArea: optionalNum,
+  // Abrechnungszeitraum: Startmonat 1–12; leer = unverändert (Neuanlage: Januar)
+  billingStartMonth: optionalNum
+    .refine((v) => v === undefined || (Number.isInteger(v) && v >= 1 && v <= 12), "Startmonat muss zwischen 1 und 12 liegen"),
   // Steuer (#103); leer = null, damit sich ein Wert auch wieder entfernen lässt
   buildYear: optionalNum.transform((v) => (v === undefined ? null : Math.trunc(v))),
   afaBasis: optionalNum.transform((v) => v ?? null),
@@ -97,6 +100,15 @@ export const unitSchema = z.object({
     .transform((v) => (v === undefined ? undefined : round4(v))),
   // nicht selbst vermietet: nicht in Belegung/Leerstand zählen (#138). Checkbox "on", API true/false
   excludeFromOccupancy: z.string().optional().transform((v) => v === "on" || v === "true"),
+  // Wohnwertmerkmale für den Mietspiegel (Issue 04); leer löscht, fehlend lässt unverändert
+  wohnlage: z.enum(["", "EINFACH", "MITTEL", "GUT"]).optional().transform((v) => (v === undefined ? undefined : v || null)),
+  rentIndexAdjust: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v ? parseDecimal(v) : null))
+    .refine((v) => v == null || (Number.isFinite(v) && Math.abs(v) <= 100), "Zu-/Abschlag: -100 bis 100 %"),
+  rentIndexNote: clearableStr,
 });
 
 // Beim Bearbeiten ändert sich die Gebäude-Zuordnung nicht → buildingId nicht
@@ -105,7 +117,8 @@ export const unitSchema = z.object({
 export const unitUpdateSchema = unitSchema.omit({ buildingId: true });
 
 export const personSchema = z.object({
-  firstName: z.string().trim().min(1),
+  // Vorname optional: Firmen, Behörden, Ehepaare („Eheleute Müller“) haben keinen
+  firstName: z.string().trim().optional().default(""),
   lastName: z.string().trim().min(1),
   email: optionalStr,
   phone: optionalStr,
@@ -189,6 +202,7 @@ export const leaseCreateSchema = z.object({
   personCount: z.coerce.number().int().min(0),
   noticePeriodM: optionalNum,
   paymentReference: clearableStr,
+  note: clearableStr,
 });
 
 export const leaseUpdateSchema = z.object({
@@ -199,6 +213,7 @@ export const leaseUpdateSchema = z.object({
   personCount: z.coerce.number().int().min(0),
   noticePeriodM: optionalNum,
   paymentReference: clearableStr,
+  note: clearableStr,
 });
 
 export const rentComponentSchema = z.object({
@@ -247,9 +262,26 @@ export const depositSchema = z.object({
   note: optionalStr,
 });
 
+// Kautionsabrechnung: Abzug (endgültig) oder Einbehalt (bis zur NK-Abrechnung)
+export const depositDeductionSchema = z.object({
+  depositId: z.string().min(1),
+  kind: z.enum(["ABZUG", "EINBEHALT"]),
+  label: z.string().trim().min(1),
+  amount: z.coerce.number().positive(),
+});
+
 export const renterSchema = z.object({
   leaseId: z.string().min(1),
   personId: z.string().min(1),
+  moveIn: optionalDate,
+  moveOut: optionalDate,
+});
+
+// Ein-/Auszug eines Mitmieters ändern; leeres Feld löscht das Datum
+export const renterDatesSchema = z.object({
+  id: z.string().min(1),
+  moveIn: optionalDate.transform((v) => v ?? null),
+  moveOut: optionalDate.transform((v) => v ?? null),
 });
 
 // Notiz (#89): Text als Editor-HTML, optional Objekt/Einheit/Person
@@ -332,6 +364,9 @@ export const costEntrySchema = z.object({
   // externe Abrechnung (#120), z. B. „ista“ vom 12.03.2026
   externalProvider: optionalStr,
   externalDate: optionalDate,
+  // Leistungszeitraum (optional): anteilige Zuordnung zum Abrechnungszeitraum nach Tagen
+  serviceStart: optionalDate,
+  serviceEnd: optionalDate,
   // HeizkostenV-Verbrauchsanteil % (nur Heizung/Warmwasser). Leer → Mandanten-Standard.
   consumptionSharePct: z
     .string()
@@ -339,6 +374,34 @@ export const costEntrySchema = z.object({
     .optional()
     .transform((v) => (v ? Math.min(100, Math.max(0, parseInt(v, 10))) : undefined)),
   note: optionalStr,
+  accountId: optionalStr, // Konto aus dem Kontenplan (#202, #203); die Kostenart folgt dem Konto
+  taxDeductible: optionalNum, // Werbungskosten Anlage V, z. B. Zinsanteil einer Kaufpreisrente (#205)
+});
+
+// Eigenes Konto im Kontenplan (#202), über REST/MCP anlegbar (#203)
+export const costAccountSchema = z.object({
+  number: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? Number(v) : null))
+    .refine((v) => v === null || Number.isInteger(v), "number: ganze Zahl erwartet"),
+  name: z.string().trim().min(1, "name: darf nicht leer sein"),
+  costType: costEntrySchema.shape.type,
+  active: z.enum(["true", "false"]).optional().transform((v) => v !== "false"),
+  // Vorgaben für neue Kostenpositionen (#206); leer = keine Vorgabe
+  umlagefaehig: z.enum(["", "true", "false"]).optional().transform((v) => (v ? v === "true" : null)),
+  method: z.enum(["", "AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA"]).optional().transform((v) => (v ? v : null)),
+});
+
+// Einzelbuchung einer Kostenposition (#204); externalId macht Importe wiederholbar
+export const costBookingSchema = z.object({
+  costEntryId: z.string().min(1),
+  date: z.coerce.date(),
+  amount: z.coerce.number().refine((v) => Number.isFinite(v) && v !== 0, "amount: Betrag ungleich 0 erwartet"),
+  text: optionalStr,
+  paymentId: optionalStr,
+  externalId: optionalStr,
 });
 
 export const ownerSchema = z.object({
@@ -513,7 +576,7 @@ export const userEditSchema = z.object({
   personId: optionalStr,
 });
 
-export const DOCUMENT_CATEGORIES = ["VERTRAG", "RECHNUNG", "ERECHNUNG", "PROTOKOLL", "ABRECHNUNG", "EMAIL_ANHANG", "BRIEF", "BESCHEINIGUNG", "TEILUNGSERKLAERUNG", "SONSTIGES"] as const;
+export const DOCUMENT_CATEGORIES = ["VERTRAG", "RECHNUNG", "ERECHNUNG", "PROTOKOLL", "ABRECHNUNG", "EMAIL_ANHANG", "BRIEF", "BESCHEINIGUNG", "TEILUNGSERKLAERUNG", "FOTO", "GRUNDRISS", "ENERGIEAUSWEIS", "ANGEBOT", "SONSTIGES"] as const;
 
 export const documentEditSchema = z.object({
   name: z.string().trim().min(1),
@@ -528,6 +591,10 @@ export const contractorSchema = z.object({
   trade: z.string().trim().min(1),
   email: optionalStr,
   phone: optionalStr,
+  address: optionalStr,
+  website: optionalStr,
+  bankName: optionalStr,
+  note: optionalStr,
 });
 
 const ticketBase = {

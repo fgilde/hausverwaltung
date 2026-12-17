@@ -6,6 +6,7 @@ import type { Co2Split } from "@/lib/allocation/co2";
 import { leaseReadingShares, meterConsumption } from "@/lib/allocation/meter-split";
 import type { AllocationMethod } from "@/lib/allocation";
 import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear } from "@/lib/rent-components";
+import { billingPeriod, serviceShare, type BillingPeriod } from "@/lib/billing-period";
 
 export { meterConsumption };
 
@@ -41,12 +42,28 @@ export interface StatementResult {
   costs: {
     id: string; type: string; amount: number; method: string; umlagefaehig: boolean; note: string | null; subcommunityId: string | null;
     unitTypes: string[]; consumptionSharePct: number | null; documentCount: number;
+    /** eigenes Konto aus dem Kontenplan (#202) */
+    accountId: string | null; account: { number: number | null; name: string } | null;
+    /** Werbungskosten Anlage V, falls nur ein Teil abziehbar (#205) */
+    taxDeductible: number | null;
+    /** Einzelbuchungen (#204) */
+    bookings: { id: string; date: Date; amount: number; text: string | null }[];
     co2Cost: number | null; co2Kg: number | null; externalProvider: string | null; externalDate: Date | null;
+    /** Jahr, unter dem die Position erfasst ist (bei Leistungszeitraum ggf. nicht das Abrechnungsjahr) */
+    year: number;
+    /** erfasster Betrag; `amount` ist bei Leistungszeitraum nur der Anteil im Abrechnungszeitraum */
+    fullAmount: number;
+    serviceStart: Date | null;
+    serviceEnd: Date | null;
+    /** Anteil des Leistungszeitraums im Abrechnungszeitraum, null = ganz */
+    serviceShare: { days: number; totalDays: number; text: string } | null;
     /** Festanteil je Einheit (#120) */
     shares: Record<string, number>;
   }[];
   units: StatementUnit[];
   totalUmlage: number;
+  /** Abrechnungszeitraum des Objekts (Startmonat, Label "2025/26", Text "01.05.2025 – 30.04.2026") */
+  period: BillingPeriod;
   /** CO2-Kostenaufteilung je Heizposition (#125) */
   co2: (Co2Split & { costId: string })[];
 }
@@ -66,8 +83,12 @@ export async function computeStatement(
   propertyId: string,
   year: number,
 ): Promise<StatementResult> {
-  const yStart = new Date(Date.UTC(year, 0, 1));
-  const yEnd = new Date(Date.UTC(year, 11, 31, 23, 59, 59));
+  // Abrechnungszeitraum: 12 Monate ab dem Startmonat des Objekts (1 = Kalenderjahr)
+  const periodSource = await prisma.property.findFirst({ where: { id: propertyId, tenantId }, select: { billingStartMonth: true } });
+  const period = billingPeriod(year, periodSource?.billingStartMonth ?? 1);
+  const sm = period.startMonth;
+  const yStart = period.start;
+  const yEnd = period.end;
   // ponytail: Pauschale gilt fürs ganze Jahr, sobald sie im Jahr irgendwann gilt; Wechsel Pauschale ↔
   // Vorauszahlung im laufenden Jahr bräuchte eine Aufteilung der Abrechnung nach Zeiträumen.
   const isFlatRate = (components: { type: string; effectiveDate: Date | null; endDate: Date | null }[]) =>
@@ -104,8 +125,16 @@ export async function computeStatement(
       },
     }),
     prisma.costEntry.findMany({
-      where: { tenantId, propertyId, year },
-      include: { _count: { select: { documents: true } }, unitShares: { select: { unitId: true, value: true } } },
+      // ohne Leistungszeitraum: Abrechnungsjahr; mit: jede Position, deren Zeitraum den Abrechnungszeitraum überschneidet
+      where: {
+        tenantId, propertyId,
+        OR: [{ serviceStart: null, year }, { serviceStart: { lte: yEnd }, serviceEnd: { gte: yStart } }],
+      },
+      include: {
+        _count: { select: { documents: true } }, unitShares: { select: { unitId: true, value: true } },
+        account: { select: { number: true, name: true } },
+        bookings: { select: { id: true, date: true, amount: true, text: true }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
+      },
       orderBy: { type: "asc" },
     }),
   ]);
@@ -129,25 +158,33 @@ export async function computeStatement(
       area: Number(u.area),
       persons: u.leases.at(-1)?.personCount ?? 1,
       // Personen tagesgenau je Mietverhältnis und Änderung (#90), nicht mehr die des letzten Vertrags
-      personSlices: personSlices(u.leases, year),
+      personSlices: personSlices(u.leases, year, sm),
       mea: u.mea ?? undefined,
       consumption,
       consumptionBy: { [WATER_GROUP]: meterConsumption(water) },
       readingShares,
       leases: u.leases.map((l) => ({
         id: l.id,
-        monthsActive: monthsActiveInYear(l.startDate, l.endDate, year),
-        fraction: leaseYearShare(l.startDate, l.endDate, year).fraction,
+        monthsActive: monthsActiveInYear(l.startDate, l.endDate, year, sm),
+        fraction: leaseYearShare(l.startDate, l.endDate, year, sm).fraction,
         prepayment: property?.tenant.paidPrepayments
           ? paidPrepaymentForLeaseYear(l.components, l.startDate, l.endDate, year, l.charges.map((c) => ({
               type: c.type, dueDate: c.dueDate, amount: Number(c.amount), description: c.description,
               paid: c.payments.reduce((s, p) => s + Number(p.amount), 0),
-            })))
-          : prepaymentForLeaseYear(l.components, l.startDate, l.endDate, year),
+            })), sm)
+          : prepaymentForLeaseYear(l.components, l.startDate, l.endDate, year, sm),
         flatRate: isFlatRate(l.components),
       })),
     };
   });
+
+  // Leistungszeitraum: nur der Anteil der Tage im Abrechnungszeitraum zählt (z. B. Versicherung 2025 bei Mai–April: 245/365)
+  const shareOf = new Map(
+    costs.map((c) => [c.id, c.serviceStart && c.serviceEnd ? serviceShare(c.serviceStart, c.serviceEnd, period) : null] as const),
+  );
+  const factor = (id: string) => shareOf.get(id)?.fraction ?? 1;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const amountOf = (c: { id: string; amount: unknown }) => r2(Number(c.amount) * factor(c.id));
 
   // HeizkostenV-Verbrauchsanteil: je Position, sonst Mandanten-Standard, sonst 70 %.
   const tenantPct = property?.tenant.heatingConsumptionPct ?? null;
@@ -156,7 +193,7 @@ export async function computeStatement(
     const pct = c.consumptionSharePct ?? tenantPct;
     return {
       id: c.id,
-      amount: Number(c.amount),
+      amount: amountOf(c),
       method: c.method as AllocationMethod,
       umlagefaehig: c.umlagefaehig,
       heating,
@@ -164,7 +201,7 @@ export async function computeStatement(
       ...(WATER_COSTS.includes(c.type) ? { meterGroup: WATER_GROUP } : {}),
       consumptionShare: heating && pct != null ? pct / 100 : undefined,
       ...(c.method === "CUSTOM" ? { shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])) } : {}),
-      ...(heating && c.co2Cost != null ? { co2: { cost: Number(c.co2Cost), kg: c.co2Kg ?? 0, nonResidential: property?.type === "GEWERBE" } } : {}),
+      ...(heating && c.co2Cost != null ? { co2: { cost: r2(Number(c.co2Cost) * factor(c.id)), kg: c.co2Kg ?? 0, nonResidential: property?.type === "GEWERBE" } } : {}),
       // Untergemeinschaft (#42) und Einheitstypen (#105): nur diese Einheiten tragen die Position.
       unitIds:
         c.subcommunityId || c.unitTypes.length
@@ -185,7 +222,7 @@ export async function computeStatement(
   const units: StatementUnit[] = lines.map((line) => {
     const lease = line.leaseId ? leaseById.get(line.leaseId) : undefined;
     const renters = lease?.renters ?? [];
-    const names = renters.map((r) => `${r.person.firstName} ${r.person.lastName}`);
+    const names = renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim());
     // Bei Mieterwechsel Einheit mit Mieter/Zeitraum kennzeichnen, sonst nur Label.
     const multi = (leaseCountByUnit.get(line.unitId) ?? 0) > 1;
     const baseLabel = unitLabelById.get(line.unitId) ?? line.label;
@@ -208,8 +245,8 @@ export async function computeStatement(
             to: lease.endDate && lease.endDate < yEnd ? lease.endDate : yEnd,
           }
         : null,
-      monthsActive: lease ? monthsActiveInYear(lease.startDate, lease.endDate, year) : 0,
-      timeShare: lease ? leaseYearShare(lease.startDate, lease.endDate, year).label : "",
+      monthsActive: lease ? monthsActiveInYear(lease.startDate, lease.endDate, year, sm) : 0,
+      timeShare: lease ? leaseYearShare(lease.startDate, lease.endDate, year, sm).label : "",
       flatRate: !!line.flatRate,
     };
   });
@@ -224,14 +261,23 @@ export async function computeStatement(
         }
       : null,
     costs: costs.map((c) => ({
-      id: c.id, type: c.type, amount: Number(c.amount), method: c.method, umlagefaehig: c.umlagefaehig, note: c.note,
+      id: c.id, type: c.type, amount: amountOf(c), method: c.method, umlagefaehig: c.umlagefaehig, note: c.note,
+      year: c.year, fullAmount: Number(c.amount), serviceStart: c.serviceStart, serviceEnd: c.serviceEnd,
+      serviceShare: (() => {
+        const s = shareOf.get(c.id);
+        return s && s.fraction < 1 ? { days: s.days, totalDays: s.totalDays, text: s.text } : null;
+      })(),
       subcommunityId: c.subcommunityId, unitTypes: c.unitTypes, consumptionSharePct: c.consumptionSharePct,
       documentCount: c._count.documents,
+      accountId: c.accountId, account: c.account,
+      bookings: c.bookings.map((b) => ({ id: b.id, date: b.date, amount: Number(b.amount), text: b.text })),
+      taxDeductible: c.taxDeductible == null ? null : Number(c.taxDeductible),
       co2Cost: c.co2Cost == null ? null : Number(c.co2Cost), co2Kg: c.co2Kg, externalProvider: c.externalProvider, externalDate: c.externalDate,
       shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
     })),
     units,
     totalUmlage,
     co2,
+    period,
   };
 }

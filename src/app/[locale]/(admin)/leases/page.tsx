@@ -10,29 +10,14 @@ import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { LeaseDialog } from "@/components/lease-dialogs";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { unitSortKey } from "@/lib/data-table";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteLease } from "@/server/actions/leases";
 
-// Filter wie bei Personen: Aktiv zuerst und vorausgewählt, "Alle" am Ende. Aktiv = nicht beendet,
-// also auch künftige Verträge, damit ein unterschriebener Vertrag bis zum Einzug nicht verschwindet.
-const LEASE_FILTERS = ["active", "ended", "all"] as const;
-
-export default async function LeasesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>;
-}) {
-  const sp = await searchParams;
-  const filter = LEASE_FILTERS.find((f) => f === sp.status) ?? "active";
+export default async function LeasesPage() {
   const user = await requireUser();
   const t = await getTranslations();
   const locale = await getLocale();
@@ -69,7 +54,7 @@ export default async function LeasesPage({
     value: u.id,
     label: `${u.building.property.name} · ${u.building.name} · ${u.label}`,
   }));
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
 
   const now = new Date();
   const statusOf = (l: (typeof leases)[number]) => {
@@ -77,7 +62,6 @@ export default async function LeasesPage({
     if (l.endDate && l.endDate < now) return { key: "ended", variant: "outline" as const };
     return { key: "active", variant: "secondary" as const };
   };
-  const shown = leases.filter((l) => filter === "all" || (statusOf(l).key === "ended") === (filter === "ended"));
   const warm = (l: (typeof leases)[number]) =>
     Number(l.rentCold) + recurringComponentAmountAt(l.components, now);
 
@@ -97,54 +81,76 @@ export default async function LeasesPage({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {LEASE_FILTERS.map((f) => (
-          <Button
-            key={f}
-            size="sm"
-            variant={filter === f ? "secondary" : "ghost"}
-            aria-current={filter === f ? "true" : undefined}
-            render={<Link href={{ pathname: "/leases", query: { status: f } }} />}
-          >
-            {f === "all" ? t("common.all") : t(`leases.${f}`)}
-          </Button>
-        ))}
-      </div>
-
       <Card>
         <CardContent className="p-0">
-          {shown.length === 0 ? (
+          {leases.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("leases.empty")}</p>
           ) : (
+            <DataTable
+              csvName={t("leases.title")}
+              defaultSort="start:desc"
+              filters={[
+                {
+                  col: "status",
+                  label: t("leases.status"),
+                  options: ["active", "future", "ended"].map((k) => ({ value: k, label: t(`leases.${k}`) })),
+                  defaultValue: "active", // standardmäßig nur laufende Verträge
+
+                },
+                {
+                  col: "property",
+                  label: t("units.property"),
+                  options: [...new Map(leases.map((l) => [l.unit.building.property.id, l.unit.building.property.name]))]
+                    .map(([value, label]) => ({ value, label }))
+                    .sort((a, b) => a.label.localeCompare(b.label, "de")),
+                },
+              ]}
+            >
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("leases.unit")}</TableHead>
-                  <TableHead>{t("leases.tenant")}</TableHead>
-                  <TableHead className="text-right">{t("leases.coldRent")}</TableHead>
-                  <TableHead className="text-right">{t("leases.warmRent")}</TableHead>
-                  <TableHead>{t("leases.start")}</TableHead>
-                  <TableHead>{t("leases.status")}</TableHead>
-                  <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="unit">{t("leases.unit")}</SortHead>
+                  <SortHead col="tenant">{t("leases.tenant")}</SortHead>
+                  <SortHead col="cold" firstDir="desc" className="text-right">{t("leases.coldRent")}</SortHead>
+                  <SortHead col="warm" firstDir="desc" className="text-right">{t("leases.warmRent")}</SortHead>
+                  <SortHead col="start" firstDir="desc">{t("leases.start")}</SortHead>
+                  <SortHead col="end" firstDir="desc">{t("leases.end")}</SortHead>
+                  <SortHead col="status">{t("leases.status")}</SortHead>
+                  <SortHead className="w-24 text-right" csv={false}>{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
-                {shown.map((l) => {
+              <DataBody colSpan={8}>
+                {leases.map((l) => {
                   const st = statusOf(l);
+                  const unitLabel = `${l.unit.building.property.name} · ${l.unit.label}`;
+                  const tenants = l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ");
                   return (
-                    <TableRow key={l.id} className={st.key === "ended" ? "text-muted-foreground" : undefined}>
+                    <DataRow
+                      key={l.id}
+                      sort={{
+                        unit: unitSortKey(l.unit.building.property.name, l.unit.label),
+                        tenant: l.renters.map((r) => `${r.person.lastName} ${r.person.firstName}`).join(", "),
+                        cold: Number(l.rentCold),
+                        warm: warm(l),
+                        start: l.startDate.getTime(),
+                        end: l.endDate ? l.endDate.getTime() : null,
+                        status: ["active", "future", "ended"].indexOf(st.key),
+                      }}
+                      search={`${unitLabel} ${tenants} ${l.paymentReference ?? ""}`}
+                      filter={{ status: st.key, property: l.unit.building.property.id }}
+                    >
                       <TableCell className="font-medium">
                         <Link href={`/leases/${l.id}`} className="hover:underline">
-                          {l.unit.building.property.name} · {l.unit.label}
+                          {unitLabel}
                         </Link>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") ||
-                          t("common.none")}
+                        {tenants || t("common.none")}
                       </TableCell>
                       <TableCell className="text-right">{money(Number(l.rentCold), locale, currency)}</TableCell>
                       <TableCell className="text-right">{money(warm(l), locale, currency)}</TableCell>
                       <TableCell>{date(l.startDate, df)}</TableCell>
+                      <TableCell className={l.endDate ? "" : "text-muted-foreground"}>{l.endDate ? date(l.endDate, df) : t("leases.unlimited")}</TableCell>
                       <TableCell>
                         <Badge variant={st.variant}>{t(`leases.${st.key}`)}</Badge>
                       </TableCell>
@@ -168,11 +174,12 @@ export default async function LeasesPage({
                           <DeleteButton action={deleteLease} id={l.id} />
                         </div>
                       </TableCell>
-                    </TableRow>
+                    </DataRow>
                   );
                 })}
-              </TableBody>
+              </DataBody>
             </Table>
+            </DataTable>
           )}
         </CardContent>
       </Card>

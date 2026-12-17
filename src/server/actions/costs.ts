@@ -6,6 +6,9 @@ import { requireWriter } from "@/lib/rbac";
 import { costEntrySchema, parseDecimal, type ActionState } from "@/lib/schemas";
 import { subcommunityValid } from "@/server/weg";
 import { costShares } from "@/lib/cost-shares";
+import { servicePeriodError } from "@/lib/billing-period";
+import { parseAccountChoice } from "@/lib/cost-account";
+import { bookingTotal } from "@/lib/cost-booking-db";
 import type { UnitType } from "@prisma/client";
 
 const UNIT_TYPES: UnitType[] = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
@@ -15,8 +18,19 @@ const unitTypesOf = (fd: FormData) =>
   fd.getAll("unitTypes").map(String).filter((v): v is UnitType => (UNIT_TYPES as string[]).includes(v));
 
 async function parseCost(fd: FormData, tenantId: string) {
+  // Konto aus dem Kontenplan (#202): eigenes Konto bestimmt die Kostenart, sonst Standardkonto der Kostenart
+  let accountId: string | null = null;
+  const choice = parseAccountChoice(String(fd.get("account") ?? ""));
+  if (choice && "accountId" in choice) {
+    const a = await prisma.costAccount.findFirst({ where: { id: choice.accountId, tenantId }, select: { id: true, costType: true } });
+    if (!a) return { error: "Konto nicht gefunden" };
+    accountId = a.id;
+    fd.set("type", a.costType);
+  } else if (choice) fd.set("type", choice.type);
   const r = costEntrySchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
+  const periodError = servicePeriodError(r.data.serviceStart, r.data.serviceEnd);
+  if (periodError) return { error: periodError };
   const prop = await prisma.property.findFirst({
     where: { id: r.data.propertyId, tenantId },
     select: { id: true },
@@ -31,7 +45,7 @@ async function parseCost(fd: FormData, tenantId: string) {
     .map(([k, v]) => ({ unitId: k.slice(6), value: parseDecimal(String(v)) }));
   const s = await costShares(tenantId, r.data.propertyId, r.data.method, raw);
   if ("error" in s) return { error: s.error };
-  return { data: { ...r.data, unitTypes: unitTypesOf(fd) }, shares: s.shares };
+  return { data: { ...r.data, unitTypes: unitTypesOf(fd), accountId }, shares: s.shares };
 }
 
 export async function createCost(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -50,11 +64,15 @@ export async function updateCost(_p: ActionState, fd: FormData): Promise<ActionS
   const r = await parseCost(fd, user.tenantId);
   if (!r.data) return { error: r.error };
   const { propertyId, year, ...data } = r.data;
+  // Mit Einzelbuchungen (#204) bleibt der Betrag deren Summe
+  const booked = await bookingTotal(user.tenantId, id);
+  if (booked.count) data.amount = booked.sum;
   const res = await prisma.costEntry.updateMany({
     where: { id, tenantId: user.tenantId, propertyId, year },
     data: {
       ...data, subcommunityId: data.subcommunityId ?? null, consumptionSharePct: data.consumptionSharePct ?? null, note: data.note ?? null,
       co2Cost: data.co2Cost ?? null, co2Kg: data.co2Kg ?? null, externalProvider: data.externalProvider ?? null, externalDate: data.externalDate ?? null,
+      serviceStart: data.serviceStart ?? null, serviceEnd: data.serviceEnd ?? null, taxDeductible: data.taxDeductible ?? null,
     },
   });
   if (res.count === 0) return { error: "Kostenposition nicht gefunden" };

@@ -18,6 +18,8 @@ const PAYMENT_DAYS = 30;
 export function statementPaymentText(s: {
   balance: number; // >0 Guthaben, <0 Nachzahlung
   allocated: number;
+  /** aktive Monate im Abrechnungszeitraum (Grundlage der neuen Vorauszahlung), Standard 12 */
+  monthsActive?: number;
   date: Date;
   iban?: string | null;
   holder?: string | null;
@@ -36,8 +38,8 @@ export function statementPaymentText(s: {
     iban: s.iban ?? "",
     kontoinhaber: s.holder ?? "",
     verwendungszweck: s.purpose,
-    // Anpassung der Vorauszahlung (§ 560 Abs. 4 BGB): Jahreskosten / 12, auf volle Euro aufgerundet
-    neue_vorauszahlung: fmt(Math.ceil(s.allocated / 12)),
+    // Anpassung der Vorauszahlung (§ 560 Abs. 4 BGB): Kosten je aktivem Monat, auf volle Euro aufgerundet
+    neue_vorauszahlung: fmt(Math.ceil(s.allocated / (s.monthsActive && s.monthsActive > 0 ? s.monthsActive : 12) - 1e-9)),
   };
   const tpl = s.balance < 0 ? s.textDue || DEFAULT_TEXT_DUE : s.textCredit || DEFAULT_TEXT_CREDIT;
   return renderTemplate(tpl, ctx).trim();

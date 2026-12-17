@@ -3,11 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { roleAllows, WRITE_ROLES, assignableRoles, canDeleteUser, type SessionUser } from "@/lib/rbac";
 import type { ApiPrincipal } from "@/lib/api-auth";
 import * as S from "@/lib/schemas";
-import { deleteFile } from "@/lib/storage";
+import { deleteDocumentStorage } from "@/lib/document-file";
 import { audit } from "@/lib/audit";
 import { recordTicketUpdate, type TicketChange } from "@/lib/ticket-history";
 import { editPayment, deletePayment } from "@/lib/payment-edit";
 import { costShares } from "@/lib/cost-shares";
+import { servicePeriodError } from "@/lib/billing-period";
+import { syncCostAmount } from "@/lib/cost-booking-db";
 
 // Generische, mandanten-gescopte Schreibschicht für REST-API + MCP.
 // Nutzt dieselben zod-Schemas wie die Server Actions (Feld-Whitelist, Enums,
@@ -30,7 +32,7 @@ type Def = {
   update?: z.ZodTypeAny; // fehlt → nicht aktualisierbar
   relations?: Record<string, string>; // Feld → Delegate für Tenant-Prüfung
   custom?: boolean; // Json-Feld `custom` erlaubt
-  special?: "lease" | "resolution" | "agenda" | "user" | "document" | "ticket" | "payment" | "cost" | "subcommunity";
+  special?: "lease" | "resolution" | "agenda" | "user" | "document" | "ticket" | "payment" | "cost" | "subcommunity" | "costAccount" | "costBooking";
   upsertBy?: string[]; // Felder für Upsert-Where (statt create)
 };
 
@@ -102,7 +104,15 @@ export const REGISTRY: Record<string, Def> = {
   payment: { model: "payment", create: S.paymentSchema, update: S.paymentSchema, relations: { chargeId: "charge", accountId: "account" }, special: "payment" },
   mandate: { model: "sepaMandate", create: S.mandateSchema, relations: { personId: "person" } },
   // unitShares [{unitId, value}] für Schlüssel CUSTOM (#133)
-  cost: { model: "costEntry", create: S.costEntrySchema, update: S.costEntrySchema, relations: { propertyId: "property", subcommunityId: "subcommunity" }, special: "cost" },
+  // accountId (#203): Konto aus dem Kontenplan, die Kostenart folgt dem Konto; null löst die Zuordnung
+  cost: { model: "costEntry", create: S.costEntrySchema, update: S.costEntrySchema, relations: { propertyId: "property", subcommunityId: "subcommunity", accountId: "costAccount" }, special: "cost" },
+  // Kontenplan (#202, #203): Nummer je Mandant eindeutig; geänderte Kostenart gilt für alle Positionen und Regeln des Kontos
+  "cost-account": { model: "costAccount", create: S.costAccountSchema, update: S.costAccountSchema, special: "costAccount" },
+  // Einzelbuchungen (#204): Betrag der Kostenposition = Summe; gleiche externalId legt nichts doppelt an
+  "cost-booking": {
+    model: "costBooking", create: S.costBookingSchema, update: S.costBookingSchema.omit({ costEntryId: true, externalId: true }),
+    relations: { costEntryId: "costEntry", paymentId: "payment" }, special: "costBooking",
+  },
   // Untergemeinschaft einer WEG (#134); Einheiten über die Operation assign_subcommunity_units
   subcommunity: { model: "subcommunity", create: S.subcommunitySchema, update: S.subcommunitySchema.pick({ name: true }), special: "subcommunity" },
   "economic-plan": { model: "economicPlan", create: S.economicPlanSchema, relations: { propertyId: "property" }, upsertBy: ["propertyId", "year"] },
@@ -199,9 +209,11 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   requireWrite(p);
   if (def.special === "document") throw new ApiWriteError("Dokumente über die Operation upload_document anlegen", 405);
   const { out, customData } = normalize(body, !!def.custom);
+  if (def.special === "cost") await typeFromAccount(p.tenantId, out, true);
   const data = parse(def.create, out);
   await checkRelations(p.tenantId, def.relations, data);
   const tenantId = p.tenantId;
+  if (def.special === "costAccount") await accountNumberFree(tenantId, data.number as number | null);
 
   if (def.special === "user") {
     const bcrypt = (await import("bcryptjs")).default;
@@ -248,9 +260,21 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   }
 
   if (def.special === "cost") {
+    const pe = servicePeriodError(data.serviceStart as Date | undefined, data.serviceEnd as Date | undefined);
+    if (pe) throw new ApiWriteError(pe, 400);
     const s = await costShares(tenantId, String(data.propertyId), String(data.method), sharesOf(body));
     if ("error" in s) throw new ApiWriteError(s.error, 400);
     const row = await db.costEntry.create({ data: { ...data, tenantId, ...(s.shares.length ? { unitShares: { create: s.shares } } : {}) } });
+    return { id: row.id };
+  }
+
+  if (def.special === "costBooking") {
+    if (data.externalId) {
+      const hit = await db.costBooking.findFirst({ where: { tenantId, externalId: data.externalId }, select: { id: true } });
+      if (hit) return { id: hit.id, existing: true };
+    }
+    const row = await db.costBooking.create({ data: { ...data, tenantId } });
+    await syncCostAmount(tenantId, String(data.costEntryId));
     return { id: row.id };
   }
 
@@ -304,13 +328,24 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   if (def.special === "ticket") return patchTicket(p, id, body ?? {});
   if (def.special === "payment") return patchPayment(p, id, body ?? {});
   const { out, customData } = normalize(body, !!def.custom);
+  if (def.special === "cost") await typeFromAccount(p.tenantId, out);
   // Teil-Update (#111): nur gesendete Felder prüfen und ändern
   const data = Object.fromEntries(Object.entries(parse(partialOf(def.update), out)).filter(([k]) => k in out));
+  if (def.special === "cost" && body && "accountId" in body && !body.accountId) data.accountId = null; // Zuordnung lösen (#203)
   await checkRelations(p.tenantId, def.relations, data);
+  if (def.special === "costAccount" && "number" in data) await accountNumberFree(p.tenantId, data.number as number | null, id);
   const before = def.special === "cost"
     ? await db.costEntry.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, propertyId: true, method: true } })
     : null;
   if (def.special === "cost" && !before) throw new ApiWriteError("Nicht gefunden", 404);
+  if (before && ("serviceStart" in data || "serviceEnd" in data)) {
+    // Teil-Update: fehlende Grenze aus dem Bestand, damit nie nur eine gesetzt ist
+    const cur = await db.costEntry.findFirst({ where: { id }, select: { serviceStart: true, serviceEnd: true } });
+    const start = "serviceStart" in data ? (data.serviceStart as Date | undefined) : cur?.serviceStart;
+    const end = "serviceEnd" in data ? (data.serviceEnd as Date | undefined) : cur?.serviceEnd;
+    const pe = servicePeriodError(start, end);
+    if (pe) throw new ApiWriteError(pe, 400);
+  }
   // Festanteile (#133): unitShares ersetzt die Anteile; ohne unitShares bleiben sie
   let shares: { unitId: string; value: number }[] | null = null;
   if (before) {
@@ -337,9 +372,35 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
       db.costUnitShare.createMany({ data: shares.map((x) => ({ ...x, costEntryId: id })) }),
     ]);
   }
+  if (def.special === "costBooking") {
+    const b = await db.costBooking.findFirst({ where: { id, tenantId: p.tenantId }, select: { costEntryId: true } });
+    if (b) await syncCostAmount(p.tenantId, b.costEntryId);
+  }
+  if (def.special === "costAccount" && data.costType) {
+    await db.$transaction([
+      db.costEntry.updateMany({ where: { tenantId: p.tenantId, accountId: id }, data: { type: data.costType } }),
+      db.expenseRule.updateMany({ where: { tenantId: p.tenantId, accountId: id }, data: { costType: data.costType } }),
+    ]);
+  }
   const changed = [...Object.keys(data), ...(customData ? ["custom"] : []), ...(shares ? ["unitShares"] : [])];
   await audit(actorOf(p), "UPDATE", def.model[0].toUpperCase() + def.model.slice(1), id, `API: ${changed.join(", ")}`);
   return { id, updated: 1 };
+}
+
+/** Kontenplan (#203): Mit accountId bestimmt das Konto die Kostenart; fehlende method/umlagefaehig aus den Vorgaben (#206). */
+async function typeFromAccount(tenantId: string, out: Record<string, unknown>, fillDefaults = false) {
+  if (!out.accountId) return;
+  const a = await db.costAccount.findFirst({ where: { id: out.accountId, tenantId }, select: { costType: true, method: true, umlagefaehig: true } });
+  if (!a) throw new ApiWriteError("accountId: nicht gefunden", 400);
+  out.type = a.costType;
+  if (fillDefaults && out.method === undefined && a.method) out.method = a.method;
+  if (fillDefaults && out.umlagefaehig === undefined && a.umlagefaehig != null) out.umlagefaehig = String(a.umlagefaehig);
+}
+
+async function accountNumberFree(tenantId: string, number: number | null | undefined, exceptId?: string) {
+  if (number == null) return;
+  const hit = await db.costAccount.findFirst({ where: { tenantId, number, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
+  if (hit) throw new ApiWriteError(`number: ${number} ist schon vergeben`, 409);
 }
 
 /** unitShares aus dem JSON-Body: [{ unitId, value }] (#133). */
@@ -415,9 +476,17 @@ export async function apiDelete(p: ApiPrincipal, entity: string, id: string) {
     // wie in der Oberfläche hart: Datei im Storage und Datensatz
     const doc = await db.document.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, name: true, storageKey: true } });
     if (!doc) throw new ApiWriteError("Nicht gefunden", 404);
-    await deleteFile(doc.storageKey);
     await db.document.delete({ where: { id: doc.id } });
+    await deleteDocumentStorage(doc.storageKey);
     await audit(actorOf(p), "DELETE", "Document", id, `API: ${doc.name}`);
+    return { id, deleted: 1 };
+  }
+
+  if (def.special === "costBooking") {
+    const b = await db.costBooking.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, costEntryId: true } });
+    if (!b) throw new ApiWriteError("Nicht gefunden", 404);
+    await db.costBooking.delete({ where: { id: b.id } });
+    await syncCostAmount(p.tenantId, b.costEntryId);
     return { id, deleted: 1 };
   }
 

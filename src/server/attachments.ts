@@ -46,6 +46,6 @@ export async function attachmentImportOptions(tenantId: string) {
   return {
     properties: properties.map((p) => ({ value: p.id, label: p.name })),
     units: units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` })),
-    persons: persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` })),
+    persons: persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` })),
   };
 }

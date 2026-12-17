@@ -5,14 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { unitSortKey } from "@/lib/data-table";
 
 export default async function ZensusPage() {
   const user = await requireUser();
@@ -45,23 +40,24 @@ export default async function ZensusPage() {
           {units.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("units.empty")}</p>
           ) : (
-            <Table>
+            <DataTable csvName={t("zensus.title")} defaultSort="unit:asc" filters={[{ col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("units.property")}</TableHead>
-                  <TableHead>{t("fields.label")}</TableHead>
-                  <TableHead>{t("fields.type")}</TableHead>
-                  <TableHead className="text-right">{t("fields.area")}</TableHead>
-                  <TableHead className="text-right">{t("fields.rooms")}</TableHead>
-                  <TableHead className="text-right">{t("zensus.rent")}</TableHead>
-                  <TableHead>{t("units.status")}</TableHead>
+                  <SortHead col="property">{t("units.property")}</SortHead>
+                  <SortHead col="unit">{t("fields.label")}</SortHead>
+                  <SortHead col="type">{t("fields.type")}</SortHead>
+                  <SortHead col="area" firstDir="desc" className="text-right">{t("fields.area")}</SortHead>
+                  <SortHead col="rooms" firstDir="desc" className="text-right">{t("fields.rooms")}</SortHead>
+                  <SortHead col="rent" firstDir="desc" className="text-right">{t("zensus.rent")}</SortHead>
+                  <SortHead col="status">{t("units.status")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={7}>
                 {units.map((u) => {
                   const l = activeLease(u);
                   return (
-                    <TableRow key={u.id}>
+                    <DataRow key={u.id} sort={{ property: unitSortKey(u.building.property.name, u.label), unit: unitSortKey(u.building.property.name, u.label), type: t(`unitType.${u.type}`), area: Number(u.area), rooms: u.rooms ? Number(u.rooms) : null, rent: l ? Number(l.rentCold) : null, status: l ? 0 : 1 }} search={`${u.building.property.name} ${u.label} ${t(`unitType.${u.type}`)}`} filter={{ status: l ? "occupied" : "vacant" }}>
                       <TableCell className="text-muted-foreground">{u.building.property.name}</TableCell>
                       <TableCell className="font-medium">{u.label}</TableCell>
                       <TableCell>{t(`unitType.${u.type}`)}</TableCell>
@@ -75,11 +71,12 @@ export default async function ZensusPage() {
                           <Badge variant="outline">{t("units.vacant")}</Badge>
                         )}
                       </TableCell>
-                    </TableRow>
+                    </DataRow>
                   );
                 })}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

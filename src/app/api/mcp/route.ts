@@ -101,14 +101,14 @@ const TOOLS: Tool[] = [
   {
     name: "list_costs",
     description:
-      "Kostenpositionen (Betriebskosten, Grundlage von Abrechnung und Anlage V) mit Betrag, Schlüssel, Umlagefähigkeit, Untergemeinschaft, Einheitstypen, Verbrauchsanteil, CO2, externer Abrechnung, Notiz und Festanteilen (unitShares bei CUSTOM). Optional propertyId und year. Vor dem Anlegen prüfen, um Dubletten zu vermeiden.",
+      "Kostenpositionen (Betriebskosten, Grundlage von Abrechnung und Anlage V) mit Konto aus dem Kontenplan (accountId, account), Betrag, abziehbarem Anteil für die Anlage V (taxDeductible, null = voller Betrag), Schlüssel, Umlagefähigkeit, Untergemeinschaft, Einheitstypen, Verbrauchsanteil, CO2, externer Abrechnung, Notiz und Festanteilen (unitShares bei CUSTOM). Optional propertyId und year. Vor dem Anlegen prüfen, um Dubletten zu vermeiden.",
     inputSchema: obj({ propertyId: str, year: int }),
     run: (p, a) => data.listCosts(p.tenantId, { propertyId: a.propertyId ? String(a.propertyId) : undefined, year: Number(a.year) || undefined }),
   },
   {
     name: "get_statement",
     description:
-      "Betriebskostenabrechnung eines Objekts und Jahres berechnen (nur lesen, nichts wird gebucht oder versendet): je Einheit/Mietverhältnis umgelegte Kosten, Vorauszahlung und Saldo (>0 Guthaben, <0 Nachzahlung), dazu Summe der umlagefähigen Kosten. Zum Prüfen vor dem Versand.",
+      "Betriebskostenabrechnung eines Objekts und Abrechnungsjahres berechnen (nur lesen, nichts wird gebucht oder versendet). year = Jahr, in dem der Abrechnungszeitraum beginnt (Objekt-Feld billingStartMonth, z. B. 5 → year 2025 = 01.05.2025–30.04.2026); Ergebnis enthält period (Label, Zeitraum). Je Einheit/Mietverhältnis umgelegte Kosten, Vorauszahlung und Saldo (>0 Guthaben, <0 Nachzahlung), dazu Summe der umlagefähigen Kosten. Zum Prüfen vor dem Versand.",
     inputSchema: obj({ propertyId: str, year: int }, ["propertyId", "year"]),
     run: async (p, a) => {
       const st = await computeStatement(p.tenantId, String(a.propertyId), Number(a.year));
@@ -116,6 +116,7 @@ const TOOLS: Tool[] = [
       return {
         property: { id: st.property.id, name: st.property.name },
         year: Number(a.year),
+        period: { label: st.period.label, text: st.period.text, startMonth: st.period.startMonth },
         totalUmlage: st.totalUmlage,
         costs: st.costs.map((c) => ({ id: c.id, type: c.type, amount: c.amount, method: c.method, umlagefaehig: c.umlagefaehig })),
         units: st.units.map((u) => ({
@@ -124,6 +125,20 @@ const TOOLS: Tool[] = [
         })),
       };
     },
+  },
+  {
+    name: "list_cost_bookings",
+    description:
+      "Einzelbuchungen einer Kostenposition (#204) mit Datum, Betrag, Text, verknüpfter Zahlung (paymentId) und externalId. Hat eine Position Buchungen, ist ihr Betrag deren Summe. Anlegen/Ändern/Löschen über create_record/update_record/delete_record mit entity cost-booking (Felder costEntryId, date, amount, text, paymentId, externalId; gleiche externalId legt nichts doppelt an).",
+    inputSchema: obj({ costId: str }, ["costId"]),
+    run: (p, a) => data.listCostBookings(p.tenantId, String(a.costId)),
+  },
+  {
+    name: "list_cost_accounts",
+    description:
+      "Eigener Kontenplan (#202): Konten mit Nummer, Bezeichnung, Kostenart (costType), aktiv und Anzahl zugeordneter Kostenpositionen. Kostenpositionen ohne accountId laufen auf dem Standardkonto ihrer Kostenart. Anlegen/Ändern über create_record/update_record mit entity cost-account; Kostenposition zuordnen über update_record entity cost mit accountId (die Kostenart folgt dem Konto, null löst die Zuordnung).",
+    inputSchema: obj({}),
+    run: (p) => data.listCostAccounts(p.tenantId),
   },
   {
     name: "list_accounts",
@@ -298,11 +313,11 @@ const TOOLS: Tool[] = [
     description: "Neue Person/Kontakt anlegen (z. B. Interessent).",
     inputSchema: obj(
       { firstName: str, lastName: str, email: str, phone: str, type: str },
-      ["firstName", "lastName"],
+      ["lastName"],
     ),
     run: (p, a) =>
       data.createPerson(p.tenantId, {
-        firstName: String(a.firstName),
+        firstName: a.firstName ? String(a.firstName) : "",
         lastName: String(a.lastName),
         email: a.email ? String(a.email) : undefined,
         phone: a.phone ? String(a.phone) : undefined,

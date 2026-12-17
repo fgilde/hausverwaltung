@@ -26,7 +26,7 @@ export function NewPersonRows() {
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Input name="newPerson.firstName" placeholder={t("fields.firstName")} aria-label={t("fields.firstName")} required />
+            <Input name="newPerson.firstName" placeholder={t("fields.firstName")} aria-label={t("fields.firstName")} />
             <Input name="newPerson.lastName" placeholder={t("fields.lastName")} aria-label={t("fields.lastName")} required />
             <Input name="newPerson.email" type="email" placeholder={t("fields.email")} aria-label={t("fields.email")} />
             <Input name="newPerson.phone" placeholder={t("fields.phone")} aria-label={t("fields.phone")} />

@@ -6,14 +6,8 @@ import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { Clock } from "lucide-react";
 import { TicketDialog, TicketHistoryDialog, ContractorDialog, MaintenanceDialog } from "@/components/ticket-dialogs";
 import { DeleteButton } from "@/components/delete-button";
@@ -26,6 +20,7 @@ import {
   addTicketTime,
 } from "@/server/actions/maintenance";
 import { PhoneLink } from "@/components/phone-link";
+import { Link } from "@/i18n/navigation";
 
 export default async function TicketsPage() {
   const user = await requireUser();
@@ -86,24 +81,29 @@ export default async function TicketsPage() {
           {tickets.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("tickets.empty")}</p>
           ) : (
-            <Table>
+            <DataTable csvName={t("tickets.title")} defaultSort="status:asc" filters={[{ col: "status", label: t("tickets.status"), options: ["OFFEN", "IN_ARBEIT", "WARTEND", "ERLEDIGT"].map((k) => ({ value: k, label: t(`ticketStatus.${k}`) })) }, { col: "prio", label: t("tickets.priority"), options: ["HOCH", "MITTEL", "NIEDRIG"].map((k) => ({ value: k, label: t(`ticketPriority.${k}`) })) }, { col: "cat", label: t("tickets.category"), options: [...new Set(tickets.map((x) => x.category))].map((k) => ({ value: k, label: t(`ticketCategory.${k}`) })) }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.name")}</TableHead>
-                  <TableHead>{t("tickets.category")}</TableHead>
-                  <TableHead>{t("tickets.priority")}</TableHead>
-                  <TableHead>{t("tickets.status")}</TableHead>
-                  <TableHead>{t("tickets.dueDate")}</TableHead>
-                  <TableHead>{t("tickets.assignee")}</TableHead>
-                  <TableHead className="text-right">{t("tickets.time")}</TableHead>
-                  <TableHead className="w-32 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="title">{t("fields.name")}</SortHead>
+                  <SortHead col="cat">{t("tickets.category")}</SortHead>
+                  <SortHead col="prio" firstDir="desc">{t("tickets.priority")}</SortHead>
+                  <SortHead col="status">{t("tickets.status")}</SortHead>
+                  <SortHead col="due">{t("tickets.dueDate")}</SortHead>
+                  <SortHead col="assignee">{t("tickets.assignee")}</SortHead>
+                  <SortHead col="time" firstDir="desc" className="text-right">{t("tickets.time")}</SortHead>
+                  <SortHead csv={false} className="w-32 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={8}>
                 {tickets.map((tk) => {
                   const overdue = tk.dueDate && tk.dueDate < now && tk.status !== "ERLEDIGT";
+                  // Standard: offen → in Arbeit → wartend → erledigt, darin Priorität hoch zuerst, dann Fälligkeit
+                  const stRank = ["OFFEN", "IN_ARBEIT", "WARTEND", "ERLEDIGT"].indexOf(tk.status);
+                  const prRank = ["NIEDRIG", "MITTEL", "HOCH"].indexOf(tk.priority);
+                  const dueKey = tk.dueDate ? tk.dueDate.toISOString().slice(0, 10) : "9999";
                   return (
-                    <TableRow key={tk.id}>
+                    <DataRow key={tk.id} sort={{ title: tk.title, cat: t(`ticketCategory.${tk.category}`), prio: prRank, status: `${stRank}|${2 - prRank}|${dueKey}`, due: tk.dueDate?.getTime() ?? null, assignee: tk.assignee?.name ?? null, time: tk.timeSpentMin }} search={`${tk.title} ${tk.description ?? ""} ${t(`ticketCategory.${tk.category}`)} ${t(`ticketStatus.${tk.status}`)} ${tk.assignee?.name ?? ""}`} filter={{ status: tk.status, prio: tk.priority, cat: tk.category }}>
                       <TableCell className="font-medium">{tk.title}</TableCell>
                       <TableCell className="text-muted-foreground">{t(`ticketCategory.${tk.category}`)}</TableCell>
                       <TableCell>
@@ -161,11 +161,12 @@ export default async function TicketsPage() {
                           <DeleteButton action={deleteTicket} id={tk.id} />
                         </div>
                       </TableCell>
-                    </TableRow>
+                    </DataRow>
                   );
                 })}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>
@@ -184,7 +185,9 @@ export default async function TicketsPage() {
               contractors.map((c) => (
                 <div key={c.id} className="flex items-center justify-between rounded-md border px-3 py-2">
                   <div className="text-sm">
-                    <span className="font-medium">{c.name}</span>
+                    <Link href={`/contractors/${c.id}`} className="font-medium hover:underline" data-testid={`contractor-${c.id}`}>
+                      {c.name}
+                    </Link>
                     <span className="text-muted-foreground"> · {c.trade}</span>
                     {c.phone || c.email ? (
                       <div className="text-xs text-muted-foreground">

@@ -1,21 +1,28 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
+import { accountLabel, accountOptions } from "@/lib/cost-account";
+import { assignCostAccount } from "@/server/actions/cost-accounts";
+import { AddBookingDialog, BookingList } from "@/components/cost-bookings";
+import { getDateLocale } from "@/lib/date-locale";
 import { getTranslations, getLocale } from "next-intl/server";
-import { FileText, Printer, TriangleAlert } from "lucide-react";
+import { CalendarRange, ChevronRight, CircleAlert, FileText, Lock, Printer, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { computeStatement } from "@/server/statements";
+import { statementDiffers, statementFor } from "@/server/statement-runs";
+import { loadLineStates } from "@/server/statement-lines";
+import { statementChecks, type StatementCheck } from "@/lib/statement-checks";
+import { statementDeadline } from "@/lib/statement-run";
+import { StatementLineDialog, StatementRunButtons, type StatementLineInfo } from "@/components/statement-workflow";
+import { date as fmtDate } from "@/lib/format";
+import { billingPeriodLabel } from "@/lib/billing-period";
+import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { unitSortKey } from "@/lib/data-table";
 import { CostDialog } from "@/components/cost-dialog";
 import { LinkedDocs } from "@/components/document-dialog";
 import { DeleteButton } from "@/components/delete-button";
@@ -46,17 +53,132 @@ export default async function StatementsPage({
   const propertyId = sp.propertyId || properties[0]?.id;
   const year = Number(sp.year) || new Date().getFullYear();
 
-  const [st, subcommunities] = propertyId
+  // festgeschrieben: Ergebnis aus dem Stand beim Festschreiben; Kosten immer live (Korrekturen sichtbar)
+  const [shown, subcommunities, prevRes] = propertyId
     ? await Promise.all([
-        computeStatement(tenantId, propertyId, year),
+        statementFor(tenantId, propertyId, year),
         prisma.subcommunity.findMany({ where: { tenantId, propertyId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } }),
+        statementFor(tenantId, propertyId, year - 1),
       ])
-    : [null, []];
+    : [null, [], null];
+  const st = shown?.st ?? null;
+  const run = shown?.run ?? null;
+  const live = run && propertyId ? await computeStatement(tenantId, propertyId, year) : st;
+  const differs = !!(run && st && live && statementDiffers(st, live));
+  const df = await getDateLocale(locale);
+  const d = (x: Date | null | undefined) => (x ? fmtDate(x, df) : "");
   const subOpts = subcommunities.map((s) => ({ value: s.id, label: s.name }));
   const subName = new Map(subcommunities.map((s) => [s.id, s.name]));
-  const costRows = st?.costs ?? [];
+  const costRows = live?.costs ?? [];
+  const costAccounts = await prisma.costAccount.findMany({ where: { tenantId: user.tenantId }, select: { id: true, number: true, name: true, costType: true, active: true } });
   const lines = st?.units ?? [];
-  const totalUmlage = st?.totalUmlage ?? 0;
+  const totalUmlage = live?.totalUmlage ?? 0;
+  const checkCost = (c: { type: string; amount: number; umlagefaehig: boolean; serviceStart: Date | null; serviceEnd: Date | null }) => ({
+    type: c.type, amount: c.amount, umlagefaehig: c.umlagefaehig, serviceStart: c.serviceStart, serviceEnd: c.serviceEnd,
+  });
+  const running = !!live && +live.period.end >= +new Date();
+  const checks: StatementCheck[] = live
+    ? statementChecks({
+        costs: live.costs.map(checkCost),
+        prevCosts: prevRes?.st.costs.length ? prevRes.st.costs.map(checkCost) : null,
+        period: live.period,
+        sentAt: run?.sentAt ?? null,
+        units: live.units,
+      })
+    : [];
+  const checkText = (c: StatementCheck) => {
+    switch (c.code) {
+      case "deadlinePassed":
+      case "deadlineSoon":
+        return t(`statementRun.check.${c.code}`, { date: d(c.params.date), days: c.params.days });
+      case "missingType":
+        return t("statementRun.check.missingType", { type: t(`costType.${c.params.type}`), prev: money(c.params.prev, locale, currency) });
+      case "changedType":
+        return t("statementRun.check.changedType", {
+          type: t(`costType.${c.params.type}`), prev: money(c.params.prev, locale, currency), now: money(c.params.now, locale, currency),
+          pct: `${c.params.pct > 0 ? "+" : ""}${c.params.pct}`,
+        });
+      case "serviceGap":
+        return t("statementRun.check.serviceGap", { type: t(`costType.${c.params.type}`), days: c.params.days, total: c.params.totalDays });
+      case "noPrepayment":
+        return t("statementRun.check.noPrepayment", { unit: c.params.unit });
+    }
+  };
+  const prevByType = new Map<string, number>();
+  for (const c of prevRes?.st.costs ?? []) prevByType.set(c.type, (prevByType.get(c.type) ?? 0) + c.amount);
+
+  // Abschluss je Zeile (nur festgeschrieben): Versand, Nachzahlung, Guthaben, neue Vorauszahlung
+  const states = run && st ? await loadLineStates(tenantId, st, run) : new Map();
+  const runLineByKey = new Map((run?.lines ?? []).map((l) => [l.key, l]));
+  const iso = (x: Date | null | undefined) => (x ? x.toISOString().slice(0, 10) : "");
+  const lineInfo = (key: string): StatementLineInfo | null => {
+    const l = runLineByKey.get(key);
+    if (!l || !l.leaseId || l.flatRate) return null;
+    const s = states.get(l.id);
+    const bal = Number(l.balance);
+    const creditText = {
+      OFFEN: t("statementRun.creditOpen"),
+      VERRECHNET: t("statementRun.creditOffsetOn", { date: d(l.creditSettledAt) }),
+      AUSGEZAHLT: t("statementRun.creditPaidOutOn", { date: d(l.creditSettledAt) }),
+    };
+    return {
+      lineId: l.id,
+      label: l.label,
+      balance: bal,
+      balanceText: `${money(Math.abs(bal), locale, currency)} ${bal >= 0 ? t("statements.credit") : t("statements.arrears")}`,
+      sentAt: iso(l.sentAt),
+      deliveredAt: iso(l.deliveredAt),
+      credit: l.creditStatus
+        ? {
+            status: l.creditStatus,
+            settledText: creditText[l.creditStatus],
+            candidates: (s?.payoutCandidates ?? []).map((p: { id: string; date: Date; amount: number; counterparty: string | null }) => ({
+              id: p.id, text: `${d(p.date)} · ${money(Math.abs(p.amount), locale, currency)}${p.counterparty ? ` · ${p.counterparty}` : ""}`,
+            })),
+          }
+        : null,
+      charge:
+        bal < 0
+          ? {
+              text: s?.charge
+                ? s.charge.paid >= s.charge.amount - 0.005
+                  ? t("statementRun.chargePaid")
+                  : t("statementRun.chargeOpen", { open: money(s.charge.amount - s.charge.paid, locale, currency), date: d(s.charge.dueDate) })
+                : t("statementRun.chargeNotBooked"),
+            }
+          : null,
+      prepayment: s?.prepayment
+        ? {
+            hasHeating: s.prepayment.hasHeating,
+            current: s.prepayment.current,
+            proposal: s.prepayment.proposal,
+            defaultFrom: iso(s.prepayment.defaultFrom),
+            applied: l.prepaymentNew != null ? t("statementRun.prepaymentDone", { amount: money(Number(l.prepaymentNew), locale, currency), date: d(l.prepaymentFrom) }) : "",
+          }
+        : null,
+    };
+  };
+  const statusBadges = (key: string) => {
+    const l = runLineByKey.get(key);
+    if (!l || !l.leaseId || l.flatRate) return null;
+    const s = states.get(l.id);
+    const bal = Number(l.balance);
+    const out: { text: string; tone: "ok" | "open" | "muted" }[] = [];
+    out.push(l.sentAt || l.deliveredAt ? { text: l.deliveredAt ? t("statementRun.deliveredShort", { date: d(l.deliveredAt) }) : t("statementRun.sentShort", { date: d(l.sentAt) }), tone: "ok" } : { text: t("statementRun.notSent"), tone: "muted" });
+    if (bal < 0)
+      out.push(
+        !s?.charge
+          ? { text: t("statementRun.chargeNotBooked"), tone: "open" }
+          : s.charge.paid >= s.charge.amount - 0.005
+            ? { text: t("statementRun.chargePaid"), tone: "ok" }
+            : { text: t("statementRun.chargeOpenShort"), tone: "open" },
+      );
+    if (l.creditStatus)
+      out.push(l.creditStatus === "OFFEN" ? { text: t("statementRun.creditOpen"), tone: "open" } : { text: t(`statementRun.creditStatus.${l.creditStatus}`), tone: "ok" });
+    if (l.prepaymentNew != null) out.push({ text: t("statementRun.prepaymentShort", { amount: money(Number(l.prepaymentNew), locale, currency) }), tone: "ok" });
+    return out;
+  };
+  const deadline = st ? statementDeadline(st.period.end) : null;
   const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
   // Kürzungsrechte des Mieters sichtbar machen: Heizkosten ohne Verbrauch (#126), ohne CO2-Ausweis (#125)
   const costName = (id: string) => {
@@ -75,6 +197,11 @@ export default async function StatementsPage({
           <h1 className="text-2xl font-semibold tracking-tight">{t("statements.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("statements.subtitle")}</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" render={<Link href={`/statements/overview?year=${year}`} />}>
+          <CalendarRange className="size-4" />
+          {t("statementRun.overview")}
+        </Button>
         {propertyId && costRows.length > 0 && (
           <Button
             variant="outline"
@@ -86,6 +213,7 @@ export default async function StatementsPage({
             {t("print.printPdf")}
           </Button>
         )}
+        </div>
       </div>
 
       {/* Selektor */}
@@ -102,14 +230,55 @@ export default async function StatementsPage({
           <label className="text-xs text-muted-foreground">{t("statements.year")}</label>
           <select name="year" defaultValue={year} className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
             {years.map((y) => (
-              <option key={y} value={y}>{y}</option>
+              <option key={y} value={y}>{billingPeriodLabel(y, st?.period.startMonth ?? 1)}</option>
             ))}
           </select>
         </div>
         <Button type="submit" size="sm" variant="outline">
           {t("common.search")}
         </Button>
+        {st && <p className="pb-2 text-xs text-muted-foreground">{t("statements.period", { text: st.period.text })}</p>}
       </form>
+
+      {propertyId && st && lines.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm">
+          <div className="space-y-0.5">
+            <p className="flex items-center gap-2 font-medium">
+              {run ? <Lock className="size-4" /> : null}
+              {run
+                ? run.sentAt
+                  ? t("statementRun.statusSent", { finalized: d(run.finalizedAt), sent: d(run.sentAt) })
+                  : t("statementRun.statusFinal", { date: d(run.finalizedAt) })
+                : t("statementRun.statusOpen")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("statementRun.deadline", { date: d(deadline) })}
+            </p>
+            {differs && (
+              <p className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+                <TriangleAlert className="size-3.5" /> {t("statementRun.differs")}
+              </p>
+            )}
+          </div>
+          <StatementRunButtons propertyId={propertyId} year={year} finalized={!!run} />
+        </div>
+      )}
+
+      {checks.length > 0 && (
+        <details open={!running} className="group space-y-1 rounded-lg border p-3 text-sm">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
+            {t("statementRun.checksTitle")}
+            <Badge variant={checks.some((c) => c.level === "error") ? "destructive" : "secondary"}>{checks.length}</Badge>
+          </summary>
+          {checks.map((c, i) => (
+            <p key={i} className={`flex items-start gap-2 ${c.level === "error" ? "text-destructive" : "text-amber-800 dark:text-amber-300"}`}>
+              {c.level === "error" ? <CircleAlert className="mt-0.5 size-4 shrink-0" /> : <TriangleAlert className="mt-0.5 size-4 shrink-0" />}
+              {checkText(c)}
+            </p>
+          ))}
+        </details>
+      )}
 
       {(fallbackCosts.length > 0 || co2Missing.length > 0) && (
         <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -134,22 +303,44 @@ export default async function StatementsPage({
           {costRows.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("statements.noCosts")}</p>
           ) : (
-            <Table>
+            <DataTable id="costs" csvName={t("statements.costs")} defaultSort="type:asc" filters={[{ col: "umlage", label: t("statements.umlagefaehig"), options: [{ value: "yes", label: t("common.yes") }, { value: "no", label: t("common.no") }] }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.type")}</TableHead>
-                  <TableHead>{t("statements.method")}</TableHead>
-                  <TableHead>{t("statements.umlagefaehig")}</TableHead>
-                  <TableHead className="text-right">{t("fields.amount")}</TableHead>
-                  <TableHead className="w-16 text-right">{t("common.actions")}</TableHead>
+                  <SortHead csv={false} className="w-8" />
+                  <SortHead col="type">{t("fields.type")}</SortHead>
+                  <SortHead col="method">{t("statements.method")}</SortHead>
+                  <SortHead col="umlage">{t("statements.umlagefaehig")}</SortHead>
+                  <SortHead col="amount" firstDir="desc" className="text-right">{t("fields.amount")}</SortHead>
+                  <SortHead col="prev" firstDir="desc" className="text-right">{t("statementRun.prevYear")}</SortHead>
+                  <SortHead csv={false} className="w-16 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={7}>
                 {costRows.map((c) => (
-                  <TableRow key={c.id}>
+                  <DataRow key={c.id} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: costRows.find((x) => x.type === c.type)?.id === c.id ? (prevByType.get(c.type) ?? null) : null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
                     <TableCell>
-                      {t(`costType.${c.type}`)}
+                      {/* Mehrfachauswahl für „Konto zuweisen“ (#203) */}
+                      <input type="checkbox" name="ids" value={c.id} form="bulk-account" className="size-4" aria-label={t("costAccounts.select")} />
+                    </TableCell>
+                    <TableCell>
+                      {c.account ? (
+                        <>
+                          {accountLabel(c.account)} <span className="text-muted-foreground">({t(`costType.${c.type}`)})</span>
+                        </>
+                      ) : (
+                        t(`costType.${c.type}`)
+                      )}
                       {c.note ? ` · ${c.note}` : ""}
+                      <BookingList bookings={c.bookings} locale={locale} currency={currency} df={df} />
+                      {c.serviceShare && (
+                        <span className="block text-xs text-muted-foreground">
+                          {t("statements.serviceShare", {
+                            text: c.serviceShare.text, days: c.serviceShare.days, total: c.serviceShare.totalDays,
+                            amount: money(c.fullAmount, locale, currency),
+                          })}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       {t(`allocationMethod.${c.method}`)}
@@ -160,18 +351,41 @@ export default async function StatementsPage({
                     </TableCell>
                     <TableCell>{c.umlagefaehig ? t("common.yes") : t("common.no")}</TableCell>
                     <TableCell className="text-right">{money(c.amount, locale, currency)}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">
+                      {/* Vorjahr je Kostenart, einmal je Art (erste Position) */}
+                      {costRows.find((x) => x.type === c.type)?.id === c.id && prevByType.has(c.type) ? money(prevByType.get(c.type)!, locale, currency) : ""}
+                    </TableCell>
                     <TableCell>
                       <div className="flex justify-end">
                         {/* Rechnungen zur Position (#99) */}
                         <LinkedDocs link={`cost:${c.id}`} count={c.documentCount} preset={{ propertyId, category: "RECHNUNG" }} />
-                        <CostDialog propertyId={propertyId} year={year} subcommunities={subOpts} cost={c} />
+                        <AddBookingDialog costEntryId={c.id} />
+                        <CostDialog propertyId={propertyId} year={c.year} subcommunities={subOpts} cost={{ ...c, amount: c.fullAmount }} />
                         <DeleteButton action={deleteCost} id={c.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
+          )}
+          {costRows.length > 0 && (
+            <form id="bulk-account" action={assignCostAccount} className="flex flex-wrap items-center justify-end gap-2 border-t p-3">
+              <select name="account" required defaultValue="" className="h-8 rounded-md border bg-transparent px-2 text-sm" aria-label={t("costAccounts.account")}>
+                <option value="" disabled>
+                  {t("costAccounts.account")}
+                </option>
+                {accountOptions(costAccounts, (k) => t(`costType.${k}`)).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <Button size="sm" variant="outline" type="submit">
+                {t("costAccounts.bulkAssign")}
+              </Button>
+            </form>
           )}
         </CardContent>
       </Card>
@@ -195,19 +409,21 @@ export default async function StatementsPage({
           {lines.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("statements.noUnits")}</p>
           ) : (
-            <Table>
+            <DataTable id="lines" csvName={t("statements.title")} defaultSort="unit:asc">
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("leases.unit")}</TableHead>
-                  <TableHead className="text-right">{t("statements.allocated")}</TableHead>
-                  <TableHead className="text-right">{t("statements.prepayment")}</TableHead>
-                  <TableHead className="text-right">{t("statements.balance")}</TableHead>
-                  <TableHead className="w-12" />
+                  <SortHead col="unit">{t("leases.unit")}</SortHead>
+                  <SortHead col="allocated" firstDir="desc" className="text-right">{t("statements.allocated")}</SortHead>
+                  <SortHead col="prepay" firstDir="desc" className="text-right">{t("statements.prepayment")}</SortHead>
+                  <SortHead col="balance" firstDir="desc" className="text-right">{t("statements.balance")}</SortHead>
+                  {run && <SortHead>{t("statementRun.status")}</SortHead>}
+                  <SortHead csv={false} className="w-20" />
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <DataBody colSpan={run ? 6 : 5}>
                 {lines.map((l) => (
-                  <TableRow key={l.key}>
+                  <DataRow key={l.key} sort={{ unit: unitSortKey("", l.label), allocated: l.allocated, prepay: l.prepayment, balance: l.flatRate ? null : l.balance }} search={l.label}>
                     <TableCell className="font-medium">{l.label}</TableCell>
                     <TableCell className="text-right">{money(l.allocated, locale, currency)}</TableCell>
                     <TableCell className="text-right">{money(l.prepayment, locale, currency)}</TableCell>
@@ -220,7 +436,23 @@ export default async function StatementsPage({
                         </Badge>
                       )}
                     </TableCell>
+                    {run && (
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {statusBadges(l.key)?.map((b, i) => (
+                            <Badge key={i} variant={b.tone === "open" ? "destructive" : b.tone === "ok" ? "secondary" : "outline"} className="font-normal">
+                              {b.text}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                    )}
                     <TableCell>
+                      <div className="flex justify-end">
+                      {(() => {
+                        const info = lineInfo(l.key);
+                        return info ? <StatementLineDialog info={info} /> : null;
+                      })()}
                       {l.leaseId && !l.flatRate && (
                         <Button
                           variant="ghost"
@@ -238,11 +470,13 @@ export default async function StatementsPage({
                           <FileText className="size-4" />
                         </Button>
                       )}
+                      </div>
                     </TableCell>
-                  </TableRow>
+                  </DataRow>
                 ))}
-              </TableBody>
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

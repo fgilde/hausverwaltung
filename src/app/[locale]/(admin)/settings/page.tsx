@@ -27,6 +27,7 @@ import { TenantNameForm } from "@/components/tenant-name-form";
 import { CurrencyConfig } from "@/components/currency-config";
 import { DateFormatConfig } from "@/components/date-format-config";
 import { StatementDefaults } from "@/components/statement-defaults";
+import { PartialPaymentConfig } from "@/components/partial-payment-config";
 import { SettingsTabs, type SettingsTab } from "@/components/settings-tabs";
 import { OcrConfig } from "@/components/ocr-config";
 import { builtinOcr } from "@/lib/ocr";
@@ -56,7 +57,7 @@ export default async function SettingsPage() {
   const roles = assignableRoles(user.role);
   const canManage = roles.length > 0;
   const roleOptions = roles.map((r) => ({ value: r, label: t(`userRole.${r}`) }));
-  const personOptions = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}` }));
+  const personOptions = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}`.trim() }));
   const tokenRows = tokens.map((tk) => ({
     id: tk.id,
     name: tk.name,
@@ -239,17 +240,27 @@ export default async function SettingsPage() {
       value: "bank",
       label: t("settings.tabBank"),
       content: (
-        <BankConnectorConfig
-          redirectUrl={`${proto}://${host}/api/banking/callback`}
-          connector={
-            bank
-              ? {
-                  applicationId: bank.applicationId, baseUrl: bank.baseUrl, psuType: bank.psuType, autoSync: bank.autoSync,
-                  lastAutoSyncAt: bank.lastAutoSyncAt ? dateTime(bank.lastAutoSyncAt, await getDateLocale(await getLocale())) : null,
-                }
-              : null
-          }
-        />
+        <div className="space-y-6">
+          <PartialPaymentConfig
+            cfg={{
+              partialAuto: tenant?.partialAuto ?? false,
+              partialNkFirst: tenant?.partialNkFirst ?? false,
+              partialArrearsFirst: tenant?.partialArrearsFirst ?? true,
+              partialOverpayToNk: tenant?.partialOverpayToNk ?? true,
+            }}
+          />
+          <BankConnectorConfig
+            redirectUrl={`${proto}://${host}/api/banking/callback`}
+            connector={
+              bank
+                ? {
+                    applicationId: bank.applicationId, baseUrl: bank.baseUrl, psuType: bank.psuType, autoSync: bank.autoSync,
+                    lastAutoSyncAt: bank.lastAutoSyncAt ? dateTime(bank.lastAutoSyncAt, await getDateLocale(await getLocale())) : null,
+                  }
+                : null
+            }
+          />
+        </div>
       ),
     });
   }

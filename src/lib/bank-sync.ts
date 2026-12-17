@@ -1,7 +1,8 @@
 import { matchesLedgerCurrency } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { prisma } from "@/lib/prisma";
-import { createMatchedPayment, openCharges, takeCharges } from "@/lib/bank-booking";
+import { createMatchedPayment, matchBooking, openCharges, partialRules } from "@/lib/bank-booking";
+import { applyExpenseRules } from "@/server/expense-rules";
 import { decryptSecret } from "@/lib/crypto";
 import * as eb from "@/lib/adapters/enablebanking";
 
@@ -26,13 +27,33 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
   const raw = await eb.getTransactions(conn, link.accountUid, from.toISOString().slice(0, 10));
 
   // Offene Sollstellungen für Auto-Zuordnung (wie camt.053-Import: Betrag und Zahler müssen passen).
-  const open = await openCharges(tenantId);
+  const [open, rules] = await Promise.all([openCharges(tenantId), partialRules(tenantId)]);
+  const startedAt = new Date();
+
+  // Buchungen, die auf anderem Weg ins Konto kamen (camt-Datei, Altimport, manuell), tragen keine
+  // Enable-Banking-ID: gleiche Tag/Betrag/Richtung zählen als schon da (Verwendungszweck ist je Quelle
+  // anders formatiert). Gezählt, damit zwei gleiche Buchungen eines Tages beide ankommen, wenn nur eine da ist.
+  const rows = raw.map((r) => eb.mapTransaction(r));
+  const dates = [...new Set(rows.map((m) => m.date).filter((d): d is string => !!d))];
+  const others = await prisma.payment.findMany({
+    where: {
+      tenantId, accountId: link.accountId, splitFromId: null,
+      date: { in: dates.map((d) => new Date(d)) },
+      NOT: { externalId: { startsWith: "eb:" } },
+    },
+    select: { date: true, amount: true, direction: true, splits: { select: { amount: true } } },
+  });
+  const otherKey = (date: string, amount: number, direction: string) => `${date}|${amount.toFixed(2)}|${direction}`;
+  const foreign = new Map<string, number>();
+  for (const p of others) {
+    const k = otherKey(p.date.toISOString().slice(0, 10), p.splits.reduce((t, x) => t + Number(x.amount), Number(p.amount)), p.direction);
+    foreign.set(k, (foreign.get(k) ?? 0) + 1);
+  }
 
   let imported = 0;
   let matched = 0;
   let skippedCurrency = 0;
-  for (const row of raw) {
-    const m = eb.mapTransaction(row);
+  for (const m of rows) {
     if (!m.externalId || !m.date || m.amount <= 0) continue;
     if (!matchesLedgerCurrency(m.currency, currency)) {
       skippedCurrency++;
@@ -52,6 +73,14 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
       },
       select: { id: true, counterparty: true },
     });
+    if (!known) {
+      const k = otherKey(m.date, m.amount, m.direction);
+      const n = foreign.get(k) ?? 0;
+      if (n > 0) {
+        foreign.set(k, n - 1);
+        continue;
+      }
+    }
     if (known) {
       if (!known.counterparty && m.counterparty) {
         await prisma.payment.update({ where: { id: known.id }, data: { counterparty: m.counterparty, counterpartyIban: m.counterpartyIban } });
@@ -59,18 +88,21 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
       continue;
     }
     // Sammelzahlung (z. B. Kaltmiete + NK getrennt) wird auf die Sollstellungen aufgeteilt (#106)
-    const hits = takeCharges(open, m);
+    // Teil-/Überzahlung nach den Regeln des Mandanten (Issue 02), wenn kein Betrag passt
+    const { hits, note } = matchBooking(open, m, rules);
     if (hits) matched++;
     await createMatchedPayment(
       {
         tenantId, accountId: link.accountId, date: new Date(m.date), amount: m.amount,
         direction: m.direction, reference: m.reference, externalId: m.externalId,
         counterparty: m.counterparty, counterpartyIban: m.counterpartyIban,
+        ...(note ? { note } : {}),
       },
       hits,
     );
     imported++;
   }
+  await applyExpenseRules(tenantId, startedAt); // wiederkehrende Ausgaben (Issue 03)
   await prisma.bankLink.update({ where: { id: link.id }, data: { lastSyncAt: new Date() } });
   // Kontostand laut Bank (#57); manche Banken liefern keine Salden, dann bleibt der alte Wert.
   try {

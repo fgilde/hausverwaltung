@@ -4,6 +4,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { notFound } from "next/navigation";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { PropertyPartnersCard } from "@/components/property-partners";
 import { prisma } from "@/lib/prisma";
 import { NoteCards, NoteDialog } from "@/components/notes";
 import { money, date, decimal } from "@/lib/format";
@@ -36,6 +37,8 @@ import {
   UnitDialog,
 } from "@/components/entity-dialogs";
 import { DeleteButton } from "@/components/delete-button";
+import { PropertyYieldCard } from "@/components/property-yield";
+import { PropertyFile } from "@/components/unit-file";
 import { deleteProperty, deleteBuilding, deleteUnit } from "@/server/actions/objects";
 
 export default async function PropertyDetailPage({
@@ -133,8 +136,8 @@ export default async function PropertyDetailPage({
         const total = Number(property.totalArea ?? 0);
         const name = (a: (typeof allocations)[number]) =>
           a.label ||
-          (a.person ? `${a.person.firstName} ${a.person.lastName}` : "") ||
-          (a.lease ? a.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") : "") ||
+          (a.person ? `${a.person.firstName} ${a.person.lastName}`.trim() : "") ||
+          (a.lease ? a.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") : "") ||
           t("areaModel.vacancy");
         const slices = allocations.map((a) => ({
           id: a.id,
@@ -156,9 +159,9 @@ export default async function PropertyDetailPage({
           .reduce((s, a) => s + Number(a.area), 0);
         const leaseOpts = propLeases.map((l) => ({
           value: l.id,
-          label: `${l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") || l.id}`,
+          label: `${l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") || l.id}`,
         }));
-        const personOpts = persons.map((pp) => ({ value: pp.id, label: `${pp.firstName} ${pp.lastName}` }));
+        const personOpts = persons.map((pp) => ({ value: pp.id, label: `${pp.firstName} ${pp.lastName}`.trim() }));
         const nameById = new Map(allocations.map((a) => [a.id, name(a)]));
         return { allocations, total, stmt, w, activePool, leaseOpts, personOpts, nameById };
       })()
@@ -206,6 +209,7 @@ export default async function PropertyDetailPage({
               feeValue: String(property.feeValue),
               areaModel: property.areaModel,
               totalArea: property.totalArea != null ? String(property.totalArea) : undefined,
+              billingStartMonth: property.billingStartMonth,
               ...propertyTaxData(property),
               custom: customValues,
             }}
@@ -214,7 +218,8 @@ export default async function PropertyDetailPage({
         </div>
       </div>
 
-      {/* Verwalterhonorar */}
+      {/* Verwalterhonorar; ausgeblendet bei „Kein Honorar“ */}
+      {property.feeType !== "KEINE" && (
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -229,6 +234,7 @@ export default async function PropertyDetailPage({
           </div>
         </CardContent>
       </Card>
+      )}
 
       {areaData && (
         <Card>
@@ -418,6 +424,9 @@ export default async function PropertyDetailPage({
                                 rooms: u.rooms ? String(u.rooms) : undefined,
                                 mea: u.mea != null ? String(u.mea) : undefined,
                                 excludeFromOccupancy: u.excludeFromOccupancy,
+                                wohnlage: u.wohnlage,
+                                rentIndexAdjust: u.rentIndexAdjust != null ? String(u.rentIndexAdjust) : undefined,
+                                rentIndexNote: u.rentIndexNote,
                                 custom: (u.custom as Record<string, string>) ?? {},
                               }}
                             />
@@ -433,6 +442,25 @@ export default async function PropertyDetailPage({
           </Card>
         ))
       )}
+
+      {/* Rendite und Finanzierung (nur Mietobjekte, nur Verwaltungsrollen) */}
+      {property.management === "MIET" && roleAllows(user.role, WRITE_ROLES) && (
+        <PropertyYieldCard tenantId={user.tenantId} propertyId={property.id} currency={currency} canWrite />
+      )}
+      {/* Gesellschafter bzw. Beteiligte (Issue 05), nicht bei WEG (dort Eigentümer je Einheit) */}
+      {property.management !== "WEG" && (
+        <PropertyPartnersCard
+          propertyId={property.id}
+          tenantId={user.tenantId}
+          canWrite={roleAllows(user.role, WRITE_ROLES)}
+          locale={locale}
+          currency={currency}
+          df={df}
+        />
+      )}
+
+      {/* Hausakte: Ausstattung, Energieausweis, Wohnlage, Maßnahmen am Haus und aller Wohnungen, Fotos */}
+      <PropertyFile propertyId={property.id} tenantId={user.tenantId} canWrite={roleAllows(user.role, WRITE_ROLES)} fmt={{ locale, currency, df }} />
 
       {/* Notizen (#89) */}
       <Card>

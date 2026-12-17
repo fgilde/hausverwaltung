@@ -44,7 +44,7 @@ export async function GET() {
       entries.push({
         mandateRef: m.mandateRef,
         iban: m.iban,
-        debtorName: `${m.person.firstName} ${m.person.lastName}`,
+        debtorName: `${m.person.firstName} ${m.person.lastName}`.trim(),
         amount: open,
         reference: `Einzug ${tenant?.name ?? "HaVeWa"}`,
       });

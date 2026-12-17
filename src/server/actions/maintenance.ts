@@ -41,7 +41,15 @@ export async function updateContractor(_p: ActionState, fd: FormData): Promise<A
   if (!r.success) return fail(r.error.issues[0]?.message);
   const res = await prisma.contractor.updateMany({
     where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
-    data: { ...r.data, email: nn(r.data.email), phone: nn(r.data.phone) },
+    data: {
+      ...r.data,
+      email: nn(r.data.email),
+      phone: nn(r.data.phone),
+      address: nn(r.data.address),
+      website: nn(r.data.website),
+      bankName: nn(r.data.bankName),
+      note: nn(r.data.note),
+    },
   });
   if (res.count === 0) return fail("Handwerker nicht gefunden");
   return done();

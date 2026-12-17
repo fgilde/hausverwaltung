@@ -5,14 +5,12 @@ import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
 import { createCost, updateCost } from "@/server/actions/costs";
 import { ScopeField } from "@/components/weg-dialogs";
+import { ServicePeriodField } from "@/components/service-period-field";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/rbac";
+import { accountChoice, accountDefaults, accountOptions } from "@/lib/cost-account";
+import { AccountDefaults } from "@/components/account-defaults";
 
-const COST_TYPES = [
-  "GRUNDSTEUER", "WASSER", "ENTWAESSERUNG", "HEIZUNG", "WARMWASSER", "AUFZUG",
-  "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG", "GARTENPFLEGE", "BELEUCHTUNG",
-  "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
-];
 const METHODS = ["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM"];
 const UNIT_TYPES = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
 
@@ -20,7 +18,10 @@ const UNIT_TYPES = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SON
 export type CostEdit = {
   id: string;
   type: string;
+  accountId?: string | null;
   amount: number;
+  bookings?: unknown[]; // Einzelbuchungen (#204): Betrag = Summe, nicht direkt änderbar
+  taxDeductible?: number | null; // Werbungskosten Anlage V (#205)
   method: string;
   umlagefaehig: boolean;
   subcommunityId: string | null;
@@ -31,6 +32,8 @@ export type CostEdit = {
   co2Kg: number | null;
   externalProvider: string | null;
   externalDate: Date | null;
+  serviceStart?: Date | null;
+  serviceEnd?: Date | null;
   shares?: Record<string, number>;
 };
 
@@ -51,9 +54,13 @@ export async function CostDialog({
   cost?: CostEdit;
 }) {
   const t = await getTranslations();
-  const typeOpts = await getTranslations("costType").then((tt) =>
-    COST_TYPES.map((k) => ({ value: k, label: tt(k) })),
-  );
+  // Kontenplan (#202): eigene Konten und Standardkonten der Kostenarten
+  const tType = await getTranslations("costType");
+  const accounts = await prisma.costAccount.findMany({
+    where: { tenantId: (await requireUser()).tenantId },
+    select: { id: true, number: true, name: true, costType: true, active: true, method: true, umlagefaehig: true },
+  });
+  const accountOpts = accountOptions(accounts, (k) => tType(k), cost?.accountId);
   const methodOpts = await getTranslations("allocationMethod").then((tt) =>
     METHODS.map((k) => ({ value: k, label: tt(k) })),
   );
@@ -66,6 +73,14 @@ export async function CostDialog({
         orderBy: [{ building: { name: "asc" } }, { label: "asc" }],
       })
     : [];
+
+  // Startmonat des Abrechnungszeitraums für die Schnellauswahl; ohne festes Objekt Kalenderjahr.
+  const startMonth = propertyId
+    ? ((await prisma.property.findFirst({
+        where: { id: propertyId, tenantId: (await requireUser()).tenantId },
+        select: { billingStartMonth: true },
+      }))?.billingStartMonth ?? 1)
+    : 1;
 
   return (
     <CrudDialog
@@ -101,8 +116,9 @@ export async function CostDialog({
           <input type="hidden" name="year" value={year} />
         </>
       )}
-      <SelectField name="type" label={t("fields.type")} options={typeOpts} defaultValue={cost?.type} />
-      <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" defaultValue={cost?.amount ?? defaults?.amount} />
+      <SelectField name="account" label={t("costAccounts.account")} options={accountOpts} defaultValue={cost ? accountChoice(cost) : undefined} />
+      <AccountDefaults defaults={accountDefaults(accounts)} />
+      <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" defaultValue={cost?.amount ?? defaults?.amount} readOnly={!!cost?.bookings?.length} />
       <SelectField name="method" label={t("statements.method")} options={methodOpts} defaultValue={cost?.method} />
       {subcommunities.length > 0 && (
         <ScopeField subcommunities={subcommunities} label={t("weg.scope")} wholeLabel={t("weg.wholeCommunity")} defaultValue={cost?.subcommunityId} />
@@ -144,6 +160,13 @@ export async function CostDialog({
           defaultValue={cost?.externalDate ? cost.externalDate.toISOString().slice(0, 10) : undefined}
         />
       </div>
+      {/* Leistungszeitraum: Kosten anteilig nach Tagen auf die Abrechnungszeiträume verteilen; Schnellauswahl Jahr/Quartal/Monat */}
+      <ServicePeriodField
+        year={year}
+        startMonth={startMonth}
+        defaultStart={cost?.serviceStart ? cost.serviceStart.toISOString().slice(0, 10) : undefined}
+        defaultEnd={cost?.serviceEnd ? cost.serviceEnd.toISOString().slice(0, 10) : undefined}
+      />
       {units.length > 0 && (
         <details className="rounded-lg border p-2" open={cost?.method === "CUSTOM"}>
           <summary className="cursor-pointer text-sm font-medium">{t("statements.shares")}</summary>
@@ -172,6 +195,7 @@ export async function CostDialog({
           { value: "false", label: t("common.no") },
         ]}
       />
+      <TextField name="taxDeductible" label={t("statements.taxDeductible")} type="number" step="0.01" required={false} defaultValue={cost?.taxDeductible ?? undefined} />
       <TextField name="note" label={t("rentComponent.note")} required={false} defaultValue={cost?.note ?? defaults?.note} />
     </CrudDialog>
   );

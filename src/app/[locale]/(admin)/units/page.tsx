@@ -1,18 +1,16 @@
-import { getTranslations } from "next-intl/server";
+import { getTranslations, getLocale } from "next-intl/server";
+import { getTenantCurrency } from "@/lib/tenant-currency";
+import { money } from "@/lib/format";
+import { rentColdAt } from "@/lib/rent-components";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { unitSortKey } from "@/lib/data-table";
 import { UnitDialog } from "@/components/entity-dialogs";
 import { LeaseDialog } from "@/components/lease-dialogs";
 import { ImportDialog } from "@/components/import-dialog";
@@ -22,6 +20,8 @@ import { deleteUnit } from "@/server/actions/objects";
 export default async function UnitsPage() {
   const user = await requireUser();
   const t = await getTranslations();
+  const locale = await getLocale();
+  const currency = await getTenantCurrency(user.tenantId);
 
   const [units, customDefs, leaseDefs, persons, properties] = await Promise.all([
     prisma.unit.findMany({
@@ -32,6 +32,8 @@ export default async function UnitsPage() {
           select: {
             startDate: true,
             endDate: true,
+            rentCold: true,
+            adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
             renters: { include: { person: { select: { firstName: true, lastName: true } } } },
           },
         },
@@ -69,11 +71,13 @@ export default async function UnitsPage() {
     await prisma.importPreset.findMany({ where: { tenantId: user.tenantId, entity: "unit" }, orderBy: { createdAt: "asc" } })
   ).map((p) => ({ id: p.id, name: p.name, mapping: p.mapping as Record<string, number> }));
 
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}`.trim() }));
   const now = new Date();
   type LeaseRow = {
     startDate: Date;
     endDate: Date | null;
+    rentCold: unknown;
+    adjustments: Parameters<typeof rentColdAt>[1];
     renters: { person: { firstName: string; lastName: string } }[];
   };
   const activeLease = (leases: LeaseRow[]) =>
@@ -81,8 +85,14 @@ export default async function UnitsPage() {
   const occupied = (leases: LeaseRow[]) => !!activeLease(leases);
   const tenantNames = (leases: LeaseRow[]) => {
     const l = activeLease(leases);
-    return l ? l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`).join(", ") : "";
+    return l ? l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") : "";
   };
+  // Aktuelle Kaltmiete inkl. fälliger Staffel-/Index-/Zustimmungsanpassungen, und je m² Wohnfläche.
+  const currentRent = (leases: LeaseRow[]) => {
+    const l = activeLease(leases);
+    return l ? rentColdAt(l.rentCold, l.adjustments, now) : null;
+  };
+  const perSqm = (rent: number | null, area: unknown) => (rent != null && Number(area) > 0 ? rent / Number(area) : null);
 
   return (
     <div className="space-y-6">
@@ -105,22 +115,28 @@ export default async function UnitsPage() {
           {units.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("units.empty")}</p>
           ) : (
-            <Table>
+            <DataTable csvName={t("units.title")} defaultSort="unit:asc" filters={[{ col: "property", label: t("units.property"), options: properties.map((x) => ({ value: x.id, label: x.name })) }, { col: "type", label: t("fields.type"), options: [...new Set(units.map((u) => u.type))].map((k) => ({ value: k, label: t(`unitType.${k}`) })) }, { col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
+<Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("fields.label")}</TableHead>
-                  <TableHead>{t("fields.type")}</TableHead>
-                  <TableHead>{t("units.property")}</TableHead>
-                  <TableHead>{t("units.building")}</TableHead>
-                  <TableHead className="text-right">{t("fields.area")}</TableHead>
-                  <TableHead>{t("units.status")}</TableHead>
-                  <TableHead>{t("units.tenant")}</TableHead>
-                  <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
+                  <SortHead col="unit">{t("fields.label")}</SortHead>
+                  <SortHead col="type">{t("fields.type")}</SortHead>
+                  <SortHead col="property">{t("units.property")}</SortHead>
+                  <SortHead col="building">{t("units.building")}</SortHead>
+                  <SortHead col="area" firstDir="desc" className="text-right">{t("fields.area")}</SortHead>
+                  <SortHead col="status">{t("units.status")}</SortHead>
+                  <SortHead col="tenant">{t("units.tenant")}</SortHead>
+                  <SortHead col="rent" firstDir="desc" className="text-right">{t("units.rentCold")}</SortHead>
+                  <SortHead col="sqm" firstDir="desc" className="text-right">{t("units.rentPerSqm")}</SortHead>
+                  <SortHead csv={false} className="w-24 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
-                {units.map((u) => (
-                  <TableRow key={u.id}>
+              <DataBody colSpan={10}>
+                {units.map((u) => {
+                  const rent = currentRent(u.leases);
+                  const sqm = perSqm(rent, u.area);
+                  return (
+                  <DataRow key={u.id} sort={{ unit: unitSortKey(`${u.building.property.name} ${u.building.name}`, u.label), type: t(`unitType.${u.type}`), property: unitSortKey(u.building.property.name, u.label), building: unitSortKey(`${u.building.name}`, u.label), area: Number(u.area), status: occupied(u.leases) ? 0 : 1, tenant: tenantNames(u.leases) || null, rent, sqm }} search={`${u.label} ${u.building.property.name} ${u.building.name} ${t(`unitType.${u.type}`)} ${tenantNames(u.leases)}`} filter={{ property: u.building.property.id, type: u.type, status: occupied(u.leases) ? "occupied" : "vacant" }}>
                     <TableCell className="font-medium">
                       <Link href={`/units/${u.id}`} className="hover:underline">
                         {u.label}
@@ -142,6 +158,8 @@ export default async function UnitsPage() {
                     <TableCell className="text-muted-foreground">
                       {tenantNames(u.leases) || <span className="text-xs">{t("common.none")}</span>}
                     </TableCell>
+                    <TableCell className="text-right tabular-nums">{rent != null ? money(rent, locale, currency) : <span className="text-muted-foreground">–</span>}</TableCell>
+                    <TableCell className="text-right tabular-nums">{sqm != null ? money(sqm, locale, currency) : <span className="text-muted-foreground">–</span>}</TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
                         {!occupied(u.leases) && (
@@ -163,16 +181,21 @@ export default async function UnitsPage() {
                             rooms: u.rooms ? String(u.rooms) : undefined,
                             mea: u.mea != null ? String(u.mea) : undefined,
                             excludeFromOccupancy: u.excludeFromOccupancy,
+                            wohnlage: u.wohnlage,
+                            rentIndexAdjust: u.rentIndexAdjust != null ? String(u.rentIndexAdjust) : undefined,
+                            rentIndexNote: u.rentIndexNote,
                             custom: (u.custom as Record<string, string>) ?? {},
                           }}
                         />
                         <DeleteButton action={deleteUnit} id={u.id} />
                       </div>
                     </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
+                  </DataRow>
+                  );
+                })}
+              </DataBody>
             </Table>
+</DataTable>
           )}
         </CardContent>
       </Card>

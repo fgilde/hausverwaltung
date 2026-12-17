@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
-import { depositInterest } from "@/lib/deposit";
+import { depositInterest, depositCap, depositSettlement } from "@/lib/deposit";
 import { componentActive, recurringComponentAmountAt } from "@/lib/rent-components";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,9 @@ import {
   RentIncreaseRequestDialog,
   RentIncreaseAnswerDialog,
   DepositDialog,
+  DepositChargesDialog,
+  DepositDeductionDialog,
+  RenterDatesDialog,
   RenterDialog,
   OccupancyDialog,
 } from "@/components/lease-dialogs";
@@ -38,6 +41,9 @@ import { WohnungsgeberDialog } from "@/components/wohnungsgeber-dialog";
 import { configuredProviders } from "@/server/letters";
 import { capBaseFor, initialRent, requestInfo } from "@/lib/rent-increase-db";
 import { consentDeadlines } from "@/lib/rent-increase";
+import { rentCheckForLease } from "@/server/rent-index";
+import { RentIndexCard } from "@/components/rent-index-check";
+import { LeaseHandoversCard, StartChangeDialog } from "@/components/tenant-change";
 import {
   deleteLease,
   deleteRenter,
@@ -46,6 +52,7 @@ import {
   deleteAdjustment,
   applyAdjustment,
   deleteDeposit,
+  deleteDepositDeduction,
 } from "@/server/actions/leases";
 
 export default async function LeaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -66,7 +73,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
       occupancies: { orderBy: { validFrom: "asc" } },
       documents: { select: { id: true, name: true, category: true, createdAt: true }, orderBy: { createdAt: "desc" } },
       adjustments: { orderBy: { effectiveDate: "asc" } },
-      deposit: { include: { account: true } },
+      deposit: { include: { account: true, deductions: { orderBy: { createdAt: "asc" } } } },
+      charges: { where: { type: "KAUTION" }, select: { amount: true, dueDate: true, payments: { select: { amount: true } } }, orderBy: { dueDate: "asc" } },
     },
   });
   if (!lease) notFound();
@@ -92,7 +100,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
       select: { key: true, label: true },
     }),
   ]);
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}, ${p.firstName}` }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
   const unitOpts = units.map((u) => ({
     value: u.id,
     label: `${u.building.property.name} · ${u.building.name} · ${u.label}`,
@@ -111,6 +119,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
     .filter((a) => a.applied || (a.type === "ZUSTIMMUNG" && a.status === "ZUGESTIMMT"))
     .map((a) => ({ effectiveDate: a.effectiveDate, newRentCold: Number(a.newRentCold) }));
   const capBaseGuess = capBaseFor(effectiveGuess, rentSteps, initialRent(Number(lease.rentCold), lease.adjustments));
+  // Vergleichsmiete laut Mietspiegel (Issue 04); null bei Gewerbe, Staffel- oder Indexmiete
+  const rentCheck = await rentCheckForLease(user.tenantId, lease.id);
 
   return (
     <div className="space-y-6">
@@ -126,8 +136,11 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
           <p className="text-sm text-muted-foreground">
             {date(lease.startDate, df)} – {lease.endDate ? date(lease.endDate, df) : t("leases.unlimited")}
           </p>
+          {lease.note && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm">{lease.note}</p>}
         </div>
         <div className="flex gap-1">
+          {/* Mieterwechsel (Issue 06) */}
+          {!lease.endDate || lease.endDate >= new Date() ? <StartChangeDialog leases={[]} leaseId={lease.id} /> : null}
           <WohnungsgeberDialog
             leaseId={lease.id}
             name={wgTenant?.name ?? ""}
@@ -150,6 +163,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
               personCount: lease.personCount,
               noticePeriodM: lease.noticePeriodM,
               paymentReference: lease.paymentReference,
+              note: lease.note,
               custom: (lease.custom as Record<string, string>) ?? {},
             }}
           />
@@ -173,13 +187,23 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                   <span className="text-sm">
                     {r.person.firstName} {r.person.lastName}
                     {r.person.email ? ` · ${r.person.email}` : ""}
+                    {(r.moveIn || r.moveOut) && (
+                      <span className="block text-xs text-muted-foreground">
+                        {[r.moveIn && t("renter.movedIn", { date: date(r.moveIn, df) }), r.moveOut && t("renter.movedOut", { date: date(r.moveOut, df) })]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
                   </span>
-                  <form action={deleteRenter}>
-                    <input type="hidden" name="id" value={r.id} />
-                    <Button type="submit" variant="ghost" size="icon" aria-label={t("common.delete")}>
-                      <X className="size-4" />
-                    </Button>
-                  </form>
+                  <span className="flex items-center">
+                    <RenterDatesDialog id={r.id} moveIn={r.moveIn} moveOut={r.moveOut} />
+                    <form action={deleteRenter}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <Button type="submit" variant="ghost" size="icon" aria-label={t("common.delete")}>
+                        <X className="size-4" />
+                      </Button>
+                    </form>
+                  </span>
                 </div>
               ))
             )}
@@ -247,7 +271,14 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                   dep.receivedDate,
                   dep.returnedDate,
                 );
+                const cap = depositCap(initialRent(Number(lease.rentCold), lease.adjustments) ?? Number(lease.rentCold));
+                const overCap = ["WOHNUNG", "ZIMMER"].includes(lease.unit.type) && Number(dep.amount) > cap + 0.005;
+                const due = lease.charges.reduce((s, c) => s + Number(c.amount), 0);
+                const paid = lease.charges.reduce((s, c) => s + c.payments.reduce((x, p) => x + Number(p.amount), 0), 0);
+                const settle = depositSettlement(Number(dep.amount), interest, dep.deductions);
+                const settling = !!dep.returnedDate || dep.deductions.length > 0;
                 return (
+                  <div className="space-y-3">
                   <div className="flex items-start justify-between">
                     <div className="space-y-0.5 text-sm">
                       <div className="font-medium">{money(Number(dep.amount), locale, currency)}</div>
@@ -267,8 +298,62 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                           {t("deposit.returnedDate")}: {date(dep.returnedDate, df)}
                         </div>
                       )}
+                      {overCap && (
+                        <div className="text-xs text-amber-600 dark:text-amber-400">{t("deposit.overCap", { cap: money(cap, locale, currency) })}</div>
+                      )}
                     </div>
                     <DeleteButton action={deleteDeposit} id={dep.id} />
+                  </div>
+                  {/* Eingang der Kaution über Sollstellungen (Raten) */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
+                    {lease.charges.length > 0 ? (
+                      <span>
+                        {t("deposit.paidOf", { paid: money(paid, locale, currency), due: money(due, locale, currency) })}
+                        {paid + 0.005 >= due ? (
+                          <Badge variant="outline" className="ml-2">{t("deposit.paidFull")}</Badge>
+                        ) : (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {t("deposit.installmentsOpen", { n: lease.charges.filter((c) => c.payments.reduce((x, p) => x + Number(p.amount), 0) + 0.005 < Number(c.amount)).length })}
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">{t("deposit.noCharges")}</span>
+                    )}
+                    {lease.charges.length === 0 && Number(dep.amount) > 0 && <DepositChargesDialog leaseId={lease.id} />}
+                  </div>
+                  {/* Kautionsabrechnung beim Auszug */}
+                  <div className="space-y-1.5 border-t pt-3 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{t("deposit.settlement")}</span>
+                      <DepositDeductionDialog depositId={dep.id} />
+                    </div>
+                    {settling ? (
+                      <>
+                        <div className="flex justify-between"><span>{t("deposit.total")}</span><span>{money(settle.total, locale, currency)}</span></div>
+                        {dep.deductions.map((d) => (
+                          <div key={d.id} className="flex items-center justify-between gap-2">
+                            <span>
+                              {d.label} <span className="text-xs text-muted-foreground">({t(`depositDeduction.${d.kind}`)})</span>
+                            </span>
+                            <span className="flex items-center gap-1">
+                              −{money(Number(d.amount), locale, currency)}
+                              <form action={deleteDepositDeduction}>
+                                <input type="hidden" name="id" value={d.id} />
+                                <Button type="submit" variant="ghost" size="icon" aria-label={t("common.delete")}>
+                                  <X className="size-4" />
+                                </Button>
+                              </form>
+                            </span>
+                          </div>
+                        ))}
+                        <div className="flex justify-between border-t pt-1.5 font-medium" data-testid="deposit-payout">
+                          <span>{settle.payout >= 0 ? t("deposit.payout") : t("deposit.claim")}</span>
+                          <span>{money(Math.abs(settle.payout), locale, currency)}</span>
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
                   </div>
                 );
               })()
@@ -314,6 +399,9 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
           </Table>
         </CardContent>
       </Card>
+
+      {rentCheck && <RentIndexCard check={rentCheck} locale={locale} currency={currency} df={df} />}
+      <LeaseHandoversCard tenantId={user.tenantId} leaseId={lease.id} df={df} />
 
       {/* Mietanpassungen */}
       <Card>

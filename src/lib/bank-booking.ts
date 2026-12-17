@@ -3,6 +3,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseCamt053, type BankEntry } from "@/lib/adapters/bankImport";
+import { applyExpenseRules } from "@/server/expense-rules";
 
 // Bankbuchungen übernehmen (camt.053-Datei, REST/MCP, Bank-Sync):
 // schon vorhandene Buchungen überspringen und Eingänge nur dann einer offenen
@@ -74,6 +75,8 @@ export type OpenCharge = {
   paymentReference?: string | null;
   /** Vertrag + Monat: Sollstellungen derselben Gruppe (z. B. Kaltmiete + NK) dürfen gemeinsam bezahlt werden */
   group?: string | null;
+  /** Art der Sollstellung (MIETE, NEBENKOSTEN, …) für die Aufteilung von Teil-/Überzahlungen */
+  type?: string;
 };
 
 // Führende Nullen sind beim tschechischen VS bedeutungslos („0001203“ = „1203“)
@@ -107,7 +110,8 @@ export function takeCharge(
   return hit.id;
 }
 
-export type ChargeHit = { id: string; amount: number };
+/** id null = Rest ohne Sollstellung (Überzahlung, die nicht verteilt werden soll) */
+export type ChargeHit = { id: string | null; amount: number };
 
 /**
  * Wie takeCharge, zusätzlich Sammelzahlungen (#106): Passt keine einzelne Sollstellung, werden
@@ -134,6 +138,68 @@ export function takeCharges(open: OpenCharge[], e: Parameters<typeof takeCharge>
       for (const o of g) o.open = 0;
       return hits;
     }
+  }
+  return null;
+}
+
+export type PartialRules = {
+  /** Nebenkosten vor Kaltmiete bedienen (§ 366 BGB ist strittig, daher einstellbar) */
+  nkFirst: boolean;
+  /** ältere offene Monate desselben Vertrags zuerst */
+  arrearsFirst: boolean;
+  /** Überzahlung auf die NK-Sollstellung des Monats (zählt als Vorauszahlung), sonst unzugeordnet */
+  overpayToNk: boolean;
+};
+
+const PARTIAL_TYPES = ["MIETE", "NEBENKOSTEN", "SONSTIGES"];
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Teil- oder Überzahlung (Issue 02): Passt kein Betrag, aber der Zahler eindeutig zu genau einem Vertrag,
+ * wird die Zahlung nach Regeln verteilt: Rückstände (älteste zuerst), dann der Monat der Zahlung
+ * (Kaltmiete/NK in eingestellter Reihenfolge), Rest auf die NK-Vorauszahlung oder unzugeordnet.
+ * Spätere Monate werden nicht vorab bedient. Treffer werden verbraucht.
+ */
+export function allocatePartial(
+  open: OpenCharge[],
+  e: Parameters<typeof takeCharge>[1] & { date?: string | null },
+  rules: PartialRules,
+): ChargeHit[] | null {
+  if (e.direction !== "EINGANG" || !(e.amount > 0)) return null;
+  const byRef = (o: OpenCharge) => referenceMatches(o.paymentReference, e.reference);
+  const byPayer = (o: OpenCharge) => o.payers.some((p) => payerMatches(p, e.counterparty, e.counterpartyIban));
+  for (const fits of [byRef, byPayer]) {
+    const cands = open.filter((o) => o.open > 0.005 && o.group && PARTIAL_TYPES.includes(o.type ?? "MIETE") && fits(o));
+    if (!cands.length) continue;
+    const leases = new Set(cands.map((o) => o.group!.split(":")[0]));
+    if (leases.size !== 1) return null; // Zahler passt zu mehreren Verträgen: nicht raten
+    const month = (e.date ?? new Date().toISOString()).slice(0, 7);
+    const monthOf = (o: OpenCharge) => o.group!.split(":")[1];
+    const months = [...new Set(cands.map(monthOf))].sort();
+    const current = [...months].reverse().find((m) => m <= month) ?? months[0];
+    const rank = (o: OpenCharge) => ((o.type === "NEBENKOSTEN") !== rules.nkFirst ? 1 : 0);
+    const byOrder = (a: OpenCharge, b: OpenCharge) => monthOf(a).localeCompare(monthOf(b)) || rank(a) - rank(b);
+    const seq = cands
+      .filter((o) => monthOf(o) === current || (rules.arrearsFirst && monthOf(o) < current))
+      .sort(byOrder);
+    let rest = r2(e.amount);
+    const hits: ChargeHit[] = [];
+    for (const o of seq) {
+      if (rest <= 0.005) break;
+      const take = r2(Math.min(o.open, rest));
+      hits.push({ id: o.id, amount: take });
+      o.open = r2(o.open - take);
+      rest = r2(rest - take);
+    }
+    if (rest > 0.005) {
+      const cur = cands.filter((o) => monthOf(o) === current);
+      const target = rules.overpayToNk ? (cur.find((o) => o.type === "NEBENKOSTEN") ?? cur.find((o) => o.type === "MIETE")) : undefined;
+      const hit = target && hits.find((h) => h.id === target.id);
+      if (hit) hit.amount = r2(hit.amount + rest);
+      else hits.push({ id: target?.id ?? null, amount: rest });
+      if (target) target.open = r2(target.open - rest);
+    }
+    return hits;
   }
   return null;
 }
@@ -196,9 +262,28 @@ export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
       paymentReference: c.lease?.paymentReference ?? c.areaAllocation?.lease?.paymentReference ?? null,
       // Sammelzahlung (#167): Sollstellungen desselben Vertrags und Monats
       group: chargeGroup(c.leaseId ?? c.areaAllocation?.leaseId, c.period),
+      type: c.type,
     }))
     .filter((c) => c.open > 0);
 }
+
+/** Regeln für Teil-/Überzahlungen des Mandanten; null = ausgeschaltet. */
+export async function partialRules(tenantId: string): Promise<PartialRules | null> {
+  const t = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { partialAuto: true, partialNkFirst: true, partialArrearsFirst: true, partialOverpayToNk: true },
+  });
+  return t?.partialAuto ? { nkFirst: t.partialNkFirst, arrearsFirst: t.partialArrearsFirst, overpayToNk: t.partialOverpayToNk } : null;
+}
+
+/** Zuordnung einer Bankbuchung: genauer Betrag bzw. Sammelzahlung, sonst (wenn eingeschaltet) Teil-/Überzahlung. */
+export function matchBooking(open: OpenCharge[], e: Parameters<typeof allocatePartial>[1], rules: PartialRules | null): { hits: ChargeHit[] | null; note?: string } {
+  const hits = takeCharges(open, e);
+  if (hits || !rules) return { hits };
+  const partial = allocatePartial(open, e, rules);
+  return partial ? { hits: partial, note: PARTIAL_NOTE } : { hits: null };
+}
+export const PARTIAL_NOTE = "Automatisch aufgeteilt (Teil-/Überzahlung)";
 
 /** camt.053-Auszug buchen. Fehler kommen als { error } mit Text für die Oberfläche. */
 export async function importCamtStatement(
@@ -237,19 +322,23 @@ export async function importCamtStatement(
     })),
   );
 
-  const open = await openCharges(tenantId);
+  const [open, rules] = await Promise.all([openCharges(tenantId), partialRules(tenantId)]);
+  const startedAt = new Date();
   let matched = 0;
   // ponytail: kein Lock; zwei gleichzeitige Importe derselben Datei können doppeln.
   for (const e of fresh) {
-    const hits = takeCharges(open, e);
+    const { hits, note } = matchBooking(open, e, rules);
     if (hits) matched++;
     await createMatchedPayment(
       {
         tenantId, accountId, date: new Date(e.date), amount: e.amount, direction: e.direction,
         reference: e.reference, counterparty: e.counterparty, counterpartyIban: e.counterpartyIban, externalId: e.ref,
+        ...(note ? { note } : {}),
       },
       hits,
     );
   }
+  // Wiederkehrende Ausgaben (Issue 03): neue Ausgänge an Regeln erkennen
+  await applyExpenseRules(tenantId, startedAt);
   return { imported: fresh.length, skipped: entries.length - fresh.length, matched };
 }

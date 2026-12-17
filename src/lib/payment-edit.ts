@@ -61,13 +61,20 @@ export async function editPayment(tenantId: string, id: string, e: PaymentEdit):
   });
 }
 
-/** Zahlung löschen; ein Teilbetrag (#106) geht dabei an die ursprüngliche Buchung zurück. false = nicht gefunden. */
+/**
+ * Zahlung löschen; ein Teilbetrag (#106) geht dabei an die ursprüngliche Buchung zurück. false = nicht gefunden.
+ * Ein gelöschter Bankumsatz kommt beim nächsten Bank-Sync wieder: der Abruf beginnt dann spätestens an seinem Datum.
+ */
 export async function deletePayment(tenantId: string, id: string): Promise<boolean> {
-  const p = await prisma.payment.findFirst({ where: { id, tenantId }, select: { id: true, amount: true, splitFromId: true } });
+  const p = await prisma.payment.findFirst({ where: { id, tenantId }, select: { id: true, amount: true, splitFromId: true, accountId: true, date: true, externalId: true } });
   if (!p) return false;
+  const resync = !p.splitFromId && p.accountId && p.externalId?.startsWith("eb:");
   await prisma.$transaction([
     ...(p.splitFromId ? [prisma.payment.update({ where: { id: p.splitFromId }, data: { amount: { increment: p.amount } } })] : []),
     prisma.payment.delete({ where: { id: p.id } }),
+    ...(resync
+      ? [prisma.bankLink.updateMany({ where: { tenantId, accountId: p.accountId!, lastSyncAt: { gt: p.date } }, data: { lastSyncAt: p.date } })]
+      : []),
   ]);
   return true;
 }
