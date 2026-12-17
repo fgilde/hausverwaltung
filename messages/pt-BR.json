@@ -2505,5 +2505,18 @@
     "ofWarm": "do aluguel bruto",
     "ofCold": "do aluguel líquido",
     "month": "mês"
+  },
+  "resident": {
+    "title": "Co-residentes",
+    "add": "Co-residente",
+    "edit": "Editar co-residente",
+    "person": "Pessoa",
+    "name": "Nome",
+    "note": "Observação",
+    "adjustPersons": "Ajustar número de pessoas",
+    "moveIn": "Entrada",
+    "moveOut": "Saída",
+    "movedIn": "Entrada {date}",
+    "movedOut": "Saída {date}"
   }
 }

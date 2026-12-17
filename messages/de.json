@@ -2505,5 +2505,18 @@
     "ofWarm": "der Warmmiete",
     "ofCold": "der Kaltmiete",
     "month": "Monat"
+  },
+  "resident": {
+    "title": "Mitbewohner",
+    "add": "Mitbewohner",
+    "edit": "Mitbewohner bearbeiten",
+    "person": "Person",
+    "name": "Name",
+    "note": "Notiz",
+    "adjustPersons": "Personenzahl anpassen",
+    "moveIn": "Einzug",
+    "moveOut": "Auszug",
+    "movedIn": "Einzug {date}",
+    "movedOut": "Auszug {date}"
   }
 }

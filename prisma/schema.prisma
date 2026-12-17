@@ -511,6 +511,7 @@ model Person {
   owners          Owner[]
   partnerships    PropertyPartner[]
   renters         Renter[]
+  residentOf      LeaseResident[]
   mandates        SepaMandate[]
   users           User[]
   documents       Document[]
@@ -594,6 +595,7 @@ model Lease {
   paymentReference String? // Zahlungskennung (VS) für die Bankzuordnung
   note             String? // freie Notiz zum Vertrag
   reductions       RentReduction[]
+  residents        LeaseResident[]
   occupancies      LeaseOccupancy[]
   renters          Renter[]
   components       RentComponent[]
@@ -1946,6 +1948,24 @@ model RentReduction {
   amount    Decimal?  @db.Decimal(10, 2) // fester Betrag je Monat
   warm      Boolean   @default(true) // Basis Bruttomiete (BGH) oder nur Kaltmiete
   reason    String?
+  createdAt DateTime  @default(now())
+
+  @@index([tenantId])
+  @@index([leaseId])
+}
+
+// Mitbewohner: wohnt mit, ist aber keine Vertragspartei
+model LeaseResident {
+  id        String    @id @default(cuid())
+  tenantId  String
+  leaseId   String
+  lease     Lease     @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  personId  String?
+  person    Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  name      String?
+  moveIn    DateTime?
+  moveOut   DateTime?
+  note      String?
   createdAt DateTime  @default(now())
 
   @@index([tenantId])
