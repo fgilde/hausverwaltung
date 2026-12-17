@@ -1086,7 +1086,9 @@
     "hoa": "HOA information",
     "resolutions": "Resolutions",
     "noResolutions": "No resolutions.",
-    "visitAt": "Contractor visit"
+    "visitAt": "Contractor visit",
+    "economics": "Financial overview: {property}",
+    "occupancy": "{rented} of {total} units let"
   },
   "tickets": {
     "history": "History",

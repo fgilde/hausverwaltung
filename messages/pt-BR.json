@@ -1086,7 +1086,9 @@
     "hoa": "Informações do condomínio",
     "resolutions": "Deliberações",
     "noResolutions": "Nenhuma deliberação.",
-    "visitAt": "Visita do prestador"
+    "visitAt": "Visita do prestador",
+    "economics": "Visão financeira: {property}",
+    "occupancy": "{rented} de {total} unidades alugadas"
   },
   "tickets": {
     "history": "Histórico",

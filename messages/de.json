@@ -1086,7 +1086,9 @@
     "hoa": "WEG-Informationen",
     "resolutions": "Beschlüsse",
     "noResolutions": "Keine Beschlüsse.",
-    "visitAt": "Handwerkertermin"
+    "visitAt": "Handwerkertermin",
+    "economics": "Wirtschaftliche Übersicht: {property}",
+    "occupancy": "{rented} von {total} Einheiten vermietet"
   },
   "tickets": {
     "history": "Verlauf",

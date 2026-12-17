@@ -12,6 +12,7 @@ import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, TextAreaField } from "@/components/form-fields";
 import { reportIssue } from "@/server/actions/portal";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
+import { PortalEconomics } from "@/components/portal-economics";
 
 export default async function PortalPage() {
   const user = await requireUser();
@@ -235,6 +236,9 @@ export default async function PortalPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Eigentümer bzw. Vermieter von Mietobjekten: wirtschaftliche Übersicht (#185) */}
+      {dbUser?.personId && <PortalEconomics tenantId={user.tenantId} personId={dbUser.personId} locale={locale} currency={currency} />}
 
       {/* Eigentümer: Eigentum */}
       {owners.length > 0 && (

@@ -3,7 +3,9 @@ FROM node:24-bookworm-slim AS base
 WORKDIR /app
 # openssl wird vom Prisma-Query-Engine benötigt; ghostscript wandelt Briefe mit
 # Anlagen für die Deutsche Post nach PDF/A-1b um
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ghostscript \
+# apt-get upgrade: Sicherheitsupdates von Debian, die das Basis-Image noch nicht enthält (#183)
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends openssl ghostscript \
     && rm -rf /var/lib/apt/lists/*
 
 # --- Build ---

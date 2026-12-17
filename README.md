@@ -20,7 +20,7 @@ reserves, asset report) · owners' meetings (agenda, voting, §24 resolution
 collection) · documents (GoBD, e-invoice, OCR for scans) · maintenance (tickets with
 workflow/time-tracking, contractors, service intervals) · management fees ·
 deposit accounts · templates/mail merge · custom fields · report manager ·
-insurance · property tax · census · tenant/owner portals · camt.053 import +
+insurance · property tax · census · tenant/owner portals · data migration from other systems (Domus 1000, Excel, CSV) · camt.053 import +
 DATEV/SEPA export · calendar · email (in/out) · letters (DIN 5008, sent via Pingen or Deutsche Post) · dashboard · **REST API + MCP server for AI
 agents** (per-user tokens).
 
