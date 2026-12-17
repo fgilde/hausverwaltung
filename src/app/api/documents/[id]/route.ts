@@ -19,7 +19,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let where: import("@prisma/client").Prisma.DocumentWhereInput = { id, tenantId };
   if (role === "MIETER" || role === "EIGENTUEMER" || role === "HANDWERKER") {
     const u = await prisma.user.findUnique({ where: { id: session.user.id }, select: { personId: true } });
-    where = { id, tenantId, personId: u?.personId ?? "__none__" };
+    const personId = u?.personId ?? "__none__";
+    // dazu Abrechnungen der eigenen Mietverträge, wie in der Portal-Liste (#198): auch für Mitmieter
+    where = { id, tenantId, OR: [{ personId }, { category: "ABRECHNUNG", lease: { renters: { some: { personId } } } }] };
   }
 
   const doc = await prisma.document.findFirst({ where });
