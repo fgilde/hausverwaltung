@@ -106,8 +106,13 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
   const ids: string[] = [];
   const sentKeys: string[] = [];
 
+  // Adressen von heute, nicht die aus dem festgeschriebenen Stand
+  const persons = await prisma.person.findMany({ where: { tenantId: user.tenantId, id: { in: st.units.flatMap((u) => u.renterPersonIds) } }, select: { id: true, email: true } });
+  const emailOf = new Map(persons.map((p) => [p.id, p.email]));
+
   for (const u of st.units) {
-    if (u.renterEmails.length === 0 || u.flatRate) continue; // Pauschale: keine Abrechnung (#110)
+    const emails = u.renterPersonIds.map((id) => emailOf.get(id)).filter((e): e is string => !!e);
+    if (emails.length === 0 || u.flatRate) continue; // Pauschale: keine Abrechnung (#110)
     const kind = u.balance >= 0 ? "Guthaben" : "Nachzahlung";
     // ponytail: neutrale Anrede mit Namen, bis es eine Anrede je Person gibt (#182)
     const body =
@@ -144,7 +149,7 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
     const msg = await prisma.emailMessage.create({
       data: {
         tenantId: user.tenantId,
-        toAddress: u.renterEmails.join(", "),
+        toAddress: emails.join(", "),
         subject: `Betriebskostenabrechnung ${st.period.label} · ${u.label}`,
         body,
         status: "ENTWURF",

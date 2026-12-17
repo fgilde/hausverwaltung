@@ -81,10 +81,19 @@ export async function computeAnlageV(tenantId: string, propertyId: string, year:
     prisma.payment.count({ where: { tenantId, direction: "EINGANG", chargeId: null, date: { gte: from, lt: to } } }),
   ]);
   const split = new Set(splitMonths.map((c) => `${c.leaseId}|${c.period.toISOString()}`));
+  // Guthaben aus festgeschriebenen Abrechnungen, im Jahr verrechnet oder ausgezahlt: Erstattung an den Mieter.
+  // Eine Auszahlung, die schon einer Sollstellung zugeordnet ist, zählt unten als AUSGANG und hier nicht noch einmal.
+  const credits = await prisma.statementRunLine.findMany({
+    where: {
+      run: { tenantId, propertyId }, creditStatus: { in: ["VERRECHNET", "AUSGEZAHLT"] }, creditSettledAt: { gte: from, lt: to },
+      OR: [{ creditPaymentId: null }, { creditPayment: { chargeId: null } }],
+    },
+    select: { balance: true },
+  });
 
   let rentResidential = 0;
   let rentOther = 0;
-  let umlagen = 0;
+  let umlagen = -credits.reduce((s, c) => s + Number(c.balance), 0);
   let other = 0;
   for (const p of payments) {
     const c = p.charge!;

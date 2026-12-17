@@ -181,10 +181,12 @@ export function monthCharges(
   const cut = reductionInMonth(lease.reductions ?? [], { warm, cold: warm - nk }, lease.startDate, lease.endDate, year, month);
   const cutText = cut.amount > 0 ? `, Mietminderung ${cut.label}` : "";
   const desc = (base: string) => (part || cutText ? { description: `${base}${part}${cutText}` } : {});
-  const minus = (n: number) => Math.max(0, Math.round((n - cut.amount) * 100) / 100);
+  const minus = (n: number, by = cut.amount) => Math.max(0, Math.round((n - by) * 100) / 100);
   if (!split) return [{ type: "MIETE", amount: minus(cents(warm)), ...desc("Miete") }];
+  // Minderung über der Kaltmiete (z. B. 100 % der Warmmiete) geht auf die Vorauszahlung über
+  const rest = Math.max(0, Math.round((cut.amount - cents(warm - nk)) * 100) / 100);
   return [
     { type: "MIETE" as const, amount: minus(cents(warm - nk)), ...desc("Kaltmiete") },
-    { type: "NEBENKOSTEN" as const, amount: cents(nk), description: `${NK_PREPAYMENT_DESC}${part}` },
+    { type: "NEBENKOSTEN" as const, amount: minus(cents(nk), rest), description: `${NK_PREPAYMENT_DESC}${part}${rest > 0 ? cutText : ""}` },
   ].filter((c) => c.amount > 0);
 }

@@ -7,7 +7,7 @@ import { deliverEmail } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
-import { monthCharges, NK_PREPAYMENT_DESC } from "@/lib/rent-components";
+import { monthCharges, NK_PREPAYMENT_DESC, type RentReductionLike } from "@/lib/rent-components";
 import { DUNNING_FEE } from "@/lib/dunning";
 import { assignPayment, editPayment } from "@/lib/payment-edit";
 import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
@@ -109,6 +109,41 @@ export async function generateLeaseCharges(tenantId: string, first: Date, last: 
     }
   }
   return created;
+}
+
+/**
+ * Minderung geändert: schon erzeugte Miet-Sollstellungen des Vertrags nachziehen. Angefasst wird nur,
+ * was noch dem Betrag vor der Änderung entspricht; von Hand geänderte Sollstellungen bleiben.
+ */
+export async function syncReductionCharges(tenantId: string, leaseId: string, before: RentReductionLike[]): Promise<number> {
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { splitRentCharges: true } });
+  const lease = await prisma.lease.findFirst({
+    where: { id: leaseId, tenantId },
+    include: {
+      components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+      adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
+      reductions: { select: { from: true, to: true, pct: true, amount: true, warm: true } },
+      charges: {
+        where: { OR: [{ type: "MIETE" }, { type: "NEBENKOSTEN", description: { startsWith: NK_PREPAYMENT_DESC } }] },
+        select: { id: true, type: true, period: true, amount: true },
+      },
+    },
+  });
+  if (!lease) return 0;
+  let changed = 0;
+  for (const c of lease.charges) {
+    if (lease.charges.filter((o) => o.type === c.type && +o.period === +c.period).length !== 1) continue;
+    const at = (reductions: RentReductionLike[]) =>
+      monthCharges({ ...lease, reductions }, c.period.getUTCFullYear(), c.period.getUTCMonth(), !!tenant?.splitRentCharges).find((m) => m.type === c.type);
+    const old = at(before)?.amount ?? 0;
+    const now = at(lease.reductions);
+    if (Math.abs(old - Number(c.amount)) >= 0.005) continue;
+    const amount = now?.amount ?? 0;
+    if (Math.abs(amount - old) < 0.005) continue;
+    await prisma.charge.update({ where: { id: c.id }, data: { amount, description: now?.description ?? null } });
+    changed++;
+  }
+  return changed;
 }
 
 /** Sollstellungslauf eines Monats (m = 1..12): Verträge und Teilflächen, fällig am 3. Bereits vorhandene bleiben. */

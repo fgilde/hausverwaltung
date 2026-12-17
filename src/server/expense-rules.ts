@@ -18,27 +18,32 @@ export async function applyExpenseRules(tenantId: string, since?: Date): Promise
     where: { tenantId, direction: "AUSGANG", expenseRuleId: null, costEntry: null, chargeId: null, ...(since ? { createdAt: { gte: since } } : {}) },
     select: { id: true, date: true, amount: true, direction: true, reference: true, counterparty: true, counterpartyIban: true },
   });
+  // Über die Historie (ohne `since`): festgeschriebene Abrechnungsjahre bleiben unberührt.
+  const closed = since ? new Set<string>() : new Set((await prisma.statementRun.findMany({ where: { tenantId }, select: { propertyId: true, year: true } })).map((r) => `${r.propertyId}|${r.year}`));
   let n = 0;
   for (const p of payments) {
     const amount = Number(p.amount);
     const rule = findRule(rules, { ...p, amount });
     if (!rule) continue;
+    const year = billingYearOf(p.date, startMonth.get(rule.propertyId) ?? 1);
+    if (closed.has(`${rule.propertyId}|${year}`)) continue;
     const dev = amountDeviation(rule, amount);
     const day = p.date.toISOString().slice(0, 10);
-    await prisma.$transaction([
-      prisma.payment.update({ where: { id: p.id }, data: { expenseRuleId: rule.id } }),
-      ...(rule.provisional
-        ? []
-        : [
-            prisma.costEntry.create({
-              data: {
-                tenantId, propertyId: rule.propertyId, year: billingYearOf(p.date, startMonth.get(rule.propertyId) ?? 1), type: rule.costType, accountId: rule.accountId, amount,
-                method: rule.method, umlagefaehig: rule.umlagefaehig, paymentId: p.id,
-                note: `${rule.name} · ${day}${dev != null && Math.abs(dev) >= 10 ? ` · ${dev > 0 ? "+" : ""}${dev} % ggü. erwartet` : ""}`,
-              },
-            }),
-          ]),
-    ]);
+    await prisma.$transaction(async (tx) => {
+      await tx.payment.update({ where: { id: p.id }, data: { expenseRuleId: rule.id } });
+      if (rule.provisional) return;
+      // Von Hand erfasste Kostenposition gleicher Art und Höhe ohne Zahlung: übernehmen statt doppelt anlegen
+      const manual = await tx.costEntry.findFirst({ where: { tenantId, propertyId: rule.propertyId, year, type: rule.costType, amount, paymentId: null }, select: { id: true } });
+      if (manual) await tx.costEntry.update({ where: { id: manual.id }, data: { paymentId: p.id } });
+      else
+        await tx.costEntry.create({
+          data: {
+            tenantId, propertyId: rule.propertyId, year, type: rule.costType, accountId: rule.accountId, amount,
+            method: rule.method, umlagefaehig: rule.umlagefaehig, paymentId: p.id,
+            note: `${rule.name} · ${day}${dev != null && Math.abs(dev) >= 10 ? ` · ${dev > 0 ? "+" : ""}${dev} % ggü. erwartet` : ""}`,
+          },
+        });
+    });
     n++;
   }
   return n;

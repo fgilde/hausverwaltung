@@ -7,6 +7,7 @@ import { requireWriter } from "@/lib/rbac";
 import { pickCustom } from "@/lib/custom";
 import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
 import { depositInstallments } from "@/lib/deposit";
+import { syncReductionCharges } from "@/lib/api-ops";
 import {
   leaseCreateSchema,
   leaseUpdateSchema,
@@ -342,16 +343,23 @@ export async function saveReduction(_p: ActionState, fd: FormData): Promise<Acti
   if (amount != null && !(amount > 0)) return fail("Betrag muss größer 0 sein");
   if (!(await assertLease(user.tenantId, leaseId))) return fail("Vertrag nicht gefunden");
   const data = { from, to, pct, amount, warm: fd.get("basis") !== "COLD", reason: String(fd.get("reason") ?? "").trim() || null };
+  const before = await prisma.rentReduction.findMany({ where: { tenantId: user.tenantId, leaseId } });
   if (id) {
     const r = await prisma.rentReduction.updateMany({ where: { id, tenantId: user.tenantId, leaseId }, data });
     if (r.count === 0) return fail("Minderung nicht gefunden");
   } else await prisma.rentReduction.create({ data: { tenantId: user.tenantId, leaseId, ...data } });
+  await syncReductionCharges(user.tenantId, leaseId, before);
   return done();
 }
 
 export async function deleteReduction(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.rentReduction.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  const r = await prisma.rentReduction.findFirst({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId }, select: { id: true, leaseId: true } });
+  if (r) {
+    const before = await prisma.rentReduction.findMany({ where: { tenantId: user.tenantId, leaseId: r.leaseId } });
+    await prisma.rentReduction.delete({ where: { id: r.id } });
+    await syncReductionCharges(user.tenantId, r.leaseId, before);
+  }
   revalidatePath("/", "layout");
 }
 
@@ -394,11 +402,17 @@ export async function saveResident(_p: ActionState, fd: FormData): Promise<Actio
   if (before) await prisma.leaseResident.update({ where: { id }, data });
   else await prisma.leaseResident.create({ data: { tenantId: user.tenantId, leaseId, ...data } });
   // Personenstand mitführen: neue Ein-/Auszugsdaten als +1/−1
+  // ponytail: ein geändertes Datum nimmt die alte Verschiebung zurück; das setzt voraus, dass sie damals
+  // mitgeführt wurde. Sauberer wäre, die Personenzahl aus den Mitbewohnern abzuleiten.
   if (fd.get("adjustPersons") === "on") {
-    if (moveIn && +moveIn !== +(before?.moveIn ?? 0)) await shiftPersons(user.tenantId, leaseId, moveIn, 1);
-    if (moveOut && +moveOut !== +(before?.moveOut ?? 0)) {
-      const after = new Date(moveOut.getTime() + 86_400_000);
-      await shiftPersons(user.tenantId, leaseId, after, -1);
+    const dayAfter = (d: Date) => new Date(d.getTime() + 86_400_000);
+    if (+(moveIn ?? 0) !== +(before?.moveIn ?? 0)) {
+      if (before?.moveIn) await shiftPersons(user.tenantId, leaseId, before.moveIn, -1);
+      if (moveIn) await shiftPersons(user.tenantId, leaseId, moveIn, 1);
+    }
+    if (+(moveOut ?? 0) !== +(before?.moveOut ?? 0)) {
+      if (before?.moveOut) await shiftPersons(user.tenantId, leaseId, dayAfter(before.moveOut), 1);
+      if (moveOut) await shiftPersons(user.tenantId, leaseId, dayAfter(moveOut), -1);
     }
   }
   return done();

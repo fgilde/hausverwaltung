@@ -3,6 +3,26 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.5.1 – 2026-12-17
+
+### Behoben
+- Mietminderung: schon erzeugte Sollstellungen werden beim Anlegen, Ändern und Löschen einer Minderung nachgezogen
+  (von Hand geänderte bleiben); bei getrennten Sollstellungen geht eine Minderung über der Kaltmiete auf die
+  Vorauszahlung über (#228)
+- Mitbewohner: Ein geändertes Ein- oder Auszugsdatum verschiebt die Personenzahl nicht mehr doppelt (#227)
+- Anlage V und Rendite: verrechnete oder ausgezahlte Guthaben aus der Betriebskostenabrechnung mindern die Umlagen
+  im Jahr der Erstattung (#201)
+- Abrechnung per E-Mail geht an die aktuelle Adresse des Mieters, nicht an die vom Tag des Festschreibens (#201)
+- Ausgabenregeln rückwirkend anwenden: festgeschriebene Abrechnungsjahre bleiben unberührt, eine von Hand erfasste
+  Kostenposition gleicher Art und Höhe wird übernommen statt doppelt angelegt (#192)
+- Bankimport: Eine Zahlung, die nicht verteilt werden konnte, verbraucht keine offenen Beträge mehr für die nächste
+  Buchung desselben Laufs
+
+### Intern
+- Szenario-Test gegen eine echte Datenbank mit von Hand gerechneten Beträgen (Sollstellungen, Bankimport,
+  Abrechnung nach Soll und Ist, abweichender Zeitraum, Mieterwechsel im Monat, Anlage V, Rendite):
+  `HAVEWA_DB_TEST=1 npx vitest run src/server/scenario.db.test.ts`
+
 ## 0.5.0 – 2026-12-17
 
 ### Update-Hinweise

@@ -154,6 +154,11 @@ describe("Mietminderung", () => {
     const l = { ...base, reductions: [{ from: new Date("2026-06-01"), to: new Date("2026-06-15"), pct: 20, amount: null, warm: false }] };
     expect(monthCharges(l, 2026, 5, true)[0]).toEqual({ type: "MIETE", amount: 450, description: "Kaltmiete, Mietminderung 20 %" });
   });
+  it("getrennte Posten: Minderung über der Kaltmiete geht auf die Vorauszahlung über", () => {
+    // 90 % von 600 = 540: Kaltmiete 500 → 0, Rest 40 von der Vorauszahlung 100 → 60
+    const l = { ...base, reductions: [{ from: new Date("2026-03-01"), to: null, pct: 90, amount: null, warm: true }] };
+    expect(monthCharges(l, 2026, 3, true)).toEqual([{ type: "NEBENKOSTEN", amount: 60, description: "Nebenkosten-Vorauszahlung, Mietminderung 90 %" }]);
+  });
   it("fester Betrag", () => {
     const l = { ...base, reductions: [{ from: new Date("2026-01-01"), to: null, pct: null, amount: 75, warm: true }] };
     expect(reductionInMonth(l.reductions, { warm: 600, cold: 500 }, l.startDate, null, 2026, 0).amount).toBe(75);
