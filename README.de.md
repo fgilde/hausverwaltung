@@ -39,6 +39,10 @@ npm run db:migrate          # Migrationen anwenden
 npm run dev                 # http://localhost:3000
 ```
 
+Dev-Server von einem anderen Rechner aus öffnen (Server, VM, Handy)? Dessen Hostnamen oder IPs in
+`.env` unter `ALLOWED_DEV_ORIGINS` eintragen (kommagetrennt), sonst blockiert Next.js die
+Dev-Ressourcen und die Seite reagiert nicht.
+
 ## Ersteinrichtung — mit oder ohne Demo-Daten
 
 Nach `db:migrate` ist die Datenbank leer (keine Benutzer). Beim ersten Aufruf

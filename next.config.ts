@@ -28,6 +28,9 @@ const nextConfig: NextConfig = {
   // pdfkit liest Schrift-/ICC-Daten zur Laufzeit aus node_modules (Briefe als PDF/A, #58);
   // gebündelt zeigen die Pfade ins Leere.
   serverExternalPackages: ["pdfkit"],
+  // `next dev` über das Netzwerk (z. B. http://192.168.1.10:3000): Hosts/IPs kommagetrennt in
+  // ALLOWED_DEV_ORIGINS, sonst blockiert Next.js die Dev-Ressourcen und die Seite bleibt ohne JS.
+  allowedDevOrigins: (process.env.ALLOWED_DEV_ORIGINS ?? "").split(",").map((h) => h.trim()).filter(Boolean),
   // Kommunikationsbereich hieß früher /email (#68); alte Links/Lesezeichen weiterleiten.
   async redirects() {
     return [
