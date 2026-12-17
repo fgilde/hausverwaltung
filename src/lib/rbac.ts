@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
  * oder wiederhergestellt wurde; ohne diese Prüfung brechen Seiten dann mit „Datensatz nicht gefunden“ ab.
  * Je Anfrage einmal geprüft.
  */
-const sessionStillValid = cache(async (userId: string, tenantId: string): Promise<boolean> => {
+export const sessionStillValid = cache(async (userId: string, tenantId: string): Promise<boolean> => {
   const [user, tenant] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } }),
