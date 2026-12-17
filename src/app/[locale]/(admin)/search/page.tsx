@@ -83,7 +83,7 @@ export default async function SearchPage({
     {
       key: "persons",
       icon: Users,
-      items: persons.map((p) => ({ id: p.id, label: `${p.firstName} ${p.lastName}`, sub: p.email ?? "", href: `/persons` })),
+      items: persons.map((p) => ({ id: p.id, label: `${p.firstName} ${p.lastName}`, sub: p.email ?? "", href: `/persons/${p.id}` })),
     },
     {
       key: "leases",
