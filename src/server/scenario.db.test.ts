@@ -132,6 +132,12 @@ describe.skipIf(!on)("Szenario gegen die Datenbank", () => {
       const r = await prisma.rentReduction.create({ data: { tenantId, leaseId, from: d("2026-01-16"), to: d("2026-02-28"), pct: 20, warm: true } });
       await syncReductionCharges(tenantId, leaseId, []);
       if (leaseId === leaseA) {
+        // Abrechnung 2026 nach Soll: Vorauszahlung 12 × 100 − 20 % für 16/31 und einen vollen Monat = 1169,68
+        await prisma.tenant.update({ where: { id: tenantId }, data: { paidPrepayments: false } });
+        await prisma.costEntry.create({ data: { tenantId, propertyId, year: 2026, type: "GRUNDSTEUER", amount: 1000 } });
+        const a = (await computeStatement(tenantId, propertyId, 2026)).units.find((u) => u.leaseId === leaseA)!;
+        // Kosten 600; Quote (16 + 28) Tage × 20 % / 365 = 2,411 % → 14,47 Minderung
+        expect([a.allocated, a.reduction, a.prepayment, a.balance]).toEqual([600, 14.47, 1169.68, 584.15]);
         // Januar: 20 % von 700 für 16 von 31 Tagen = 72,26; Februar voll: 140
         expect([await amount(leaseA, 0), await amount(leaseA, 1)]).toEqual([627.74, 560]);
         await prisma.rentReduction.delete({ where: { id: r.id } });

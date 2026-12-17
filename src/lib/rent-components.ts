@@ -60,16 +60,20 @@ export function prepaymentForLeaseYear(
   leaseEnd: Date | null,
   year: number,
   startMonth = 1,
+  cut: MonthCut = () => 0,
 ): number {
   const comps = fromLeaseStart(components, leaseStart);
   let total = 0;
   // Monate > 11 rechnen Date.UTC und monthShare ins Folgejahr
   for (let month = startMonth - 1; month < startMonth + 11; month++) {
     const share = monthShare(leaseStart, leaseEnd, year, month);
-    if (share > 0) total += monthlyPrepaymentAt(comps, new Date(Date.UTC(year, month, 1))) * share;
+    if (share > 0) total += monthlyPrepaymentAt(comps, new Date(Date.UTC(year, month, 1))) * Math.max(0, share - cut(month));
   }
   return Math.round(total * 100) / 100;
 }
+
+/** Anteil eines vollen Monats, um den eine Minderung der Bruttomiete auch die Vorauszahlung kürzt (Monat ab Januar des Jahres, > 11 = Folgejahr). */
+export type MonthCut = (month: number) => number;
 
 export type PaidCharge = { type: string; dueDate: Date; amount: number; paid: number; description?: string | null };
 
@@ -87,6 +91,7 @@ export function paidPrepaymentForLeaseYear(
   year: number,
   charges: PaidCharge[],
   startMonth = 1,
+  cut: MonthCut = () => 0,
 ): number {
   const comps = fromLeaseStart(components, leaseStart);
   const paidOf = (cs: PaidCharge[]) => cs.reduce((s, c) => s + Math.min(c.paid, c.amount), 0);
@@ -103,7 +108,7 @@ export function paidPrepaymentForLeaseYear(
     const due = rent.reduce((s, c) => s + c.amount, 0);
     const share = monthShare(leaseStart, leaseEnd, year, month);
     if (due > 0 && share > 0)
-      total += monthlyPrepaymentAt(comps, new Date(Date.UTC(year, month, 1))) * share * Math.min(1, paidOf(rent) / due);
+      total += monthlyPrepaymentAt(comps, new Date(Date.UTC(year, month, 1))) * Math.max(0, share - cut(month)) * Math.min(1, paidOf(rent) / due);
   }
   return Math.round(total * 100) / 100;
 }
@@ -138,10 +143,11 @@ export function reductionInMonth(
   leaseEnd: Date | null,
   year: number,
   month: number,
-): { amount: number; label: string } {
+): { amount: number; label: string; warmAmount: number } {
   const m0 = dayOf(Date.UTC(year, month, 1));
   const m1 = dayOf(Date.UTC(year, month + 1, 1));
   let amount = 0;
+  let warmAmount = 0; // Teil aus Minderungen der Bruttomiete: trifft Kaltmiete und Betriebskosten im Verhältnis
   const labels: string[] = [];
   for (const r of reductions) {
     const from = Math.max(m0, dayOf(leaseStart), dayOf(r.from));
@@ -152,9 +158,36 @@ export function reductionInMonth(
     const full = pct != null ? ((r.warm ? base.warm : base.cold) * pct) / 100 : Number(r.amount ?? 0);
     if (!(full > 0)) continue;
     amount += full * share;
+    if (r.warm) warmAmount += full * share;
     labels.push(pct != null ? `${String(pct).replace(".", ",")} %` : `${full.toFixed(2).replace(".", ",")} €`);
   }
-  return { amount: Math.round(amount * 100) / 100, label: labels.join(" + ") };
+  return { amount: Math.round(amount * 100) / 100, label: labels.join(" + "), warmAmount: Math.round(warmAmount * 100) / 100 };
+}
+
+type ReducibleLease = { rentCold: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[]; adjustments?: RentAdjustmentLike[]; reductions?: RentReductionLike[] };
+
+/**
+ * Minderung der Bruttomiete als Anteil eines vollen Monats (BGH VIII ZR 223/10: gemindert wird die Miete
+ * einschließlich Betriebskosten). Um diesen Anteil sinken Vorauszahlung und abgerechnete Betriebskosten.
+ */
+export function warmReductionFraction(lease: ReducibleLease, year: number, month: number): number {
+  if (!lease.reductions?.length) return 0;
+  const at = new Date(Date.UTC(year, month, 1));
+  const warm = rentColdAt(lease.rentCold, lease.adjustments ?? [], at) + recurringComponentAmountAt(fromLeaseStart(lease.components, lease.startDate), at);
+  if (!(warm > 0)) return 0;
+  return Math.min(1, reductionInMonth(lease.reductions, { warm, cold: warm }, lease.startDate, lease.endDate, year, month).warmAmount / warm);
+}
+
+/** Minderungsquote der Betriebskosten im Abrechnungszeitraum: nach Tagen gewichtet über die Vertragstage. */
+export function warmReductionShare(lease: ReducibleLease, year: number, startMonth = 1): number {
+  let cut = 0;
+  let active = 0;
+  for (let month = startMonth - 1; month < startMonth + 11; month++) {
+    const days = dayOf(Date.UTC(year, month + 1, 1)) - dayOf(Date.UTC(year, month, 1));
+    active += monthShare(lease.startDate, lease.endDate, year, month) * days;
+    cut += warmReductionFraction(lease, year, month) * days;
+  }
+  return active > 0 ? Math.min(1, cut / active) : 0;
 }
 
 export type MonthCharge = { type: "MIETE" | "NEBENKOSTEN"; amount: number; description?: string };
@@ -183,10 +216,10 @@ export function monthCharges(
   const desc = (base: string) => (part || cutText ? { description: `${base}${part}${cutText}` } : {});
   const minus = (n: number, by = cut.amount) => Math.max(0, Math.round((n - by) * 100) / 100);
   if (!split) return [{ type: "MIETE", amount: minus(cents(warm)), ...desc("Miete") }];
-  // Minderung über der Kaltmiete (z. B. 100 % der Warmmiete) geht auf die Vorauszahlung über
-  const rest = Math.max(0, Math.round((cut.amount - cents(warm - nk)) * 100) / 100);
+  // Minderung der Bruttomiete trifft Kaltmiete und Vorauszahlung im Verhältnis, Minderung der Kaltmiete nur diese
+  const cutNk = warm > 0 ? Math.round(cut.warmAmount * (nk / warm) * 100) / 100 : 0;
   return [
-    { type: "MIETE" as const, amount: minus(cents(warm - nk)), ...desc("Kaltmiete") },
-    { type: "NEBENKOSTEN" as const, amount: minus(cents(nk), rest), description: `${NK_PREPAYMENT_DESC}${part}${rest > 0 ? cutText : ""}` },
+    { type: "MIETE" as const, amount: minus(cents(warm - nk), cut.amount - cutNk), ...desc("Kaltmiete") },
+    { type: "NEBENKOSTEN" as const, amount: minus(cents(nk), cutNk), description: `${NK_PREPAYMENT_DESC}${part}${cutNk > 0 ? cutText : ""}` },
   ].filter((c) => c.amount > 0);
 }

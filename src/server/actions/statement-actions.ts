@@ -119,6 +119,7 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
       `Guten Tag ${u.renterNames.join(" und ")},\n\n` +
       `anbei die Betriebskostenabrechnung ${st.period.label} für ${propName}, ${u.label}.\n\n` +
       `Umgelegte Kosten: ${money(u.allocated, "de", currency)}\n` +
+      (u.reduction ? `Mietminderung auf die Betriebskosten: ${money(-u.reduction, "de", currency)}\n` : "") +
       `Vorauszahlungen: ${money(u.prepayment, "de", currency)}\n` +
       `Ergebnis: ${money(Math.abs(u.balance), "de", currency)} ${kind}\n\n` +
       `Mit freundlichen Grüßen\n${st.property?.tenantName ?? ""}`;

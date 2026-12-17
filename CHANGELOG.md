@@ -7,8 +7,12 @@ plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
 ### Behoben
 - Mietminderung: schon erzeugte Sollstellungen werden beim Anlegen, Ändern und Löschen einer Minderung nachgezogen
-  (von Hand geänderte bleiben); bei getrennten Sollstellungen geht eine Minderung über der Kaltmiete auf die
-  Vorauszahlung über (#228)
+  (von Hand geänderte bleiben) (#228)
+- Mietminderung der Warmmiete wirkt auf die ganze Bruttomiete (BGH VIII ZR 223/10): Kaltmiete und Vorauszahlung
+  sinken im gleichen Verhältnis, und in der Betriebskostenabrechnung werden die Kosten des Mieters um dieselbe Quote
+  gekürzt (eigene Zeile in der Einzelabrechnung). Vorher wurde die Minderung über die Abrechnung wieder aufgehoben.
+  Minderung nur der Kaltmiete lässt Vorauszahlung und Betriebskosten unberührt. Betrifft nur noch nicht
+  festgeschriebene Abrechnungen.
 - Mitbewohner: Ein geändertes Ein- oder Auszugsdatum verschiebt die Personenzahl nicht mehr doppelt (#227)
 - Anlage V und Rendite: verrechnete oder ausgezahlte Guthaben aus der Betriebskostenabrechnung mindern die Umlagen
   im Jahr der Erstattung (#201)

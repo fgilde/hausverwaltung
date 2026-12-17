@@ -87,6 +87,8 @@ export type StatementPdfInput = Head & {
   allocated: number;
   prepayment: number;
   balance: number;
+  /** Mietminderung auf die Betriebskosten */
+  reduction?: number;
   notes: string[];
   /** Eigentümer/Vermieter, für den die Verwaltung abrechnet (#121) */
   landlord?: string;
@@ -124,6 +126,7 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
   doc.moveDown(0.5);
   sums(doc, [
     { label: "Ihre Betriebskosten", value: amount(s.allocated) },
+    ...(s.reduction ? [{ label: "abzüglich Mietminderung (anteilig auf die Betriebskosten)", value: amount(-s.reduction) }] : []),
     { label: "abzüglich Ihrer Vorauszahlungen", value: amount(s.prepayment ? -s.prepayment : 0) },
     {
       label: s.balance >= 0 ? "Guthaben zu Ihren Gunsten" : "Nachzahlung",
@@ -278,6 +281,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       allocated: u.allocated,
       prepayment: u.prepayment,
       balance: u.balance,
+      reduction: u.reduction,
       notes,
       landlord,
       paymentText: statementPaymentText({

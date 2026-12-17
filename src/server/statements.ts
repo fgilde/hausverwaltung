@@ -5,7 +5,7 @@ import { buildStatement, leaseYearShare, monthsActiveInYear, personSlices, type 
 import type { Co2Split } from "@/lib/allocation/co2";
 import { leaseReadingShares, meterConsumption } from "@/lib/allocation/meter-split";
 import type { AllocationMethod } from "@/lib/allocation";
-import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear } from "@/lib/rent-components";
+import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, warmReductionFraction, warmReductionShare } from "@/lib/rent-components";
 import { billingPeriod, serviceShare, type BillingPeriod } from "@/lib/billing-period";
 
 export { meterConsumption };
@@ -21,6 +21,8 @@ export interface StatementUnit {
   allocated: number;
   prepayment: number;
   balance: number; // >0 Guthaben, <0 Nachzahlung
+  /** Mietminderung auf die Betriebskosten (in `balance` schon berücksichtigt); fehlt in alten festgeschriebenen Ständen */
+  reduction?: number;
   /** Rechenschritte je Kostenposition für die Einzelabrechnung (#94) */
   items: StatementItem[];
   /** Zeitraum des Mietverhältnisses im Abrechnungsjahr */
@@ -109,7 +111,7 @@ export async function computeStatement(
         leases: {
           where: { startDate: { lte: yEnd }, OR: [{ endDate: null }, { endDate: { gte: yStart } }] },
           include: {
-            components: true, renters: { include: { person: true } }, occupancies: true,
+            components: true, renters: { include: { person: true } }, occupancies: true, adjustments: true, reductions: true,
             // für „tatsächlich gezahlte Vorauszahlungen“ (#113)
             charges: {
               where: { dueDate: { gte: yStart, lte: yEnd }, type: { in: ["MIETE", "NEBENKOSTEN"] } },
@@ -171,9 +173,10 @@ export async function computeStatement(
           ? paidPrepaymentForLeaseYear(l.components, l.startDate, l.endDate, year, l.charges.map((c) => ({
               type: c.type, dueDate: c.dueDate, amount: Number(c.amount), description: c.description,
               paid: c.payments.reduce((s, p) => s + Number(p.amount), 0),
-            })), sm)
-          : prepaymentForLeaseYear(l.components, l.startDate, l.endDate, year, sm),
+            })), sm, (m) => warmReductionFraction(l, year, m))
+          : prepaymentForLeaseYear(l.components, l.startDate, l.endDate, year, sm, (m) => warmReductionFraction(l, year, m)),
         flatRate: isFlatRate(l.components),
+        reductionShare: warmReductionShare(l, year, sm),
       })),
     };
   });
@@ -238,6 +241,7 @@ export async function computeStatement(
       allocated: line.allocated,
       prepayment: line.prepayment,
       balance: line.balance,
+      ...(line.reduction ? { reduction: line.reduction } : {}),
       items: line.items,
       period: lease
         ? {

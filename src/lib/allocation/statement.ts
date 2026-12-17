@@ -34,6 +34,8 @@ export interface LeaseSlice {
   fraction?: number;
   /** Betriebskostenpauschale (#110): keine Abrechnung, die Kosten trägt der Vermieter. */
   flatRate?: boolean;
+  /** Minderungsquote der Betriebskosten (Mietminderung der Bruttomiete), 0..1 */
+  reductionShare?: number;
 }
 
 /** Zeitscheibe mit Personenzahl (#90): ein Mietverhältnis bzw. Leerstand (leaseId null)
@@ -123,6 +125,8 @@ export interface StatementLine {
   items: StatementItem[];
   /** Pauschalmiete (#110): Kostenanteil nur zur Information, kein Saldo */
   flatRate?: boolean;
+  /** Mietminderung auf die Betriebskosten, mindert die Kosten des Mieters */
+  reduction?: number;
 }
 
 function weightOf(u: UnitInput, method: AllocationMethod): number {
@@ -298,14 +302,16 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
       });
       const allocated = round(raw.reduce((a, r) => a + r.amount, 0));
       const cents = roundToSum(raw.map((r) => r.amount), Math.round(allocated * 100));
+      const reduction = lease.flatRate ? 0 : round(allocated * (lease.reductionShare ?? 0));
       lines.push({
         unitId: u.id,
         leaseId: lease.id,
         label: u.label,
         allocated,
         prepayment: lease.flatRate ? 0 : round(lease.prepayment),
-        balance: lease.flatRate ? 0 : round(lease.prepayment - allocated),
+        balance: lease.flatRate ? 0 : round(lease.prepayment - allocated + reduction),
         ...(lease.flatRate ? { flatRate: true } : {}),
+        ...(reduction > 0 ? { reduction } : {}),
         items: raw.map(({ p, factor, read }, i) => ({
           costId: p.costId,
           part: p.part,

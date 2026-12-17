@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, recurringComponentAmountAt, reductionInMonth, rentColdAt } from "./rent-components";
+import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, recurringComponentAmountAt, reductionInMonth, rentColdAt, warmReductionFraction, warmReductionShare } from "./rent-components";
 
 const d = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const c = (type: string, amount: number, effectiveDate: string | null = null, endDate: string | null = null) => ({
@@ -154,10 +154,21 @@ describe("Mietminderung", () => {
     const l = { ...base, reductions: [{ from: new Date("2026-06-01"), to: new Date("2026-06-15"), pct: 20, amount: null, warm: false }] };
     expect(monthCharges(l, 2026, 5, true)[0]).toEqual({ type: "MIETE", amount: 450, description: "Kaltmiete, Mietminderung 20 %" });
   });
-  it("getrennte Posten: Minderung über der Kaltmiete geht auf die Vorauszahlung über", () => {
-    // 90 % von 600 = 540: Kaltmiete 500 → 0, Rest 40 von der Vorauszahlung 100 → 60
-    const l = { ...base, reductions: [{ from: new Date("2026-03-01"), to: null, pct: 90, amount: null, warm: true }] };
-    expect(monthCharges(l, 2026, 3, true)).toEqual([{ type: "NEBENKOSTEN", amount: 60, description: "Nebenkosten-Vorauszahlung, Mietminderung 90 %" }]);
+  it("getrennte Posten: Minderung der Bruttomiete trifft Kaltmiete und Vorauszahlung im Verhältnis", () => {
+    // 20 % von 600 = 120: Kaltmiete 500 → 400, Vorauszahlung 100 → 80
+    const l = { ...base, reductions: [{ from: new Date("2026-03-01"), to: null, pct: 20, amount: null, warm: true }] };
+    expect(monthCharges(l, 2026, 3, true)).toEqual([
+      { type: "MIETE", amount: 400, description: "Kaltmiete, Mietminderung 20 %" },
+      { type: "NEBENKOSTEN", amount: 80, description: "Nebenkosten-Vorauszahlung, Mietminderung 20 %" },
+    ]);
+  });
+  it("Abrechnung: Vorauszahlung und Quote der Betriebskosten sinken mit der Minderung der Bruttomiete", () => {
+    // 20 % im März und April 2026: Vorauszahlung 12 × 100 − 2 × 20 = 1160; Quote (31 + 30) × 0,2 / 365
+    const l = { ...base, reductions: [{ from: new Date("2026-03-01"), to: new Date("2026-04-30"), pct: 20, amount: null, warm: true }] };
+    expect(prepaymentForLeaseYear(l.components, l.startDate, null, 2026, 1, (m) => warmReductionFraction(l, 2026, m))).toBe(1160);
+    expect(warmReductionShare(l, 2026)).toBeCloseTo((61 * 0.2) / 365, 10);
+    // Minderung nur der Kaltmiete lässt die Betriebskosten unberührt
+    expect(warmReductionShare({ ...l, reductions: [{ ...l.reductions[0], warm: false }] }, 2026)).toBe(0);
   });
   it("fester Betrag", () => {
     const l = { ...base, reductions: [{ from: new Date("2026-01-01"), to: null, pct: null, amount: 75, warm: true }] };
