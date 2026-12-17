@@ -27,6 +27,7 @@ import { listThreads } from "@/lib/threads";
 import { threadKey } from "@/lib/inbound";
 import { LetterDialog, LetterSendDialog, LetterRefreshButton } from "@/components/letter-dialogs";
 import { letterEditable } from "@/lib/letter-draft";
+import { parseGreetingStyle } from "@/lib/greeting";
 import { deleteLetter, sendLetterNow, holdLetter } from "@/server/actions/letters";
 import { configuredProviders, letterRecipients, senderLines } from "@/server/letters";
 
@@ -49,7 +50,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
     }),
     prisma.tenant.findUnique({
       where: { id: user.tenantId },
-      select: { smtpHost: true, smtpPort: true, smtpUser: true, smtpFrom: true, smtpSecure: true, imapHost: true, imapUser: true, address: true, outboxDelayMin: true },
+      select: { smtpHost: true, smtpPort: true, smtpUser: true, smtpFrom: true, smtpSecure: true, imapHost: true, imapUser: true, address: true, outboxDelayMin: true, greetingStyle: true, greetingCustom: true },
     }),
     prisma.person.findMany({
       where: { tenantId: user.tenantId, email: { not: null } },
@@ -166,6 +167,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
               providers={letterProviders}
               documents={pdfDocuments}
               place={senderLines(tenant?.address).city}
+              greeting={{ style: parseGreetingStyle(tenant?.greetingStyle), custom: tenant?.greetingCustom ?? null }}
               today={date(new Date(), df)}
             />
           )}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
 import { normalizePostalAddress, postalAddressError } from "@/lib/postal-address";
+import { parseSalutation } from "@/lib/greeting";
 
 // notice: Ergebnis des Postausgangs (#79) für die Rückmeldung im Dialog
 export type ActionState = { ok?: boolean; error?: string; notice?: "sent" | "queued" | "draft" | "failed"; info?: string };
@@ -120,6 +121,10 @@ export const personSchema = z.object({
   // Vorname optional: Firmen, Behörden, Ehepaare („Eheleute Müller“) haben keinen
   firstName: z.string().trim().optional().default(""),
   lastName: z.string().trim().min(1),
+  // Anrede (#170): Frau/Herr/divers/Firma, auch englisch; leer = keine Angabe
+  salutation: optionalStr
+    .refine((v) => v === undefined || parseSalutation(v) !== undefined, "Ungültige Anrede (Frau, Herr, divers oder Firma)")
+    .transform((v) => (v ? parseSalutation(v) : undefined)),
   email: optionalStr,
   phone: optionalStr,
   type: z.enum(["MIETER", "EIGENTUEMER", "INTERESSENT", "HANDWERKER", "MAKLER", "BANK", "SONSTIGE"]),

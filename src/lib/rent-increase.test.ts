@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkRentIncrease, consentDeadlines, lastRentChange, rentAt, rentIncreaseState, requestTooEarly } from "./rent-increase";
+import { checkRentIncrease, consentDeadlines, lastRentChange, rentAt, rentIncreaseState, rentIncreaseText, requestTooEarly } from "./rent-increase";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 const iso = (x: Date) => x.toISOString().slice(0, 10);
@@ -47,5 +47,13 @@ describe("Mieterhöhung mit Zustimmung (#155)", () => {
     expect(rentIncreaseState("ENTWURF", true, d("2026-05-02"), now)).toBe("ANGEFRAGT");
     expect(rentIncreaseState("ANGEFRAGT", false, d("2026-03-15"), now)).toBe("KEINE_ANTWORT");
     expect(rentIncreaseState("ZUGESTIMMT", true, d("2026-03-15"), now)).toBe("ZUGESTIMMT");
+  });
+});
+
+describe("rentIncreaseText – Begrüßung (#170)", () => {
+  const o = { names: "Erika Mustermann", unit: "Whg 1", property: "Haus A", oldRent: "500 €", newRent: "550 €", reason: "Mietspiegel" };
+  it("mit Begrüßung nach Anrede, sonst wie bisher Vor- und Nachname", () => {
+    expect(rentIncreaseText({ ...o, greeting: "Guten Tag Frau Mustermann" }).paragraphs[0]).toBe("Guten Tag Frau Mustermann,");
+    expect(rentIncreaseText(o).paragraphs[0]).toBe("Guten Tag Erika Mustermann,");
   });
 });

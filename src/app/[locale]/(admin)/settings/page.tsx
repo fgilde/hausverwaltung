@@ -19,6 +19,8 @@ import { OutboxConfig } from "@/components/outbox-config";
 import { NotifyConfig } from "@/components/notify-config";
 import { isMailerConfigured } from "@/lib/adapters/mailer";
 import { LetterConfig } from "@/components/letter-config";
+import { GreetingConfig } from "@/components/greeting-config";
+import { parseGreetingStyle } from "@/lib/greeting";
 import { BrandingConfig } from "@/components/branding-config";
 import { CustomFieldDialog } from "@/components/custom-field-dialog";
 import { ApiTokensManager } from "@/components/api-tokens-manager";
@@ -270,6 +272,8 @@ export default async function SettingsPage() {
       value: "letters",
       label: t("settings.tabLetters"),
       content: (
+        <>
+        <GreetingConfig style={parseGreetingStyle(tenant.greetingStyle)} custom={tenant.greetingCustom} />
         <LetterConfig
           pingen={{ clientId: tenant.pingenClientId, orgId: tenant.pingenOrgId, staging: tenant.pingenStaging, autoRefresh: tenant.letterAutoRefresh, hasSecret: !!tenant.pingenClientSecretEnc }}
           epost={{
@@ -277,6 +281,7 @@ export default async function SettingsPage() {
             hasPassword: !!tenant.epostPasswordEnc, hasSecret: !!tenant.epostSecretEnc,
           }}
         />
+        </>
       ),
     });
   }
