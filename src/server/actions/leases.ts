@@ -313,3 +313,44 @@ export async function deleteDeposit(fd: FormData): Promise<void> {
   await prisma.deposit.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
   revalidatePath("/", "layout");
 }
+
+const dayOrNull = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+};
+
+// --- Mietminderung ---
+export async function saveReduction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const id = String(fd.get("id") ?? "");
+  const leaseId = String(fd.get("leaseId") ?? "");
+  const from = dayOrNull(fd.get("from"));
+  const to = dayOrNull(fd.get("to"));
+  const num = (k: string) => {
+    const s = String(fd.get(k) ?? "").trim().replace(",", ".");
+    return s ? Number(s) : null;
+  };
+  const pct = num("pct");
+  const amount = num("amount");
+  if (!from) return fail("Beginn fehlt");
+  if (to === undefined) return fail("Datum ungültig");
+  if (to && to < from) return fail("Ende vor Beginn");
+  if ((pct == null) === (amount == null)) return fail("Prozent oder Betrag angeben");
+  if (pct != null && !(pct > 0 && pct <= 100)) return fail("Prozent zwischen 0 und 100");
+  if (amount != null && !(amount > 0)) return fail("Betrag muss größer 0 sein");
+  if (!(await assertLease(user.tenantId, leaseId))) return fail("Vertrag nicht gefunden");
+  const data = { from, to, pct, amount, warm: fd.get("basis") !== "COLD", reason: String(fd.get("reason") ?? "").trim() || null };
+  if (id) {
+    const r = await prisma.rentReduction.updateMany({ where: { id, tenantId: user.tenantId, leaseId }, data });
+    if (r.count === 0) return fail("Minderung nicht gefunden");
+  } else await prisma.rentReduction.create({ data: { tenantId: user.tenantId, leaseId, ...data } });
+  return done();
+}
+
+export async function deleteReduction(fd: FormData): Promise<void> {
+  const user = await requireWriter();
+  await prisma.rentReduction.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  revalidatePath("/", "layout");
+}

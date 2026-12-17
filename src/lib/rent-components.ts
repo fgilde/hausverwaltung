@@ -125,6 +125,38 @@ export function rentColdAt(rentCold: unknown, adjustments: RentAdjustmentLike[],
   return Number(due ? due.newRentCold : rentCold);
 }
 
+export type RentReductionLike = { from: Date; to: Date | null; pct: unknown; amount: unknown; warm: boolean };
+
+/**
+ * Mietminderung im Monat: je Minderung Prozent der Warm- oder Kaltmiete bzw. fester Betrag pro Monat,
+ * anteilig nach Tagen, an denen Minderung und Vertrag im Monat zusammenfallen.
+ */
+export function reductionInMonth(
+  reductions: RentReductionLike[],
+  base: { warm: number; cold: number },
+  leaseStart: Date,
+  leaseEnd: Date | null,
+  year: number,
+  month: number,
+): { amount: number; label: string } {
+  const m0 = dayOf(Date.UTC(year, month, 1));
+  const m1 = dayOf(Date.UTC(year, month + 1, 1));
+  let amount = 0;
+  const labels: string[] = [];
+  for (const r of reductions) {
+    const from = Math.max(m0, dayOf(leaseStart), dayOf(r.from));
+    const to = Math.min(m1, leaseEnd ? dayOf(leaseEnd) + 1 : m1, r.to ? dayOf(r.to) + 1 : m1);
+    if (to <= from) continue;
+    const share = (to - from) / (m1 - m0);
+    const pct = r.pct != null && r.pct !== "" ? Number(r.pct) : null;
+    const full = pct != null ? ((r.warm ? base.warm : base.cold) * pct) / 100 : Number(r.amount ?? 0);
+    if (!(full > 0)) continue;
+    amount += full * share;
+    labels.push(pct != null ? `${String(pct).replace(".", ",")} %` : `${full.toFixed(2).replace(".", ",")} €`);
+  }
+  return { amount: Math.round(amount * 100) / 100, label: labels.join(" + ") };
+}
+
 export type MonthCharge = { type: "MIETE" | "NEBENKOSTEN"; amount: number; description?: string };
 
 /**
@@ -132,7 +164,7 @@ export type MonthCharge = { type: "MIETE" | "NEBENKOSTEN"; amount: number; descr
  * auf Wunsch Kaltmiete und Nebenkosten (Vorauszahlungen + Pauschale) getrennt (#109).
  */
 export function monthCharges(
-  lease: { rentCold: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[]; adjustments?: RentAdjustmentLike[] },
+  lease: { rentCold: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[]; adjustments?: RentAdjustmentLike[]; reductions?: RentReductionLike[] },
   year: number,
   month: number,
   split: boolean,
@@ -146,9 +178,13 @@ export function monthCharges(
   const cents = (n: number) => Math.round(n * share * 100) / 100;
   const monthDays = dayOf(Date.UTC(year, month + 1, 1)) - dayOf(at);
   const part = share < 1 ? ` (anteilig ${Math.round(share * monthDays)}/${monthDays} Tage)` : "";
-  if (!split) return [{ type: "MIETE", amount: cents(warm), ...(part ? { description: `Miete${part}` } : {}) }];
+  const cut = reductionInMonth(lease.reductions ?? [], { warm, cold: warm - nk }, lease.startDate, lease.endDate, year, month);
+  const cutText = cut.amount > 0 ? `, Mietminderung ${cut.label}` : "";
+  const desc = (base: string) => (part || cutText ? { description: `${base}${part}${cutText}` } : {});
+  const minus = (n: number) => Math.max(0, Math.round((n - cut.amount) * 100) / 100);
+  if (!split) return [{ type: "MIETE", amount: minus(cents(warm)), ...desc("Miete") }];
   return [
-    { type: "MIETE" as const, amount: cents(warm - nk), ...(part ? { description: `Kaltmiete${part}` } : {}) },
+    { type: "MIETE" as const, amount: minus(cents(warm - nk)), ...desc("Kaltmiete") },
     { type: "NEBENKOSTEN" as const, amount: cents(nk), description: `${NK_PREPAYMENT_DESC}${part}` },
   ].filter((c) => c.amount > 0);
 }

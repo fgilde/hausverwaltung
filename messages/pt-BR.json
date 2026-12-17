@@ -2486,5 +2486,24 @@
     "example": "Exemplo para Sra. Anna Alt e Sr. Bert Alt",
     "save": "Salvar",
     "saved": "Salvo"
+  },
+  "reduction": {
+    "title": "Redução de aluguel",
+    "add": "Redução",
+    "edit": "Editar redução",
+    "from": "De",
+    "to": "Até",
+    "pct": "Percentual",
+    "amount": "Valor por mês",
+    "basis": "Base",
+    "warm": "Aluguel bruto",
+    "cold": "Aluguel líquido",
+    "reason": "Motivo",
+    "period": "Período",
+    "extent": "Extensão",
+    "open": "em aberto",
+    "ofWarm": "do aluguel bruto",
+    "ofCold": "do aluguel líquido",
+    "month": "mês"
   }
 }

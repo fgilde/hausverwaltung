@@ -34,6 +34,7 @@ import {
   RenterDatesDialog,
   RenterDialog,
   OccupancyDialog,
+  ReductionDialog,
 } from "@/components/lease-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
@@ -53,6 +54,7 @@ import {
   applyAdjustment,
   deleteDeposit,
   deleteDepositDeduction,
+  deleteReduction,
 } from "@/server/actions/leases";
 
 export default async function LeaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -71,6 +73,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
       renters: { include: { person: true } },
       components: { orderBy: [{ type: "asc" }, { effectiveDate: { sort: "asc", nulls: "first" } }] },
       occupancies: { orderBy: { validFrom: "asc" } },
+      reductions: { orderBy: { from: "asc" } },
       documents: { select: { id: true, name: true, category: true, createdAt: true }, orderBy: { createdAt: "desc" } },
       adjustments: { orderBy: { effectiveDate: "asc" } },
       deposit: { include: { account: true, deductions: { orderBy: { createdAt: "asc" } } } },
@@ -498,6 +501,54 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
             </Table>
           )}
         </CardContent>
+      </Card>
+
+      {/* Mietminderung: wirkt auf die monatliche Sollstellung */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-base">{t("reduction.title")}</CardTitle>
+          <ReductionDialog leaseId={lease.id} />
+        </CardHeader>
+        {lease.reductions.length > 0 && (
+          <CardContent className="p-0">
+            <Table data-testid="reductions">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("reduction.period")}</TableHead>
+                  <TableHead>{t("reduction.extent")}</TableHead>
+                  <TableHead>{t("reduction.reason")}</TableHead>
+                  <TableHead className="w-20" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {lease.reductions.map((r) => (
+                  <TableRow key={r.id} data-testid={`reduction-${r.id}`}>
+                    <TableCell className="tabular-nums">
+                      {date(r.from, df)} – {r.to ? date(r.to, df) : t("reduction.open")}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {r.pct != null
+                        ? `${Number(r.pct).toLocaleString(locale)} % ${r.warm ? t("reduction.ofWarm") : t("reduction.ofCold")}`
+                        : `${money(Number(r.amount), locale, currency)} / ${t("reduction.month")}`}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{r.reason ?? "–"}</TableCell>
+                    <TableCell className="text-right">
+                      <span className="flex justify-end">
+                        <ReductionDialog leaseId={lease.id} reduction={r} />
+                        <form action={deleteReduction}>
+                          <input type="hidden" name="id" value={r.id} />
+                          <Button type="submit" variant="ghost" size="icon" aria-label={t("common.delete")}>
+                            <X className="size-4" />
+                          </Button>
+                        </form>
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        )}
       </Card>
 
       {/* Mietvertrag, Nachträge, Übergabeprotokolle direkt am Vertrag (#99) */}

@@ -2486,5 +2486,24 @@
     "example": "Beispiel für Frau Anna Alt und Herrn Bert Alt",
     "save": "Speichern",
     "saved": "Gespeichert"
+  },
+  "reduction": {
+    "title": "Mietminderung",
+    "add": "Minderung",
+    "edit": "Minderung bearbeiten",
+    "from": "Von",
+    "to": "Bis",
+    "pct": "Prozent",
+    "amount": "Betrag je Monat",
+    "basis": "Basis",
+    "warm": "Warmmiete",
+    "cold": "Kaltmiete",
+    "reason": "Grund",
+    "period": "Zeitraum",
+    "extent": "Umfang",
+    "open": "offen",
+    "ofWarm": "der Warmmiete",
+    "ofCold": "der Kaltmiete",
+    "month": "Monat"
   }
 }
