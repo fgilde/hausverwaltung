@@ -1,10 +1,21 @@
 import NextAuth from "next-auth";
 import type { Provider } from "next-auth/providers";
+import { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser, ssoSessionRevoked } from "@/lib/sso";
+import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser } from "@/lib/sso";
+import { passwordVersion, sessionCheck } from "@/lib/session-check";
+import { clientIp, loginBlocked, recordLoginFailure, recordLoginSuccess } from "@/lib/login-limit";
+
+class TooManyAttempts extends CredentialsSignin {
+  code = "rate_limited";
+}
+
+// Vergleichs-Hash für unbekannte E-Mail-Adressen: bcrypt läuft immer, damit die Antwortzeit
+// nicht verrät, ob es das Konto gibt.
+const DUMMY_HASH = bcrypt.hashSync("havewa-no-such-user", 10);
 
 const providers: Provider[] = [];
 
@@ -12,14 +23,19 @@ const providers: Provider[] = [];
 if (passwordLoginEnabled()) providers.push(
   Credentials({
     credentials: { email: {}, password: {} },
-    authorize: async (creds) => {
+    authorize: async (creds, request) => {
       const email = String(creds?.email ?? "");
       const password = String(creds?.password ?? "");
       if (!email || !password) return null;
+      const ip = clientIp(request?.headers);
+      if (loginBlocked(email, ip)) throw new TooManyAttempts();
       const user = await prisma.user.findUnique({ where: { email } });
-      if (!user) return null;
-      const ok = await bcrypt.compare(password, user.passwordHash);
-      if (!ok) return null;
+      const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+      if (!user || !ok) {
+        recordLoginFailure(email, ip);
+        return null;
+      }
+      recordLoginSuccess(email);
       return {
         id: user.id,
         email: user.email,
@@ -37,7 +53,7 @@ if (passwordLoginEnabled()) providers.push(
 const oidc = oidcConfigFromEnv();
 if (oidc) providers.push(oidc as unknown as Provider);
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth, signIn, signOut, unstable_update: updateSession } = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   providers,
@@ -49,13 +65,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return true;
     },
-    async jwt({ token, user, account, profile }) {
+    async jwt({ token, user, account, profile, trigger }) {
       // Credentials: user trägt bereits Rolle/Mandant.
       if (user && account?.provider !== "oidc") {
         token.role = user.role;
         token.tenantId = user.tenantId;
         token.locale = user.locale;
         token.superAdmin = user.superAdmin ?? false;
+        token.loginAt = Date.now();
       }
       // OIDC-Erstanmeldung: lokalen Benutzer per E-Mail auflösen und dessen
       // Identität (id/Rolle/Mandant) in den Token übernehmen.
@@ -76,9 +93,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             data: { ssoSub: typeof profile?.sub === "string" ? profile.sub : null, ssoSid: typeof profile?.sid === "string" ? profile.sid : null },
           });
         }
-      } else if (token.sso && (await ssoSessionRevoked(token.sub, token.loginAt))) {
-        return null; // beim IdP abgemeldet: Sitzung beenden
       }
+      // Bei jeder Anfrage gegen die DB prüfen: gelöschte Benutzer, geändertes Passwort und
+      // widerrufene Sitzungen (Single Logout) beenden die Sitzung; Rolle, Mandant und
+      // Instanz-Admin kommen immer aus der DB statt aus dem beim Login ausgestellten Token.
+      const db = token.sub
+        ? await prisma.user.findUnique({
+            where: { id: token.sub },
+            select: { role: true, tenantId: true, locale: true, superAdmin: true, passwordHash: true, sessionsRevokedAt: true },
+          })
+        : null;
+      // Bei Anmeldung und nach eigener Passwortänderung (updateSession) den Passwortstand übernehmen
+      if (db && (user || trigger === "update")) token.pwv = passwordVersion(db.passwordHash);
+      const check = sessionCheck(db, { loginAt: token.loginAt, pwv: token.pwv });
+      if (!check) return null;
+      Object.assign(token, check);
       return token;
     },
     session({ session, token }) {

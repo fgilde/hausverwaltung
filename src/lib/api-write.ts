@@ -10,6 +10,7 @@ import { editPayment, deletePayment } from "@/lib/payment-edit";
 import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
 import { syncCostAmount } from "@/lib/cost-booking-db";
+import { sanitizeMailHtml } from "@/server/mail-sanitize";
 
 // Generische, mandanten-gescopte Schreibschicht für REST-API + MCP.
 // Nutzt dieselben zod-Schemas wie die Server Actions (Feld-Whitelist, Enums,
@@ -203,6 +204,13 @@ export function listEntities() {
   });
 }
 
+// HTML-Felder, die per dangerouslySetInnerHTML angezeigt werden: wie in der Oberfläche
+// (server/actions/notes.ts, templates.ts) vor dem Speichern bereinigen.
+const HTML_FIELDS: Record<string, string[]> = { note: ["body"], template: ["body"] };
+function sanitizeHtmlFields(entity: string, data: Record<string, unknown>) {
+  for (const k of HTML_FIELDS[entity] ?? []) if (typeof data[k] === "string") data[k] = sanitizeMailHtml(data[k]);
+}
+
 export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<string, unknown>) {
   const def = REGISTRY[entity];
   if (!def) throw new ApiWriteError(`Unbekannte Entität: ${entity}`, 404);
@@ -211,6 +219,7 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   const { out, customData } = normalize(body, !!def.custom);
   if (def.special === "cost") await typeFromAccount(p.tenantId, out, true);
   const data = parse(def.create, out);
+  sanitizeHtmlFields(entity, data);
   await checkRelations(p.tenantId, def.relations, data);
   const tenantId = p.tenantId;
   if (def.special === "costAccount") await accountNumberFree(tenantId, data.number as number | null);
@@ -332,6 +341,7 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   // Teil-Update (#111): nur gesendete Felder prüfen und ändern
   const data = Object.fromEntries(Object.entries(parse(partialOf(def.update), out)).filter(([k]) => k in out));
   if (def.special === "cost" && body && "accountId" in body && !body.accountId) data.accountId = null; // Zuordnung lösen (#203)
+  sanitizeHtmlFields(entity, data);
   await checkRelations(p.tenantId, def.relations, data);
   if (def.special === "costAccount" && "number" in data) await accountNumberFree(p.tenantId, data.number as number | null, id);
   const before = def.special === "cost"

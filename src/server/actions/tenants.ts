@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/rbac";
+import { MIN_PASSWORD_LENGTH, passwordTooShort } from "@/lib/password";
 import { ensureDefaultAccounts } from "@/lib/accounts";
 import { ACTING_TENANT_COOKIE } from "@/lib/acting-tenant";
 import type { ActionState } from "@/lib/schemas";
@@ -20,7 +21,7 @@ export async function createTenant(_p: ActionState, fd: FormData): Promise<Actio
   const password = String(fd.get("adminPassword") ?? "");
   if (!name) return { error: "Mandantenname fehlt" };
   if (!/.+@.+\..+/.test(email)) return { error: "Ungültige E-Mail" };
-  if (password.length < 6) return { error: "Passwort mind. 6 Zeichen" };
+  if (passwordTooShort(password)) return { error: `Passwort mind. ${MIN_PASSWORD_LENGTH} Zeichen` };
   if (await prisma.user.findUnique({ where: { email }, select: { id: true } }))
     return { error: "E-Mail bereits vergeben" };
 

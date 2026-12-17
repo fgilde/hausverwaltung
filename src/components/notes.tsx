@@ -1,5 +1,6 @@
 import { Pencil, Pin, Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { sanitizeMailHtml } from "@/server/mail-sanitize";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CrudDialog } from "@/components/crud-dialog";
@@ -135,8 +136,9 @@ export async function NoteCards({
             )}
           </div>
           {n.body && (
-            // HTML wurde beim Speichern mit sanitize-html bereinigt
-            <div className="mail-html mt-2 text-sm" dangerouslySetInnerHTML={{ __html: n.body }} />
+            // Beim Speichern bereinigt; hier nochmals, damit auch ältere, über die API
+            // ungefiltert gespeicherte Notizen kein Skript ausführen
+            <div className="mail-html mt-2 text-sm" dangerouslySetInnerHTML={{ __html: sanitizeMailHtml(n.body) }} />
           )}
         </div>
       ))}
