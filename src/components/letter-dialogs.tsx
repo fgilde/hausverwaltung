@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { outboxToast } from "@/components/outbox-toast";
-import { FileText, Mailbox, Paperclip, Plus, Send, TriangleAlert, RefreshCw, Eye } from "lucide-react";
-import { bulkLetter, createLetter, letterStatementToTenants, sendLetter, refreshLetters } from "@/server/actions/letters";
+import { FileText, Mailbox, Paperclip, Pencil, Plus, Save, Send, TriangleAlert, RefreshCw, Eye } from "lucide-react";
+import { bulkLetter, createLetter, letterStatementToTenants, sendLetter, refreshLetters, updateLetter } from "@/server/actions/letters";
 import type { ActionState } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -19,6 +19,11 @@ import { templateHtml } from "@/lib/mail-html";
 export type ProviderInfo = { id: "PINGEN" | "EPOST"; test: boolean };
 type Recipient = { id: string; label: string; address: string[] };
 type Tpl = { id: string; name: string; subject: string | null; body: string };
+/** Gespeicherter Brief zum Bearbeiten (Entwurf oder fehlgeschlagen). */
+export type EditLetter = {
+  id: string; personId: string | null; recipient: string; place: string | null; letterDate: string | null;
+  subject: string; body: string; attachmentIds: string[];
+};
 
 const fieldCls = cn(
   "flex w-full rounded-lg border border-input bg-transparent px-3 text-sm shadow-xs",
@@ -106,7 +111,10 @@ export function LetterDialog({
   documents,
   place,
   today,
+  letter,
 }: {
+  /** Bearbeiten-Modus: Brief vorbelegen, ohne Empfängerauswahl/Serienbrief */
+  letter?: EditLetter;
   recipients: Recipient[];
   properties?: { value: string; label: string }[]; // Serienbrief an Mieter/Eigentümer eines Objekts
   documents: { id: string; name: string }[]; // PDF-Dokumente als Anlagen (#66)
@@ -120,27 +128,38 @@ export function LetterDialog({
   const tRoot = useTranslations();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [personId, setPersonId] = useState("");
-  const [recipient, setRecipient] = useState("");
-  const [subject, setSubject] = useState("");
-  const [initialBody, setInitialBody] = useState("");
+  const [personId, setPersonId] = useState(letter?.personId ?? "");
+  const [recipient, setRecipient] = useState(letter?.recipient ?? "");
+  const [subject, setSubject] = useState(letter?.subject ?? "");
+  const [initialBody, setInitialBody] = useState(letter ? templateHtml(letter.body) : "");
   const [editorKey, setEditorKey] = useState(0);
   const [provider, setProvider] = useState("");
   const [state1, action, pending1] = useActionState<ActionState, FormData>(safe(createLetter, tc("actionFailed")), {});
   const [state2, bulkAction, pending2] = useActionState<ActionState, FormData>(safe(bulkLetter, tc("actionFailed")), {});
-  const [last, setLast] = useState<"one" | "bulk">("one");
-  const state = last === "bulk" ? state2 : state1;
-  const pending = pending1 || pending2;
+  const [state3, editAction, pending3] = useActionState<ActionState, FormData>(safe(updateLetter, tc("actionFailed")), {});
+  const pending = pending1 || pending2 || pending3;
+  const [lastDraft, setLastDraft] = useState(false); // zuletzt „Als Entwurf speichern“
   const done = (s: ActionState) => () => {
     setOpen(false);
-    outboxToast(tRoot, s.notice, t(provider ? "sent" : "created"));
+    if (lastDraft) toast.success(t("draftSaved"));
+    else outboxToast(tRoot, s.notice, t(provider ? "sent" : letter ? "updated" : "created"));
     if (s.info) toast.warning(s.info);
     router.refresh();
   };
   useDone(state1, done(state1));
   useDone(state2, done(state2));
+  useDone(state3, done(state3));
   // Serienbrief: "MIETER:<objekt>" bzw. "EIGENTUEMER:<objekt>"
   const [audience, propertyId] = personId.includes(":") ? personId.split(":") : ["", ""];
+  const submitAction = letter ? editAction : audience ? bulkAction : action;
+  const state = letter ? state3 : audience ? state2 : state1;
+  // Formular-Aktion je Button: „Als Entwurf speichern“ setzt draft in den Formulardaten
+  // (name/value des Buttons kommen bei formAction nicht an)
+  const submitAs = (draft: boolean) => (fd: FormData) => {
+    setLastDraft(draft);
+    if (draft) fd.set("draft", "1");
+    submitAction(fd);
+  };
 
   function pickPerson(id: string) {
     setPersonId(id);
@@ -158,12 +177,18 @@ export function LetterDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>
-        <Plus className="size-4" /> {t("new")}
-      </DialogTrigger>
+      {letter ? (
+        <DialogTrigger render={<Button variant="ghost" size="sm" title={t("edit")} aria-label={t("edit")} />}>
+          <Pencil className="size-4" />
+        </DialogTrigger>
+      ) : (
+        <DialogTrigger render={<Button size="sm" variant="outline" />}>
+          <Plus className="size-4" /> {t("new")}
+        </DialogTrigger>
+      )}
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t("new")}</DialogTitle>
+          <DialogTitle>{letter ? t("edit") : t("new")}</DialogTitle>
         </DialogHeader>
         {/* Standard-Absenden = Vorschau (PDF in neuem Tab); Erstellen/Senden über die Server-Action */}
         <form method="post" action="/api/letters/preview" target="_blank" className="space-y-4">
@@ -175,6 +200,7 @@ export function LetterDialog({
           ) : (
             <input type="hidden" name="personId" value={personId} />
           )}
+          {letter && <input type="hidden" name="id" value={letter.id} />}          {!letter && (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="lPerson">{t("recipientPick")}</Label>
@@ -205,6 +231,7 @@ export function LetterDialog({
               </div>
             )}
           </div>
+          )}
           {audience ? (
             <p className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">{t(audience === "MIETER" ? "serialHintRenters" : "serialHintOwners")}</p>
           ) : (
@@ -226,11 +253,11 @@ export function LetterDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="lPlace">{t("place")}</Label>
-              <Input id="lPlace" name="place" defaultValue={place} />
+              <Input id="lPlace" name="place" defaultValue={letter ? (letter.place ?? "") : place} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="lDate">{t("date")}</Label>
-              <Input id="lDate" name="date" defaultValue={today} />
+              <Input id="lDate" name="date" defaultValue={letter ? (letter.letterDate ?? "") : today} />
             </div>
           </div>
           <div className="space-y-1.5">
@@ -249,7 +276,7 @@ export function LetterDialog({
               <div className="max-h-40 space-y-1 overflow-auto rounded-lg border p-2">
                 {documents.map((d) => (
                   <label key={d.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-muted">
-                    <input type="checkbox" name="documentIds" value={d.id} className="size-4" />
+                    <input type="checkbox" name="documentIds" value={d.id} defaultChecked={letter?.attachmentIds.includes(d.id)} className="size-4" />
                     <span className="truncate">{d.name}</span>
                   </label>
                 ))}
@@ -270,7 +297,11 @@ export function LetterDialog({
             <Button type="submit" variant="outline">
               <Eye className="size-4" /> {t("preview")}
             </Button>
-            <Button type="submit" formAction={audience ? bulkAction : action} onClick={() => setLast(audience ? "bulk" : "one")} disabled={pending}>
+            {/* Entwurf: speichern ohne PDF und ohne Versand, später bearbeiten */}
+            <Button type="submit" variant="outline" formAction={submitAs(true)} disabled={pending}>
+              <Save className="size-4" /> {t("saveDraft")}
+            </Button>
+            <Button type="submit" formAction={submitAs(false)} disabled={pending}>
               {provider ? <Send className="size-4" /> : <FileText className="size-4" />}
               {pending ? t("working") : provider ? t("createSend") : t("create")}
             </Button>
