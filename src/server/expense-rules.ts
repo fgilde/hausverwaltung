@@ -1,15 +1,19 @@
 import { prisma } from "@/lib/prisma";
 import { amountDeviation, findRule } from "@/lib/expense-rules";
+import { billingYearOf } from "@/lib/billing-period";
 
 /**
  * Wiederkehrende Ausgaben (Issue 03) auf Bankausgänge anwenden, die noch keiner Regel zugeordnet sind:
  * Zahlung mit der Regel verknüpfen; bei endgültigen Kosten zusätzlich eine Kostenposition des Objekts
- * (Jahr = Zahlungsjahr) mit Verweis auf die Zahlung. Abschläge bleiben ohne Kostenposition.
+ * (Jahr = Abrechnungsjahr der Zahlung) mit Verweis auf die Zahlung. Abschläge bleiben ohne Kostenposition.
  * `since`: nur Zahlungen, die ab diesem Zeitpunkt angelegt wurden (Import/Sync), sonst alle.
  */
 export async function applyExpenseRules(tenantId: string, since?: Date): Promise<number> {
   const rules = await prisma.expenseRule.findMany({ where: { tenantId, active: true } });
   if (!rules.length) return 0;
+  // Abrechnungsjahr des Objekts (abweichender Abrechnungszeitraum, #154), nicht das Kalenderjahr der Zahlung
+  const props = await prisma.property.findMany({ where: { tenantId, id: { in: [...new Set(rules.map((r) => r.propertyId))] } }, select: { id: true, billingStartMonth: true } });
+  const startMonth = new Map(props.map((p) => [p.id, p.billingStartMonth]));
   const payments = await prisma.payment.findMany({
     where: { tenantId, direction: "AUSGANG", expenseRuleId: null, costEntry: null, chargeId: null, ...(since ? { createdAt: { gte: since } } : {}) },
     select: { id: true, date: true, amount: true, direction: true, reference: true, counterparty: true, counterpartyIban: true },
@@ -28,7 +32,7 @@ export async function applyExpenseRules(tenantId: string, since?: Date): Promise
         : [
             prisma.costEntry.create({
               data: {
-                tenantId, propertyId: rule.propertyId, year: p.date.getUTCFullYear(), type: rule.costType, accountId: rule.accountId, amount,
+                tenantId, propertyId: rule.propertyId, year: billingYearOf(p.date, startMonth.get(rule.propertyId) ?? 1), type: rule.costType, accountId: rule.accountId, amount,
                 method: rule.method, umlagefaehig: rule.umlagefaehig, paymentId: p.id,
                 note: `${rule.name} · ${day}${dev != null && Math.abs(dev) >= 10 ? ` · ${dev > 0 ? "+" : ""}${dev} % ggü. erwartet` : ""}`,
               },

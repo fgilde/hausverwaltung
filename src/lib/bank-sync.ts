@@ -118,7 +118,7 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
     );
     imported++;
   }
-  await applyExpenseRules(tenantId, startedAt); // wiederkehrende Ausgaben (Issue 03)
+  await applyExpenseRules(tenantId, startedAt).catch((e) => console.error("[expense-rules]", e)); // wiederkehrende Ausgaben (Issue 03)
   await prisma.bankLink.update({ where: { id: link.id }, data: { lastSyncAt: new Date() } });
   // Kontostand laut Bank (#57); manche Banken liefern keine Salden, dann bleibt der alte Wert.
   try {

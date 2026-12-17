@@ -44,6 +44,9 @@ export async function unfinalizeStatement(_p: ActionState, fd: FormData): Promis
   const { propertyId, year } = parse(fd);
   const run = await prisma.statementRun.findFirst({ where: { tenantId: user.tenantId, propertyId, year }, select: { id: true } });
   if (!run) return { error: "Nicht festgeschrieben" };
+  // Verrechnete bzw. ausgezahlte Guthaben haben schon Buchungen: nach erneutem Festschreiben stünden sie wieder offen
+  if (await prisma.statementRunLine.count({ where: { runId: run.id, creditStatus: { in: ["VERRECHNET", "AUSGEZAHLT"] } } }))
+    return { error: "Erst die Guthaben zurücksetzen (verrechnet bzw. ausgezahlt), dann die Festschreibung aufheben" };
   await prisma.statementRun.delete({ where: { id: run.id } });
   await audit(user, "DELETE", "StatementRun", run.id, `Abrechnung ${year} Festschreibung aufgehoben`);
   revalidatePath("/", "layout");

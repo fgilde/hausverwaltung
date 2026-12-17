@@ -192,6 +192,8 @@ export function allocatePartial(
       rest = r2(rest - take);
     }
     if (rest > 0.005) {
+      // Miete vor der Sollstellung des Monats: nicht als Überzahlung auf einen alten Monat buchen, bleibt unzugeordnet
+      if (current !== month) return null;
       const cur = cands.filter((o) => monthOf(o) === current);
       const target = rules.overpayToNk ? (cur.find((o) => o.type === "NEBENKOSTEN") ?? cur.find((o) => o.type === "MIETE")) : undefined;
       const hit = target && hits.find((h) => h.id === target.id);
@@ -339,6 +341,7 @@ export async function importCamtStatement(
     );
   }
   // Wiederkehrende Ausgaben (Issue 03): neue Ausgänge an Regeln erkennen
-  await applyExpenseRules(tenantId, startedAt);
+  // Fehler hier darf den Import nicht als fehlgeschlagen melden: die Buchungen sind schon angelegt
+  await applyExpenseRules(tenantId, startedAt).catch((e) => console.error("[expense-rules]", e));
   return { imported: fresh.length, skipped: entries.length - fresh.length, matched };
 }
