@@ -115,7 +115,25 @@
     "chartOccupancy": "Occupancy",
     "generateReminders": "Generate reminders",
     "remindersCreated": "Deadlines added as tasks.",
-    "insightReview": "{count, plural, one {# new transaction} other {# new transactions}} to review"
+    "insightReview": "{count, plural, one {# new transaction} other {# new transactions}} to review",
+    "customize": "Tiles",
+    "resetTiles": "Default",
+    "bookedSub": "In {inc} · Out {out}",
+    "tile": {
+      "properties": "Properties",
+      "units": "Units",
+      "occupied": "Let",
+      "vacant": "Vacant",
+      "monthlyRent": "Target rent/month",
+      "openItemsValue": "Open items",
+      "bookedTx": "Booked transactions (month)",
+      "openTickets": "Open tickets",
+      "dueMaintenance": "Due maintenance",
+      "charts": "Charts",
+      "tasks": "Tasks & deadlines",
+      "assistant": "AI assistant",
+      "propertyList": "Property list"
+    }
   },
   "settings": {
     "currency": "Ledger currency",

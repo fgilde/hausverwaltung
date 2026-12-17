@@ -246,6 +246,7 @@ model User {
   createdAt         DateTime       @default(now())
 
   @@index([tenantId])
+  dashboardTiles    Json? // gewählte Dashboard-Kacheln in Reihenfolge, null = Standard
 }
 
 // In-App-Benachrichtigung für einen Benutzer (z. B. Schadensmeldung eingegangen).

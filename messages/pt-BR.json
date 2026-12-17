@@ -115,7 +115,25 @@
     "chartOccupancy": "Ocupação",
     "generateReminders": "Gerar lembretes",
     "remindersCreated": "Prazos adicionados como tarefas.",
-    "insightReview": "{count, plural, one {# nova transação} other {# novas transações}} para revisar"
+    "insightReview": "{count, plural, one {# nova transação} other {# novas transações}} para revisar",
+    "customize": "Blocos",
+    "resetTiles": "Padrão",
+    "bookedSub": "Entradas {inc} · Saídas {out}",
+    "tile": {
+      "properties": "Imóveis",
+      "units": "Unidades",
+      "occupied": "Alugadas",
+      "vacant": "Vagas",
+      "monthlyRent": "Aluguel previsto/mês",
+      "openItemsValue": "Itens em aberto",
+      "bookedTx": "Transações lançadas (mês)",
+      "openTickets": "Chamados abertos",
+      "dueMaintenance": "Manutenção vencida",
+      "charts": "Gráficos",
+      "tasks": "Tarefas e prazos",
+      "assistant": "Assistente de IA",
+      "propertyList": "Lista de imóveis"
+    }
   },
   "settings": {
     "currency": "Moeda contábil",
