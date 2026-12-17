@@ -86,6 +86,10 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
       data: {
         tenantId: user.tenantId,
         propertyId,
+        unitId: u.id,
+        // an Person und Vertrag, damit der Mieter die Abrechnung im Portal sieht
+        personId: u.renterPersonIds[0] ?? null,
+        leaseId: u.leaseId,
         name,
         category: "ABRECHNUNG",
         mime: "application/pdf",
