@@ -122,11 +122,12 @@
     "currencyHint": "Aplica-se a todos os imóveis deste espaço. Os valores existentes permanecem inalterados.",
     "currencyConfirmation": "Confirmo que os valores contábeis existentes já estão na moeda selecionada.",
     "currencyConfirmationRequired": "Confirme os valores existentes antes de alterar a moeda.",
-    "currencyInvalid": "Selecione EUR ou CZK.",
+    "currencyInvalid": "Selecione EUR, CZK ou CHF.",
     "currencyStale": "A moeda salva foi alterada. Recarregue a página.",
     "currencyOptions": {
+      "EUR": "Euro (EUR)",
       "CZK": "Coroa tcheca (CZK)",
-      "EUR": "Euro (EUR)"
+      "CHF": "Franco suíço (CHF)"
     },
     "title": "Configurações",
     "subtitle": "Organização e usuários",

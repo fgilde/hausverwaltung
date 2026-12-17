@@ -122,11 +122,12 @@
     "currencyHint": "Gilt für alle Objekte dieses Mandanten. Bestehende Beträge bleiben unverändert.",
     "currencyConfirmation": "Ich bestätige, dass bestehende Buchungsbeträge bereits in der gewählten Währung vorliegen.",
     "currencyConfirmationRequired": "Bitte bestehende Beträge vor dem Währungswechsel bestätigen.",
-    "currencyInvalid": "Bitte EUR oder CZK wählen.",
+    "currencyInvalid": "Bitte EUR, CZK oder CHF wählen.",
     "currencyStale": "Die gespeicherte Währung hat sich geändert. Bitte Seite neu laden.",
     "currencyOptions": {
+      "EUR": "Euro (EUR)",
       "CZK": "Tschechische Krone (CZK)",
-      "EUR": "Euro (EUR)"
+      "CHF": "Schweizer Franken (CHF)"
     },
     "title": "Einstellungen",
     "subtitle": "Mandant und Benutzer",

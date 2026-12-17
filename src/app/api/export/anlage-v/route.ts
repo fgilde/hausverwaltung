@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { roleAllows } from "@/lib/rbac";
 import { toCsv, csvResponse } from "@/lib/csv";
+import { showCurrencyColumn } from "@/lib/currency";
 import { computeAnlageV } from "@/server/tax";
 
 // Anlage-V-Übersicht (#103) als CSV: Bereich; Position; Betrag.
@@ -26,5 +27,5 @@ export async function GET(req: Request) {
     [t("tax.expenses"), t("tax.expenseTotal"), decimal(data.expenseTotal)],
     ["", t("tax.surplus"), decimal(data.surplus)],
   ];
-  return csvResponse(`anlage-v-${year}.csv`, toCsv(["Bereich", "Position", data.currency === "CZK" ? "Betrag (CZK)" : "Betrag"], rows));
+  return csvResponse(`anlage-v-${year}.csv`, toCsv(["Bereich", "Position", showCurrencyColumn(data.currency) ? `Betrag (${data.currency})` : "Betrag"], rows));
 }
