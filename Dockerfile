@@ -40,6 +40,7 @@ COPY --from=build /app/tsconfig.json ./tsconfig.json
 RUN mkdir -p storage/documents
 
 EXPOSE 3000
-# Migrationen anwenden, optionalen Bootstrap (Demo-Seed / Admin aus Env) ausführen,
-# dann Server starten.
-CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/bootstrap.ts && npm start"]
+# AUTH_SECRET sicherstellen, Migrationen anwenden, optionalen Bootstrap (Demo-Seed / Admin
+# aus Env) ausführen, dann Server starten.
+COPY --from=build /app/deploy/docker-start.sh ./docker-start.sh
+CMD ["sh", "./docker-start.sh"]

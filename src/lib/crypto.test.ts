@@ -23,4 +23,17 @@ describe("encryptSecret/decryptSecret", () => {
     const broken = "v1:" + Buffer.from("00".repeat(40), "hex").toString("base64");
     expect(() => decryptSecret(broken)).toThrow();
   });
+
+  it("ohne AUTH_SECRET in Produktion kein Ersatzschlüssel", () => {
+    const env = process.env as Record<string, string | undefined>;
+    const { AUTH_SECRET, NODE_ENV } = env;
+    try {
+      delete env.AUTH_SECRET;
+      env.NODE_ENV = "production";
+      expect(() => encryptSecret("x")).toThrow("AUTH_SECRET");
+    } finally {
+      env.AUTH_SECRET = AUTH_SECRET;
+      env.NODE_ENV = NODE_ENV;
+    }
+  });
 });

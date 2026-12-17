@@ -5,7 +5,12 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:
 // Format: "v1:" + base64(iv[12] | tag[16] | ciphertext).
 
 function key(): Buffer {
-  const secret = process.env.AUTH_SECRET || "havewa-dev-secret-change-me";
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) {
+    // Kein fester Ersatzschlüssel in Produktion: der wäre öffentlich und jedes Secret damit lesbar.
+    if (process.env.NODE_ENV === "production") throw new Error("AUTH_SECRET ist nicht gesetzt");
+    return scryptSync("havewa-dev-secret-change-me", "havewa-secret-v1", 32);
+  }
   return scryptSync(secret, "havewa-secret-v1", 32);
 }
 
