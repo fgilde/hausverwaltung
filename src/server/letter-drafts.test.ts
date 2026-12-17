@@ -10,6 +10,8 @@ const storage = vi.hoisted(() => ({ saveFile: vi.fn(), deleteFile: vi.fn(), read
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/storage", () => storage);
+// Datei kann an mehreren Dokumenten hängen: gelöscht wird über deleteDocumentStorage
+vi.mock("@/lib/document-file", () => ({ deleteDocumentStorage: storage.deleteFile }));
 vi.mock("@/server/letter-pdf", () => ({ letterPdf: vi.fn(async () => Buffer.from("%PDF-test")), MAX_RECIPIENT_LINES: 6 }));
 const { dropLetterPdf, ensureLetterPdf, renderLetterPdf } = await import("./letters");
 

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mandant bearbeiten (Mandantenverwaltung): nur Instanz-Admin, Eingaben geprüft, Audit
-const db = vi.hoisted(() => ({ tenant: { updateMany: vi.fn() } }));
+// user/tenant.findUnique: requireUser prüft, ob Benutzer und Mandant der Sitzung noch existieren (#187)
+const db = vi.hoisted(() => ({ tenant: { updateMany: vi.fn(), findUnique: vi.fn() }, user: { findUnique: vi.fn() } }));
 const session = vi.hoisted(() => ({ current: null as null | { user: Record<string, unknown> } }));
 const audit = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
@@ -27,6 +28,8 @@ const user = (superAdmin: boolean, role = "ADMIN") => ({ user: { id: "u1", tenan
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.tenant.findUnique.mockResolvedValue({ id: "t1" });
+  db.user.findUnique.mockResolvedValue({ id: "u1" });
   db.tenant.updateMany.mockResolvedValue({ count: 1 });
 });
 

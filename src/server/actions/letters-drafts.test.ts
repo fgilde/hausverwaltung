@@ -27,7 +27,7 @@ vi.mock("@/lib/rbac", () => ({
 vi.mock("@/lib/audit", () => ({ audit }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next-intl/server", () => ({ getLocale: async () => "de", getTranslations: async () => (k: string) => k }));
-vi.mock("@/server/letters", () => ({ ...L, refreshLetterStatus: vi.fn(), letterProviders: vi.fn(), letterRecipients: vi.fn(), senderLines: () => ({ lines: [], city: "" }), serialLetters: vi.fn() }));
+vi.mock("@/server/letters", () => ({ ...L, greetingFromForm: () => ({ auto: false, style: null, custom: null }), withGreeting: (b: string) => b, tenantGreeting: vi.fn(), refreshLetterStatus: vi.fn(), letterProviders: vi.fn(), letterRecipients: vi.fn(), senderLines: () => ({ lines: [], city: "" }), serialLetters: vi.fn() }));
 vi.mock("@/server/outbox", () => ({ queueLetter, deliverLetter: vi.fn(), queueEmails: vi.fn() }));
 vi.mock("@/server/dunning", () => ({ dunningFor: vi.fn() }));
 vi.mock("@/server/wohnungsgeber", () => ({ fileWohnungsgeber: vi.fn(), wohnungsgeberPdf: vi.fn() }));
