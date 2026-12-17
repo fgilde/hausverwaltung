@@ -1,4 +1,5 @@
 import {
+  Import,
   LayoutDashboard,
   Building2,
   DoorOpen,
@@ -93,6 +94,7 @@ export const navGroups: NavGroup[] = [
       { key: "nav.templates", href: "/templates", icon: FileText },
       { key: "nav.audit", href: "/audit", icon: ScrollText },
       { key: "nav.tenants", href: "/tenants", icon: Building, superAdmin: true },
+      { key: "nav.import", href: "/import", icon: Import },
       { key: "nav.settings", href: "/settings", icon: Settings },
     ],
   },

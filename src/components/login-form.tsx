@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 export function LoginForm({
   initialEmail = "",
   tenantName,
+  next,
   ssoEnabled = false,
   ssoName = "SSO",
   passwordLogin = true,
@@ -19,6 +20,8 @@ export function LoginForm({
 }: {
   initialEmail?: string;
   tenantName?: string;
+  /** Ziel nach der Anmeldung statt der Startseite (vom Server geprüfter Pfad) */
+  next?: string;
   ssoEnabled?: boolean;
   ssoName?: string;
   /** false: nur SSO (AUTH_PASSWORD_LOGIN=false, #101) */
@@ -49,7 +52,7 @@ export function LoginForm({
       setLoading(false);
     } else {
       setOk(true);
-      setTimeout(() => router.replace("/"), 950);
+      setTimeout(() => router.replace(next ?? "/"), 950);
     }
   }
 

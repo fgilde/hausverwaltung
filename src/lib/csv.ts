@@ -19,14 +19,15 @@ export function decodeCsv(bytes: ArrayBuffer | Uint8Array): string {
 }
 
 /**
- * CSV parsen (Semikolon ODER Komma als Trenner, Anführungszeichen, BOM).
+ * CSV parsen (Semikolon, Komma oder Tabulator als Trenner, Anführungszeichen, BOM).
  * Liefert Zeilen als String-Arrays; leere Zeilen werden verworfen.
  */
 export function parseCsv(text: string): string[][] {
   const t = text.replace(/^﻿/, "");
   // Trenner aus der ersten Zeile bestimmen (deutsches Excel = ;).
   const firstLine = t.slice(0, t.search(/\r?\n/) === -1 ? t.length : t.search(/\r?\n/));
-  const delim = firstLine.split(";").length > firstLine.split(",").length ? ";" : ",";
+  const count = (d: string) => firstLine.split(d).length;
+  const delim = count("\t") > Math.max(count(";"), count(",")) ? "\t" : count(";") > count(",") ? ";" : ",";
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";

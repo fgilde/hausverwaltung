@@ -13,12 +13,14 @@ import { APP_VERSION_LABEL, APP_VERSION_FULL } from "@/lib/version";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; local?: string }>;
+  searchParams: Promise<{ error?: string; local?: string; next?: string }>;
 }) {
   if (await needsSetup()) redirect("/setup");
   const sp = await searchParams;
   const session = await auth();
-  if (session?.user) redirect("/");
+  // Ziel nach der Anmeldung (z. B. Datenübernahme nach der Einrichtung): nur Pfade dieser App
+  const next = sp.next && /^\/(?![/\\])/.test(sp.next) ? sp.next : undefined;
+  if (session?.user) redirect(next ?? "/");
   const t = await getTranslations();
 
   const tenant = await prisma.tenant.findFirst({
@@ -115,6 +117,7 @@ export default async function LoginPage({
           <LoginForm
             initialEmail={isDemo ? "admin@havewa.app" : ""}
             tenantName={tenantName}
+            next={next}
             ssoEnabled={!!sso}
             ssoName={sso?.name ?? "SSO"}
             passwordLogin={passwordLoginEnabled()}

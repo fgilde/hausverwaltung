@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { routing, localeLabels } from "@/i18n/routing";
+import { SOURCE_SYSTEMS, type SourceSystem } from "@/lib/migrate-fields";
+import { SYSTEM_NAMES } from "@/components/migration-assistant";
 
 // Namen kommen aus den Sprachkatalogen (setupColors.*, #49)
 const PRESETS = [
@@ -43,6 +45,7 @@ export function SetupWizard() {
     propertyStreet: "",
     propertyZip: "",
     propertyCity: "",
+    importSystem: "",
   });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF((s) => ({ ...s, [k]: e.target.value }));
@@ -156,7 +159,19 @@ export function SetupWizard() {
 
         {/* 3 Erstes Objekt (optional) */}
         <div className={cn("space-y-4", step !== 3 && "hidden")}>
-          <p className="text-sm text-muted-foreground">{t("setup.propertyText")}</p>
+          {/* Datenübernahme aus dem bisherigen System: startet nach der ersten Anmeldung */}
+          <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+            <Label htmlFor="importSystem">{t("setup.importTitle")}</Label>
+            <select id="importSystem" name="importSystem" value={f.importSystem} onChange={set("importSystem")} className={selectCls} aria-describedby="importSystemHint">
+              <option value="">{t("setup.importNone")}</option>
+              {SOURCE_SYSTEMS.filter((s) => s !== "other").map((s) => (
+                <option key={s} value={s}>{SYSTEM_NAMES[s]}</option>
+              ))}
+              <option value="other">Andere / Other</option>
+            </select>
+            <p id="importSystemHint" className="text-xs text-muted-foreground">{t("setup.importText")}</p>
+          </div>
+          <p className="text-sm text-muted-foreground">{f.importSystem ? t("setup.or") : t("setup.propertyText")}</p>
           <div className="space-y-2">
             <Label htmlFor="propertyName">{t("fields.name")}</Label>
             <Input id="propertyName" name="propertyName" value={f.propertyName} onChange={set("propertyName")} placeholder={t("setup.propertyOptional")} />
@@ -187,6 +202,7 @@ export function SetupWizard() {
             <div>{f.tenantName || "—"}</div>
             <div>{f.email}</div>
             {f.propertyName && <div>{t("nav.properties")}: {f.propertyName}</div>}
+            {f.importSystem && <div>{t("setup.importPlanned", { system: f.importSystem === "other" ? "…" : SYSTEM_NAMES[f.importSystem as SourceSystem] })}</div>}
           </div>
         </div>
       </div>

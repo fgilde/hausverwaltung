@@ -338,6 +338,7 @@ model Property {
   expenseRules      ExpenseRule[]
   // Kappungsgrenze § 558 Abs. 3 BGB in % (#155): 20, in Gebieten mit Verordnung 15
   rentCapPercent    Int                   @default(20)
+  importRef         String? // Nummer/ID im Quellsystem (Datenübernahme): verknüpft Tabellen, verhindert Dubletten
   propertyTax       PropertyTax?
   noteEntries       Note[] // Notizen (#89)
   statementRuns     StatementRun[] // festgeschriebene NK-Abrechnungen
@@ -508,6 +509,7 @@ model Person {
   iban            String? // Bankverbindung (#45)
   accountHolder   String? // Kontoinhaber, kann vom Kontaktnamen abweichen
   address         String? // Postanschrift ohne Namen, zeilenweise (Briefe, #58)
+  importRef       String? // Nummer/ID im Quellsystem (Datenübernahme)
   owners          Owner[]
   partnerships    PropertyPartner[]
   renters         Renter[]

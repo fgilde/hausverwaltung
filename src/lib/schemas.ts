@@ -492,6 +492,8 @@ export const setupSchema = z.object({
   propertyStreet: optionalStr,
   propertyZip: optionalStr,
   propertyCity: optionalStr,
+  // Datenübernahme nach der ersten Anmeldung (Quellsystem, leer = keine)
+  importSystem: optionalStr,
 });
 
 export const brandingSchema = z.object({
