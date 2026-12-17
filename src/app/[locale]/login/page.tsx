@@ -106,6 +106,12 @@ export default async function LoginPage({
             <p className="text-sm text-muted-foreground">{t("login.subtitle")}</p>
           </div>
 
+          {sp.error === "stale" && (
+            <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="status">
+              {t("login.staleSession")}
+            </p>
+          )}
+
           <LoginForm
             initialEmail={isDemo ? "admin@havewa.app" : ""}
             tenantName={tenantName}

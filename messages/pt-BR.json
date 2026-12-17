@@ -286,7 +286,8 @@
     "point1": "Demonstrativos de encargos por BetrKV e HeizkostenV",
     "point2": "Demonstrativos anuais de condomínio, reuniões e reservas",
     "point3": "Portais de inquilinos/proprietários e assistente de IA",
-    "demoTitle": "Acessos de demonstração"
+    "demoTitle": "Acessos de demonstração",
+    "staleSession": "Sua sessão não era mais válida, por exemplo porque o banco de dados foi redefinido. Você foi desconectado – faça login novamente."
   },
   "fields": {
     "name": "Nome",
