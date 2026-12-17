@@ -175,7 +175,8 @@ export function LetterDialog({
   const [autoGreeting, setAutoGreeting] = useState(false);
   const [greetStyle, setGreetStyle] = useState<GreetingStyle>(greeting.style);
   const [greetCustom, setGreetCustom] = useState(greeting.custom ?? "");
-  const greetPreview = useGreetingPreview(personId, greetStyle, greetCustom);
+  // Beim Bearbeiten steht die Begrüßung schon im Text; updateLetter fügt keine weitere ein
+  const greetPreview = useGreetingPreview(letter ? "" : personId, greetStyle, greetCustom);
   const [state1, action, pending1] = useActionState<ActionState, FormData>(safe(createLetter, tc("actionFailed")), {});
   const [state2, bulkAction, pending2] = useActionState<ActionState, FormData>(safe(bulkLetter, tc("actionFailed")), {});
   const [state3, editAction, pending3] = useActionState<ActionState, FormData>(safe(updateLetter, tc("actionFailed")), {});
@@ -303,7 +304,7 @@ export function LetterDialog({
               <Input id="lDate" name="date" defaultValue={letter ? (letter.letterDate ?? "") : today} />
             </div>
           </div>
-          {personId && (
+          {personId && !letter && (
             <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-muted/30 p-3">
               <label className="flex h-9 items-center gap-2 text-sm">
                 <input type="checkbox" name="autoGreeting" checked={autoGreeting} onChange={(e) => setAutoGreeting(e.target.checked)} className="size-4" />
