@@ -169,6 +169,8 @@ export const meterSchema = z.object({
   // Einheit oder, für Haupt- und Allgemeinzähler, das Objekt (#162)
   unitId: optionalStr,
   propertyId: optionalStr,
+  // Gebäude eines Haupt-/Allgemeinzählers am Objekt; leer = ganzes Objekt
+  buildingId: nullableStr,
   type: z.enum(["STROM", "GAS", "WASSER_KALT", "WASSER_WARM", "WAERME"]),
   serialNo: z.string().trim().min(1),
   // Funk-ID für Gateways (#146), Einbaudatum und Eichfrist (#145)
@@ -363,6 +365,7 @@ export const costEntrySchema = z.object({
   method: z.enum(["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM"]),
   umlagefaehig: z.enum(["true", "false"]).transform((v) => v === "true"),
   subcommunityId: optionalStr, // nur Einheiten dieser Untergemeinschaft (#42)
+  buildingId: optionalStr, // nur Einheiten dieses Gebäudes (Objekt mit mehreren Häusern)
   // CO2KostAufG (#125): CO2-Kosten € und Ausstoß kg/Jahr (nur Heizung/Warmwasser)
   co2Cost: optionalNum,
   co2Kg: optionalNum,

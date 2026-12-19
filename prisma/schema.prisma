@@ -244,9 +244,9 @@ model User {
   // Kalender-Abo (ICS): Hash des geheimen Links, null = kein Abo
   calendarTokenHash String?        @unique
   createdAt         DateTime       @default(now())
+  dashboardTiles    Json? // gewählte Dashboard-Kacheln in Reihenfolge, null = Standard
 
   @@index([tenantId])
-  dashboardTiles    Json? // gewählte Dashboard-Kacheln in Reihenfolge, null = Standard
 }
 
 // In-App-Benachrichtigung für einen Benutzer (z. B. Schadensmeldung eingegangen).
@@ -383,13 +383,16 @@ model SubcommunityPlan {
 }
 
 model Building {
-  id         String   @id @default(cuid())
-  tenantId   String
-  name       String
-  propertyId String
-  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  units      Unit[]
-  createdAt  DateTime @default(now())
+  id          String      @id @default(cuid())
+  tenantId    String
+  name        String
+  propertyId  String
+  property    Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  units       Unit[]
+  // Kosten und Haupt-/Allgemeinzähler nur dieses Gebäudes (Objekt mit mehreren Häusern)
+  costEntries CostEntry[]
+  meters      Meter[]
+  createdAt   DateTime    @default(now())
 
   @@index([tenantId])
   @@index([propertyId])
@@ -439,6 +442,9 @@ model Meter {
   unit            Unit?          @relation(fields: [unitId], references: [id], onDelete: Cascade)
   propertyId      String?
   property        Property?      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  // Haupt-/Allgemeinzähler eines Gebäudes (nur bei Zählern am Objekt); Zähler einer Einheit gehören zu deren Gebäude
+  buildingId      String?
+  building        Building?      @relation(fields: [buildingId], references: [id], onDelete: SetNull)
   type            MeterType
   serialNo        String
   readings        MeterReading[]
@@ -459,6 +465,7 @@ model Meter {
   @@index([tenantId])
   @@index([unitId])
   @@index([propertyId])
+  @@index([buildingId])
 }
 
 model MeterReading {
@@ -1552,6 +1559,8 @@ model CostEntry {
   umlagefaehig        Boolean            @default(true)
   subcommunityId      String? // nur Einheiten dieser Untergemeinschaft tragen die Kosten (#42)
   subcommunity        Subcommunity?      @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
+  buildingId          String? // nur Einheiten dieses Gebäudes tragen die Kosten (Objekt mit mehreren Häusern)
+  building            Building?          @relation(fields: [buildingId], references: [id], onDelete: SetNull)
   unitTypes           UnitType[]         @default([]) // nur Einheiten dieser Typen tragen die Kosten, leer = alle (#105)
   // Nur bei Heiz-/Warmwasserkosten: Verbrauchsanteil in % (50–100). null →
   // Mandanten-Standard (Tenant.heatingConsumptionPct) → 70.

@@ -54,13 +54,14 @@ export default async function StatementsPage({
   const year = Number(sp.year) || new Date().getFullYear();
 
   // festgeschrieben: Ergebnis aus dem Stand beim Festschreiben; Kosten immer live (Korrekturen sichtbar)
-  const [shown, subcommunities, prevRes] = propertyId
+  const [shown, subcommunities, prevRes, buildings] = propertyId
     ? await Promise.all([
         statementFor(tenantId, propertyId, year),
         prisma.subcommunity.findMany({ where: { tenantId, propertyId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } }),
         statementFor(tenantId, propertyId, year - 1),
+        prisma.building.findMany({ where: { tenantId, propertyId }, select: { id: true, name: true } }),
       ])
-    : [null, [], null];
+    : [null, [], null, []];
   const st = shown?.st ?? null;
   const run = shown?.run ?? null;
   const live = run && propertyId ? await computeStatement(tenantId, propertyId, year) : st;
@@ -69,6 +70,7 @@ export default async function StatementsPage({
   const d = (x: Date | null | undefined) => (x ? fmtDate(x, df) : "");
   const subOpts = subcommunities.map((s) => ({ value: s.id, label: s.name }));
   const subName = new Map(subcommunities.map((s) => [s.id, s.name]));
+  const buildingName = new Map(buildings.map((b) => [b.id, b.name]));
   const costRows = live?.costs ?? [];
   const costAccounts = await prisma.costAccount.findMany({ where: { tenantId: user.tenantId }, select: { id: true, number: true, name: true, costType: true, active: true } });
   const lines = st?.units ?? [];
@@ -345,6 +347,7 @@ export default async function StatementsPage({
                     <TableCell>
                       {t(`allocationMethod.${c.method}`)}
                       {c.subcommunityId && <span className="text-muted-foreground"> · {subName.get(c.subcommunityId)}</span>}
+                      {c.buildingId && <span className="text-muted-foreground"> · {t("statements.onlyBuilding", { name: buildingName.get(c.buildingId) ?? "?" })}</span>}
                       {c.unitTypes.length > 0 && (
                         <span className="text-muted-foreground"> · {c.unitTypes.map((u) => t(`unitType.${u}`)).join(", ")}</span>
                       )}

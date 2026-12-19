@@ -25,6 +25,7 @@ export type CostEdit = {
   method: string;
   umlagefaehig: boolean;
   subcommunityId: string | null;
+  buildingId?: string | null; // nur Einheiten dieses Gebäudes
   unitTypes: string[];
   consumptionSharePct: number | null;
   note: string | null;
@@ -75,12 +76,23 @@ export async function CostDialog({
     : [];
 
   // Startmonat des Abrechnungszeitraums für die Schnellauswahl; ohne festes Objekt Kalenderjahr.
-  const startMonth = propertyId
-    ? ((await prisma.property.findFirst({
+  const prop = propertyId
+    ? await prisma.property.findFirst({
         where: { id: propertyId, tenantId: (await requireUser()).tenantId },
-        select: { billingStartMonth: true },
-      }))?.billingStartMonth ?? 1)
-    : 1;
+        select: { billingStartMonth: true, management: true },
+      })
+    : null;
+  const startMonth = prop?.billingStartMonth ?? 1;
+
+  // Gebäude des Objekts: Auswahl nur, wenn es mehrere gibt (oder die Position schon einem zugeordnet ist).
+  // Nicht bei WEG: dort grenzt die Untergemeinschaft („Kreis“) die Einheiten ab.
+  const buildings = propertyId && !properties && prop && prop.management !== "WEG"
+    ? await prisma.building.findMany({
+        where: { tenantId: (await requireUser()).tenantId, propertyId },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
 
   return (
     <CrudDialog
@@ -122,6 +134,17 @@ export async function CostDialog({
       <SelectField name="method" label={t("statements.method")} options={methodOpts} defaultValue={cost?.method} />
       {subcommunities.length > 0 && (
         <ScopeField subcommunities={subcommunities} label={t("weg.scope")} wholeLabel={t("weg.wholeCommunity")} defaultValue={cost?.subcommunityId} />
+      )}
+      {(buildings.length > 1 || cost?.buildingId) && (
+        <div className="space-y-1.5">
+          <SelectField
+            name="buildingId"
+            label={t("statements.building")}
+            defaultValue={cost?.buildingId ?? ""}
+            options={[{ value: "", label: t("statements.wholeProperty") }, ...buildings.map((b) => ({ value: b.id, label: b.name }))]}
+          />
+          <p className="text-xs text-muted-foreground">{t("statements.buildingHint")}</p>
+        </div>
       )}
       {/* Verteilerkreis nach Einheitstyp (#105): z. B. Garagentor nur auf Stellplätze */}
       <fieldset className="space-y-1.5">
