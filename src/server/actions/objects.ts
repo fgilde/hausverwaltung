@@ -19,6 +19,7 @@ import {
   type ActionState,
 } from "@/lib/schemas";
 import { exchangeMeter } from "@/lib/meter-exchange";
+import { BUILDING_NOT_FOUND, BUILDING_ONLY_PROPERTY_METER, buildingInProperty } from "@/lib/building-scope";
 
 /** Eigentümer/Vermieter (#121) muss eine Person des Mandanten sein. */
 async function landlordValid(tenantId: string, landlordId: string | null) {
@@ -164,6 +165,9 @@ export async function createMeter(_p: ActionState, fd: FormData): Promise<Action
     ? await prisma.unit.count({ where: { id: r.data.unitId, tenantId: user.tenantId } })
     : await prisma.property.count({ where: { id: r.data.propertyId, tenantId: user.tenantId } });
   if (!ok) return fail(r.data.unitId ? "Einheit nicht gefunden" : "Objekt nicht gefunden");
+  // Gebäude nur bei Haupt-/Allgemeinzählern am Objekt
+  if (r.data.buildingId && r.data.unitId) return fail(BUILDING_ONLY_PROPERTY_METER);
+  if (!(await buildingInProperty(user.tenantId, r.data.propertyId, r.data.buildingId))) return fail(BUILDING_NOT_FOUND);
   await prisma.meter.create({ data: { ...r.data, tenantId: user.tenantId } });
   return done();
 }
@@ -172,8 +176,12 @@ export async function updateMeter(_p: ActionState, fd: FormData): Promise<Action
   const user = await requireWriter();
   const r = meterUpdateSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  const n = await prisma.meter.updateMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId }, data: r.data });
-  if (!n.count) return fail("Zähler nicht gefunden");
+  const id = String(fd.get("id") ?? "");
+  const meter = await prisma.meter.findFirst({ where: { id, tenantId: user.tenantId }, select: { unitId: true, propertyId: true } });
+  if (!meter) return fail("Zähler nicht gefunden");
+  if (r.data.buildingId && meter.unitId) return fail(BUILDING_ONLY_PROPERTY_METER);
+  if (!(await buildingInProperty(user.tenantId, meter.propertyId, r.data.buildingId))) return fail(BUILDING_NOT_FOUND);
+  await prisma.meter.updateMany({ where: { id, tenantId: user.tenantId }, data: r.data });
   return done();
 }
 

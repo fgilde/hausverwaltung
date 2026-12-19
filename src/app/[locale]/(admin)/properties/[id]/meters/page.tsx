@@ -49,6 +49,7 @@ export default async function PropertyMetersPage({
     },
     include: {
       unit: { select: { id: true, label: true, building: { select: { name: true } } } },
+      building: { select: { name: true } }, // Haupt-/Allgemeinzähler eines Gebäudes
       readings: { orderBy: { date: "desc" }, take: 1 },
       _count: { select: { readings: true } },
     },
@@ -121,7 +122,7 @@ export default async function PropertyMetersPage({
                 {meters.map((m) => {
                   const last = m.readings[0];
                   return (
-                    <DataRow key={m.id} sort={{ unit: m.unit ? unitSortKey(m.unit.building.name, m.unit.label) : "", type: t(`meterType.${m.type}`), serial: m.serialNo, calib: m.calibratedUntil?.getTime() ?? null, last: last ? last.date.getTime() : null }} search={`${m.unit?.label ?? t("meters.propertyLevel")} ${m.unit?.building.name ?? ""} ${m.location ?? ""} ${t(`meterType.${m.type}`)} ${m.serialNo} ${m.tags.join(" ")} ${m.radioId ?? ""}`} filter={{ type: m.type }}>
+                    <DataRow key={m.id} sort={{ unit: m.unit ? unitSortKey(m.unit.building.name, m.unit.label) : "", type: t(`meterType.${m.type}`), serial: m.serialNo, calib: m.calibratedUntil?.getTime() ?? null, last: last ? last.date.getTime() : null }} search={`${m.unit?.label ?? t("meters.propertyLevel")} ${m.unit?.building.name ?? m.building?.name ?? ""} ${m.location ?? ""} ${t(`meterType.${m.type}`)} ${m.serialNo} ${m.tags.join(" ")} ${m.radioId ?? ""}`} filter={{ type: m.type }}>
                       <TableCell>
                         {m.unit ? (
                           <>
@@ -131,7 +132,10 @@ export default async function PropertyMetersPage({
                             <div className="text-xs text-muted-foreground">{m.unit.building.name}</div>
                           </>
                         ) : (
-                          <span className="font-medium">{t("meters.propertyLevel")}</span>
+                          <>
+                            <span className="font-medium">{t("meters.propertyLevel")}</span>
+                            {m.building && <div className="text-xs text-muted-foreground">{m.building.name}</div>}
+                          </>
                         )}
                         {m.location && <div className="text-xs text-muted-foreground">{m.location}</div>}
                       </TableCell>

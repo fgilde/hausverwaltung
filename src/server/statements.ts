@@ -5,6 +5,7 @@ import { buildStatement, leaseYearShare, monthsActiveInYear, personSlices, type 
 import type { Co2Split } from "@/lib/allocation/co2";
 import { leaseReadingShares, meterConsumption } from "@/lib/allocation/meter-split";
 import type { AllocationMethod } from "@/lib/allocation";
+import { costScopeUnitIds } from "@/lib/allocation/cost-scope";
 import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, warmReductionFraction, warmReductionShare } from "@/lib/rent-components";
 import { billingPeriod, serviceShare, type BillingPeriod } from "@/lib/billing-period";
 
@@ -43,6 +44,7 @@ export interface StatementResult {
   } | null;
   costs: {
     id: string; type: string; amount: number; method: string; umlagefaehig: boolean; note: string | null; subcommunityId: string | null;
+    buildingId?: string | null; // nur Einheiten dieses Gebäudes; optional für ältere festgeschriebene Abrechnungen
     unitTypes: string[]; consumptionSharePct: number | null; documentCount: number;
     /** eigenes Konto aus dem Kontenplan (#202) */
     accountId: string | null; account: { number: number | null; name: string } | null;
@@ -205,13 +207,8 @@ export async function computeStatement(
       consumptionShare: heating && pct != null ? pct / 100 : undefined,
       ...(c.method === "CUSTOM" ? { shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])) } : {}),
       ...(heating && c.co2Cost != null ? { co2: { cost: r2(Number(c.co2Cost) * factor(c.id)), kg: c.co2Kg ?? 0, nonResidential: property?.type === "GEWERBE" } } : {}),
-      // Untergemeinschaft (#42) und Einheitstypen (#105): nur diese Einheiten tragen die Position.
-      unitIds:
-        c.subcommunityId || c.unitTypes.length
-          ? dbUnits
-              .filter((u) => (!c.subcommunityId || u.subcommunityId === c.subcommunityId) && (!c.unitTypes.length || c.unitTypes.includes(u.type)))
-              .map((u) => u.id)
-          : undefined,
+      // Untergemeinschaft (#42), Gebäude und Einheitstypen (#105): nur diese Einheiten tragen die Position.
+      unitIds: costScopeUnitIds(dbUnits, c),
     };
   });
 
@@ -271,7 +268,7 @@ export async function computeStatement(
         const s = shareOf.get(c.id);
         return s && s.fraction < 1 ? { days: s.days, totalDays: s.totalDays, text: s.text } : null;
       })(),
-      subcommunityId: c.subcommunityId, unitTypes: c.unitTypes, consumptionSharePct: c.consumptionSharePct,
+      subcommunityId: c.subcommunityId, buildingId: c.buildingId, unitTypes: c.unitTypes, consumptionSharePct: c.consumptionSharePct,
       documentCount: c._count.documents,
       accountId: c.accountId, account: c.account,
       bookings: c.bookings.map((b) => ({ id: b.id, date: b.date, amount: Number(b.amount), text: b.text })),

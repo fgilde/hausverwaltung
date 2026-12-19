@@ -461,11 +461,21 @@ export async function MeterDialog({
   meter?: {
     id: string; type: string; serialNo: string; radioId: string | null; installedAt: Date | null; calibratedUntil: Date | null;
     location: string | null; tags: string[];
+    propertyId?: string | null; buildingId?: string | null; // Zähler am Objekt: Gebäude (Haupt-/Allgemeinzähler eines Hauses)
   };
   triggerLabel?: string;
 }) {
   const t = await getTranslations();
   const edit = !!meter;
+  // Gebäude nur bei Zählern am Objekt; Zähler einer Einheit gehören zu deren Gebäude
+  const meterPropertyId = meter ? meter.propertyId : unitId ? null : propertyId;
+  const buildings = meterPropertyId
+    ? await prisma.building.findMany({
+        where: { tenantId: (await requireUser()).tenantId, propertyId: meterPropertyId },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
   return (
     <CrudDialog
       trigger={edit ? <EditTrigger label={t("common.edit")} /> : <CreateTrigger label={triggerLabel ?? t("unitDetail.newMeter")} />}
@@ -484,6 +494,17 @@ export async function MeterDialog({
         defaultValue={meter?.type ?? "STROM"}
         options={await opts("meterType", ["STROM", "GAS", "WASSER_KALT", "WASSER_WARM", "WAERME"])}
       />
+      {(buildings.length > 1 || meter?.buildingId) && (
+        <div className="space-y-1.5">
+          <SelectField
+            name="buildingId"
+            label={t("meters.building")}
+            defaultValue={meter?.buildingId ?? ""}
+            options={[{ value: "", label: t("meters.wholeProperty") }, ...buildings.map((b) => ({ value: b.id, label: b.name }))]}
+          />
+          <p className="text-xs text-muted-foreground">{t("meters.buildingHint")}</p>
+        </div>
+      )}
       <TextField name="serialNo" label={t("fields.serialNo")} defaultValue={meter?.serialNo} />
       <TextField name="radioId" label={t("meters.radioId")} required={false} defaultValue={meter?.radioId ?? undefined} />
       <div className="grid gap-4 sm:grid-cols-2">

@@ -59,10 +59,12 @@ export default async function WegPage({
     );
   }
 
-  const [weg, persons] = await Promise.all([
+  const [weg, persons, buildings] = await Promise.all([
     computeWeg(tenantId, propertyId, year),
     prisma.person.findMany({ where: { tenantId }, orderBy: [{ lastName: "asc" }] }),
+    prisma.building.findMany({ where: { tenantId, propertyId }, select: { id: true, name: true } }),
   ]);
+  const buildingName = new Map(buildings.map((b) => [b.id, b.name]));
   const { owners, units, subcommunities, scopes, costs, actualTotal, reserves, unassigned } = weg;
 
   // Validierung: Summe der Einheiten-MEA gegen Soll des Objekts
@@ -299,6 +301,7 @@ export default async function WegPage({
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {t(`allocationMethod.${c.method}`)}
+                      {c.buildingId && <> · {t("statements.onlyBuilding", { name: buildingName.get(c.buildingId) ?? "?" })}</>}
                       {c.unitTypes.length > 0 && <> · {c.unitTypes.map((u) => t(`unitType.${u}`)).join(", ")}</>}
                     </TableCell>
                     <TableCell className="text-right">{money(Number(c.amount), locale, currency)}</TableCell>

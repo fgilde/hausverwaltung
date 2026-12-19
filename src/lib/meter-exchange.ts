@@ -11,7 +11,7 @@ export async function exchangeMeter(tenantId: string, meterId: string, e: MeterE
   if (!e.serialNo.trim()) return { error: "Zählernummer des neuen Zählers fehlt" };
   if (![e.finalValue, e.initialValue].every((v) => Number.isFinite(v) && v >= 0)) return { error: "Ungültiger Zählerstand" };
   if (Number.isNaN(e.date.getTime())) return { error: "Ungültiges Datum" };
-  const old = await prisma.meter.findFirst({ where: { id: meterId, tenantId }, select: { id: true, unitId: true, propertyId: true, type: true, removedAt: true, location: true, tags: true } });
+  const old = await prisma.meter.findFirst({ where: { id: meterId, tenantId }, select: { id: true, unitId: true, propertyId: true, buildingId: true, type: true, removedAt: true, location: true, tags: true } });
   if (!old) return { error: "Zähler nicht gefunden" };
   if (old.removedAt) return { error: "Zähler ist schon ausgebaut" };
   const created = await prisma.$transaction(async (tx) => {
@@ -20,7 +20,7 @@ export async function exchangeMeter(tenantId: string, meterId: string, e: MeterE
     return tx.meter.create({
       data: {
         // Einbauort und Schlagworte gehen auf den neuen Zähler über (#162)
-        tenantId, unitId: old.unitId, propertyId: old.propertyId, type: old.type, location: old.location, tags: old.tags,
+        tenantId, unitId: old.unitId, propertyId: old.propertyId, buildingId: old.buildingId, type: old.type, location: old.location, tags: old.tags,
         serialNo: e.serialNo.trim(), installedAt: e.date, replacesId: old.id,
         readings: { create: { tenantId, date: e.date, value: e.initialValue, reason: "ZAEHLERTAUSCH" } },
       },

@@ -10,6 +10,7 @@ import { editPayment, deletePayment } from "@/lib/payment-edit";
 import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
 import { syncCostAmount } from "@/lib/cost-booking-db";
+import { BUILDING_NOT_FOUND, BUILDING_ONLY_PROPERTY_METER, buildingInProperty, costBuildingError } from "@/lib/building-scope";
 
 // Generische, mandanten-gescopte Schreibschicht für REST-API + MCP.
 // Nutzt dieselben zod-Schemas wie die Server Actions (Feld-Whitelist, Enums,
@@ -78,7 +79,7 @@ export const REGISTRY: Record<string, Def> = {
   building: { model: "building", create: S.buildingSchema, update: S.buildingSchema, relations: { propertyId: "property" } },
   unit: { model: "unit", create: S.unitSchema, update: S.unitSchema, relations: { buildingId: "building" }, custom: true },
   // Zählernummer/Art und Ablesungen korrigieren (#139); Zählerwechsel über die Operation exchange_meter (#141)
-  meter: { model: "meter", create: S.meterCreateSchema, update: S.meterUpdateSchema, relations: { unitId: "unit", propertyId: "property" } },
+  meter: { model: "meter", create: S.meterCreateSchema, update: S.meterUpdateSchema, relations: { unitId: "unit", propertyId: "property", buildingId: "building" } },
   reading: { model: "meterReading", create: S.readingSchema, update: S.readingSchema.omit({ meterId: true }), relations: { meterId: "meter" } },
   person: { model: "person", create: S.personSchema, update: S.personSchema, custom: true },
   owner: { model: "owner", create: S.ownerSchema, relations: { personId: "person", unitId: "unit" } },
@@ -105,7 +106,7 @@ export const REGISTRY: Record<string, Def> = {
   mandate: { model: "sepaMandate", create: S.mandateSchema, relations: { personId: "person" } },
   // unitShares [{unitId, value}] für Schlüssel CUSTOM (#133)
   // accountId (#203): Konto aus dem Kontenplan, die Kostenart folgt dem Konto; null löst die Zuordnung
-  cost: { model: "costEntry", create: S.costEntrySchema, update: S.costEntrySchema, relations: { propertyId: "property", subcommunityId: "subcommunity", accountId: "costAccount" }, special: "cost" },
+  cost: { model: "costEntry", create: S.costEntrySchema, update: S.costEntrySchema, relations: { propertyId: "property", subcommunityId: "subcommunity", buildingId: "building", accountId: "costAccount" }, special: "cost" },
   // Kontenplan (#202, #203): Nummer je Mandant eindeutig; geänderte Kostenart gilt für alle Positionen und Regeln des Kontos
   "cost-account": { model: "costAccount", create: S.costAccountSchema, update: S.costAccountSchema, special: "costAccount" },
   // Einzelbuchungen (#204): Betrag der Kostenposition = Summe; gleiche externalId legt nichts doppelt an
@@ -214,6 +215,7 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   await checkRelations(p.tenantId, def.relations, data);
   const tenantId = p.tenantId;
   if (def.special === "costAccount") await accountNumberFree(tenantId, data.number as number | null);
+  if (entity === "cost" || entity === "meter") await checkBuilding(tenantId, entity, data.propertyId as string | undefined, data);
 
   if (def.special === "user") {
     const bcrypt = (await import("bcryptjs")).default;
@@ -332,12 +334,18 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   // Teil-Update (#111): nur gesendete Felder prüfen und ändern
   const data = Object.fromEntries(Object.entries(parse(partialOf(def.update), out)).filter(([k]) => k in out));
   if (def.special === "cost" && body && "accountId" in body && !body.accountId) data.accountId = null; // Zuordnung lösen (#203)
+  if ((entity === "cost" || entity === "meter") && body && "buildingId" in body && !body.buildingId) data.buildingId = null; // ganzes Objekt
   await checkRelations(p.tenantId, def.relations, data);
   if (def.special === "costAccount" && "number" in data) await accountNumberFree(p.tenantId, data.number as number | null, id);
   const before = def.special === "cost"
     ? await db.costEntry.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, propertyId: true, method: true } })
     : null;
   if (def.special === "cost" && !before) throw new ApiWriteError("Nicht gefunden", 404);
+  if ((entity === "cost" || entity === "meter") && data.buildingId) {
+    const cur = await db[def.model].findFirst({ where: { id, tenantId: p.tenantId }, select: { propertyId: true, ...(entity === "meter" ? { unitId: true } : {}) } });
+    if (!cur) throw new ApiWriteError("Nicht gefunden", 404);
+    await checkBuilding(p.tenantId, entity, (data.propertyId as string | undefined) ?? cur.propertyId, { ...data, unitId: cur.unitId });
+  }
   if (before && ("serviceStart" in data || "serviceEnd" in data)) {
     // Teil-Update: fehlende Grenze aus dem Bestand, damit nie nur eine gesetzt ist
     const cur = await db.costEntry.findFirst({ where: { id }, select: { serviceStart: true, serviceEnd: true } });
@@ -385,6 +393,18 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   const changed = [...Object.keys(data), ...(customData ? ["custom"] : []), ...(shares ? ["unitShares"] : [])];
   await audit(actorOf(p), "UPDATE", def.model[0].toUpperCase() + def.model.slice(1), id, `API: ${changed.join(", ")}`);
   return { id, updated: 1 };
+}
+
+/** Gebäude einer Kostenposition bzw. eines Zählers am Objekt: muss zum selben Objekt gehören. */
+async function checkBuilding(tenantId: string, entity: string, propertyId: string | null | undefined, data: Record<string, unknown>) {
+  const buildingId = data.buildingId as string | null | undefined;
+  if (!buildingId) return;
+  if (entity === "meter" && data.unitId) throw new ApiWriteError(`buildingId: ${BUILDING_ONLY_PROPERTY_METER}`, 400);
+  // Kosten: bei WEG über die Untergemeinschaft (subcommunityId), nicht über das Gebäude
+  const err = entity === "cost"
+    ? await costBuildingError(tenantId, propertyId, buildingId)
+    : (await buildingInProperty(tenantId, propertyId, buildingId)) ? null : BUILDING_NOT_FOUND;
+  if (err) throw new ApiWriteError(`buildingId: ${err}`, 400);
 }
 
 /** Kontenplan (#203): Mit accountId bestimmt das Konto die Kostenart; fehlende method/umlagefaehig aus den Vorgaben (#206). */

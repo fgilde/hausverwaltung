@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { costEntrySchema, parseDecimal, type ActionState } from "@/lib/schemas";
 import { subcommunityValid } from "@/server/weg";
+import { costBuildingError } from "@/lib/building-scope";
 import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
 import { parseAccountChoice } from "@/lib/cost-account";
@@ -39,6 +40,8 @@ async function parseCost(fd: FormData, tenantId: string) {
   if (!(await subcommunityValid(tenantId, r.data.propertyId, r.data.subcommunityId))) {
     return { error: "Untergemeinschaft nicht gefunden" };
   }
+  const buildingError = await costBuildingError(tenantId, r.data.propertyId, r.data.buildingId);
+  if (buildingError) return { error: buildingError };
   // Festanteil/Direktbetrag je Einheit (#120): Felder share:<unitId>, nur Einheiten des Objekts.
   const raw = [...fd.entries()]
     .filter(([k, v]) => k.startsWith("share:") && String(v).trim())
@@ -70,7 +73,7 @@ export async function updateCost(_p: ActionState, fd: FormData): Promise<ActionS
   const res = await prisma.costEntry.updateMany({
     where: { id, tenantId: user.tenantId, propertyId, year },
     data: {
-      ...data, subcommunityId: data.subcommunityId ?? null, consumptionSharePct: data.consumptionSharePct ?? null, note: data.note ?? null,
+      ...data, subcommunityId: data.subcommunityId ?? null, buildingId: data.buildingId ?? null, consumptionSharePct: data.consumptionSharePct ?? null, note: data.note ?? null,
       co2Cost: data.co2Cost ?? null, co2Kg: data.co2Kg ?? null, externalProvider: data.externalProvider ?? null, externalDate: data.externalDate ?? null,
       serviceStart: data.serviceStart ?? null, serviceEnd: data.serviceEnd ?? null, taxDeductible: data.taxDeductible ?? null,
     },

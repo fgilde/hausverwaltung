@@ -271,6 +271,7 @@ export async function listMeters(tenantId: string, f: { meterId?: string; since?
     include: {
       unit: { include: { building: { include: { property: { select: { name: true } } } } } },
       property: { select: { id: true, name: true } },
+      building: { select: { name: true } },
       readings: { where: Object.keys(date).length ? { date } : {}, orderBy: { date: "desc" }, ...(f.limit ? { take: f.limit } : {}) },
       replacedBy: { select: { id: true } },
     },
@@ -288,6 +289,9 @@ export async function listMeters(tenantId: string, f: { meterId?: string; since?
     unit: m.unit?.label ?? null,
     propertyId: m.propertyId ?? m.unit?.building.propertyId ?? null,
     property: m.property?.name ?? m.unit?.building.property.name ?? null,
+    // Gebäude: bei Zählern einer Einheit deren Gebäude, bei Zählern am Objekt das zugeordnete (sonst null)
+    buildingId: m.buildingId ?? m.unit?.buildingId ?? null,
+    building: m.building?.name ?? m.unit?.building.name ?? null,
     location: m.location,
     tags: m.tags,
     createdAt: m.createdAt.toISOString(),
@@ -324,6 +328,7 @@ export async function listCosts(tenantId: string, f: { propertyId?: string; year
     method: c.method,
     umlagefaehig: c.umlagefaehig,
     subcommunityId: c.subcommunityId,
+    buildingId: c.buildingId, // nur Einheiten dieses Gebäudes, null = ganzes Objekt
     unitTypes: c.unitTypes,
     consumptionSharePct: c.consumptionSharePct,
     co2Cost: num(c.co2Cost),

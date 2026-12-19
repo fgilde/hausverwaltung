@@ -1,5 +1,6 @@
 import { allocate, type AllocationMethod } from "./index";
 import { buildStatement } from "./statement";
+import { costScopeUnitIds } from "./cost-scope";
 
 // WEG-Jahresabrechnung und Hausgeld (#42). Reine Funktion.
 // - Kosten werden je Position nach ihrem Verteilerschlüssel umgelegt, bei
@@ -15,6 +16,7 @@ export interface WegUnit {
   mea: number;
   consumption?: number;
   subcommunityId: string | null;
+  buildingId?: string | null; // Gebäude, für Positionen nur eines Gebäudes
   type?: string; // Einheitstyp für Positionen nur bestimmter Typen (#105)
 }
 
@@ -31,6 +33,7 @@ export interface WegCost {
   heating?: boolean;
   consumptionShare?: number;
   subcommunityId: string | null;
+  buildingId?: string | null; // nur Einheiten dieses Gebäudes
   unitTypes?: string[]; // nur Einheiten dieser Typen, leer = alle (#105)
   shares?: Record<string, number>; // Festanteil je Einheit (#120)
 }
@@ -69,12 +72,7 @@ export function buildWegStatement(units: WegUnit[], owners: WegOwner[], costs: W
     costs.map((c) => ({
       ...c,
       umlagefaehig: true,
-      unitIds:
-        c.subcommunityId || c.unitTypes?.length
-          ? scopeUnits(units, c.subcommunityId)
-              .filter((u) => !c.unitTypes?.length || (u.type != null && c.unitTypes.includes(u.type)))
-              .map((u) => u.id)
-          : undefined,
+      unitIds: costScopeUnitIds(units, c),
     })),
   );
   const unitCost = new Map(lines.map((l) => [l.unitId, l.allocated]));
