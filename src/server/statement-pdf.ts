@@ -117,11 +117,13 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
   }
   doc.moveDown(1);
 
+  // Zeitanteil nur, wenn das Mietverhältnis nicht den ganzen Zeitraum umfasst
+  const timed = s.rows.some((r) => r.share);
   table(
     doc,
-    [{ w: 48 }, { w: 22, align: "right" }, { w: 53 }, { w: 20, align: "right" }, { w: 22, align: "right" }],
-    ["Kostenart", "Gesamtkosten", "Schlüssel / Ihr Anteil", "Zeitanteil", "Ihre Kosten"],
-    s.rows.map((r) => [r.label, amount(r.total), `${r.key}: ${r.basis}`, r.share, amount(r.amount)]),
+    [{ w: 48 }, { w: 22, align: "right" }, { w: timed ? 53 : 73 }, ...(timed ? [{ w: 20, align: "right" as const }] : []), { w: 22, align: "right" }],
+    ["Kostenart", "Gesamtkosten", "Schlüssel / Ihr Anteil", ...(timed ? ["Zeitanteil"] : []), "Ihre Kosten"],
+    s.rows.map((r) => [r.label, amount(r.total), `${r.key}: ${r.basis}`, ...(timed ? [r.share] : []), amount(r.amount)]),
   );
   doc.moveDown(0.5);
   sums(doc, [
