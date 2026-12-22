@@ -603,6 +603,7 @@ model Lease {
   note             String? // freie Notiz zum Vertrag
   occupancies      LeaseOccupancy[]
   residents        LeaseResident[]
+  notes            Note[]
   reductions       RentReduction[]
   renters          Renter[]
   components       RentComponent[]
@@ -654,12 +655,15 @@ model Note {
   person     Person?    @relation(fields: [personId], references: [id], onDelete: SetNull)
   contractId String?
   contract   Contract?  @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  leaseId    String?
+  lease      Lease?     @relation(fields: [leaseId], references: [id], onDelete: SetNull)
   author     String?
   documents  Document[]
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
   @@index([tenantId])
+  @@index([leaseId])
 }
 
 model Renter {

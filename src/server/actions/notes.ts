@@ -10,9 +10,11 @@ import { sanitizeMailHtml } from "@/server/mail-sanitize";
 async function parseNote(fd: FormData, tenantId: string) {
   const r = noteSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
-  const { propertyId, unitId, personId, contractId } = r.data;
+  const { propertyId, unitId, personId, contractId, leaseId } = r.data;
   if (contractId && !(await prisma.contract.findFirst({ where: { id: contractId, tenantId }, select: { id: true } })))
     return { error: "Vertrag nicht gefunden" };
+  if (leaseId && !(await prisma.lease.findFirst({ where: { id: leaseId, tenantId }, select: { id: true } })))
+    return { error: "Mietvertrag nicht gefunden" };
   // Zuordnungen müssen zum Mandanten gehören
   if (propertyId && !(await prisma.property.findFirst({ where: { id: propertyId, tenantId }, select: { id: true } })))
     return { error: "Objekt nicht gefunden" };
@@ -28,8 +30,9 @@ async function parseNote(fd: FormData, tenantId: string) {
       propertyId: propertyId ?? null,
       unitId: unitId ?? null,
       personId: personId ?? null,
-      // nur wenn das Formular den Vertrag mitschickt, sonst bleibt die Zuordnung
+      // nur wenn das Formular den (Miet-)Vertrag mitschickt, sonst bleibt die Zuordnung
       ...(fd.has("contractId") ? { contractId: contractId ?? null } : {}),
+      ...(fd.has("leaseId") ? { leaseId: leaseId ?? null } : {}),
     },
   };
 }

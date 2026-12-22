@@ -302,6 +302,7 @@ export const noteSchema = z.object({
   unitId: optionalStr,
   personId: optionalStr,
   contractId: optionalStr, // Notiz zu einem Vertrag
+  leaseId: optionalStr, // Notiz zu einem Mietvertrag (#249)
 });
 
 // Personenzahl ab Datum im laufenden Vertrag (#90)

@@ -2,7 +2,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import { ArrowLeft, X, Check, FileText } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/rbac";
+import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
@@ -39,6 +39,7 @@ import {
 } from "@/components/lease-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
+import { NoteCards, NoteDialog } from "@/components/notes";
 import { WohnungsgeberDialog } from "@/components/wohnungsgeber-dialog";
 import { configuredProviders } from "@/server/letters";
 import { capBaseFor, initialRent, requestInfo } from "@/lib/rent-increase-db";
@@ -78,6 +79,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
       reductions: { orderBy: { from: "asc" } },
       residents: { include: { person: { select: { firstName: true, lastName: true } } }, orderBy: [{ moveIn: { sort: "asc", nulls: "first" } }] },
       documents: { select: { id: true, name: true, category: true, createdAt: true }, orderBy: { createdAt: "desc" } },
+      notes: { include: { _count: { select: { documents: true } } }, orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }] },
       adjustments: { orderBy: { effectiveDate: "asc" } },
       deposit: { include: { account: true, deductions: { orderBy: { createdAt: "asc" } } } },
       charges: { where: { type: "KAUTION" }, select: { amount: true, dueDate: true, payments: { select: { amount: true } } }, orderBy: { dueDate: "asc" } },
@@ -583,6 +585,17 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
             </Table>
           </CardContent>
         )}
+      </Card>
+
+      {/* Interne Notizen zum Mietvertrag (#249) */}
+      <Card data-testid="lease-notes">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-base">{t("notes.title")}</CardTitle>
+          {roleAllows(user.role, WRITE_ROLES) && <NoteDialog preset={{ leaseId: lease.id }} />}
+        </CardHeader>
+        <CardContent>
+          <NoteCards canWrite={roleAllows(user.role, WRITE_ROLES)} notes={lease.notes.map((n) => ({ ...n, documentCount: n._count.documents }))} />
+        </CardContent>
       </Card>
 
       {/* Mietvertrag, Nachträge, Übergabeprotokolle direkt am Vertrag (#99) */}
