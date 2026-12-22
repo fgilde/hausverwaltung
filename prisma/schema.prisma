@@ -932,6 +932,7 @@ model Payment {
   account           Account?          @relation("PaymentAccount", fields: [accountId], references: [id], onDelete: SetNull)
   // Umsatz-Assistent: geprüft am (null = noch durchzugehen); Umbuchung von/auf eigenes Konto
   reviewedAt        DateTime?
+  skippedAt         DateTime? // zurückgestellt, bleibt offen, bis wieder aufgenommen
   transferAccountId String?
   transferAccount   Account?          @relation("PaymentTransfer", fields: [transferAccountId], references: [id], onDelete: SetNull)
   chargeId          String?

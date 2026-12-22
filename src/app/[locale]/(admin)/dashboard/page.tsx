@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { SECTION_TILES, STAT_TILES, isStatTile, normalizeTiles, type TileKey } from "@/lib/dashboard-tiles";
 import { noticeDeadline } from "@/lib/contracts";
+import { reviewWhere } from "@/server/payment-review";
 import { TilePicker } from "@/components/dashboard-tiles";
 import { saveDashboardTiles } from "@/server/actions/dashboard";
 import { Link } from "@/i18n/navigation";
@@ -67,12 +68,11 @@ export default async function DashboardPage() {
   const in30 = new Date(now.getTime() + 30 * 864e5);
 
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const AUTO_OK = { autoAssigned: true, expectedAmount: null };
   const [me, monthPayments, toReview, autoCount, contracts] = await Promise.all([
     prisma.user.findUnique({ where: { id: user.id }, select: { dashboardTiles: true } }),
     prisma.payment.findMany({ where: { tenantId, splitFromId: null, date: { gte: monthStart } }, select: { amount: true, direction: true, reviewedAt: true, autoAssigned: true, expectedAmount: true } }),
-    prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null, NOT: AUTO_OK } }),
-    prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null, ...AUTO_OK } }),
+    prisma.payment.count({ where: reviewWhere(tenantId, "open") }),
+    prisma.payment.count({ where: reviewWhere(tenantId, "auto") }),
     prisma.contract.findMany({ where: { tenantId, active: true, endDate: { gte: now } }, select: { endDate: true, noticeMonths: true } }),
   ]);
   const tiles = normalizeTiles(me?.dashboardTiles ?? null);
@@ -144,12 +144,12 @@ export default async function DashboardPage() {
     monthlyRent: { value: money(monthlyRent, locale, currency), icon: Banknote },
     openItemsValue: { value: money(totalOpen, locale, currency), icon: Coins, href: "/finances?status=OVERDUE" },
     bookedTx: {
-      value: `${booked.length} / ${monthPayments.length}`,
+      value: money(sumDir("EINGANG") - sumDir("AUSGANG"), locale, currency),
       icon: ArrowLeftRight,
       sub: t("dashboard.bookedSub", { inc: money(sumDir("EINGANG"), locale, currency), out: money(sumDir("AUSGANG"), locale, currency) }),
       href: "/finances?tab=payments",
     },
-    toReview: { value: String(toReview), icon: Inbox, sub: autoCount ? t("dashboard.autoSub", { count: autoCount }) : undefined, href: "/finances/review" },
+    toReview: { value: String(toReview), icon: Inbox, sub: [t("dashboard.monthSub", { month: new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(monthStart), booked: booked.length, total: monthPayments.length }), autoCount ? t("dashboard.autoSub", { count: autoCount }) : ""].filter(Boolean).join(" · "), href: "/finances/review" },
     openTickets: { value: String(openTickets), icon: Wrench, href: "/tickets" },
     dueMaintenance: { value: String(dueMaintenance), icon: CalendarClock, href: "/tickets" },
     contractsNotice: { value: String(noticeSoon), icon: FileClock, href: "/contracts" },
@@ -160,7 +160,7 @@ export default async function DashboardPage() {
 
   const insights: { text: string; href: string }[] = [];
   if (toReview > 0) insights.push({ text: t("dashboard.insightReview", { count: toReview }), href: "/finances/review" });
-  if (autoCount > 0) insights.push({ text: t("dashboard.insightAuto", { count: autoCount }), href: "/finances/review/auto" });
+  if (autoCount > 0) insights.push({ text: t("dashboard.insightAuto", { count: autoCount }), href: "/finances/review?view=auto" });
   if (noticeSoon > 0) insights.push({ text: t("dashboard.insightNotice", { count: noticeSoon }), href: "/contracts" });
   if (overdueCount > 0) insights.push({ text: t("dashboard.insightOverdue", { count: overdueCount }), href: "/finances?status=OVERDUE" });
   if (expiringLeases.length > 0) insights.push({ text: t("dashboard.insightExpiring", { count: expiringLeases.length }), href: "/leases" });

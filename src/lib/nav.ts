@@ -59,12 +59,12 @@ export const navGroups: NavGroup[] = [
         href: "/leases",
         icon: FileSignature,
         children: [
-          { key: "nav.persons", href: "/persons", icon: Users },
           { key: "nav.leasing", href: "/leasing", icon: Handshake },
           { key: "nav.rentIncreases", href: "/rent-increases", icon: TrendingUp },
           { key: "nav.tenantChanges", href: "/tenant-changes", icon: ArrowLeftRight },
         ],
       },
+      { key: "nav.persons", href: "/persons", icon: Users },
     ],
   },
   {

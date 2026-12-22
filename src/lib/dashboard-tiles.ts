@@ -24,7 +24,6 @@ export const DEFAULT_TILES: TileKey[] = [
   "vacant",
   "monthlyRent",
   "openItemsValue",
-  "bookedTx",
   "toReview",
   "openTickets",
   "dueMaintenance",

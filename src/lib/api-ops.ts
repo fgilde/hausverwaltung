@@ -85,11 +85,12 @@ export async function generateAreaCharges(tenantId: string, first: Date, due: Da
 /**
  * Miet-Sollstellungen aller im Monat aktiven Verträge (#108 anteilig, #109 getrennt).
  * Dedup: ein Vertrag mit Miet- oder NK-Vorauszahlungs-Sollstellung im Monat wird übersprungen.
+ * Mit `leaseId` nur für diesen Vertrag.
  */
-export async function generateLeaseCharges(tenantId: string, first: Date, last: Date, due: Date): Promise<number> {
+export async function generateLeaseCharges(tenantId: string, first: Date, last: Date, due: Date, leaseId?: string): Promise<number> {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { splitRentCharges: true } });
   const leases = await prisma.lease.findMany({
-    where: { tenantId, startDate: { lte: last }, OR: [{ endDate: null }, { endDate: { gte: first } }] },
+    where: { tenantId, ...(leaseId ? { id: leaseId } : {}), startDate: { lte: last }, OR: [{ endDate: null }, { endDate: { gte: first } }] },
     include: {
       components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
       adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } }, // Staffel zum Datum (#151)
