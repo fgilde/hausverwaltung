@@ -382,6 +382,13 @@ async function shiftPersons(tenantId: string, leaseId: string, at: Date, delta: 
   });
 }
 
+/** Wirkung eines mitgezählten Mitbewohners auf den Personenstand: +1 ab Einzug, −1 ab dem Tag nach dem Auszug; `sign` −1 nimmt sie zurück. */
+async function countResident(tenantId: string, leaseId: string, r: { moveIn: Date | null; moveOut: Date | null; counted: boolean } | null, sign: 1 | -1) {
+  if (!r?.counted) return;
+  if (r.moveIn) await shiftPersons(tenantId, leaseId, r.moveIn, sign);
+  if (r.moveOut) await shiftPersons(tenantId, leaseId, new Date(r.moveOut.getTime() + 86_400_000), -sign);
+}
+
 export async function saveResident(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   const id = String(fd.get("id") ?? "");
@@ -396,30 +403,23 @@ export async function saveResident(_p: ActionState, fd: FormData): Promise<Actio
   if (moveIn && moveOut && moveOut < moveIn) return fail("Auszug vor Einzug");
   if (!(await assertLease(user.tenantId, leaseId))) return fail("Vertrag nicht gefunden");
   if (personId && !(await prisma.person.findFirst({ where: { id: personId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Person nicht gefunden");
-  const data = { personId, name, moveIn, moveOut, note };
+  const data = { personId, name, moveIn, moveOut, note, counted: fd.get("adjustPersons") === "on" };
   const before = id ? await prisma.leaseResident.findFirst({ where: { id, tenantId: user.tenantId, leaseId } }) : null;
   if (id && !before) return fail("Mitbewohner nicht gefunden");
   if (before) await prisma.leaseResident.update({ where: { id }, data });
   else await prisma.leaseResident.create({ data: { tenantId: user.tenantId, leaseId, ...data } });
-  // Personenstand mitführen: neue Ein-/Auszugsdaten als +1/−1
-  // ponytail: ein geändertes Datum nimmt die alte Verschiebung zurück; das setzt voraus, dass sie damals
-  // mitgeführt wurde. Sauberer wäre, die Personenzahl aus den Mitbewohnern abzuleiten.
-  if (fd.get("adjustPersons") === "on") {
-    const dayAfter = (d: Date) => new Date(d.getTime() + 86_400_000);
-    if (+(moveIn ?? 0) !== +(before?.moveIn ?? 0)) {
-      if (before?.moveIn) await shiftPersons(user.tenantId, leaseId, before.moveIn, -1);
-      if (moveIn) await shiftPersons(user.tenantId, leaseId, moveIn, 1);
-    }
-    if (+(moveOut ?? 0) !== +(before?.moveOut ?? 0)) {
-      if (before?.moveOut) await shiftPersons(user.tenantId, leaseId, dayAfter(before.moveOut), 1);
-      if (moveOut) await shiftPersons(user.tenantId, leaseId, dayAfter(moveOut), -1);
-    }
-  }
+  // Personenstand mitführen: bisherige Wirkung zurücknehmen, neue anwenden
+  await countResident(user.tenantId, leaseId, before, -1);
+  await countResident(user.tenantId, leaseId, data, 1);
   return done();
 }
 
 export async function deleteResident(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.leaseResident.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  const r = await prisma.leaseResident.findFirst({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  if (r) {
+    await prisma.leaseResident.delete({ where: { id: r.id } });
+    await countResident(user.tenantId, r.leaseId, r, -1);
+  }
   revalidatePath("/", "layout");
 }
