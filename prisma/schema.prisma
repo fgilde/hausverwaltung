@@ -1967,6 +1967,7 @@ model LeaseResident {
   name      String?
   moveIn    DateTime?
   moveOut   DateTime?
+  counted   Boolean   @default(false) // in der Personenzahl des Vertrags mitgezählt
   note      String?
   createdAt DateTime  @default(now())
 
