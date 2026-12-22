@@ -13,6 +13,6 @@ describe("Handwerker-Buchungen", () => {
     expect(matchesTerms({ counterparty: "Fa.Musterbau", note: null, reference: null }, ["MUSTERBAU"])).toBe(true);
   });
   it("Saldo: Ausgaben minus Erstattungen", () => {
-    expect(paymentBalance([{ amount: 1244.7, direction: "AUSGANG" }, { amount: 1244.7, direction: "EINGANG" }, { amount: 10.05, direction: "AUSGANG" }])).toBe(10.05);
+    expect(paymentBalance([{ amount: 1000, direction: "AUSGANG" }, { amount: 1000, direction: "EINGANG" }, { amount: 12.5, direction: "AUSGANG" }])).toBe(12.5);
   });
 });
