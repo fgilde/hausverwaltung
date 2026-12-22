@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { AllocationMethod } from "@/lib/allocation";
 import { buildWegStatement, reserveBalanceAtYearEnd, scopeUnits } from "@/lib/allocation/weg";
 import { meterConsumption } from "@/server/statements";
+import { keyValueInYear } from "@/lib/allocation/statement";
 
 /**
  * Lädt alles für WEG-Seite und Druckansicht eines Objekts/Jahres und rechnet
@@ -11,7 +12,7 @@ import { meterConsumption } from "@/server/statements";
 export async function computeWeg(tenantId: string, propertyId: string, year: number) {
   const yStart = new Date(Date.UTC(year, 0, 1));
   const yEnd = new Date(Date.UTC(year, 11, 31, 23, 59, 59));
-  const [property, subcommunities, dbUnits, owners, plan, subPlans, reserves, costs] = await Promise.all([
+  const [property, subcommunities, dbUnits, owners, plan, subPlans, reserves, costs, keys] = await Promise.all([
     prisma.property.findFirst({
       where: { id: propertyId, tenantId, management: "WEG" },
       include: { tenant: { select: { name: true, heatingConsumptionPct: true } } },
@@ -20,6 +21,7 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
     prisma.unit.findMany({
       where: { tenantId, building: { propertyId } },
       include: {
+        keyValues: { select: { keyId: true, validFrom: true, value: true } },
         meters: {
           where: { type: { in: ["WAERME", "WASSER_WARM"] } },
           include: { readings: { where: { date: { gte: yStart, lte: yEnd } }, orderBy: { value: "asc" } } },
@@ -40,6 +42,7 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
       include: { _count: { select: { documents: true } }, unitShares: { select: { unitId: true, value: true } } },
       orderBy: { type: "asc" },
     }),
+    prisma.allocationKey.findMany({ where: { tenantId, propertyId }, select: { id: true } }),
   ]);
 
   const units = dbUnits.map((u) => ({
@@ -50,6 +53,9 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
     consumption: meterConsumption(u.meters),
     subcommunityId: u.subcommunityId,
     type: u.type,
+    ...(u.heatingArea != null ? { heatingArea: Number(u.heatingArea) } : {}),
+    rooms: u.rooms == null ? 0 : Number(u.rooms),
+    keys: Object.fromEntries(keys.map((k) => [k.id, keyValueInYear(u.keyValues.filter((v) => v.keyId === k.id).map((v) => ({ validFrom: v.validFrom, value: Number(v.value) })), year)])),
   }));
   const tenantPct = property?.tenant.heatingConsumptionPct ?? null;
   const calc = buildWegStatement(
@@ -62,6 +68,8 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
         id: c.id,
         amount: Number(c.amount),
         method: c.method as AllocationMethod,
+        ...(c.keyId ? { keyId: c.keyId } : {}),
+        ...(c.method2 ? { second: { method: c.method2 as AllocationMethod, ...(c.key2Id ? { keyId: c.key2Id } : {}), share: (c.share1Pct ?? 50) / 100 } } : {}),
         heating,
         consumptionShare: heating && pct != null ? pct / 100 : undefined,
         subcommunityId: c.subcommunityId,

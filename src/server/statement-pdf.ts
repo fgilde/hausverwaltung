@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import type { Currency } from "@/lib/currency";
 import { money } from "@/lib/format";
 import { mergeLetterPdf } from "@/lib/pdf-merge";
-import { costTitle, statementRows, type StatementRow } from "@/lib/statement-rows";
+import { costKeyText, costTitle, s35aRows, statementRows, type S35aRow, type StatementRow } from "@/lib/statement-rows";
 import { openLetter, mm, type LetterInput } from "@/server/letter-pdf";
 import { senderLines, tenantContact, letterRecipients, paymentAccount } from "@/server/letters";
 import { statementPaymentText } from "@/lib/statement-text";
@@ -84,6 +84,8 @@ export type StatementPdfInput = Head & {
   /** Abrechnungszeitraum und Nutzungszeitraum, schon formatiert */
   periods: { billing: string; usage: string };
   rows: StatementRow[];
+  /** § 35a EStG */
+  s35a?: S35aRow[];
   allocated: number;
   prepayment: number;
   balance: number;
@@ -117,11 +119,13 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
   }
   doc.moveDown(1);
 
+  // Zeitanteil nur, wenn das Mietverhältnis nicht den ganzen Zeitraum umfasst
+  const timed = s.rows.some((r) => r.share);
   table(
     doc,
-    [{ w: 48 }, { w: 22, align: "right" }, { w: 53 }, { w: 20, align: "right" }, { w: 22, align: "right" }],
-    ["Kostenart", "Gesamtkosten", "Schlüssel / Ihr Anteil", "Zeitanteil", "Ihre Kosten"],
-    s.rows.map((r) => [r.label, amount(r.total), `${r.key}: ${r.basis}`, r.share, amount(r.amount)]),
+    [{ w: 48 }, { w: 22, align: "right" }, { w: timed ? 53 : 73 }, ...(timed ? [{ w: 20, align: "right" as const }] : []), { w: 22, align: "right" }],
+    ["Kostenart", "Gesamtkosten", "Schlüssel / Ihr Anteil", ...(timed ? ["Zeitanteil"] : []), "Ihre Kosten"],
+    s.rows.map((r) => [r.label, amount(r.total), `${r.key}: ${r.basis}`, ...(timed ? [r.share] : []), amount(r.amount)]),
   );
   doc.moveDown(0.5);
   sums(doc, [
@@ -135,6 +139,18 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
     },
   ]);
 
+  if (s.s35a?.length) {
+    doc.moveDown(1);
+    keep(doc, mm(12 + 6 * s.s35a.length));
+    doc.font("B").fontSize(10).text("Aufwendungen nach § 35a EStG", mm(LEFT), doc.y).moveDown(0.3);
+    const kind = (k: S35aRow["kind"]) => (k === "HANDWERKER" ? "Handwerkerleistung (Abs. 3)" : "Haushaltsnahe Dienstleistung (Abs. 2)");
+    table(
+      doc,
+      [{ w: 60 }, { w: 55 }, { w: 25, align: "right" }, { w: 25, align: "right" }],
+      ["Kostenart", "Art", "Arbeitskosten", "Ihr Anteil"],
+      s.s35a.map((r) => [r.label, kind(r.kind), amount(r.total), amount(r.share)]),
+    );
+  }
   if (s.paymentText) doc.moveDown(0.5).font("R").fontSize(10).text(s.paymentText, mm(LEFT), doc.y, { width: mm(165) });
   if (s.closing?.length) {
     doc.moveDown(1).font("R").fontSize(10);
@@ -242,7 +258,8 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const heatingPct = t?.heatingConsumptionPct ?? 70;
 
   const single = (u: (typeof units)[number]) => {
-    const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare);
+    const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare, st.keys);
+    const s35a = s35aRows(u.items, st.costs, (k) => costLabel(k));
     const first = recipients.get(u.renterPersonIds[0]) ?? [];
     const notes = [
       "Zeitanteil: Monate Ihres Nutzungszeitraums von 12 Monaten, bei Ein- oder Auszug im Laufe eines Monats Ihre Tage von den Tagen des Jahres; bei Verbrauchskosten Ihr Anteil am Verbrauch der Einheit. Kosten für Zeiten ohne Mietverhältnis (Leerstand) trägt der Vermieter.",
@@ -278,6 +295,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
         usage: u.period ? `${fmt(u.period.from)} – ${fmt(u.period.to)}` : "",
       },
       rows,
+      s35a,
       allocated: u.allocated,
       prepayment: u.prepayment,
       balance: u.balance,
@@ -309,7 +327,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       .flatMap((c) => {
         const co2 = st.co2.find((x) => x.costId === c.id);
         return [
-          { label: costName(c.id), key: keyLabel(c.method), amount: c.amount },
+          { label: costName(c.id), key: costKeyText(c, st.keys, (m) => keyLabel(m)), amount: c.amount },
           // Vermieteranteil CO2 (#125) wird nicht umgelegt; so geht die Summe auf
           ...(co2?.landlordAmount ? [{ label: `abzgl. CO2-Anteil Vermieter (${co2.landlordPct} %)`, key: "", amount: -co2.landlordAmount }] : []),
         ];

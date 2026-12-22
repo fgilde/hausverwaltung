@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildStatement, monthsActiveInYear, personSlices, leaseYearShare } from "./statement";
+import { buildStatement, keyValueInYear, monthsActiveInYear, personSlices, leaseYearShare, type UnitInput, type CostInput } from "./statement";
 import { co2Split } from "./co2";
 
 const d = (s: string) => new Date(s + "T00:00:00Z");
@@ -470,5 +470,38 @@ describe("CO2-Kostenaufteilung (#125)", () => {
     const r = buildStatement(units, [{ id: "h", amount: 2000, method: "AREA", umlagefaehig: true, heating: true, co2: { cost: 400, kg: 500, nonResidential: true } }]);
     expect(r.totalUmlage).toBe(1800);
     expect(r.co2[0]).toMatchObject({ stage: null, landlordPct: 50 });
+  });
+});
+
+describe("Umlageschlüssel: Heizfläche, Zimmer, eigene Schlüssel, zwei Schlüssel", () => {
+  const u = (id: string, x: Partial<UnitInput>): UnitInput => ({
+    id, label: id, area: 50, persons: 1, leases: [{ id: `L${id}`, monthsActive: 12, prepayment: 0 }], ...x,
+  });
+
+  it("verteilt nach eigenem Schlüssel, Heizfläche (Fallback Wohnfläche) und Zimmern", () => {
+    const units = [u("a", { heatingArea: 30, rooms: 1, keys: { g: 1 } }), u("b", { rooms: 3, keys: { g: 0 } })];
+    const run = (c: Partial<CostInput>) => buildStatement(units, [{ id: "c", amount: 100, method: "AREA", umlagefaehig: true, ...c }]).lines.map((l) => l.allocated);
+    expect(run({ method: "KEY", keyId: "g" })).toEqual([100, 0]);
+    expect(run({ method: "HEATING_AREA" })).toEqual([37.5, 62.5]); // 30 : 50
+    expect(run({ method: "ROOMS" })).toEqual([25, 75]);
+    const st = buildStatement(units, [{ id: "c", amount: 100, method: "KEY", keyId: "g", umlagefaehig: true }]);
+    expect(st.lines[0].items[0]).toMatchObject({ method: "KEY", keyId: "g", unitBasis: 1, totalBasis: 1 });
+  });
+
+  it("teilt eine Position auf zwei Schlüssel (70 % Fläche / 30 % Einheiten)", () => {
+    const units = [u("a", { area: 100 }), u("b", { area: 300 })];
+    const st = buildStatement(units, [{ id: "c", amount: 100, method: "AREA", second: { method: "UNITS", share: 0.7 }, umlagefaehig: true }]);
+    // a: 70 × 1/4 + 30 × 1/2 = 17,50 + 15 = 32,50
+    expect(st.lines.map((l) => l.allocated)).toEqual([32.5, 67.5]);
+    expect(st.lines[0].items.map((i) => [i.method, i.total, i.amount])).toEqual([["AREA", 70, 17.5], ["UNITS", 30, 15]]);
+    expect(st.totalUmlage).toBe(100);
+  });
+
+  it("Schlüsselwert zeitgewichtet: Wert ab Datum gilt bis zur nächsten Änderung", () => {
+    // 2025: 1 ab 01.01., 0 ab 02.07. (Tag 183 von 365)
+    const v = keyValueInYear([{ validFrom: new Date(Date.UTC(2020, 0, 1)), value: 1 }, { validFrom: new Date(Date.UTC(2025, 6, 2)), value: 0 }], 2025);
+    expect(v).toBeCloseTo(182 / 365, 6);
+    expect(keyValueInYear([{ validFrom: new Date(Date.UTC(2026, 0, 1)), value: 5 }], 2025)).toBe(0);
+    expect(keyValueInYear([{ validFrom: new Date(Date.UTC(2025, 4, 1)), value: 2 }], 2025, 5)).toBe(2);
   });
 });

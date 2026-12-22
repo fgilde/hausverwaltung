@@ -1,5 +1,6 @@
 import { runAllNotifications } from "@/server/notifications";
 import { runRentJobs } from "@/server/rent-jobs";
+import { checkContractPayments } from "@/server/contract-jobs";
 
 // E-Mail-Benachrichtigungen (#77): alle 5 Minuten das neue Zeitfenster prüfen.
 // ponytail: ein Prozess (wie Bank-/IMAP-Job); bei mehreren Instanzen doppelte Mails, dann Lock nötig.
@@ -13,6 +14,7 @@ async function tick() {
   try {
     await runAllNotifications();
     await runRentJobs(); // Staffelmiete, automatische Sollstellungen (#150, #151)
+    await checkContractPayments(); // ausbleibende Vertragszahlungen
   } catch (e) {
     console.warn("[notify] Lauf fehlgeschlagen:", e instanceof Error ? e.message : e);
   } finally {
