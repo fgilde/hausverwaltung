@@ -31,6 +31,11 @@ function resolveModel(cfg?: AiConfig): string {
   return resolveProvider(cfg) === "openai" ? "gpt-4o-mini" : "claude-opus-4-8";
 }
 
+/** Optional: Denkaufwand für Reasoning-Modelle; ohne Angabe gilt der Standard des Anbieters. */
+function resolveReasoningEffort(): OpenAI.ReasoningEffort | undefined {
+  return (process.env.AI_REASONING_EFFORT?.trim() || undefined) as OpenAI.ReasoningEffort | undefined;
+}
+
 export function isAiConfigured(cfg?: AiConfig): boolean {
   return !!resolveKey(cfg);
 }
@@ -57,9 +62,11 @@ async function anthropicChat(cfg: AiConfig, apiKey: string, user: string, maxTok
 
 async function openaiChat(cfg: AiConfig, apiKey: string, user: string, maxTokens: number): Promise<string> {
   const client = new OpenAI({ apiKey, baseURL: cfg.baseUrl || undefined });
+  const effort = resolveReasoningEffort();
   const res = await client.chat.completions.create({
     model: resolveModel(cfg),
     max_tokens: maxTokens,
+    ...(effort ? { reasoning_effort: effort } : {}),
     messages: [
       { role: "system", content: SYSTEM },
       { role: "user", content: user },
