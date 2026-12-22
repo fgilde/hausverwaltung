@@ -181,7 +181,8 @@ export default async function FinancesPage({
   const chargePages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
   const pagedRows = visibleRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const paymentPages = Math.max(1, Math.ceil(paymentCount / PAGE_SIZE));
-  const toReview = tab === "payments" ? await prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null } }) : 0;
+  // automatisch übernommene ohne Abweichung zählen nicht als „zu prüfen“ (eigene Liste)
+  const toReview = tab === "payments" ? await prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null, NOT: { autoAssigned: true, expectedAmount: null } } }) : 0;
   const filters = { status: statusFilter, type: typeFilter, lease: leaseFilter, year: yearFilter };
   const href = (to: Tab, p = 1, keepFilters = false) => {
     const q = new URLSearchParams();

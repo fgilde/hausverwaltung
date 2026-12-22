@@ -8,10 +8,10 @@ import { ScopeField } from "@/components/weg-dialogs";
 import { ServicePeriodField } from "@/components/service-period-field";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/rbac";
-import { accountChoice, accountDefaults, accountOptions } from "@/lib/cost-account";
+import { accountChoice, accountOptions, defaultValues } from "@/lib/cost-account";
 import { AccountDefaults } from "@/components/account-defaults";
-
-const METHODS = ["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM"];
+import { KeyInputs } from "@/components/key-inputs";
+import { loadAccountContext } from "@/server/cost-types";
 const UNIT_TYPES = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
 
 /** Vorhandene Position zum Bearbeiten (#97). */
@@ -35,6 +35,12 @@ export type CostEdit = {
   serviceStart?: Date | null;
   serviceEnd?: Date | null;
   shares?: Record<string, number>;
+  keyId?: string | null;
+  method2?: string | null;
+  key2Id?: string | null;
+  share1Pct?: number | null;
+  s35aKind?: string | null;
+  s35aAmount?: number | null;
 };
 
 export async function CostDialog({
@@ -56,14 +62,10 @@ export async function CostDialog({
   const t = await getTranslations();
   // Kontenplan (#202): eigene Konten und Standardkonten der Kostenarten
   const tType = await getTranslations("costType");
-  const accounts = await prisma.costAccount.findMany({
-    where: { tenantId: (await requireUser()).tenantId },
-    select: { id: true, number: true, name: true, costType: true, active: true, method: true, umlagefaehig: true },
-  });
-  const accountOpts = accountOptions(accounts, (k) => tType(k), cost?.accountId);
-  const methodOpts = await getTranslations("allocationMethod").then((tt) =>
-    METHODS.map((k) => ({ value: k, label: tt(k) })),
-  );
+  // ohne festes Objekt (aus Dokument) keine eigenen Schlüssel und keine Objekt-Vorgaben
+  const ctx = await loadAccountContext((await requireUser()).tenantId, properties ? null : propertyId);
+  const accountOpts = accountOptions(ctx.accounts, (k) => tType(k), cost?.accountId, ctx.types);
+  const initial = cost ? undefined : ctx.defaults[accountOpts[0]?.value ?? ""];
   const tUnit = await getTranslations("unitType");
   // Einheiten des Objekts für Festanteil/Direktbetrag (#120); ohne festes Objekt (aus Dokument) nicht möglich.
   const units = propertyId && !properties
@@ -117,9 +119,14 @@ export async function CostDialog({
         </>
       )}
       <SelectField name="account" label={t("costAccounts.account")} options={accountOpts} defaultValue={cost ? accountChoice(cost) : undefined} />
-      <AccountDefaults defaults={accountDefaults(accounts)} />
+      <AccountDefaults defaults={ctx.defaults} />
       <TextField name="amount" label={t("fields.amount")} type="number" step="0.01" defaultValue={cost?.amount ?? defaults?.amount} readOnly={!!cost?.bookings?.length} />
-      <SelectField name="method" label={t("statements.method")} options={methodOpts} defaultValue={cost?.method} />
+      <KeyInputs
+        keys={ctx.keys}
+        custom
+        s35a="amount"
+        value={cost ?? defaultValues(initial)}
+      />
       {subcommunities.length > 0 && (
         <ScopeField subcommunities={subcommunities} label={t("weg.scope")} wholeLabel={t("weg.wholeCommunity")} defaultValue={cost?.subcommunityId} />
       )}
@@ -189,7 +196,7 @@ export async function CostDialog({
       <SelectField
         name="umlagefaehig"
         label={t("statements.umlagefaehig")}
-        defaultValue={cost ? String(cost.umlagefaehig) : "true"}
+        defaultValue={cost ? String(cost.umlagefaehig) : (initial?.umlagefaehig ?? "true")}
         options={[
           { value: "true", label: t("common.yes") },
           { value: "false", label: t("common.no") },

@@ -335,6 +335,9 @@ model Property {
   appointments      Appointment[]
   insurances        Insurance[]
   meters            Meter[] // Haupt- und Allgemeinzähler (#162)
+  allocationKeys    AllocationKey[]
+  keySettings       PropertyKeySetting[]
+  contracts         Contract[]
   expenseRules      ExpenseRule[]
   // Kappungsgrenze § 558 Abs. 3 BGB in % (#155): 20, in Gebieten mit Verordnung 15
   rentCapPercent    Int                   @default(20)
@@ -402,6 +405,8 @@ model Unit {
   type                 UnitType        @default(WOHNUNG)
   area                 Decimal         @db.Decimal(10, 2)
   rooms                Decimal?        @db.Decimal(4, 1)
+  heatingArea          Decimal?             @db.Decimal(10, 2) // Heizfläche, leer = Wohnfläche
+  keyValues            AllocationKeyValue[]
   mea                  Float? // Miteigentumsanteile (Tausendstel) für WEG
   buildingId           String
   building             Building        @relation(fields: [buildingId], references: [id], onDelete: Cascade)
@@ -596,9 +601,9 @@ model Lease {
   noticePeriodM    Int? // Kündigungsfrist in Monaten
   paymentReference String? // Zahlungskennung (VS) für die Bankzuordnung
   note             String? // freie Notiz zum Vertrag
-  reductions       RentReduction[]
-  residents        LeaseResident[]
   occupancies      LeaseOccupancy[]
+  residents        LeaseResident[]
+  reductions       RentReduction[]
   renters          Renter[]
   components       RentComponent[]
   adjustments      RentAdjustment[]
@@ -626,6 +631,7 @@ model LeaseOccupancy {
   lease     Lease    @relation(fields: [leaseId], references: [id], onDelete: Cascade)
   validFrom DateTime
   persons   Int
+  note      String?
   createdAt DateTime @default(now())
 
   @@unique([leaseId, validFrom])
@@ -646,6 +652,8 @@ model Note {
   unit       Unit?      @relation(fields: [unitId], references: [id], onDelete: SetNull)
   personId   String?
   person     Person?    @relation(fields: [personId], references: [id], onDelete: SetNull)
+  contractId String?
+  contract   Contract?  @relation(fields: [contractId], references: [id], onDelete: SetNull)
   author     String?
   documents  Document[]
   createdAt  DateTime   @default(now())
@@ -947,6 +955,10 @@ model Payment {
   // Wiederkehrende Ausgabe (Issue 03): erkannte Regel und ggf. daraus erfasste Kostenposition
   expenseRuleId     String?
   expenseRule       ExpenseRule?      @relation(fields: [expenseRuleId], references: [id], onDelete: SetNull)
+  autoAssigned      Boolean           @default(false) // vom Bank-Sync automatisch zugeordnet
+  expectedAmount    Decimal?          @db.Decimal(12, 2) // gesetzt, wenn der Betrag vom erwarteten abweicht
+  contractId        String?
+  contract          Contract?         @relation(fields: [contractId], references: [id], onDelete: SetNull)
   costEntry         CostEntry?
   createdAt         DateTime          @default(now())
   costBookings      CostBooking[] // Einzelbuchungen, die diese Zahlung belegen (#204)
@@ -1015,6 +1027,110 @@ enum AllocationMethodDb {
   CONSUMPTION
   MEA
   CUSTOM // Festanteil bzw. Direktbetrag je Einheit (#120)
+  HEATING_AREA // Heizfläche (Unit.heatingArea, sonst Wohnfläche)
+  ROOMS // Zimmer
+  KEY // eigener Umlageschlüssel des Objekts (AllocationKey)
+}
+
+enum S35aKind {
+  DIENSTLEISTUNG // haushaltsnahe Dienstleistung, § 35a Abs. 2 EStG
+  HANDWERKER // Handwerkerleistung, § 35a Abs. 3 EStG
+}
+
+enum ContractKind {
+  VERSORGUNG
+  DIENSTLEISTUNG
+  WARTUNG
+  VERSICHERUNG
+  DARLEHEN
+  SONSTIGES
+}
+
+// Eigener Umlageschlüssel eines Objekts (Garten, Kabel, Rauchmelder …) mit Werten je Einheit
+model AllocationKey {
+  id         String               @id @default(cuid())
+  tenantId   String
+  propertyId String
+  property   Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name       String
+  unitLabel  String? // Maßeinheit, z. B. „Anschl.“
+  decimals   Int                  @default(2)
+  values     AllocationKeyValue[]
+  costs      CostEntry[]          @relation("CostKey1")
+  costs2     CostEntry[]          @relation("CostKey2")
+  settings   PropertyKeySetting[] @relation("SettingKey1")
+  settings2  PropertyKeySetting[] @relation("SettingKey2")
+  rules      ExpenseRule[]        @relation("RuleKey1")
+  rules2     ExpenseRule[]        @relation("RuleKey2")
+  createdAt  DateTime             @default(now())
+
+  @@unique([propertyId, name])
+  @@index([tenantId])
+}
+
+// Wert eines Schlüssels je Einheit ab einem Datum (Verlauf)
+model AllocationKeyValue {
+  id        String        @id @default(cuid())
+  keyId     String
+  key       AllocationKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  unitId    String
+  unit      Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  validFrom DateTime
+  value     Decimal       @db.Decimal(14, 3)
+  note      String?
+
+  @@unique([keyId, unitId, validFrom])
+}
+
+// Schlüssel eines Kontos in einem Objekt (übersteuert die Vorgabe aus dem Kontenplan).
+// choice wie im Kontenplan: "type:GRUNDSTEUER" bzw. "acc:<id>"
+model PropertyKeySetting {
+  id         String              @id @default(cuid())
+  tenantId   String
+  propertyId String
+  property   Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  choice     String
+  method     AllocationMethodDb
+  keyId      String?
+  key        AllocationKey?      @relation("SettingKey1", fields: [keyId], references: [id], onDelete: SetNull)
+  method2    AllocationMethodDb?
+  key2Id     String?
+  key2       AllocationKey?      @relation("SettingKey2", fields: [key2Id], references: [id], onDelete: SetNull)
+  share1Pct  Int?
+
+  @@unique([propertyId, choice])
+  @@index([tenantId])
+}
+
+// Vertrag mit einem Dienstleister/Versorger (Hausreinigung, Stadtwerke …)
+model Contract {
+  id            String        @id @default(cuid())
+  tenantId      String
+  propertyId    String?
+  property      Property?     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  kind          ContractKind  @default(DIENSTLEISTUNG)
+  name          String
+  contractorId  String?
+  contractor    Contractor?   @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  customerNo    String?
+  contractNo    String?
+  iban          String?
+  amount        Decimal?      @db.Decimal(12, 2)
+  interval      Int? // Monate zwischen Zahlungen (1, 3, 6, 12)
+  startDate     DateTime?
+  endDate       DateTime?
+  noticeMonths  Int?
+  accountChoice String? // Konto wie im Kontenplan ("type:X" / "acc:id")
+  note          String?
+  active        Boolean       @default(true)
+  documents     Document[]
+  notes         Note[]
+  rules         ExpenseRule[]
+  payments      Payment[]
+  createdAt     DateTime      @default(now())
+
+  @@index([tenantId])
+  @@index([propertyId])
 }
 
 // ---------- Aufgaben / Fristen ----------
@@ -1051,6 +1167,7 @@ model Contractor {
   tickets   Ticket[]
   contracts MaintenanceContract[]
   measures  UnitMeasure[]
+  serviceContracts Contract[]
   createdAt DateTime              @default(now())
 
   @@index([tenantId])
@@ -1177,6 +1294,8 @@ model Document {
   ticket                Ticket?                  @relation(fields: [ticketId], references: [id], onDelete: SetNull)
   maintenanceContractId String?
   maintenanceContract   MaintenanceContract?     @relation(fields: [maintenanceContractId], references: [id], onDelete: SetNull)
+  contractId            String?
+  contract              Contract?                @relation(fields: [contractId], references: [id], onDelete: SetNull)
   insuranceId           String?
   insurance             Insurance?               @relation(fields: [insuranceId], references: [id], onDelete: SetNull)
   costEntryId           String?
@@ -1563,6 +1682,16 @@ model CostEntry {
   externalProvider    String?
   externalDate        DateTime?
   unitShares          CostUnitShare[] // Festanteil je Einheit bei Schlüssel CUSTOM (#120)
+  keyId               String? // eigener Schlüssel bei method KEY
+  key                 AllocationKey?      @relation("CostKey1", fields: [keyId], references: [id], onDelete: SetNull)
+  // zweiter Schlüssel: share1Pct % nach method, Rest nach method2
+  method2             AllocationMethodDb?
+  key2Id              String?
+  key2                AllocationKey?      @relation("CostKey2", fields: [key2Id], references: [id], onDelete: SetNull)
+  share1Pct           Int?
+  // § 35a EStG: Art und Arbeitskostenanteil (leer = ganzer Betrag)
+  s35aKind            S35aKind?
+  s35aAmount          Decimal?            @db.Decimal(12, 2)
   bookings            CostBooking[] // Einzelbuchungen (#204); Betrag = Summe, sobald vorhanden
   taxDeductible       Decimal?           @db.Decimal(12, 2) // Werbungskosten in der Anlage V, falls nur ein Teil abziehbar (#205)
   // aus einer Bankbuchung erfasst (wiederkehrende Ausgabe, Issue 03)
@@ -1598,6 +1727,16 @@ model ExpenseRule {
   matchName      String?
   matchText      String?
   expectedAmount Decimal?           @db.Decimal(12, 2)
+  tolerancePct   Int? // Abweichung vom erwarteten Betrag, ab der gewarnt wird
+  keyFromAccount Boolean             @default(false) // Schlüssel, Umlagefähigkeit und § 35a laut Konto/Objekt beim Buchen
+  keyId          String?
+  key            AllocationKey?      @relation("RuleKey1", fields: [keyId], references: [id], onDelete: SetNull)
+  method2        AllocationMethodDb?
+  key2Id         String?
+  key2           AllocationKey?      @relation("RuleKey2", fields: [key2Id], references: [id], onDelete: SetNull)
+  share1Pct      Int?
+  contractId     String?
+  contract       Contract?           @relation(fields: [contractId], references: [id], onDelete: SetNull)
   provisional    Boolean            @default(false) // Abschlag: Kosten erst mit der Jahresrechnung
   active         Boolean            @default(true)
   payments       Payment[]
@@ -1902,6 +2041,22 @@ model MeasureCost {
 
 // Kontenplan (#202): eigene Konten als benannte Unterart einer Kostenart, z. B. „4080 Allgemeinstrom“ → Beleuchtung.
 // Abrechnung und Anlage V rechnen weiter über die Kostenart.
+// Kontenplan: Vorgaben je Standard-Kostenart des Mandanten (Nummer, Umlagefähigkeit, Verteilerschlüssel)
+model CostTypeSetting {
+  id           String              @id @default(cuid())
+  tenantId     String
+  type         CostType
+  number       Int?
+  umlagefaehig Boolean?
+  method       AllocationMethodDb?
+  method2      AllocationMethodDb?
+  share1Pct    Int?
+  s35aKind     S35aKind?
+  s35aPct      Int?
+
+  @@unique([tenantId, type])
+}
+
 model CostAccount {
   id           String              @id @default(cuid())
   tenantId     String
@@ -1910,6 +2065,10 @@ model CostAccount {
   costType     CostType
   umlagefaehig Boolean? // Vorgabe für neue Kostenpositionen (#206)
   method       AllocationMethodDb? // Vorgabe Verteilerschlüssel (#206)
+  method2      AllocationMethodDb?
+  share1Pct    Int?
+  s35aKind     S35aKind?
+  s35aPct      Int? // Arbeitskostenanteil in %
   active       Boolean             @default(true)
   costs        CostEntry[]
   rules        ExpenseRule[]

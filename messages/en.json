@@ -45,7 +45,8 @@
     "deleted": "Deleted",
     "deleteFailed": "Delete failed",
     "actionFailed": "Action failed. Please try again.",
-    "exportCsv": "Export CSV"
+    "exportCsv": "Export CSV",
+    "apply": "Show"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -80,7 +81,10 @@
     "tax": "Tax",
     "rentIncreases": "Rent increase",
     "tenantChanges": "Tenant change",
-    "import": "Data migration"
+    "import": "Data migration",
+    "contracts": "Contracts",
+    "review": "Review transactions",
+    "chart": "Chart of accounts"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -133,8 +137,13 @@
       "charts": "Charts",
       "tasks": "Tasks & deadlines",
       "assistant": "AI assistant",
-      "propertyList": "Property list"
-    }
+      "propertyList": "Property list",
+      "toReview": "Transactions to review",
+      "contractsNotice": "Notice deadlines (90 days)"
+    },
+    "autoSub": "{count} assigned automatically",
+    "insightAuto": "Confirm {count, plural, one {# automatically assigned transaction} other {# automatically assigned transactions}}",
+    "insightNotice": "{count, plural, one {# contract} other {# contracts}} cancellable within 90 days"
   },
   "settings": {
     "currency": "Ledger currency",
@@ -345,7 +354,8 @@
     "signedDate": "Signed on",
     "amount": "Amount",
     "note": "Note",
-    "password": "Password"
+    "password": "Password",
+    "heatingArea": "Heated area (m²)"
   },
   "properties": {
     "landlord": "Owner / landlord",
@@ -1032,7 +1042,8 @@
     "presetHalf": "H{index} {year}",
     "presetQuarter": "Q{index} {year}",
     "presetMonth": "{month}/{year}",
-    "taxDeductible": "Deductible expense (tax)"
+    "taxDeductible": "Deductible expense (tax)",
+    "s35aLine": "§ 35a {kind}: {amount}"
   },
   "costType": {
     "GRUNDSTEUER": "Property tax",
@@ -1061,7 +1072,10 @@
     "PERSONS": "Occupants",
     "CONSUMPTION": "Consumption",
     "MEA": "Co-ownership shares",
-    "CUSTOM": "Fixed share / direct amount"
+    "CUSTOM": "Fixed share / direct amount",
+    "HEATING_AREA": "Heated area",
+    "ROOMS": "Rooms",
+    "KEY": "Custom key"
   },
   "portal": {
     "welcome": "Welcome",
@@ -1182,7 +1196,8 @@
     "linkNote": "Note",
     "replaceFile": "Replace file",
     "replaceFileHint": "New version, e.g. after text recognition (OCR). Links are kept, the old file is deleted.",
-    "assignAlso": "Also assign"
+    "assignAlso": "Also assign",
+    "linkContract": "Contract"
   },
   "documentCategory": {
     "VERTRAG": "Contract",
@@ -1821,7 +1836,9 @@
     "STATEMENT_DUE": "Utility statement deadline {year}: {property}",
     "INSURANCE_END": "Insurance ends: {insurer} · {property}",
     "TASK_DUE": "Task due: {title}",
-    "MAINTENANCE": "Maintenance: {title} · {property}"
+    "MAINTENANCE": "Maintenance: {title} · {property}",
+    "CONTRACT_END": "Contract ends: {name} · {property}",
+    "CONTRACT_NOTICE": "Notice deadline: {name} · {property}"
   },
   "calendarFeed": {
     "title": "Subscribe to calendar",
@@ -1916,7 +1933,9 @@
     "year": "Billing year",
     "invoiceAmount": "Costs per annual invoice",
     "applyNow": "Apply to past payments",
-    "applied": "{n, plural, =0 {No new matches} one {# payment matched} other {# payments matched}}"
+    "applied": "{n, plural, =0 {No new matches} one {# payment matched} other {# payments matched}}",
+    "asAccount": "as account",
+    "tolerancePct": "Tolerance (%)"
   },
   "rentIndex": {
     "title": "Rent increase by rent index",
@@ -2348,7 +2367,11 @@
     "select": "Select",
     "bulkAssign": "Assign account",
     "umlagefaehig": "Allocable",
-    "method": "Allocation key"
+    "method": "Allocation key",
+    "standard": "Standard",
+    "s35a": "§ 35a",
+    "editType": "Edit standard account",
+    "inherited": "as cost type"
   },
   "ea": {
     "property": "Property",
@@ -2473,7 +2496,16 @@
     "byAccount": "Default",
     "rule": "Rule for future transactions",
     "fromLast": "as last time",
-    "start": "Review transactions"
+    "start": "Review transactions",
+    "autoCount": "{count} assigned automatically",
+    "autoTitle": "Assigned automatically",
+    "autoEmpty": "Nothing to confirm.",
+    "counterparty": "Payer / payee",
+    "assignedTo": "Assigned to",
+    "confirmSelected": "Confirm selected",
+    "confirmAll": "Confirm all ({count})",
+    "expected": "Expected {amount}",
+    "acceptAmount": "Accept new amount"
   },
   "salutation": {
     "none": "— not specified —",
@@ -2626,5 +2658,98 @@
       "casavi": "The master data CSV (properties, units, contacts) as generated for casavi can be read directly.",
       "zensus": "The export for the German 2022 census of buildings and housing (CSV without header) exists in many programs, including Domus 1000 and Immoware24. It holds buildings, flats, area, rooms, base rent and occupant names, but no contact details and no lease start."
     }
+  },
+  "keys": {
+    "method": "Allocation key",
+    "method2": "Second key",
+    "none": "–",
+    "inherit": "as cost type",
+    "share1Pct": "Share 1st (%)",
+    "s35aKind": "§ 35a EStG",
+    "DIENSTLEISTUNG": "Household service",
+    "HANDWERKER": "Tradesman service",
+    "s35aAmount": "Labour cost",
+    "s35aPct": "Labour cost (%)",
+    "noS35a": "none"
+  },
+  "propertyNav": {
+    "overview": "Overview",
+    "keys": "Allocation keys",
+    "contracts": "Contracts",
+    "meters": "Meters"
+  },
+  "allocKeys": {
+    "add": "Key",
+    "edit": "Edit key",
+    "name": "Name",
+    "unitLabel": "Unit",
+    "decimals": "Decimals",
+    "validFrom": "Valid from",
+    "value": "Value",
+    "note": "Remark",
+    "history": "History",
+    "leaseStart": "Lease start",
+    "reset": "As chart of accounts",
+    "at": "As of",
+    "unit": "Unit",
+    "leased": "let",
+    "vacant": "Vacant",
+    "deleteUsed": "Used {count, plural, one {once} other {# times}}. Affected costs will be allocated by area.",
+    "perAccount": "Key per account",
+    "planDefault": "Chart of accounts",
+    "inProperty": "In this property",
+    "overridden": "Property",
+    "asPlan": "as chart of accounts",
+    "ownBadge": "custom",
+    "key": "Key",
+    "values": "Shares per unit",
+    "total": "Total"
+  },
+  "contracts": {
+    "contract": "Contract",
+    "title": "Contracts",
+    "add": "Add contract",
+    "edit": "Edit contract",
+    "name": "Name",
+    "kind": "Type",
+    "kinds": {
+      "VERSORGUNG": "Utility",
+      "DIENSTLEISTUNG": "Service",
+      "WARTUNG": "Maintenance",
+      "VERSICHERUNG": "Insurance",
+      "DARLEHEN": "Loan",
+      "SONSTIGES": "Other"
+    },
+    "provider": "Provider",
+    "customerNo": "Customer number",
+    "contractNo": "Contract number",
+    "iban": "Provider IBAN",
+    "amount": "Amount",
+    "interval": "Interval",
+    "every": {
+      "1": "monthly",
+      "2": "every 2 months",
+      "3": "quarterly",
+      "6": "semi-annually",
+      "12": "annually"
+    },
+    "everyN": "every {n} months",
+    "start": "Start",
+    "end": "End",
+    "noticeMonths": "Notice period (months)",
+    "noticeMonthsShort": "{n} months notice",
+    "active": "Active",
+    "inactive": "Inactive",
+    "empty": "No contracts.",
+    "deadline": "Deadline",
+    "noticeBy": "Cancel by",
+    "nextDue": "Due",
+    "endsOn": "Ends",
+    "data": "Contract details",
+    "payments": "Payments",
+    "noPayments": "No payments assigned.",
+    "history": "Amount history",
+    "since": "from {date}",
+    "overdue": "Payment overdue – last payment on {date}."
   }
 }

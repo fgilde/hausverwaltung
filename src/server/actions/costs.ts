@@ -9,6 +9,7 @@ import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
 import { parseAccountChoice } from "@/lib/cost-account";
 import { bookingTotal } from "@/lib/cost-booking-db";
+import { parseKeyFields, parseS35a } from "@/server/key-fields";
 import type { UnitType } from "@prisma/client";
 
 const UNIT_TYPES: UnitType[] = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
@@ -27,7 +28,13 @@ async function parseCost(fd: FormData, tenantId: string) {
     accountId = a.id;
     fd.set("type", a.costType);
   } else if (choice) fd.set("type", choice.type);
-  const r = costEntrySchema.safeParse(Object.fromEntries(fd));
+  // Schlüssel: Standard, eigener Schlüssel des Objekts („KEY:<id>“), optional zweiter Schlüssel
+  const keys = await parseKeyFields(fd, tenantId, String(fd.get("propertyId") ?? "") || null, { allowCustom: true });
+  if ("error" in keys) return { error: keys.error };
+  const s35a = parseS35a(fd);
+  if ("error" in s35a) return { error: s35a.error };
+  const entries = Object.fromEntries(fd);
+  const r = costEntrySchema.safeParse({ ...entries, method: keys.data.method });
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
   const periodError = servicePeriodError(r.data.serviceStart, r.data.serviceEnd);
   if (periodError) return { error: periodError };
@@ -45,7 +52,7 @@ async function parseCost(fd: FormData, tenantId: string) {
     .map(([k, v]) => ({ unitId: k.slice(6), value: parseDecimal(String(v)) }));
   const s = await costShares(tenantId, r.data.propertyId, r.data.method, raw);
   if ("error" in s) return { error: s.error };
-  return { data: { ...r.data, unitTypes: unitTypesOf(fd), accountId }, shares: s.shares };
+  return { data: { ...r.data, ...keys.data, ...s35a, unitTypes: unitTypesOf(fd), accountId }, shares: s.shares };
 }
 
 export async function createCost(_p: ActionState, fd: FormData): Promise<ActionState> {

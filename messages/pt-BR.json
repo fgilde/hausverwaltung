@@ -45,7 +45,8 @@
     "deleted": "Excluído",
     "deleteFailed": "Não foi possível excluir",
     "actionFailed": "Não foi possível concluir a ação. Tente novamente.",
-    "exportCsv": "Exportar CSV"
+    "exportCsv": "Exportar CSV",
+    "apply": "Mostrar"
   },
   "nav": {
     "dashboard": "Painel",
@@ -80,7 +81,10 @@
     "tax": "Impostos",
     "rentIncreases": "Reajuste de aluguel",
     "tenantChanges": "Troca de inquilino",
-    "import": "Migração de dados"
+    "import": "Migração de dados",
+    "contracts": "Contratos",
+    "review": "Revisar transações",
+    "chart": "Plano de contas"
   },
   "dashboard": {
     "title": "Painel",
@@ -133,8 +137,13 @@
       "charts": "Gráficos",
       "tasks": "Tarefas e prazos",
       "assistant": "Assistente de IA",
-      "propertyList": "Lista de imóveis"
-    }
+      "propertyList": "Lista de imóveis",
+      "toReview": "Transações a revisar",
+      "contractsNotice": "Prazos de rescisão (90 dias)"
+    },
+    "autoSub": "{count} atribuídas automaticamente",
+    "insightAuto": "Confirmar {count, plural, one {# transação atribuída automaticamente} other {# transações atribuídas automaticamente}}",
+    "insightNotice": "{count, plural, one {# contrato rescindível} other {# contratos rescindíveis}} em 90 dias"
   },
   "settings": {
     "currency": "Moeda contábil",
@@ -345,7 +354,8 @@
     "signedDate": "Assinado em",
     "amount": "Valor",
     "note": "Observação",
-    "password": "Senha"
+    "password": "Senha",
+    "heatingArea": "Área aquecida (m²)"
   },
   "properties": {
     "landlord": "Proprietário / locador",
@@ -1032,7 +1042,8 @@
     "presetHalf": "{index}º semestre {year}",
     "presetQuarter": "{index}º trimestre {year}",
     "presetMonth": "{month}/{year}",
-    "taxDeductible": "Despesa dedutível (imposto)"
+    "taxDeductible": "Despesa dedutível (imposto)",
+    "s35aLine": "§ 35a {kind}: {amount}"
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",
@@ -1061,7 +1072,10 @@
     "PERSONS": "Ocupantes",
     "CONSUMPTION": "Consumo",
     "MEA": "Frações ideais",
-    "CUSTOM": "Parte fixa / valor direto"
+    "CUSTOM": "Parte fixa / valor direto",
+    "HEATING_AREA": "Área aquecida",
+    "ROOMS": "Cômodos",
+    "KEY": "Chave própria"
   },
   "portal": {
     "welcome": "Boas-vindas",
@@ -1182,7 +1196,8 @@
     "linkNote": "Nota",
     "replaceFile": "Substituir arquivo",
     "replaceFileHint": "Nova versão, por exemplo após reconhecimento de texto (OCR). Os vínculos são mantidos, o arquivo antigo é excluído.",
-    "assignAlso": "Atribuir também"
+    "assignAlso": "Atribuir também",
+    "linkContract": "Contrato"
   },
   "documentCategory": {
     "VERTRAG": "Contrato",
@@ -1821,7 +1836,9 @@
     "STATEMENT_DUE": "Prazo da prestação de contas {year}: {property}",
     "INSURANCE_END": "Seguro termina: {insurer} · {property}",
     "TASK_DUE": "Tarefa vence: {title}",
-    "MAINTENANCE": "Manutenção: {title} · {property}"
+    "MAINTENANCE": "Manutenção: {title} · {property}",
+    "CONTRACT_END": "Contrato termina: {name} · {property}",
+    "CONTRACT_NOTICE": "Prazo de rescisão: {name} · {property}"
   },
   "calendarFeed": {
     "title": "Assinar calendário",
@@ -1916,7 +1933,9 @@
     "year": "Ano",
     "invoiceAmount": "Custos conforme fatura anual",
     "applyNow": "Aplicar a pagamentos anteriores",
-    "applied": "{n, plural, =0 {Nenhuma nova atribuição} one {# pagamento atribuído} other {# pagamentos atribuídos}}"
+    "applied": "{n, plural, =0 {Nenhuma nova atribuição} one {# pagamento atribuído} other {# pagamentos atribuídos}}",
+    "asAccount": "como a conta",
+    "tolerancePct": "Tolerância (%)"
   },
   "rentIndex": {
     "title": "Reajuste pelo índice de aluguéis",
@@ -2348,7 +2367,11 @@
     "select": "Selecionar",
     "bulkAssign": "Atribuir conta",
     "umlagefaehig": "Repassável",
-    "method": "Critério de rateio"
+    "method": "Critério de rateio",
+    "standard": "Padrão",
+    "s35a": "§ 35a",
+    "editType": "Editar conta padrão",
+    "inherited": "como tipo de custo"
   },
   "ea": {
     "property": "Imóvel",
@@ -2473,7 +2496,16 @@
     "byAccount": "Padrão",
     "rule": "Regra para transações futuras",
     "fromLast": "como da última vez",
-    "start": "Revisar transações"
+    "start": "Revisar transações",
+    "autoCount": "{count} atribuídos automaticamente",
+    "autoTitle": "Atribuídos automaticamente",
+    "autoEmpty": "Nada a confirmar.",
+    "counterparty": "Pagador / beneficiário",
+    "assignedTo": "Atribuído a",
+    "confirmSelected": "Confirmar selecionados",
+    "confirmAll": "Confirmar todos ({count})",
+    "expected": "Esperado {amount}",
+    "acceptAmount": "Aceitar novo valor"
   },
   "salutation": {
     "none": "— não informado —",
@@ -2626,5 +2658,98 @@
       "casavi": "O CSV de dados mestres (imóveis, unidades, contatos) gerado para o casavi pode ser lido diretamente.",
       "zensus": "A exportação do censo alemão de 2022 de edifícios e moradias (CSV sem cabeçalho) existe em muitos programas, inclusive Domus 1000 e Immoware24. Contém edifícios, moradias, área, cômodos, aluguel base e nomes dos moradores, mas sem contatos e sem início do contrato."
     }
+  },
+  "keys": {
+    "method": "Chave de rateio",
+    "method2": "Segunda chave",
+    "none": "–",
+    "inherit": "como tipo de custo",
+    "share1Pct": "Parte 1ª (%)",
+    "s35aKind": "§ 35a EStG",
+    "DIENSTLEISTUNG": "Serviço doméstico",
+    "HANDWERKER": "Serviço de artesão",
+    "s35aAmount": "Custo de mão de obra",
+    "s35aPct": "Mão de obra (%)",
+    "noS35a": "nenhum"
+  },
+  "propertyNav": {
+    "overview": "Visão geral",
+    "keys": "Chaves de rateio",
+    "contracts": "Contratos",
+    "meters": "Medidores"
+  },
+  "allocKeys": {
+    "add": "Chave",
+    "edit": "Editar chave",
+    "name": "Nome",
+    "unitLabel": "Unidade de medida",
+    "decimals": "Casas decimais",
+    "validFrom": "Válido a partir de",
+    "value": "Valor",
+    "note": "Observação",
+    "history": "Histórico",
+    "leaseStart": "Início do contrato",
+    "reset": "Como plano de contas",
+    "at": "Data",
+    "unit": "Unidade",
+    "leased": "alugada",
+    "vacant": "Vaga",
+    "deleteUsed": "Usada {count, plural, one {uma vez} other {# vezes}}. Custos afetados serão rateados por área.",
+    "perAccount": "Chave por conta",
+    "planDefault": "Plano de contas",
+    "inProperty": "Neste imóvel",
+    "overridden": "Imóvel",
+    "asPlan": "como plano de contas",
+    "ownBadge": "próprio",
+    "key": "Chave",
+    "values": "Quotas por unidade",
+    "total": "Total"
+  },
+  "contracts": {
+    "contract": "Contrato",
+    "title": "Contratos",
+    "add": "Adicionar contrato",
+    "edit": "Editar contrato",
+    "name": "Nome",
+    "kind": "Tipo",
+    "kinds": {
+      "VERSORGUNG": "Fornecimento",
+      "DIENSTLEISTUNG": "Serviço",
+      "WARTUNG": "Manutenção",
+      "VERSICHERUNG": "Seguro",
+      "DARLEHEN": "Empréstimo",
+      "SONSTIGES": "Outros"
+    },
+    "provider": "Fornecedor",
+    "customerNo": "Número de cliente",
+    "contractNo": "Número do contrato",
+    "iban": "IBAN do fornecedor",
+    "amount": "Valor",
+    "interval": "Periodicidade",
+    "every": {
+      "1": "mensal",
+      "2": "a cada 2 meses",
+      "3": "trimestral",
+      "6": "semestral",
+      "12": "anual"
+    },
+    "everyN": "a cada {n} meses",
+    "start": "Início",
+    "end": "Fim",
+    "noticeMonths": "Aviso prévio (meses)",
+    "noticeMonthsShort": "{n} meses de aviso",
+    "active": "Ativo",
+    "inactive": "Inativo",
+    "empty": "Nenhum contrato.",
+    "deadline": "Prazo",
+    "noticeBy": "Rescindir até",
+    "nextDue": "Vencimento",
+    "endsOn": "Termina",
+    "data": "Dados do contrato",
+    "payments": "Pagamentos",
+    "noPayments": "Nenhum pagamento atribuído.",
+    "history": "Histórico de valores",
+    "since": "a partir de {date}",
+    "overdue": "Pagamento atrasado – último pagamento em {date}."
   }
 }
