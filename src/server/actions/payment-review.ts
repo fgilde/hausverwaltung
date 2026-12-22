@@ -3,11 +3,12 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getLocale } from "next-intl/server";
-import type { AllocationMethodDb, CostType } from "@prisma/client";
+import type { AllocationMethodDb, CostType, S35aKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { assignPayment } from "@/lib/payment-edit";
-import { parseAccountChoice } from "@/lib/cost-account";
+import { parseAccountChoice, parseKey } from "@/lib/cost-account";
+import { resolveAccountDefault } from "@/server/cost-types";
 import { billingYearOf } from "@/lib/billing-period";
 import { assignPaymentToPartner } from "@/server/actions/partners";
 import { addMeasureCost } from "@/server/actions/unit-file";
@@ -15,7 +16,6 @@ import { addMeasureCost } from "@/server/actions/unit-file";
 // Umsatz-Assistent: jede Aktion ordnet zu, markiert als geprüft und lädt den nächsten Umsatz.
 
 const str = (v: FormDataEntryValue | null) => String(v ?? "").trim();
-const NOT_ALLOCABLE = ["INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN"];
 
 async function back(fd: FormData, err?: string): Promise<never> {
   const q = new URLSearchParams();
@@ -42,6 +42,32 @@ export async function reviewDone(fd: FormData) {
   if (!p) return back(fd, "Buchung nicht gefunden");
   const note = str(fd.get("note"));
   await prisma.payment.update({ where: { id: p.id }, data: { reviewedAt: new Date(), ...(note ? { note } : {}) } });
+  return back(fd);
+}
+
+/** Automatisch übernommene Umsätze bestätigen: angehakte (ids) bzw. alle aus der Liste (all). */
+export async function confirmAutoAssigned(fd: FormData) {
+  const user = await requireWriter();
+  const ids = fd.getAll("id").map(String).filter(Boolean);
+  const all = str(fd.get("all")) === "1";
+  await prisma.payment.updateMany({
+    where: { tenantId: user.tenantId, reviewedAt: null, autoAssigned: true, expectedAmount: null, ...(all ? {} : { id: { in: ids } }) },
+    data: { reviewedAt: new Date() },
+  });
+  revalidatePath("/", "layout");
+  redirect(`/${await getLocale()}/finances/review/auto`);
+}
+
+/** Abweichender Betrag ist der neue Normalfall (z. B. Erhöhung): Erwartung der Regel anpassen und bestätigen. */
+export async function acceptNewAmount(fd: FormData) {
+  const user = await requireWriter();
+  const p = await paymentOf(user.tenantId, fd);
+  if (!p) return back(fd, "Buchung nicht gefunden");
+  await prisma.$transaction([
+    ...(p.expenseRuleId ? [prisma.expenseRule.update({ where: { id: p.expenseRuleId }, data: { expectedAmount: p.amount } })] : []),
+    ...(p.contractId ? [prisma.contract.update({ where: { id: p.contractId }, data: { amount: p.amount } })] : []),
+    prisma.payment.update({ where: { id: p.id }, data: { expectedAmount: null, reviewedAt: new Date() } }),
+  ]);
   return back(fd);
 }
 
@@ -96,25 +122,42 @@ export async function reviewCost(fd: FormData) {
   if (p.chargeId || (await prisma.payment.count({ where: { splitFromId: p.id } }))) return back(fd, "Die Buchung ist schon einer Sollstellung zugeordnet");
   const property = await prisma.property.findFirst({ where: { id: str(fd.get("propertyId")), tenantId: user.tenantId }, select: { id: true, billingStartMonth: true } });
   if (!property) return back(fd, "Objekt auswählen");
-  const choice = parseAccountChoice(str(fd.get("account")));
+  const choiceRaw = str(fd.get("account"));
+  const choice = parseAccountChoice(choiceRaw);
   if (!choice) return back(fd, "Kostenart oder Konto auswählen");
   let type: CostType;
-  let account: { id: string; umlagefaehig: boolean | null; method: AllocationMethodDb | null } | null = null;
+  let accountId: string | null = null;
   if ("accountId" in choice) {
-    const a = await prisma.costAccount.findFirst({ where: { id: choice.accountId, tenantId: user.tenantId } });
+    const a = await prisma.costAccount.findFirst({ where: { id: choice.accountId, tenantId: user.tenantId }, select: { id: true, costType: true } });
     if (!a) return back(fd, "Konto nicht gefunden");
     type = a.costType;
-    account = a;
+    accountId = a.id;
   } else type = choice.type as CostType;
   const unitId = str(fd.get("unitId"));
   const unit = unitId
     ? await prisma.unit.findFirst({ where: { id: unitId, tenantId: user.tenantId, building: { propertyId: property.id } }, select: { id: true } })
     : null;
   if (unitId && !unit) return back(fd, "Die Wohnung gehört nicht zum Objekt");
+  const contractId = str(fd.get("contractId")) || null;
+  if (contractId && !(await prisma.contract.findFirst({ where: { id: contractId, tenantId: user.tenantId }, select: { id: true } }))) {
+    return back(fd, "Vertrag nicht gefunden");
+  }
+  // Vorgaben laut Kontenplan bzw. Objekt (Schlüssel, Umlagefähigkeit, § 35a); Formular übersteuert
+  const d = await resolveAccountDefault(user.tenantId, property.id, choiceRaw);
   const u = str(fd.get("umlagefaehig"));
-  const umlagefaehig = u === "1" ? true : u === "0" ? false : (account?.umlagefaehig ?? !NOT_ALLOCABLE.includes(type));
-  const method: AllocationMethodDb = unit ? "CUSTOM" : (account?.method ?? "AREA");
+  const umlagefaehig = u === "1" ? true : u === "0" ? false : d?.umlagefaehig !== "false";
+  const chosen = parseKey(str(fd.get("keyMethod")));
+  const k1 = chosen ?? parseKey(d?.method ?? "");
+  const k2 = chosen ? null : parseKey(d?.method2 ?? "");
   const amount = Number(p.amount) * (p.direction === "EINGANG" ? -1 : 1);
+  const keys = unit
+    ? { method: "CUSTOM" as AllocationMethodDb, keyId: null, method2: null, key2Id: null, share1Pct: null }
+    : {
+        method: (k1?.method ?? "AREA") as AllocationMethodDb, keyId: k1?.keyId ?? null,
+        method2: (k2?.method ?? null) as AllocationMethodDb | null, key2Id: k2?.keyId ?? null, share1Pct: k2 ? Number(d?.share1Pct ?? 50) : null,
+      };
+  const pct = d?.s35aKind ? Number(d.s35aPct ?? 100) : null;
+  const s35a = d?.s35aKind ? { s35aKind: d.s35aKind as S35aKind, s35aAmount: pct != null && pct < 100 ? Math.round(amount * pct) / 100 : null } : {};
   const note = str(fd.get("note")) || [p.counterparty, p.reference].filter(Boolean).join(" · ").slice(0, 300) || null;
   await prisma.$transaction(async (tx) => {
     await tx.costEntry.create({
@@ -123,31 +166,42 @@ export async function reviewCost(fd: FormData) {
         propertyId: property.id,
         year: billingYearOf(p.date, property.billingStartMonth),
         type,
-        accountId: account?.id ?? null,
+        accountId,
         amount,
-        method,
+        ...keys,
+        ...s35a,
         umlagefaehig,
         note,
         paymentId: p.id,
         ...(unit ? { unitShares: { create: [{ unitId: unit.id, value: amount }] } } : {}),
       },
     });
+    let ruleId: string | null = null;
     if (fd.get("rule") === "1" && (p.counterpartyIban || p.counterparty)) {
-      await tx.expenseRule.create({
+      // künftige Umsätze desselben Empfängers: Schlüssel laut Konto, Betrag als Erwartung (Abweichungen melden)
+      const rule = await tx.expenseRule.create({
         data: {
           tenantId: user.tenantId,
           name: p.counterparty || p.counterpartyIban || "Regel",
           propertyId: property.id,
           costType: type,
-          accountId: account?.id ?? null,
-          method: method === "CUSTOM" ? "AREA" : method,
+          accountId,
+          keyFromAccount: !chosen && !unit,
+          ...(chosen && !unit ? { method: keys.method, keyId: keys.keyId } : {}),
           umlagefaehig,
           matchIban: p.counterpartyIban,
           matchName: p.counterpartyIban ? null : p.counterparty,
+          expectedAmount: Math.abs(amount),
+          contractId,
         },
+        select: { id: true },
       });
+      ruleId = rule.id;
     }
-    await tx.payment.update({ where: { id: p.id }, data: { reviewedAt: new Date() } });
+    await tx.payment.update({
+      where: { id: p.id },
+      data: { reviewedAt: new Date(), expectedAmount: null, ...(contractId ? { contractId } : {}), ...(ruleId ? { expenseRuleId: ruleId } : {}) },
+    });
   });
   return back(fd);
 }

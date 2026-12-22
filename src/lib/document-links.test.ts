@@ -9,7 +9,7 @@ describe("Dokument-Vorgang (#99)", () => {
   });
   it("setzt genau eine Spalte und löst die übrigen", () => {
     expect(documentLinkData({ kind: "cost", id: "c1" })).toEqual({
-      leaseId: null, ticketId: null, maintenanceContractId: null, insuranceId: null, costEntryId: "c1", noteId: null,
+      leaseId: null, ticketId: null, maintenanceContractId: null, insuranceId: null, costEntryId: "c1", noteId: null, contractId: null,
     });
     expect(Object.values(documentLinkData(null)).every((v) => v === null)).toBe(true);
   });

@@ -22,14 +22,19 @@ export default async function NotesPage({
       where: {
         tenantId,
         ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { body: { contains: q, mode: "insensitive" } }] } : {}),
-        ...(sp.prop ? { propertyId: sp.prop } : {}),
-        ...(sp.unit ? { unitId: sp.unit } : {}),
-        ...(sp.person ? { personId: sp.person } : {}),
+        // Notizen am Mietvertrag gehören auch zu dessen Objekt, Einheit und Mietern
+        AND: [
+          ...(sp.prop ? [{ OR: [{ propertyId: sp.prop }, { lease: { unit: { building: { propertyId: sp.prop } } } }] }] : []),
+          ...(sp.unit ? [{ OR: [{ unitId: sp.unit }, { lease: { unitId: sp.unit } }] }] : []),
+          ...(sp.person ? [{ OR: [{ personId: sp.person }, { lease: { renters: { some: { personId: sp.person } } } }] }] : []),
+        ],
       },
       include: {
         property: { select: { name: true } },
         unit: { select: { label: true } },
         person: { select: { firstName: true, lastName: true } },
+        contract: { select: { name: true } },
+        lease: { select: { unit: { select: { label: true } }, renters: { select: { person: { select: { firstName: true, lastName: true } } } } } },
         _count: { select: { documents: true } },
       },
       orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
@@ -84,7 +89,8 @@ export default async function NotesPage({
             notes={notes.map((n) => ({
               ...n,
               documentCount: n._count.documents,
-              linked: [n.property?.name, n.unit?.label, n.person ? `${n.person.firstName} ${n.person.lastName}`.trim() : null]
+              linked: [n.property?.name, n.unit?.label, n.person ? `${n.person.firstName} ${n.person.lastName}`.trim() : null, n.contract?.name,
+                n.lease ? [n.lease.unit.label, n.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")].filter(Boolean).join(" ") : null]
                 .filter(Boolean)
                 .join(" · "),
             }))}

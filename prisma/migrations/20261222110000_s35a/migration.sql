@@ -1,0 +1,10 @@
+CREATE TYPE "S35aKind" AS ENUM ('DIENSTLEISTUNG', 'HANDWERKER');
+
+ALTER TABLE "CostEntry" ADD COLUMN     "s35aAmount" DECIMAL(12,2),
+ADD COLUMN     "s35aKind" "S35aKind";
+
+ALTER TABLE "CostAccount" ADD COLUMN     "s35aKind" "S35aKind",
+ADD COLUMN     "s35aPct" INTEGER;
+
+ALTER TABLE "CostTypeSetting" ADD COLUMN     "s35aKind" "S35aKind",
+ADD COLUMN     "s35aPct" INTEGER;

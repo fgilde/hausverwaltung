@@ -12,8 +12,14 @@ describe("Zeilen der Einzelabrechnung (#94)", () => {
 
   it("Fläche mit Basis und Monatsanteil", () => {
     expect(statementRows([item({})], costs, label, "12/12")[0]).toEqual({
-      label: "Grundsteuer", total: 1800, key: "Wohnfläche", basis: "62,50 von 211,00 m²", share: "12/12", amount: 533.18,
+      label: "Grundsteuer", total: 1800, key: "Wohnfläche", basis: "62,50 von 211,00 m²", share: "", amount: 533.18,
     });
+    expect(statementRows([item({ leaseFactor: 7 / 12 })], costs, label, "7/12")[0].share).toBe("7/12");
+  });
+  it("Kontoverweis aus einem Import erscheint nicht, andere Notizen schon", () => {
+    const c = (note: string) => [{ id: "c", type: "GRUNDSTEUER", note }];
+    expect(statementRows([item({})], c("Konto 4010 Grundsteuer; 6 Buchung(en) aus Altprogramm"), label, "12/12")[0].label).toBe("Grundsteuer");
+    expect(statementRows([item({})], c("Vorderhaus"), label, "12/12")[0].label).toBe("Grundsteuer (Vorderhaus)");
   });
   it("Heizkosten getrennt, Notiz im Namen, Verbrauchsanteil in %", () => {
     const r = statementRows([item({ costId: "h", part: "consumption", method: "CONSUMPTION", apportion: "consumption", leaseFactor: 0.5, unitBasis: 930, totalBasis: 2280 })], costs, label, "6/12")[0];
@@ -21,10 +27,10 @@ describe("Zeilen der Einzelabrechnung (#94)", () => {
     expect(r.basis).toBe("930,00 von 2.280,00");
     expect(r.share).toBe("50 %");
   });
-  it("Personen mit Zeitscheiben: Personenjahre, tagesgenau", () => {
+  it("Personen mit Zeitscheiben: Personenjahre, kein eigener Zeitanteil", () => {
     const r = statementRows([item({ method: "PERSONS", apportion: "persons", unitBasis: 1.4959, totalBasis: 5.5 })], costs, label, "12/12")[0];
     expect(r.basis).toBe("1,50 von 5,50 Personenjahren");
-    expect(r.share).toBe("tagesgenau");
+    expect(r.share).toBe("");
   });
   it("externe Abrechnung (#120): Anbieter und Datum im Namen, Betrag von Gesamtbetrag", () => {
     const ext = [{ id: "i", type: "HEIZUNG", note: null, externalProvider: "ista", externalDate: new Date("2026-03-12T00:00:00Z") }];

@@ -96,6 +96,7 @@ export const unitSchema = z.object({
     .transform(parseDecimal)
     .refine((v) => Number.isFinite(v) && v >= 0, "Ungültige Fläche"),
   rooms: optionalNum.refine((v) => v === undefined || v >= 0, "Ungültige Zimmerzahl"),
+  heatingArea: optionalNum.refine((v) => v === undefined || v >= 0, "Ungültige Heizfläche"),
   mea: optionalNum
     .refine((v) => v === undefined || v >= 0, "MEA darf nicht negativ sein")
     .transform((v) => (v === undefined ? undefined : round4(v))),
@@ -300,6 +301,8 @@ export const noteSchema = z.object({
   propertyId: optionalStr,
   unitId: optionalStr,
   personId: optionalStr,
+  contractId: optionalStr, // Notiz zu einem Vertrag
+  leaseId: optionalStr, // Notiz zu einem Mietvertrag (#249)
 });
 
 // Personenzahl ab Datum im laufenden Vertrag (#90)
@@ -360,7 +363,7 @@ export const costEntrySchema = z.object({
   ]),
   // negativ = Gutschrift/Erstattung (#123)
   amount: z.coerce.number().refine(Number.isFinite, "Ungültige Zahl"),
-  method: z.enum(["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM"]),
+  method: z.enum(["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM", "HEATING_AREA", "ROOMS", "KEY"]),
   umlagefaehig: z.enum(["true", "false"]).transform((v) => v === "true"),
   subcommunityId: optionalStr, // nur Einheiten dieser Untergemeinschaft (#42)
   // CO2KostAufG (#125): CO2-Kosten € und Ausstoß kg/Jahr (nur Heizung/Warmwasser)
