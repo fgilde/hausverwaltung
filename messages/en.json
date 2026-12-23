@@ -1961,7 +1961,12 @@
       "GUT": "good"
     },
     "adjust": "Adjustment in %",
-    "features": "Features (reason for surcharges)"
+    "features": "Features (reason for surcharges)",
+    "limit": "Limited by",
+    "limitIndex": "Rent index (mean)",
+    "limitReached": "reached",
+    "limitLock": "Locked until {date}",
+    "lastStep": "last step {date}"
   },
   "partners": {
     "title": "Partners",

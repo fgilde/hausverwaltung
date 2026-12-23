@@ -1961,7 +1961,12 @@
       "GUT": "boa"
     },
     "adjust": "Acréscimo/desconto em %",
-    "features": "Equipamentos (justificativa dos acréscimos)"
+    "features": "Equipamentos (justificativa dos acréscimos)",
+    "limit": "Limitado por",
+    "limitIndex": "Índice de aluguel (média)",
+    "limitReached": "atingido",
+    "limitLock": "Bloqueado até {date}",
+    "lastStep": "último degrau {date}"
   },
   "partners": {
     "title": "Sócios",

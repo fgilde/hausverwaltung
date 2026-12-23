@@ -1961,7 +1961,12 @@
       "GUT": "gut"
     },
     "adjust": "Zu-/Abschlag in %",
-    "features": "Ausstattung (Begründung Zu-/Abschläge)"
+    "features": "Ausstattung (Begründung Zu-/Abschläge)",
+    "limit": "Begrenzt durch",
+    "limitIndex": "Mietspiegel (Mittelwert)",
+    "limitReached": "erreicht",
+    "limitLock": "Sperrfrist bis {date}",
+    "lastStep": "letzte Stufe {date}"
   },
   "partners": {
     "title": "Gesellschafter",
