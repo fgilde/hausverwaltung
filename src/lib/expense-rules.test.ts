@@ -8,7 +8,7 @@ const rule = (o: Partial<ExpenseRuleLike> & { id: string }): ExpenseRuleLike => 
 });
 const out = (o: Partial<Parameters<typeof ruleMatches>[1]> = {}) => ({
   amount: 180, direction: "AUSGANG", counterparty: "Stadtwerke Mösingen GmbH", counterpartyIban: "DE89 3704 0044 0532 0130 00",
-  reference: "Abschlag Vertragskonto 4711 Degerstr. 56", ...o,
+  reference: "Abschlag Vertragskonto 4711 Musterstr. 7", ...o,
 });
 
 describe("ruleMatches", () => {

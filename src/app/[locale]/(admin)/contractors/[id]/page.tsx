@@ -45,7 +45,7 @@ export default async function ContractorPage({ params }: { params: Promise<{ id:
       where: {
         tenantId: user.tenantId,
         splits: { none: {} },
-        OR: [{ measureCost: { measure: { contractorId: c.id } } }, ...byName],
+        OR: [{ measureCosts: { some: { measure: { contractorId: c.id } } } }, ...byName],
       },
       orderBy: { date: "desc" },
       select: { id: true, date: true, amount: true, direction: true, reference: true, counterparty: true, account: { select: { name: true } } },

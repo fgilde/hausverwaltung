@@ -92,7 +92,7 @@ export const REGISTRY: Record<string, Def> = {
   },
   // Mitmieter (#118): weitere Person an einen bestehenden Vertrag, gleiche Person nur einmal
   renter: { model: "renter", create: S.renterSchema, relations: { leaseId: "lease", personId: "person" } },
-  note: { model: "note", create: S.noteSchema, update: S.noteSchema, relations: { propertyId: "property", unitId: "unit", personId: "person" } },
+  note: { model: "note", create: S.noteSchema, update: S.noteSchema, relations: { propertyId: "property", unitId: "unit", personId: "person", contractId: "contract" } },
   occupancy: { model: "leaseOccupancy", create: S.occupancySchema, relations: { leaseId: "lease" }, upsertBy: ["leaseId", "validFrom"] },
   component: { model: "rentComponent", create: S.rentComponentSchema, relations: { leaseId: "lease" } },
   adjustment: { model: "rentAdjustment", create: S.rentAdjustmentSchema, relations: { leaseId: "lease" } },
@@ -380,6 +380,7 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
     await db.$transaction([
       db.costEntry.updateMany({ where: { tenantId: p.tenantId, accountId: id }, data: { type: data.costType } }),
       db.expenseRule.updateMany({ where: { tenantId: p.tenantId, accountId: id }, data: { costType: data.costType } }),
+      db.expenseRulePart.updateMany({ where: { tenantId: p.tenantId, accountId: id }, data: { costType: data.costType } }),
     ]);
   }
   const changed = [...Object.keys(data), ...(customData ? ["custom"] : []), ...(shares ? ["unitShares"] : [])];

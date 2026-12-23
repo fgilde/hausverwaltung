@@ -30,6 +30,8 @@ import { CurrencyConfig } from "@/components/currency-config";
 import { DateFormatConfig } from "@/components/date-format-config";
 import { StatementDefaults } from "@/components/statement-defaults";
 import { PartialPaymentConfig } from "@/components/partial-payment-config";
+import { ReviewConfig } from "@/components/review-config";
+import { FLAG_DAYS_DEFAULT } from "@/lib/flag-due";
 import { SettingsTabs, type SettingsTab } from "@/components/settings-tabs";
 import { OcrConfig } from "@/components/ocr-config";
 import { builtinOcr } from "@/lib/ocr";
@@ -251,6 +253,7 @@ export default async function SettingsPage() {
               partialOverpayToNk: tenant?.partialOverpayToNk ?? true,
             }}
           />
+          <ReviewConfig flagDays={tenant?.flagDays ?? FLAG_DAYS_DEFAULT} />
           <BankConnectorConfig
             redirectUrl={`${proto}://${host}/api/banking/callback`}
             connector={

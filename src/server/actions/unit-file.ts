@@ -163,12 +163,12 @@ export async function addMeasureCost(
   if (paymentId) {
     const p = await prisma.payment.findFirst({
       where: { id: paymentId, tenantId: user.tenantId },
-      include: { measureCost: true },
+      include: { measureCosts: { select: { id: true } }, costEntry: { select: { id: true } }, partnerEntry: { select: { id: true } }, _count: { select: { costBookings: true } } },
     });
     if (!p) return { error: "Buchung nicht gefunden" };
     if (p.direction !== "AUSGANG")
       return { error: "Nur Ausgänge können Kosten sein" };
-    if (p.measureCost)
+    if (p.measureCosts.length)
       return { error: "Die Buchung ist schon einer Maßnahme zugeordnet" };
     await prisma.measureCost.create({
       data: {
@@ -180,6 +180,9 @@ export async function addMeasureCost(
         paymentId: p.id,
       },
     });
+    // noch nicht als Kosten gebucht: im Assistenten offen halten, sonst fehlt der Betrag in Anlage V und Abrechnung
+    if (!p.costEntry && !p._count.costBookings && !p.partnerEntry && !p.transferAccountId)
+      await prisma.payment.update({ where: { id: p.id }, data: { reviewedAt: null, skippedAt: null } });
     return done();
   }
   const amount = parseDecimal(str(fd.get("amount")));

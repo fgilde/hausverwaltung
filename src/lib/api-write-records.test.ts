@@ -6,7 +6,7 @@ const db = vi.hoisted(() => {
   const m = () => ({ delete: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), count: vi.fn(), createMany: vi.fn() });
   const d = {
     payment: m(), charge: m(), document: m(), costEntry: m(), costUnitShare: m(), unit: m(), property: m(), subcommunity: m(),
-    meter: m(), meterReading: m(), costAccount: m(), expenseRule: m(), costBooking: { ...m(), aggregate: vi.fn() },
+    meter: m(), meterReading: m(), costAccount: m(), expenseRule: m(), expenseRulePart: m(), costBooking: { ...m(), aggregate: vi.fn() },
     $transaction: vi.fn(),
   };
   d.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(d) : Promise.all(arg as Promise<unknown>[])));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountChoice, accountDefaults, accountLabel, accountOptions, noteAccountNumber, noteMatches, parseAccountChoice, parseAccountsCsv } from "./cost-account";
+import { accountChoice, accountDefaults, effectiveTypes, parseKey, accountLabel, accountOptions, noteAccountNumber, noteMatches, parseAccountChoice, parseAccountsCsv } from "./cost-account";
 
 const label = (t: string) => ({ BELEUCHTUNG: "Beleuchtung", VERWALTUNG: "Verwaltung", SONSTIGE: "Sonstige" })[t] ?? t;
 
@@ -23,7 +23,11 @@ describe("Kontenplan (#202)", () => {
     expect(opts.slice(0, 2).map((o) => o.label)).toEqual(["4080 Allgemeinstrom (Beleuchtung)", "4301 Steuerberater (Verwaltung)"]);
     expect(opts.some((o) => o.value === "acc:c")).toBe(false);
     expect(accountOptions(accs, label, "c").some((o) => o.value === "acc:c")).toBe(true);
-    expect(opts.at(-1)).toEqual({ value: "type:SONSTIGE", label: "Sonstige" });
+    // Standardkonten ohne Nummer nach Name; mit Nummern aus dem Kontenplan alles nach Nummer gemischt
+    expect(opts.slice(2).every((o) => o.value.startsWith("type:"))).toBe(true);
+    const typed = accountOptions(accs, label, null, effectiveTypes([], accs));
+    expect(typed.slice(0, 3).map((o) => o.value)).toEqual(["type:GRUNDSTEUER", "type:WASSER", "type:ENTWAESSERUNG"]);
+    expect(typed.find((o) => o.value === "acc:a")?.label).toBe("4080 Allgemeinstrom (Beleuchtung)");
     expect(accountLabel({ number: null, name: "Bank" })).toBe("Bank");
   });
 
@@ -82,12 +86,21 @@ describe("Kontenplan (#202)", () => {
     expect(parseAccountsCsv("nummer;bezeichnung;kostenart;umlagefaehig\n1;A;Sonstige;vielleicht", label, ml)).toEqual({ error: "Zeile 2: umlagefaehig „vielleicht“ (ja/nein erwartet)" });
   });
 
-  it("Vorgaben je Auswahlwert, nur Konten mit Vorgabe (#206)", () => {
-    expect(accountDefaults([
-      { id: "a", method: "AREA", umlagefaehig: true },
-      { id: "b", method: null, umlagefaehig: false },
-      { id: "c", method: null, umlagefaehig: null },
-    ])).toEqual({ "acc:a": { method: "AREA", umlagefaehig: "true" }, "acc:b": { method: null, umlagefaehig: "false" } });
+  it("Vorgaben je Auswahlwert: Konto erbt von der Kostenart, Objekt übersteuert den Schlüssel", () => {
+    const types = effectiveTypes([{ type: "MUELL", number: null, umlagefaehig: null, method: null, method2: "AREA", share1Pct: 70 }], []);
+    const acc = (id: string, x: object) => ({ id, number: null, name: id, costType: "MUELL", ...x });
+    const d = accountDefaults(
+      [acc("a", { method: "UNITS", umlagefaehig: false }), acc("b", { method: null, umlagefaehig: null })],
+      types,
+      [{ choice: "acc:b", method: "KEY", keyId: "k1", method2: null, key2Id: null, share1Pct: null }],
+    );
+    expect(d["type:MUELL"]).toMatchObject({ method: "PERSONS", method2: "AREA", share1Pct: "70", umlagefaehig: "true" });
+    expect(d["acc:a"]).toMatchObject({ method: "UNITS", method2: null, umlagefaehig: "false" });
+    expect(d["acc:b"]).toMatchObject({ method: "KEY:k1", method2: null, umlagefaehig: "true" });
+    expect(d["type:GEBAEUDEREINIGUNG"]).toMatchObject({ s35aKind: "DIENSTLEISTUNG" });
+    expect(parseKey("KEY:k1")).toEqual({ method: "KEY", keyId: "k1" });
+    expect(parseKey("AREA")).toEqual({ method: "AREA", keyId: null });
+    expect(parseKey("")).toBeNull();
   });
 });
 
