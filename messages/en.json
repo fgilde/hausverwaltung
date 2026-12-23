@@ -111,6 +111,10 @@
     "insightExpiring": "{count, plural, one {# lease expires within 90 days} other {# leases expire within 90 days}}",
     "insightUpcomingMaint": "{count, plural, one {# maintenance due within 30 days} other {# maintenance items due within 30 days}}",
     "chartCashflow": "Charges & payments received (6 months)",
+    "chartMode": {
+      "assigned": "Month assigned",
+      "booked": "Month booked"
+    },
     "chartSoll": "Charges",
     "chartZahlung": "Payments received",
     "chartOccupancy": "Occupancy",
@@ -870,6 +874,7 @@
     "allAccounts": "All accounts",
     "allDirections": "Incoming & outgoing",
     "dateFrom": "Date from",
+    "forMonth": "for month",
     "dateTo": "Date to",
     "amountMin": "Amount from",
     "amountMax": "to",

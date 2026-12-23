@@ -75,7 +75,7 @@ export default async function FinancesPage({
 }) {
   const sp = await searchParams;
   // Such-/Filterkriterien der Transaktionen (#62)
-  const txnFilter: TxnFilter = { acc: sp.acc, from: sp.from, to: sp.to, min: sp.min, max: sp.max, dir: sp.dir, q: sp.q };
+  const txnFilter: TxnFilter = { acc: sp.acc, from: sp.from, to: sp.to, min: sp.min, max: sp.max, dir: sp.dir, q: sp.q, month: sp.month };
   const txnFiltered = Object.values(txnFilter).some(Boolean);
   const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "charges";
   const page = Math.max(1, Number(sp.page) || 1);
@@ -470,6 +470,10 @@ export default async function FinancesPage({
               –
               <input type="date" name="to" defaultValue={txnFilter.to} aria-label={t("finances.dateTo")} title={t("finances.dateTo")} className={filterCls} />
             </span>
+            <label className="flex items-center gap-1 text-xs text-muted-foreground">
+              {t("finances.forMonth")}
+              <input type="month" name="month" defaultValue={txnFilter.month} className={filterCls} />
+            </label>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <input name="min" inputMode="decimal" defaultValue={txnFilter.min} placeholder={t("finances.amountMin")} className={cn(filterCls, "w-24")} />
               –

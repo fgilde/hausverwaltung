@@ -22,7 +22,7 @@ export function summarizeTransactions(txns: Txn[]): {
   return { inTotal: round(inTotal), outTotal: round(outTotal), net: round(inTotal - outTotal), count: txns.length };
 }
 
-export type TxnFilter = { acc?: string; from?: string; to?: string; min?: string; max?: string; dir?: string; q?: string };
+export type TxnFilter = { acc?: string; from?: string; to?: string; min?: string; max?: string; dir?: string; q?: string; /** JJJJ-MM: Zahlungen für diesen Monat, unabhängig vom Buchungstag */ month?: string };
 
 /** "1.234,56" / "12,5" / "12.5" / "1'234.50" → Zahl; leer oder ungültig → undefined. */
 export function parseAmount(v: string | undefined): number | undefined {
@@ -42,11 +42,13 @@ export function txnWhere(f: TxnFilter): Prisma.PaymentWhereInput {
   const min = parseAmount(f.min);
   const max = parseAmount(f.max);
   const q = f.q?.trim();
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(f.month ?? "") ? new Date(`${f.month}-01T00:00:00Z`) : undefined;
   const contains = (field: string): Prisma.PaymentWhereInput => ({ [field]: { contains: q, mode: "insensitive" } });
   return {
     ...(f.acc ? { accountId: f.acc } : {}),
     ...(f.dir === "EINGANG" || f.dir === "AUSGANG" ? { direction: f.dir } : {}),
     ...(from || to ? { date: { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) } } : {}),
+    ...(month ? { charge: { period: { gte: month, lt: new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)) } } } : {}),
     ...(min !== undefined || max !== undefined
       ? { amount: { ...(min !== undefined ? { gte: min } : {}), ...(max !== undefined ? { lte: max } : {}) } }
       : {}),

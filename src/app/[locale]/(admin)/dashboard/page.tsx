@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt, rentColdAt } from "@/lib/rent-components";
@@ -47,7 +48,8 @@ import { CrudDialog } from "@/components/crud-dialog";
 import { TextField } from "@/components/form-fields";
 import { createTask, toggleTask, deleteTask } from "@/server/actions/tasks";
 import { AiAssistant } from "@/components/ai-assistant";
-import { MonthlyBars, OccupancyDonut } from "@/components/dashboard-charts";
+import { OccupancyDonut } from "@/components/dashboard-charts";
+import { MonthlyChart } from "@/components/monthly-chart";
 import { ReminderButton } from "@/components/reminder-button";
 
 export default async function DashboardPage() {
@@ -88,7 +90,7 @@ export default async function DashboardPage() {
         adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
       },
     }),
-    prisma.charge.findMany({ where: { tenantId }, include: { payments: { select: { amount: true } } } }),
+    prisma.charge.findMany({ where: { tenantId }, include: { payments: { select: { amount: true, direction: true } } } }),
     prisma.ticket.count({ where: { tenantId, status: { not: "ERLEDIGT" } } }),
     prisma.maintenanceContract.findMany({ where: { tenantId, nextDue: { lt: now } }, select: { id: true } }),
     prisma.task.findMany({ where: { tenantId, done: false }, orderBy: [{ dueDate: "asc" }], take: 8 }),
@@ -157,22 +159,29 @@ export default async function DashboardPage() {
   if (upcomingMaint > 0) insights.push({ text: t("dashboard.insightUpcomingMaint", { count: upcomingMaint }), href: "/calendar" });
 
   // 6-Monats-Verlauf: Sollstellung vs. Zahlungseingang
-  const monthly = Array.from({ length: 6 }, (_, k) => {
+  const months = Array.from({ length: 6 }, (_, k) => {
     const i = 5 - k;
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     const y = d.getUTCFullYear();
     const m = d.getUTCMonth();
-    const soll = charges
-      .filter((c) => { const p = new Date(c.period); return p.getUTCFullYear() === y && p.getUTCMonth() === m; })
-      .reduce((a, c) => a + Number(c.amount), 0);
-    const zahlung = paymentsRecent
+    const due = charges.filter((c) => { const p = new Date(c.period); return p.getUTCFullYear() === y && p.getUTCMonth() === m; });
+    const soll = due.reduce((a, c) => a + Number(c.amount), 0);
+    // Zahlungen für diesen Monat, egal wann sie kamen (Miete oft schon am Vormonatsletzten)
+    const assigned = due.reduce((a, c) => a + c.payments.filter((p) => p.direction === "EINGANG").reduce((s, p) => s + Number(p.amount), 0), 0);
+    const booked = paymentsRecent
       .filter((p) => { const x = new Date(p.date); return x.getUTCFullYear() === y && x.getUTCMonth() === m; })
       .reduce((a, p) => a + Number(p.amount), 0);
     const label = new Intl.DateTimeFormat(intlLocale(locale), { month: "short" }).format(d);
     const iso = (x: Date) => x.toISOString().slice(0, 10);
-    const href = `/finances?tab=payments&dir=EINGANG&from=${iso(d)}&to=${iso(new Date(Date.UTC(y, m + 1, 0)))}`;
-    return { label, soll, zahlung, href };
+    const list = "/finances?tab=payments&dir=EINGANG";
+    const bookedHref = `${list}&from=${iso(d)}&to=${iso(new Date(Date.UTC(y, m + 1, 0)))}`;
+    return {
+      assigned: { label, soll, zahlung: assigned, href: `${list}&month=${iso(d).slice(0, 7)}` },
+      booked: { label, soll, zahlung: booked, href: bookedHref },
+    };
   });
+  const monthly = { assigned: months.map((x) => x.assigned), booked: months.map((x) => x.booked) };
+  const monthMode = (await cookies()).get("dashMonthMode")?.value === "booked" ? "booked" : "assigned";
 
   const statCard = (k: (typeof STAT_TILES)[number]) => {
     const st = stats[k];
@@ -202,12 +211,7 @@ export default async function DashboardPage() {
       return (
         <div key={k} className="grid gap-6 lg:grid-cols-3" data-testid="dash-charts">
           <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle className="text-base">{t("dashboard.chartCashflow")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <MonthlyBars data={monthly} locale={locale} currency={currency} labels={{ soll: t("dashboard.chartSoll"), zahlung: t("dashboard.chartZahlung") }} />
-            </CardContent>
+            <MonthlyChart data={monthly} initial={monthMode} locale={locale} currency={currency} />
           </Card>
           <Card>
             <CardHeader>

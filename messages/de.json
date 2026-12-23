@@ -111,6 +111,10 @@
     "insightExpiring": "{count, plural, one {# Vertrag läuft in 90 Tagen aus} other {# Verträge laufen in 90 Tagen aus}}",
     "insightUpcomingMaint": "{count, plural, one {# Wartung in 30 Tagen fällig} other {# Wartungen in 30 Tagen fällig}}",
     "chartCashflow": "Sollstellung & Zahlungseingang (6 Monate)",
+    "chartMode": {
+      "assigned": "Zuordnungsmonat",
+      "booked": "Buchungsmonat"
+    },
     "chartSoll": "Sollstellung",
     "chartZahlung": "Zahlungseingang",
     "chartOccupancy": "Auslastung",
@@ -870,6 +874,7 @@
     "allAccounts": "Alle Konten",
     "allDirections": "Ein- & Ausgänge",
     "dateFrom": "Datum von",
+    "forMonth": "für Monat",
     "dateTo": "Datum bis",
     "amountMin": "Betrag ab",
     "amountMax": "bis",
