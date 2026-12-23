@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { computeStatement } from "@/server/statements";
 import { statementDiffers, statementFor } from "@/server/statement-runs";
+import { costKeyText } from "@/lib/statement-rows";
 import { loadLineStates } from "@/server/statement-lines";
 import { statementChecks, type StatementCheck } from "@/lib/statement-checks";
 import { statementDeadline } from "@/lib/statement-run";
@@ -341,9 +342,14 @@ export default async function StatementsPage({
                           })}
                         </span>
                       )}
+                      {c.s35aKind && c.s35aAmount ? (
+                        <span className="block text-xs text-muted-foreground" data-testid={`s35a-${c.id}`}>
+                          {t("statements.s35aLine", { kind: t(`keys.${c.s35aKind}`), amount: money(c.s35aAmount, locale, currency) })}
+                        </span>
+                      ) : null}
                     </TableCell>
                     <TableCell>
-                      {t(`allocationMethod.${c.method}`)}
+                      {costKeyText(c, st?.keys, (m) => t(`allocationMethod.${m}`))}
                       {c.subcommunityId && <span className="text-muted-foreground"> · {subName.get(c.subcommunityId)}</span>}
                       {c.unitTypes.length > 0 && (
                         <span className="text-muted-foreground"> · {c.unitTypes.map((u) => t(`unitType.${u}`)).join(", ")}</span>

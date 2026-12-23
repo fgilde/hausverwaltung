@@ -69,7 +69,7 @@ const words = (s: string) => normalizeSearch(s).split(/[^\p{L}\p{N}]+/u).filter(
 
 /**
  * Jedes Wort der Suche muss am Anfang eines Wortes der Zeile stehen (in beliebiger Reihenfolge):
- * „EG“ findet „EG links“, aber nicht „Degerstraße“; „2. OG“ findet „2. OG rechts“.
+ * „EG“ findet „EG links“, aber nicht „Musterstraße“; „2. OG“ findet „2. OG rechts“.
  */
 export function matchesSearch(text: string, q: string): boolean {
   const terms = words(q);

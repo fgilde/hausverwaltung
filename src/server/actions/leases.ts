@@ -140,8 +140,8 @@ export async function addOccupancy(_p: ActionState, fd: FormData): Promise<Actio
   if (!(await assertLease(user.tenantId, leaseId))) return fail("Vertrag nicht gefunden");
   await prisma.leaseOccupancy.upsert({
     where: { leaseId_validFrom: { leaseId, validFrom } },
-    create: { tenantId: user.tenantId, leaseId, validFrom, persons },
-    update: { persons },
+    create: { tenantId: user.tenantId, leaseId, validFrom, persons, note: String(fd.get("note") ?? "").trim() || null },
+    update: { persons, ...(fd.has("note") ? { note: String(fd.get("note") ?? "").trim() || null } : {}) },
   });
   return done();
 }
@@ -372,12 +372,12 @@ async function personsAt(leaseId: string, at: Date): Promise<number> {
 }
 
 /** Personenstand ab `at` um `delta` verschieben (auch alle späteren Einträge). */
-async function shiftPersons(tenantId: string, leaseId: string, at: Date, delta: number) {
+async function shiftPersons(tenantId: string, leaseId: string, at: Date, delta: number, note: string) {
   const current = await personsAt(leaseId, at);
   await prisma.leaseOccupancy.updateMany({ where: { leaseId, validFrom: { gt: at } }, data: { persons: { increment: delta } } });
   await prisma.leaseOccupancy.upsert({
     where: { leaseId_validFrom: { leaseId, validFrom: at } },
-    create: { tenantId, leaseId, validFrom: at, persons: Math.max(0, current + delta) },
+    create: { tenantId, leaseId, validFrom: at, persons: Math.max(0, current + delta), note },
     update: { persons: Math.max(0, current + delta) },
   });
 }
@@ -405,14 +405,15 @@ export async function saveResident(_p: ActionState, fd: FormData): Promise<Actio
   // ponytail: ein geändertes Datum nimmt die alte Verschiebung zurück; das setzt voraus, dass sie damals
   // mitgeführt wurde. Sauberer wäre, die Personenzahl aus den Mitbewohnern abzuleiten.
   if (fd.get("adjustPersons") === "on") {
+    const label = name ?? "Mitbewohner";
     const dayAfter = (d: Date) => new Date(d.getTime() + 86_400_000);
     if (+(moveIn ?? 0) !== +(before?.moveIn ?? 0)) {
-      if (before?.moveIn) await shiftPersons(user.tenantId, leaseId, before.moveIn, -1);
-      if (moveIn) await shiftPersons(user.tenantId, leaseId, moveIn, 1);
+      if (before?.moveIn) await shiftPersons(user.tenantId, leaseId, before.moveIn, -1, `Einzug ${label}`);
+      if (moveIn) await shiftPersons(user.tenantId, leaseId, moveIn, 1, `Einzug ${label}`);
     }
     if (+(moveOut ?? 0) !== +(before?.moveOut ?? 0)) {
-      if (before?.moveOut) await shiftPersons(user.tenantId, leaseId, dayAfter(before.moveOut), 1);
-      if (moveOut) await shiftPersons(user.tenantId, leaseId, dayAfter(moveOut), -1);
+      if (before?.moveOut) await shiftPersons(user.tenantId, leaseId, dayAfter(before.moveOut), 1, `Auszug ${label}`);
+      if (moveOut) await shiftPersons(user.tenantId, leaseId, dayAfter(moveOut), -1, `Auszug ${label}`);
     }
   }
   return done();
