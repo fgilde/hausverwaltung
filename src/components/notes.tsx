@@ -1,5 +1,6 @@
 import { Pencil, Pin, Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CrudDialog } from "@/components/crud-dialog";
@@ -27,6 +28,7 @@ export type NoteData = {
   updatedAt: Date;
   /** Anzeige der Zuordnung, z. B. „Lindenstraße · EG links“ */
   linked?: string;
+  linkedHref?: string;
   documentCount?: number;
 };
 
@@ -121,7 +123,11 @@ export async function NoteCards({
                 {n.linked ? (
                   <>
                     {" · "}
-                    <Badge variant="outline" className="align-middle">{n.linked}</Badge>
+                    {n.linkedHref ? (
+                      <Link href={n.linkedHref} className="hover:underline"><Badge variant="outline" className="align-middle">{n.linked}</Badge></Link>
+                    ) : (
+                      <Badge variant="outline" className="align-middle">{n.linked}</Badge>
+                    )}
                   </>
                 ) : null}
               </div>

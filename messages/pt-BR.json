@@ -111,6 +111,10 @@
     "insightExpiring": "{count, plural, one {# contrato termina em até 90 dias} other {# contratos terminam em até 90 dias}}",
     "insightUpcomingMaint": "{count, plural, one {# manutenção prevista para os próximos 30 dias} other {# manutenções previstas para os próximos 30 dias}}",
     "chartCashflow": "Cobranças e pagamentos recebidos (6 meses)",
+    "chartMode": {
+      "assigned": "Mês atribuído",
+      "booked": "Mês do lançamento"
+    },
     "chartSoll": "Cobranças",
     "chartZahlung": "Pagamentos recebidos",
     "chartOccupancy": "Ocupação",
@@ -516,7 +520,9 @@
     "occupancyStart": "desde o início do contrato ({date})",
     "occupancyFromDate": "a partir de {date}",
     "persons": "{count, plural, =1 {1 pessoa} other {# pessoas}}",
-    "newPerson": "Criar nova pessoa"
+    "newPerson": "Criar nova pessoa",
+    "extras": "Encargos etc.",
+    "endsSoon": "Em 90 dias"
   },
   "rentComponent": {
     "title": "Componentes do aluguel",
@@ -868,6 +874,7 @@
     "allAccounts": "Todas as contas",
     "allDirections": "Entradas e saídas",
     "dateFrom": "Data de",
+    "forMonth": "para o mês",
     "dateTo": "Data até",
     "amountMin": "Valor de",
     "amountMax": "até",
@@ -2326,7 +2333,8 @@
     "count": "{total} registros",
     "countFiltered": "{visible} de {total}",
     "noMatches": "Nenhum resultado",
-    "csvHint": "Baixar as linhas exibidas como CSV"
+    "csvHint": "Baixar as linhas exibidas como CSV",
+    "sum": "Total"
   },
   "costAccounts": {
     "account": "Conta",

@@ -84,6 +84,7 @@ export default async function NotesPage({
             notes={notes.map((n) => ({
               ...n,
               documentCount: n._count.documents,
+              linkedHref: n.unitId ? `/units/${n.unitId}` : n.personId ? `/persons/${n.personId}` : n.propertyId ? `/properties/${n.propertyId}` : undefined,
               linked: [n.property?.name, n.unit?.label, n.person ? `${n.person.firstName} ${n.person.lastName}`.trim() : null]
                 .filter(Boolean)
                 .join(" · "),

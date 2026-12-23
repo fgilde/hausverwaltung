@@ -1,6 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { recurringComponentAmountAt } from "@/lib/rent-components";
+import { recurringComponentAmountAt, rentColdAt } from "@/lib/rent-components";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Download } from "lucide-react";
@@ -31,6 +31,7 @@ export default async function LeasesPage() {
         unit: { include: { building: { include: { property: true } } } },
         renters: { include: { person: true } },
         components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+        adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
       },
       orderBy: { startDate: "desc" },
     }),
@@ -62,8 +63,10 @@ export default async function LeasesPage() {
     if (l.endDate && l.endDate < now) return { key: "ended", variant: "outline" as const };
     return { key: "active", variant: "secondary" as const };
   };
-  const warm = (l: (typeof leases)[number]) =>
-    Number(l.rentCold) + recurringComponentAmountAt(l.components, now);
+  const cold = (l: (typeof leases)[number]) => rentColdAt(l.rentCold, l.adjustments, now);
+  const extra = (l: (typeof leases)[number]) => recurringComponentAmountAt(l.components, now);
+  const warm = (l: (typeof leases)[number]) => cold(l) + extra(l);
+  const in90 = new Date(now.getTime() + 90 * 86_400_000);
 
   return (
     <div className="space-y-6">
@@ -95,8 +98,8 @@ export default async function LeasesPage() {
                   label: t("leases.status"),
                   options: ["active", "future", "ended"].map((k) => ({ value: k, label: t(`leases.${k}`) })),
                   defaultValue: "active", // standardmäßig nur laufende Verträge
-
                 },
+                { col: "ends", label: t("leases.end"), options: [{ value: "90", label: t("leases.endsSoon") }] },
                 {
                   col: "property",
                   label: t("units.property"),
@@ -112,6 +115,7 @@ export default async function LeasesPage() {
                   <SortHead col="unit">{t("leases.unit")}</SortHead>
                   <SortHead col="tenant">{t("leases.tenant")}</SortHead>
                   <SortHead col="cold" firstDir="desc" className="text-right">{t("leases.coldRent")}</SortHead>
+                  <SortHead col="extra" firstDir="desc" className="text-right">{t("leases.extras")}</SortHead>
                   <SortHead col="warm" firstDir="desc" className="text-right">{t("leases.warmRent")}</SortHead>
                   <SortHead col="start" firstDir="desc">{t("leases.start")}</SortHead>
                   <SortHead col="end" firstDir="desc">{t("leases.end")}</SortHead>
@@ -119,7 +123,7 @@ export default async function LeasesPage() {
                   <SortHead className="w-24 text-right" csv={false}>{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={8}>
+              <DataBody colSpan={9} totals={{ label: t("table.sum"), lead: 2, cols: ["cold", "extra", "warm"], locale, currency }}>
                 {leases.map((l) => {
                   const st = statusOf(l);
                   const unitLabel = `${l.unit.building.property.name} · ${l.unit.label}`;
@@ -130,14 +134,15 @@ export default async function LeasesPage() {
                       sort={{
                         unit: unitSortKey(l.unit.building.property.name, l.unit.label),
                         tenant: l.renters.map((r) => `${r.person.lastName} ${r.person.firstName}`).join(", "),
-                        cold: Number(l.rentCold),
+                        cold: cold(l),
+                        extra: extra(l),
                         warm: warm(l),
                         start: l.startDate.getTime(),
                         end: l.endDate ? l.endDate.getTime() : null,
                         status: ["active", "future", "ended"].indexOf(st.key),
                       }}
                       search={`${unitLabel} ${tenants} ${l.paymentReference ?? ""}`}
-                      filter={{ status: st.key, property: l.unit.building.property.id }}
+                      filter={{ status: st.key, property: l.unit.building.property.id, ends: l.endDate && l.endDate >= now && l.endDate <= in90 ? "90" : "" }}
                     >
                       <TableCell className="font-medium">
                         <Link href={`/leases/${l.id}`} className="hover:underline">
@@ -147,7 +152,8 @@ export default async function LeasesPage() {
                       <TableCell className="text-muted-foreground">
                         {tenants || t("common.none")}
                       </TableCell>
-                      <TableCell className="text-right">{money(Number(l.rentCold), locale, currency)}</TableCell>
+                      <TableCell className="text-right">{money(cold(l), locale, currency)}</TableCell>
+                      <TableCell className="text-right">{money(extra(l), locale, currency)}</TableCell>
                       <TableCell className="text-right">{money(warm(l), locale, currency)}</TableCell>
                       <TableCell>{date(l.startDate, df)}</TableCell>
                       <TableCell className={l.endDate ? "" : "text-muted-foreground"}>{l.endDate ? date(l.endDate, df) : t("leases.unlimited")}</TableCell>

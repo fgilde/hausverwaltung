@@ -33,6 +33,7 @@ describe("Transaktionsfilter (#62)", () => {
     expect(w).toMatchObject({ accountId: "a1", direction: "EINGANG", amount: { gte: 100 } });
     expect(w.date).toEqual({ gte: new Date("2026-01-01T00:00:00Z"), lt: new Date("2026-02-01T00:00:00Z") });
     expect(w.OR?.[0]).toEqual({ counterparty: { contains: "Müller", mode: "insensitive" } });
-    expect(txnWhere({ dir: "x", from: "kaputt" })).toEqual({});
+    expect(txnWhere({ dir: "x", from: "kaputt", month: "2026-13" })).toEqual({});
+    expect(txnWhere({ month: "2026-12" })).toEqual({ charge: { period: { gte: new Date("2026-12-01T00:00:00Z"), lt: new Date("2027-01-01T00:00:00Z") } } });
   });
 });

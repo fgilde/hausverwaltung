@@ -75,7 +75,7 @@ export default async function FinancesPage({
 }) {
   const sp = await searchParams;
   // Such-/Filterkriterien der Transaktionen (#62)
-  const txnFilter: TxnFilter = { acc: sp.acc, from: sp.from, to: sp.to, min: sp.min, max: sp.max, dir: sp.dir, q: sp.q };
+  const txnFilter: TxnFilter = { acc: sp.acc, from: sp.from, to: sp.to, min: sp.min, max: sp.max, dir: sp.dir, q: sp.q, month: sp.month };
   const txnFiltered = Object.values(txnFilter).some(Boolean);
   const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "charges";
   const page = Math.max(1, Number(sp.page) || 1);
@@ -118,7 +118,7 @@ export default async function FinancesPage({
       include: {
         account: { select: { name: true } },
         // Mieter der Sollstellung als Gegenseite für manuell erfasste Zahlungen (#60)
-        charge: { select: { type: true, lease: { select: { renters: { select: { person: { select: { firstName: true, lastName: true } } } } } } } },
+        charge: { select: { type: true, lease: { select: { id: true, unit: { select: { label: true } }, renters: { select: { person: { select: { firstName: true, lastName: true } } } } } } } },
         documents: { select: { id: true, name: true } },
         // Aufteilung (#106): alle Teile der ursprünglichen Buchung für die Zuordnung im Dialog
         splits: { select: { amount: true, chargeId: true } },
@@ -470,6 +470,10 @@ export default async function FinancesPage({
               –
               <input type="date" name="to" defaultValue={txnFilter.to} aria-label={t("finances.dateTo")} title={t("finances.dateTo")} className={filterCls} />
             </span>
+            <label className="flex items-center gap-1 text-xs text-muted-foreground">
+              {t("finances.forMonth")}
+              <input type="month" name="month" defaultValue={txnFilter.month} className={filterCls} />
+            </label>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <input name="min" inputMode="decimal" defaultValue={txnFilter.min} placeholder={t("finances.amountMin")} className={cn(filterCls, "w-24")} />
               –
@@ -511,6 +515,11 @@ export default async function FinancesPage({
                       {p.counterparty ||
                         p.charge?.lease?.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") ||
                         "—"}
+                      {p.charge?.lease && (
+                        <Link href={`/leases/${p.charge.lease.id}`} className="block text-xs text-muted-foreground hover:underline" data-testid={`pay-lease-${p.id}`}>
+                          {t("leases.unit")} {p.charge.lease.unit.label}
+                        </Link>
+                      )}
                       {p.counterpartyIban && (
                         <span className="block font-mono text-xs text-muted-foreground">{p.counterpartyIban}</span>
                       )}
