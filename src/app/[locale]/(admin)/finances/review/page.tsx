@@ -8,7 +8,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import { accountOptions } from "@/lib/cost-account";
 import { Button } from "@/components/ui/button";
 import { ReviewWorkspace, type WorkItem } from "@/components/review-workspace";
-import { REVIEW_VIEWS, bankAmount, reviewDetail, reviewList, type ReviewItem, type ReviewView } from "@/server/payment-review";
+import { REVIEW_VIEWS, bankAmount, costPartsOf, reviewDetail, reviewList, type CostPart, type ReviewItem, type ReviewView } from "@/server/payment-review";
 
 /** Umsatz-Assistent: links die Umsätze mit Status, rechts der gewählte Umsatz mit seiner Zuordnung. */
 export default async function PaymentReviewPage({ searchParams }: { searchParams: Promise<{ view?: string; id?: string }> }) {
@@ -32,28 +32,30 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
 
   /** Zeilen der vorhandenen Zuordnung */
   const linesOf = ({ p }: ReviewItem): string[] => {
-    const cost = p.costEntry ?? p.costBookings[0]?.costEntry;
+    const parts = costPartsOf(p);
     return [
       ...(p.charge ? [`${chargeText(p.charge)}: ${m(Number(p.amount))}`] : p.splits.length ? [`${t("review.rest")}: ${m(Number(p.amount))}`] : []),
       ...p.splits.map((s) => `${s.charge ? chargeText(s.charge) : t("review.rest")}: ${m(Number(s.amount))}`),
-      ...(cost
-        ? [[accountText([cost.account?.number, cost.account?.name].filter(Boolean).join(" "), cost.type), cost.unitShares.length === 1 ? cost.unitShares[0].unit.label : cost.property.name].join(" · ")]
+      ...(parts.length
+        ? parts.map((c) => [accountText(c.label, c.costType), c.unit || c.property].join(" · ") + (parts.length > 1 ? `: ${m(c.amount)}` : ""))
         : p.expenseRule ? [t("review.ruleHit", { name: p.expenseRule.name })] : []),
-      ...(p.measureCost ? [`${t("review.measure")}: ${p.measureCost.measure.title}`] : []),
+      ...p.measureCosts.map((c) => `${t("review.measure")}: ${c.measure.title}${p.measureCosts.length > 1 || parts.length > 1 ? `: ${m(Number(c.amount))}` : ""}`),
       ...(p.partnerEntry ? [`${t(`partners.type.${p.partnerEntry.type}`)} · ${person(p.partnerEntry.partner.person)}`] : []),
       ...(p.transferAccount ? [`${t("review.transfer")}: ${p.transferAccount.name}`] : []),
     ];
   };
+  const partsText = (parts: CostPart[]) => parts.map((c) => accountText(c.label, c.costType)).join(" + ");
   /** Kurztext für die Liste */
   const shortOf = (i: ReviewItem): string => {
     const { p, suggestion: s } = i;
     if (i.assigned || p.reviewedAt) {
       const c = p.charge ?? p.splits.find((x) => x.charge)?.charge;
       if (c) return [t("review.kind.rent"), c.lease?.unit.label, month(c.period)].filter(Boolean).join(" · ");
-      return linesOf(i)[0] ?? t("review.kind.none");
+      const parts = costPartsOf(p);
+      return (parts.length > 1 ? partsText(parts) : linesOf(i)[0]) ?? t("review.kind.none");
     }
     if (s?.kind === "rent") return [t("review.kind.rent"), s.label, s.who].filter(Boolean).join(" · ");
-    if (s?.kind === "past") return s.target.kind === "cost" ? accountText(s.target.label, s.target.costType) : `${t(`review.kind.${s.target.kind}`)} · ${s.target.label}`;
+    if (s?.kind === "past") return s.target.kind === "cost" ? partsText(s.target.parts) : `${t(`review.kind.${s.target.kind}`)} · ${s.target.label}`;
     return "";
   };
 
@@ -64,12 +66,13 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
     inbound: i.p.direction === "EINGANG",
     title: i.p.counterparty || i.p.reference || "—",
     text: i.p.counterparty ? (i.p.reference ?? "") : "",
-    state: i.state === "open" && i.suggestion ? "suggested" : i.state,
+    state: i.state === "open" && i.suggestion ? (i.suggestion.kind === "past" && i.suggestion.was != null ? "deviation" : "suggested") : i.state,
     short: shortOf(i),
   }));
 
   const s = selected?.suggestion ?? null;
-  const expected = selected?.p.expectedAmount != null ? Number(selected.p.expectedAmount) : null;
+  // erwarteter Betrag laut Regel, sonst die Summe der bisherigen Aufteilung, wenn sie nicht mehr aufgeht
+  const expected = selected?.p.expectedAmount != null ? Number(selected.p.expectedAmount) : s?.kind === "past" ? s.was : null;
   const amount = selected ? bankAmount(selected.p) : 0;
   return (
     <div className="space-y-4">

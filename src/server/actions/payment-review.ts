@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { AllocationMethodDb, CostType, S35aKind } from "@prisma/client";
+import type { AllocationMethodDb, CostType, Payment, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { assignPayment } from "@/lib/payment-edit";
@@ -9,11 +9,11 @@ import { generateLeaseCharges } from "@/lib/api-ops";
 import { payerMatches } from "@/lib/bank-booking";
 import { ibanKey } from "@/lib/payment-suggest";
 import { unassignPayment } from "@/server/payment-unassign";
-import { parseAccountChoice, parseKey } from "@/lib/cost-account";
+import { accountChoice, parseAccountChoice, parseKey } from "@/lib/cost-account";
+import { splitFits } from "@/lib/cost-split";
+import { prepareCostLines, type CostLine } from "@/server/cost-lines";
 import { resolveAccountDefault } from "@/server/cost-types";
-import { billingYearOf } from "@/lib/billing-period";
 import { assignPaymentToPartner } from "@/server/actions/partners";
-import { addMeasureCost } from "@/server/actions/unit-file";
 
 // Umsatz-Assistent: jede Aktion ordnet zu und markiert als geprüft; die Oberfläche geht zum nächsten Umsatz.
 
@@ -143,100 +143,80 @@ async function learnIban(tenantId: string, leaseId: string, counterparty: string
   return `IBAN: ${[person.firstName, person.lastName].filter(Boolean).join(" ")}`;
 }
 
+type LineInput = { account: string; place: string; amount: number; measureId: string };
+
+function parseLines(raw: string): LineInput[] | null {
+  try {
+    const rows = JSON.parse(raw) as Record<string, unknown>[];
+    if (!Array.isArray(rows) || !rows.length || rows.length > 50) return null;
+    return rows.map((r) => ({ account: String(r.account ?? ""), place: String(r.place ?? ""), amount: Number(r.amount), measureId: String(r.measureId ?? "") }));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Kosten: Ausgabe als Kostenposition, Eingang als Gutschrift (negativer Betrag, z. B. Erstattung des Versorgers).
- * Mit Wohnung: Festanteil nur dieser Wohnung. Optional Regel für künftige Umsätze desselben Empfängers.
+ * `lines` = [{account, place, amount, measureId}]: die Teile müssen genau den Betrag der Buchung ergeben. Mit Wohnung:
+ * Festanteil nur dieser Wohnung; mit Maßnahme zusätzlich deren Kosten. Optional Regel für künftige gleiche Umsätze.
  */
 export async function reviewCost(fd: FormData): Promise<ReviewResult> {
   const user = await requireWriter();
-  const p = await paymentOf(user.tenantId, fd);
+  const { tenantId } = user;
+  const p = await paymentOf(tenantId, fd);
   if (!p) return back(fd, "Buchung nicht gefunden");
-  if (await prisma.costEntry.findFirst({ where: { paymentId: p.id }, select: { id: true } })) return back(fd, "Die Buchung hat schon eine Kostenposition");
+  if ((await prisma.costEntry.count({ where: { paymentId: p.id } })) || (await prisma.costBooking.count({ where: { tenantId, paymentId: p.id } })))
+    return back(fd, "Die Buchung hat schon eine Kostenposition");
   // eine zugeordnete Mietzahlung darf nicht zusätzlich als Kostenposition landen
   if (p.chargeId || (await prisma.payment.count({ where: { splitFromId: p.id } }))) return back(fd, "Die Buchung ist schon einer Sollstellung zugeordnet");
-  // ein Feld „Objekt / Wohnung“: p:<Objekt> oder u:<Wohnung>
-  const place = str(fd.get("place"));
-  const unitId = place.startsWith("u:") ? place.slice(2) : "";
-  const property = await prisma.property.findFirst({
-    where: { tenantId: user.tenantId, ...(unitId ? { buildings: { some: { units: { some: { id: unitId } } } } } : { id: place.replace(/^p:/, "") }) },
-    select: { id: true, billingStartMonth: true },
-  });
-  if (!property) return back(fd, "Objekt auswählen");
-  const choiceRaw = str(fd.get("account"));
-  const choice = parseAccountChoice(choiceRaw);
-  if (!choice) return back(fd, "Kostenart oder Konto auswählen");
-  let type: CostType;
-  let accountId: string | null = null;
-  if ("accountId" in choice) {
-    const a = await prisma.costAccount.findFirst({ where: { id: choice.accountId, tenantId: user.tenantId }, select: { id: true, costType: true } });
-    if (!a) return back(fd, "Konto nicht gefunden");
-    type = a.costType;
-    accountId = a.id;
-  } else type = choice.type as CostType;
-  const unit = unitId
-    ? await prisma.unit.findFirst({ where: { id: unitId, tenantId: user.tenantId, building: { propertyId: property.id } }, select: { id: true } })
-    : null;
-  if (unitId && !unit) return back(fd, "Die Wohnung gehört nicht zum Objekt");
-  const contractId = str(fd.get("contractId")) || null;
-  if (contractId && !(await prisma.contract.findFirst({ where: { id: contractId, tenantId: user.tenantId }, select: { id: true } }))) {
-    return back(fd, "Vertrag nicht gefunden");
-  }
-  // Vorgaben laut Kontenplan bzw. Objekt (Schlüssel, Umlagefähigkeit, § 35a); Formular übersteuert
-  const d = await resolveAccountDefault(user.tenantId, property.id, choiceRaw);
+  const input = parseLines(str(fd.get("lines")));
+  if (!input) return back(fd, "Ungültige Eingabe");
+  const total = Number(p.amount);
+  if (input.length === 1) input[0].amount = total;
+  if (input.some((l) => !Number.isFinite(l.amount) || Math.abs(l.amount) < 0.005)) return back(fd, "Betrag fehlt");
+  if (!splitFits(total, input.map((l) => l.amount))) return back(fd, "Die Teilbeträge ergeben nicht den Betrag der Buchung");
+  const sign = p.direction === "EINGANG" ? -1 : 1;
+  const single = input.length === 1;
   const u = str(fd.get("umlagefaehig"));
-  const umlagefaehig = u === "1" ? true : u === "0" ? false : d?.umlagefaehig !== "false";
-  const chosen = parseKey(str(fd.get("keyMethod")));
-  const k1 = chosen ?? parseKey(d?.method ?? "");
-  const k2 = chosen ? null : parseKey(d?.method2 ?? "");
-  const amount = Number(p.amount) * (p.direction === "EINGANG" ? -1 : 1);
-  const keys = unit
-    ? { method: "CUSTOM" as AllocationMethodDb, keyId: null, method2: null, key2Id: null, share1Pct: null }
-    : {
-        method: (k1?.method ?? "AREA") as AllocationMethodDb, keyId: k1?.keyId ?? null,
-        method2: (k2?.method ?? null) as AllocationMethodDb | null, key2Id: k2?.keyId ?? null, share1Pct: k2 ? Number(d?.share1Pct ?? 50) : null,
-      };
-  const pct = d?.s35aKind ? Number(d.s35aPct ?? 100) : null;
-  const s35a = d?.s35aKind ? { s35aKind: d.s35aKind as S35aKind, s35aAmount: pct != null && pct < 100 ? Math.round(amount * pct) / 100 : null } : {};
-  const note = str(fd.get("note")) || [p.counterparty, p.reference].filter(Boolean).join(" · ").slice(0, 300) || null;
-  await prisma.$transaction(async (tx) => {
-    await tx.costEntry.create({
-      data: {
-        tenantId: user.tenantId,
-        propertyId: property.id,
-        year: billingYearOf(p.date, property.billingStartMonth),
-        type,
-        accountId,
-        amount,
-        ...keys,
-        ...s35a,
-        umlagefaehig,
-        note,
-        paymentId: p.id,
-        ...(unit ? { unitShares: { create: [{ unitId: unit.id, value: amount }] } } : {}),
-      },
+  const method = str(fd.get("keyMethod"));
+
+  const lines: (CostLine & { measureId: string | null })[] = [];
+  for (const l of input) {
+    // ein Feld „Objekt / Wohnung“: p:<Objekt> oder u:<Wohnung>
+    const unitId = l.place.startsWith("u:") ? l.place.slice(2) : null;
+    const property = await prisma.property.findFirst({
+      where: { tenantId, ...(unitId ? { buildings: { some: { units: { some: { id: unitId } } } } } : { id: l.place.replace(/^p:/, "") }) }, select: { id: true },
     });
-    let ruleId: string | null = null;
-    if (fd.get("rule") === "1" && (p.counterpartyIban || p.counterparty)) {
-      // künftige Umsätze desselben Empfängers: Schlüssel laut Konto, Betrag als Erwartung (Abweichungen melden)
-      const rule = await tx.expenseRule.create({
-        data: {
-          tenantId: user.tenantId,
-          name: p.counterparty || p.counterpartyIban || "Regel",
-          propertyId: property.id,
-          costType: type,
-          accountId,
-          keyFromAccount: !chosen && !unit,
-          ...(chosen && !unit ? { method: keys.method, keyId: keys.keyId } : {}),
-          umlagefaehig,
-          matchIban: p.counterpartyIban,
-          matchName: p.counterpartyIban ? null : p.counterparty,
-          expectedAmount: Math.abs(amount),
-          contractId,
-        },
-        select: { id: true },
+    if (!property) return back(fd, "Objekt auswählen");
+    const choice = parseAccountChoice(l.account);
+    if (!choice) return back(fd, "Kostenart oder Konto auswählen");
+    const account = "accountId" in choice ? await prisma.costAccount.findFirst({ where: { id: choice.accountId, tenantId }, select: { id: true, costType: true } }) : null;
+    if ("accountId" in choice && !account) return back(fd, "Konto nicht gefunden");
+    if (l.measureId && !(await prisma.unitMeasure.count({ where: { id: l.measureId, tenantId } }))) return back(fd, "Maßnahme nicht gefunden");
+    if (l.measureId && sign < 0) return back(fd, "Nur Ausgänge können Kosten einer Maßnahme sein");
+    lines.push({
+      propertyId: property.id, unitId, costType: account?.costType ?? (choice as { type: CostType }).type, accountId: account?.id ?? null,
+      amount: Math.round(l.amount * 100 * sign) / 100, measureId: l.measureId || null,
+      ...(single ? { method: method || undefined, umlagefaehig: u === "1" ? true : u === "0" ? false : undefined } : {}),
+    });
+  }
+  const contractId = str(fd.get("contractId")) || null;
+  if (contractId && !(await prisma.contract.findFirst({ where: { id: contractId, tenantId }, select: { id: true } }))) return back(fd, "Vertrag nicht gefunden");
+  const asRule = fd.get("rule") === "1" && p.direction === "AUSGANG" && !!(p.counterpartyIban || p.counterparty);
+  if (asRule && lines.some((l) => l.propertyId !== lines[0].propertyId)) return back(fd, "Eine Regel gilt nur für ein Objekt");
+
+  const note = str(fd.get("note")) || [p.counterparty, p.reference].filter(Boolean).join(" · ").slice(0, 300) || null;
+  const book = await prepareCostLines(tenantId, p, lines, note);
+  await prisma.$transaction(async (tx) => {
+    await book(tx);
+    // schon an einer Maßnahme (aus der Akte): durch die gewählten Zeilen ersetzen
+    await tx.measureCost.deleteMany({ where: { tenantId, paymentId: p.id } });
+    const measures = lines.filter((l) => l.measureId);
+    if (measures.length)
+      await tx.measureCost.createMany({
+        data: measures.map((l) => ({ tenantId, measureId: l.measureId!, date: p.date, amount: l.amount, note: p.counterparty || p.reference || null, paymentId: p.id })),
       });
-      ruleId = rule.id;
-    }
+    const ruleId = asRule ? await saveRule(tx, tenantId, p, lines, contractId, str(fd.get("ruleText")) || null) : null;
     await tx.payment.update({
       where: { id: p.id },
       data: { reviewedAt: new Date(), skippedAt: null, expectedAmount: null, ...(contractId ? { contractId } : {}), ...(ruleId ? { expenseRuleId: ruleId } : {}) },
@@ -245,15 +225,27 @@ export async function reviewCost(fd: FormData): Promise<ReviewResult> {
   return back(fd);
 }
 
-/** Ausgabe als Kosten einer Maßnahme (Wohnungs- bzw. Hausakte). */
-export async function reviewMeasure(fd: FormData): Promise<ReviewResult> {
-  const user = await requireWriter();
-  const p = await paymentOf(user.tenantId, fd);
-  if (!p) return back(fd, "Buchung nicht gefunden");
-  const r = await addMeasureCost({}, fd);
-  if (r.error) return back(fd, r.error);
-  await reviewed(p.id);
-  return back(fd);
+/** Regel für künftige gleiche Umsätze; gibt es für dieselbe Erkennung schon eine, wird sie angepasst. */
+async function saveRule(tx: Prisma.TransactionClient, tenantId: string, p: Payment, lines: CostLine[], contractId: string | null, matchText: string | null) {
+  const [first] = lines;
+  const split = lines.length > 1 || !!first.unitId;
+  const key = first.method ? parseKey(first.method) : null;
+  const match = { matchIban: p.counterpartyIban, matchName: p.counterpartyIban ? null : p.counterparty, matchText };
+  const data = {
+    propertyId: first.propertyId, costType: first.costType, accountId: first.accountId,
+    keyFromAccount: !key && first.umlagefaehig == null, ...(key ? { method: key.method as AllocationMethodDb, keyId: key.keyId } : {}),
+    umlagefaehig: first.umlagefaehig ?? (await resolveAccountDefault(tenantId, first.propertyId, accountChoice({ accountId: first.accountId, type: first.costType })))?.umlagefaehig !== "false",
+    expectedAmount: Number(p.amount), contractId, provisional: false, active: true,
+  };
+  const parts = split ? lines.map((l, position) => ({ tenantId, position, costType: l.costType, accountId: l.accountId, unitId: l.unitId, amount: l.amount })) : [];
+  const old = await tx.expenseRule.findFirst({ where: { tenantId, ...match }, orderBy: { createdAt: "asc" }, select: { id: true } });
+  if (old) {
+    await tx.expenseRulePart.deleteMany({ where: { ruleId: old.id } });
+    await tx.expenseRule.update({ where: { id: old.id }, data: { ...data, parts: { create: parts } } });
+    return old.id;
+  }
+  const rule = await tx.expenseRule.create({ data: { tenantId, name: p.counterparty || p.counterpartyIban || "Regel", ...match, ...data, parts: { create: parts } }, select: { id: true } });
+  return rule.id;
 }
 
 /** Einlage, Entnahme oder Erstattung eines Gesellschafters. */
@@ -284,7 +276,7 @@ export async function reviewTransfer(fd: FormData): Promise<ReviewResult> {
     where: {
       tenantId: user.tenantId, accountId: other.id, direction: dir, amount: p.amount, splitFromId: null, transferAccountId: null,
       // nur ungeprüfte, nicht zugeordnete Buchungen kommen als Gegenbuchung in Frage
-      reviewedAt: null, chargeId: null, costEntry: null, splits: { none: {} },
+      reviewedAt: null, chargeId: null, costEntry: null, costBookings: { none: {} }, splits: { none: {} },
       date: { gte: new Date(p.date.getTime() - 5 * day), lte: new Date(p.date.getTime() + 5 * day) },
     },
     orderBy: { date: "asc" },

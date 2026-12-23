@@ -7,7 +7,8 @@ import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { applyExpenseRules } from "@/server/expense-rules";
 import type { ActionState } from "@/lib/schemas";
-import { COST_TYPES, parseAccountChoice } from "@/lib/cost-account";
+import { COST_TYPES, parseAccountChoice, type CostTypeKey } from "@/lib/cost-account";
+import { parseAmount } from "@/lib/transactions";
 import { parseKeyFields, type KeyFields } from "@/server/key-fields";
 
 const fail = (msg?: string): ActionState => ({ error: msg ?? "Ungültige Eingabe" });
@@ -33,6 +34,31 @@ const ruleSchema = z
   })
   .refine((r) => r.matchIban || r.matchName || r.matchText, "Mindestens ein Erkennungsmerkmal angeben (IBAN, Empfänger oder Verwendungszweck)");
 
+/** Zeilen der Aufteilung; eine einzelne Zeile ohne Wohnung ist keine und steht nur an der Regel. */
+async function parseParts(tenantId: string, propertyId: string, raw: string) {
+  let input: { account?: unknown; unitId?: unknown; amount?: unknown }[];
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    return { error: "Ungültige Eingabe" };
+  }
+  if (!Array.isArray(input)) return { error: "Ungültige Eingabe" };
+  if (input.length < 2 && !input[0]?.unitId) return { rows: [] };
+  const rows: { tenantId: string; position: number; costType: CostTypeKey; accountId: string | null; unitId: string | null; amount: number }[] = [];
+  for (const [position, x] of input.entries()) {
+    const choice = parseAccountChoice(String(x.account ?? ""));
+    if (!choice) return { error: "Kostenart oder Konto auswählen" };
+    const a = "accountId" in choice ? await prisma.costAccount.findFirst({ where: { id: choice.accountId, tenantId }, select: { id: true, costType: true } }) : null;
+    if ("accountId" in choice && !a) return { error: "Konto nicht gefunden" };
+    const unitId = String(x.unitId ?? "") || null;
+    if (unitId && !(await prisma.unit.count({ where: { id: unitId, tenantId, building: { propertyId } } }))) return { error: "Die Wohnung gehört nicht zum Objekt" };
+    const amount = parseAmount(String(x.amount ?? "")) ?? 0;
+    if (input.length > 1 && !amount) return { error: "Betrag fehlt" };
+    rows.push({ tenantId, position, costType: a?.costType ?? (choice as { type: CostTypeKey }).type, accountId: a?.id ?? null, unitId, amount });
+  }
+  return { rows };
+}
+
 export async function saveExpenseRule(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   // Konto aus dem Kontenplan (#202) bestimmt die Kostenart
@@ -47,6 +73,12 @@ export async function saveExpenseRule(_p: ActionState, fd: FormData): Promise<Ac
   const r = ruleSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
   const { id, ...rest } = r.data;
+  const parts = await parseParts(user.tenantId, rest.propertyId, String(fd.get("parts") ?? "[]"));
+  if ("error" in parts) return fail(parts.error);
+  if (parts.rows.length > 1) {
+    if (rest.provisional) return fail("Abschläge mit Jahresrechnung lassen sich nicht aufteilen");
+    rest.expectedAmount = Math.round(parts.rows.reduce((s, x) => s + x.amount, 0) * 100) / 100;
+  }
   if (!(await prisma.property.findFirst({ where: { id: rest.propertyId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Objekt nicht gefunden");
   // Schlüssel: leer = beim Buchen laut Konto/Objekt, sonst fest an der Regel
   const fromAccount = !String(fd.get("method") ?? "");
@@ -59,10 +91,10 @@ export async function saveExpenseRule(_p: ActionState, fd: FormData): Promise<Ac
   if (rest.contractId && !(await prisma.contract.findFirst({ where: { id: rest.contractId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Vertrag nicht gefunden");
   const data = { ...rest, ...keys, method: keys.method === "CUSTOM" ? "AREA" as const : keys.method, keyFromAccount: fromAccount, accountId };
   if (id) {
-    const n = await prisma.expenseRule.updateMany({ where: { id, tenantId: user.tenantId }, data });
-    if (!n.count) return fail("Regel nicht gefunden");
+    if (!(await prisma.expenseRule.count({ where: { id, tenantId: user.tenantId } }))) return fail("Regel nicht gefunden");
+    await prisma.expenseRule.update({ where: { id }, data: { ...data, parts: { deleteMany: {}, create: parts.rows } } });
   } else {
-    await prisma.expenseRule.create({ data: { ...data, tenantId: user.tenantId } });
+    await prisma.expenseRule.create({ data: { ...data, tenantId: user.tenantId, parts: { create: parts.rows } } });
   }
   await audit(user, id ? "UPDATE" : "CREATE", "ExpenseRule", id ?? null, data.name);
   revalidatePath("/", "layout");

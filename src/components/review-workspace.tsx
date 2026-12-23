@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, Check, CheckCheck, Circle, History, Pause, Sparkles, Undo2, UserCheck, Zap, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Check, CheckCheck, Circle, History, Pause, Plus, Sparkles, Undo2, UserCheck, X, Zap, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
@@ -11,12 +11,13 @@ import type { Currency } from "@/lib/currency";
 import { parseAmount } from "@/lib/transactions";
 import { allocateRent, type RentMode } from "@/lib/rent-allocate";
 import { accountDefaults } from "@/lib/cost-account";
+import { splitRest } from "@/lib/cost-split";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ReviewDetail, ReviewView, Target } from "@/server/payment-review";
 import type { PaymentState } from "@/lib/payment-suggest";
 import {
-  acceptNewAmount, confirmAutoAssigned, reviewCost, reviewDone, reviewMeasure, reviewPartner, reviewRent, reviewSkip, reviewTransfer, reviewUndo, type ReviewResult,
+  acceptNewAmount, confirmAutoAssigned, reviewCost, reviewDone, reviewPartner, reviewRent, reviewSkip, reviewTransfer, reviewUndo, type ReviewResult,
 } from "@/server/actions/payment-review";
 
 type State = PaymentState | "suggested";
@@ -29,7 +30,7 @@ type Selected = {
   suggestion: { kind: "rent"; leaseId: string; text: string } | { kind: Target["kind"]; target: Target; text: string } | null;
   options: Options;
 };
-type Kind = "rent" | "cost" | "measure" | "transfer" | "partner" | "none";
+type Kind = "rent" | "cost" | "transfer" | "partner" | "none";
 type Action = (fd: FormData) => Promise<ReviewResult>;
 type Run = (action: Action, fd: FormData, o?: { undo?: boolean; stay?: boolean }) => void;
 
@@ -211,7 +212,6 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
   const o = s.options;
   const kinds: Kind[] = [
     ...(s.inbound ? (["rent"] as const) : []), "cost",
-    ...(!s.inbound && o.measures.length ? (["measure"] as const) : []),
     ...(o.ownAccounts.length ? (["transfer"] as const) : []),
     ...(o.partners.length ? (["partner"] as const) : []), "none",
   ];
@@ -273,7 +273,7 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
               {t("review.expected", { amount: s.deviation.expected })}
               {s.deviation.pct != null && ` (${s.deviation.pct > 0 ? "+" : ""}${s.deviation.pct} %)`}
             </span>
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => single(acceptNewAmount)} data-testid="review-accept-amount">{t("review.acceptAmount")}</Button>
+            {s.assigned && <Button size="sm" variant="outline" disabled={pending} onClick={() => single(acceptNewAmount)} data-testid="review-accept-amount">{t("review.acceptAmount")}</Button>}
           </div>
         )}
 
@@ -322,13 +322,7 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
             {kind === "rent" && <RentForm s={s} formRef={formRef} run={run} foot={foot} locale={locale} currency={currency} />}
             {kind === "cost" && (
               <form ref={formRef} onSubmit={submit(reviewCost)} className="space-y-4" data-testid="review-cost">
-                <CostFields s={s} />
-                {foot}
-              </form>
-            )}
-            {kind === "measure" && (
-              <form ref={formRef} onSubmit={submit(reviewMeasure)} className="space-y-4">
-                <Select name="measureId" label={t("review.kind.measure")} options={o.measures.map((x) => ({ value: x.id, label: x.label }))} />
+                <CostFields s={s} locale={locale} currency={currency} />
                 {foot}
               </form>
             )}
@@ -496,13 +490,32 @@ function RentForm({ s, formRef, run, foot, locale, currency }: {
   );
 }
 
-/** Kosten: nur Konto und Objekt/Wohnung; Umlage, Schlüssel und Vertrag stehen als Text da und öffnen sich mit „ändern“. */
-function CostFields({ s }: { s: Selected }) {
+type Line = { account: string; place: string; measureId: string; /** leer = Rest (letzte Zeile) */ amount: string };
+
+/**
+ * Kosten: Konto und Objekt/Wohnung, bei Bedarf auf mehrere Zeilen aufgeteilt; Umlage, Schlüssel und Vertrag stehen
+ * als Text da und öffnen sich mit „ändern“.
+ */
+function CostFields({ s, locale, currency }: { s: Selected; locale: string; currency: Currency }) {
   const t = useTranslations();
   const o = s.options;
-  const [account, setAccount] = useState(o.suggest.account);
-  const [place, setPlace] = useState(o.suggest.place);
+  const m = (x: number) => money(x, locale, currency);
+  const show = (n: number) => (locale.startsWith("en") ? n.toFixed(2) : n.toFixed(2).replace(".", ","));
+  const [lines, setLines] = useState<Line[]>(() => o.suggest.lines.map((l) => ({ ...l, amount: l.amount == null || o.suggest.lines.length === 1 ? "" : show(l.amount) })));
   const [more, setMore] = useState(false);
+  const [rule, setRule] = useState(false);
+  const split = lines.length > 1;
+  const set = (i: number, x: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...x } : l)));
+  const measures = !s.inbound && o.measures.length > 0;
+
+  // das letzte leere Betragsfeld zeigt den Rest, sobald alle anderen ausgefüllt sind
+  const given = lines.map((l) => parseAmount(l.amount));
+  const empty = lines.map((l, i) => (l.amount.trim() ? -1 : i)).filter((i) => i >= 0);
+  const left = splitRest(s.amount, given.map((x) => x ?? 0));
+  const amounts = !split ? [s.amount] : given.map((x, i) => x ?? (empty.length === 1 && empty[0] === i && Math.abs(left) >= 0.005 ? left : null));
+  const rest = splitRest(s.amount, amounts.map((x) => x ?? 0));
+
+  const { account, place } = lines[0];
   const propertyId = place.startsWith("u:") ? o.properties.find((p) => p.units.some((u) => `u:${u.id}` === place))?.id : place.slice(2);
   const defaults = useMemo(() => accountDefaults(o.accounts, o.types, o.overrides.filter((x) => x.propertyId === propertyId)), [o, propertyId]);
   const d = defaults[account];
@@ -515,30 +528,69 @@ function CostFields({ s }: { s: Selected }) {
     ...(d?.s35aKind ? [t("keys.s35aKind")] : []),
     ...(o.suggest.contractId ? [`${t("contracts.contract")}: ${o.contracts.find((c) => c.id === o.suggest.contractId)?.label ?? ""}`] : []),
   ].join(" · ");
+  // mit gewählter Maßnahme gilt deren Wohnung bzw. Haus
+  const pickMeasure = (i: number, id: string) => set(i, { measureId: id, ...(id ? { place: o.measures.find((x) => x.id === id)!.place } : {}) });
+
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Select name="account" label={t("review.costAccount")} options={o.accountOptions} value={account} onChange={setAccount} />
-        <label className="grid gap-1 text-sm">
-          {t("review.place")}
-          <select name="place" required value={place} onChange={(e) => setPlace(e.target.value)} className={FIELD}>
-            <option value="">—</option>
-            {o.properties.map((p) => (
-              <optgroup key={p.id} label={p.name}>
-                <option value={`p:${p.id}`}>{o.properties.length > 1 ? `${p.name} · ${t("review.wholeProperty")}` : t("review.wholeProperty")}</option>
-                {p.units.map((u) => <option key={u.id} value={`u:${u.id}`}>{u.label}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+      <input type="hidden" name="lines" value={JSON.stringify(lines.map((l, i) => ({ account: l.account, place: l.place, measureId: l.measureId, amount: amounts[i] })))} />
+      <div className="space-y-3">
+        {lines.map((l, i) => (
+          <div key={i} className={cn("grid gap-3 sm:grid-cols-2", split && "rounded-lg border p-3")} data-testid={`cost-line-${i}`}>
+            <Select name={i ? `account_${i}` : "account"} label={t("review.costAccount")} options={o.accountOptions} value={l.account} onChange={(v) => set(i, { account: v })} />
+            <label className="grid gap-1 text-sm">
+              {t("review.place")}
+              <select name={i ? `place_${i}` : "place"} required value={l.place} onChange={(e) => set(i, { place: e.target.value })} className={FIELD}>
+                <option value="">—</option>
+                {o.properties.map((p) => (
+                  <optgroup key={p.id} label={p.name}>
+                    <option value={`p:${p.id}`}>{o.properties.length > 1 ? `${p.name} · ${t("review.wholeProperty")}` : t("review.wholeProperty")}</option>
+                    {p.units.map((u) => <option key={u.id} value={`u:${u.id}`}>{u.label}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            {measures && (
+              <Select name={`measure_${i}`} label={t("review.measure")} required={false} options={o.measures.map((x) => ({ value: x.id, label: x.label }))} value={l.measureId} onChange={(v) => pickMeasure(i, v)} />
+            )}
+            {split && (
+              <div className="flex items-end gap-2">
+                <label className="grid flex-1 gap-1 text-sm">
+                  {t("review.amount")}
+                  <input
+                    name={`amount_${i}`} inputMode="decimal" required={amounts[i] == null} value={l.amount} placeholder={amounts[i] != null ? show(amounts[i]!) : ""} onChange={(e) => set(i, { amount: e.target.value })}
+                    className={cn(FIELD, "text-right tabular-nums")}
+                  />
+                </label>
+                <Button type="button" size="icon" variant="ghost" aria-label={t("common.delete")} title={t("common.delete")} onClick={() => setLines(lines.filter((_, j) => j !== i))} data-testid={`cost-remove-${i}`}>
+                  <X className="size-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <Button
+            type="button" size="sm" variant="outline" data-testid="cost-split"
+            onClick={() => setLines([...lines, { account: "", place: lines[lines.length - 1].place, measureId: "", amount: "" }])}
+          >
+            <Plus className="size-4" />
+            {t(split ? "review.addLine" : "review.split")}
+          </Button>
+          {split && (
+            <span className={cn("tabular-nums", Math.abs(rest) >= 0.005 && "text-destructive")} data-testid="cost-rest">
+              {t("review.sumRest", { sum: m(s.amount - rest), rest: m(rest) })}
+            </span>
+          )}
+        </div>
       </div>
-      {account && place && (
+      {!split && account && place && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="review-derived">
           <span>{text}</span>
           {!more && <Button type="button" size="sm" variant="link" className="h-auto p-0" onClick={() => setMore(true)} data-testid="review-more">{t("review.change")}</Button>}
         </div>
       )}
-      {more ? (
+      {more && !split ? (
         <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
           <label className="grid gap-1 text-sm">
             {t("review.umlage")}
@@ -565,10 +617,18 @@ function CostFields({ s }: { s: Selected }) {
         <input type="hidden" name="contractId" value={o.suggest.contractId} />
       )}
       {!s.inbound && (s.iban || s.counterparty) && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="rule" value="1" className="size-4" />
-          {t("review.rule")}
-        </label>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="rule" value="1" className="size-4" checked={rule} onChange={(e) => setRule(e.target.checked)} />
+            {t("review.rule")}
+          </label>
+          {rule && (
+            <label className="flex items-center gap-2 text-muted-foreground">
+              {t("expenseRule.matchText")}
+              <input name="ruleText" defaultValue={o.suggest.ruleText} className={cn(FIELD, "w-48")} />
+            </label>
+          )}
+        </div>
       )}
     </>
   );
