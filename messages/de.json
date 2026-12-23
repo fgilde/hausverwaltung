@@ -80,7 +80,8 @@
     "tax": "Steuer",
     "rentIncreases": "Mieterhöhung",
     "tenantChanges": "Mieterwechsel",
-    "import": "Datenübernahme"
+    "import": "Datenübernahme",
+    "houseFile": "Hausakte"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -2317,7 +2318,10 @@
       }
     },
     "house": "Haus",
-    "houseTitle": "Hausakte"
+    "houseTitle": "Hausakte",
+    "addComment": "Kommentar",
+    "comment": "Kommentar",
+    "addFile": "Foto/Rechnung"
   },
   "table": {
     "search": "In Tabelle suchen …",
@@ -2625,6 +2629,27 @@
       "wincasa": "Hauptmenü → Verwaltung → Bewohner bzw. Eigentümer → Schalter „Export“ oben rechts (CSV).",
       "casavi": "Die Stammdaten-CSV (Liegenschaften, Einheiten, Kontakte), wie sie für casavi erzeugt wird, lässt sich direkt einlesen.",
       "zensus": "Der Export für die Gebäude- und Wohnungszählung 2022 (CSV ohne Kopfzeile) ist in vielen Programmen vorhanden, auch in Domus 1000 und Immoware24. Er enthält Gebäude, Wohnungen, Fläche, Zimmer, Nettokaltmiete und Namen der Bewohner, aber keine Kontaktdaten und keinen Mietbeginn."
+    }
+  },
+  "houseStatus": {
+    "house": "Zuletzt gemacht",
+    "unit": "Zuletzt gemacht",
+    "part": "Bauteil",
+    "place": "Wohnung",
+    "last": "Datum",
+    "measure": "Maßnahme",
+    "parts": {
+      "HEIZUNG": "Heizung",
+      "DACH": "Dach",
+      "FENSTER": "Fenster",
+      "TUEREN": "Türen",
+      "KUECHE": "Küche",
+      "BAD": "Bad",
+      "ELEKTRO": "Elektrik",
+      "WASSER": "Wasser/Abwasser",
+      "BODEN": "Boden",
+      "FASSADE": "Fassade/Balkon",
+      "MALER": "Malerarbeiten"
     }
   }
 }

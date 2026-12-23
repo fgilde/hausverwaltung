@@ -80,7 +80,8 @@
     "tax": "Tax",
     "rentIncreases": "Rent increase",
     "tenantChanges": "Tenant change",
-    "import": "Data migration"
+    "import": "Data migration",
+    "houseFile": "House file"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -2317,7 +2318,10 @@
       }
     },
     "house": "Building",
-    "houseTitle": "Building file"
+    "houseTitle": "Building file",
+    "addComment": "Comment",
+    "comment": "Comment",
+    "addFile": "Photo/invoice"
   },
   "table": {
     "search": "Search table …",
@@ -2625,6 +2629,27 @@
       "wincasa": "Main menu → Verwaltung → Bewohner or Eigentümer → “Export” button at the top right (CSV).",
       "casavi": "The master data CSV (properties, units, contacts) as generated for casavi can be read directly.",
       "zensus": "The export for the German 2022 census of buildings and housing (CSV without header) exists in many programs, including Domus 1000 and Immoware24. It holds buildings, flats, area, rooms, base rent and occupant names, but no contact details and no lease start."
+    }
+  },
+  "houseStatus": {
+    "house": "Last done",
+    "unit": "Last done",
+    "part": "Component",
+    "place": "Unit",
+    "last": "Date",
+    "measure": "Measure",
+    "parts": {
+      "HEIZUNG": "Heating",
+      "DACH": "Roof",
+      "FENSTER": "Windows",
+      "TUEREN": "Doors",
+      "KUECHE": "Kitchen",
+      "BAD": "Bathroom",
+      "ELEKTRO": "Electrics",
+      "WASSER": "Water/sewage",
+      "BODEN": "Flooring",
+      "FASSADE": "Facade/balcony",
+      "MALER": "Painting"
     }
   }
 }

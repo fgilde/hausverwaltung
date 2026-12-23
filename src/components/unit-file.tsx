@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Camera, Download, FileText, Hammer, Megaphone, Pencil, Plus, Star, TrendingUp } from "lucide-react";
+import { Camera, Download, FileText, Hammer, Megaphone, MessageSquare, Paperclip, Pencil, Plus, Star, TrendingUp } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
@@ -30,10 +30,14 @@ import {
   SelectField,
   TextAreaField,
 } from "@/components/form-fields";
+import { HouseStatusCard } from "@/components/house-status";
 import { DeleteButton } from "@/components/delete-button";
 import {
+  addMeasureComment,
   addMeasureCost,
+  addMeasureFiles,
   deleteMeasure,
+  deleteMeasureComment,
   deleteMeasureCost,
   deletePhoto,
   saveFeatures,
@@ -96,10 +100,11 @@ async function AssetFile({ scope, tenantId, canWrite, fmt }: FileProps & { scope
         where: { ...where, tenantId },
         include: {
           costs: { orderBy: { date: "asc" } },
+          comments: { orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
           contractor: { select: { name: true } },
           ticket: { select: { title: true } },
           unit: { select: { id: true, label: true } },
-          _count: { select: { documents: true } },
+          documents: { select: { id: true, name: true, category: true, mime: true, photoPhase: true }, orderBy: { createdAt: "asc" } },
         },
         orderBy: { startDate: "desc" },
       }),
@@ -216,6 +221,7 @@ async function AssetFile({ scope, tenantId, canWrite, fmt }: FileProps & { scope
       {dossier && listing && (
         <ListingCard unitId={dossier.unit.id} text={listing.text} edited={dossier.listingText != null} />
       )}
+      <HouseStatusCard measures={measures} house={!isUnit} df={fmt.df} />
       <MeasuresCard
         scope={scope}
         measures={measures}
@@ -228,7 +234,7 @@ async function AssetFile({ scope, tenantId, canWrite, fmt }: FileProps & { scope
         scope={scope}
         photos={photos}
         plans={plans}
-        measures={measures.map((x) => ({ value: x.id, label: x.title }))}
+        measures={measures.filter((x) => isUnit || !x.unitId).map((x) => ({ value: x.id, label: x.title }))}
         canWrite={canWrite}
         df={fmt.df}
       />
@@ -454,10 +460,11 @@ type MeasureRow = Awaited<
     typeof prisma.unitMeasure.findMany<{
       include: {
         costs: true;
+        comments: true;
         contractor: { select: { name: true } };
         ticket: { select: { title: true } };
         unit: { select: { id: true; label: true } };
-        _count: { select: { documents: true } };
+        documents: { select: { id: true; name: true; category: true; mime: true; photoPhase: true } };
       };
     }>
   >
@@ -524,7 +531,7 @@ async function MeasuresCard({
                     ? spreadPerYear(total, x.spreadYears)
                     : null;
                 return (
-                  <li key={x.id} className="space-y-1 py-3">
+                  <li key={x.id} id={`measure-${x.id}`} className="scroll-mt-20 space-y-1 py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{x.title}</span>
                       {"propertyId" in scope && (
@@ -562,7 +569,12 @@ async function MeasuresCard({
                     <div className="text-xs text-muted-foreground">
                       {date(x.startDate, fmt.df)}
                       {x.endDate ? ` – ${date(x.endDate, fmt.df)}` : ""}
-                      {x.contractor ? ` · ${x.contractor.name}` : ""}
+                      {x.contractor && (
+                        <>
+                          {" · "}
+                          <Link href={`/contractors/${x.contractorId}`} className="hover:underline">{x.contractor.name}</Link>
+                        </>
+                      )}
                       {x.ticket
                         ? ` · ${t("unitFile.ticket")}: ${x.ticket.title}`
                         : ""}
@@ -570,11 +582,46 @@ async function MeasuresCard({
                       {spread != null
                         ? ` (${t("unitFile.spreadInfo", { years: x.spreadYears ?? 0, amount: m(spread) })})`
                         : ""}
-                      {x._count.documents
-                        ? ` · ${t("unitFile.photosLinked", { n: x._count.documents })}`
-                        : ""}
                     </div>
                     {x.note && <p className="text-xs">{x.note}</p>}
+                    {x.documents.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 py-1 text-xs" data-testid={`files-${x.id}`}>
+                        {x.documents.map((d) => (
+                          <a
+                            key={d.id}
+                            href={`/api/documents/${d.id}?inline=1`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={d.name}
+                            className="flex items-center gap-1 hover:underline"
+                          >
+                            {d.category === "FOTO" ? (
+                              // eslint-disable-next-line @next/next/no-img-element -- geschützte Dokument-Route, keine Bildoptimierung
+                              <img src={`/api/documents/${d.id}?inline=1`} alt={d.name} loading="lazy" className="h-16 w-20 rounded border object-cover" />
+                            ) : (
+                              <>
+                                <FileText className="size-4" />
+                                {t(`documentCategory.${d.category}`)}: {d.name}
+                              </>
+                            )}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {x.comments.length > 0 && (
+                      <ul className="ml-4 space-y-1 text-xs" data-testid={`comments-${x.id}`}>
+                        {x.comments.map((c) => (
+                          <li key={c.id} className="flex items-start gap-2">
+                            <span className="w-20 shrink-0 text-muted-foreground">{date(c.date, fmt.df)}</span>
+                            <span className="flex-1 whitespace-pre-line">
+                              {c.text}
+                              {c.authorName && <span className="text-muted-foreground"> · {c.authorName}</span>}
+                            </span>
+                            {canWrite && <DeleteButton action={deleteMeasureComment} id={c.id} />}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {x.costs.length > 0 && (
                       <ul className="ml-4 text-xs">
                         {x.costs.map((c) => (
@@ -600,6 +647,60 @@ async function MeasuresCard({
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {canWrite && (
+                      <CrudDialog
+                        trigger={
+                          <Button size="sm" variant="ghost" data-testid={`file-add-${x.id}`}>
+                            <Paperclip className="size-4" />
+                            {t("unitFile.addFile")}
+                          </Button>
+                        }
+                        title={`${t("unitFile.addFile")}: ${x.title}`}
+                        action={addMeasureFiles}
+                        submitLabel={t("common.save")}
+                      >
+                        <input type="hidden" name="measureId" value={x.id} />
+                        <div className="space-y-2">
+                          <Label htmlFor={`mfiles-${x.id}`}>{t("unitFile.files")}</Label>
+                          <Input id={`mfiles-${x.id}`} name="files" type="file" multiple accept="image/*,application/pdf" required />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <SelectField
+                            name="category"
+                            label={t("fields.type")}
+                            defaultValue="FOTO"
+                            options={["FOTO", "RECHNUNG", "ANGEBOT", "SONSTIGES"].map((k) => ({ value: k, label: t(`documentCategory.${k}`) }))}
+                          />
+                          <SelectField
+                            name="photoPhase"
+                            label={t("unitFile.phase")}
+                            defaultValue=""
+                            options={[
+                              { value: "", label: "–" },
+                              { value: "VORHER", label: t("unitFile.before") },
+                              { value: "NACHHER", label: t("unitFile.after") },
+                            ]}
+                          />
+                        </div>
+                      </CrudDialog>
+                    )}
+                    {canWrite && (
+                      <CrudDialog
+                        trigger={
+                          <Button size="sm" variant="ghost" data-testid={`comment-add-${x.id}`}>
+                            <MessageSquare className="size-4" />
+                            {t("unitFile.addComment")}
+                          </Button>
+                        }
+                        title={`${t("unitFile.addComment")}: ${x.title}`}
+                        action={addMeasureComment}
+                        submitLabel={t("common.save")}
+                      >
+                        <input type="hidden" name="measureId" value={x.id} />
+                        <TextField name="date" label={t("fields.date")} type="date" defaultValue={iso(new Date())} />
+                        <TextAreaField name="text" label={t("unitFile.comment")} rows={3} />
+                      </CrudDialog>
                     )}
                     {canWrite && (
                       <CrudDialog

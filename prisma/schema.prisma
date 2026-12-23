@@ -1878,10 +1878,25 @@ model UnitMeasure {
   costs         MeasureCost[]
   documents     Document[]
   createdAt     DateTime      @default(now())
+  comments      MeasureComment[]
 
   @@index([tenantId])
   @@index([unitId])
   @@index([propertyId])
+}
+
+// Verlauf einer Maßnahme: datierte Kommentare
+model MeasureComment {
+  id         String      @id @default(cuid())
+  tenantId   String
+  measureId  String
+  measure    UnitMeasure @relation(fields: [measureId], references: [id], onDelete: Cascade)
+  date       DateTime
+  text       String
+  authorName String?
+  createdAt  DateTime    @default(now())
+
+  @@index([measureId])
 }
 
 // Kosten einer Maßnahme, manuell oder aus einer Bankbuchung (je Buchung höchstens einmal)
