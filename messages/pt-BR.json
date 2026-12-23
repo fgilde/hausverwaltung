@@ -80,7 +80,8 @@
     "tax": "Impostos",
     "rentIncreases": "Reajuste de aluguel",
     "tenantChanges": "Troca de inquilino",
-    "import": "Migração de dados"
+    "import": "Migração de dados",
+    "houseFile": "Dossiê do prédio"
   },
   "dashboard": {
     "title": "Painel",
@@ -2317,7 +2318,10 @@
       }
     },
     "house": "Prédio",
-    "houseTitle": "Arquivo do prédio"
+    "houseTitle": "Arquivo do prédio",
+    "addComment": "Comentário",
+    "comment": "Comentário",
+    "addFile": "Foto/fatura"
   },
   "table": {
     "search": "Pesquisar na tabela …",
@@ -2625,6 +2629,27 @@
       "wincasa": "Menu principal → Verwaltung → Bewohner ou Eigentümer → botão “Export” no canto superior direito (CSV).",
       "casavi": "O CSV de dados mestres (imóveis, unidades, contatos) gerado para o casavi pode ser lido diretamente.",
       "zensus": "A exportação do censo alemão de 2022 de edifícios e moradias (CSV sem cabeçalho) existe em muitos programas, inclusive Domus 1000 e Immoware24. Contém edifícios, moradias, área, cômodos, aluguel base e nomes dos moradores, mas sem contatos e sem início do contrato."
+    }
+  },
+  "houseStatus": {
+    "house": "Últimas obras",
+    "unit": "Últimas obras",
+    "part": "Componente",
+    "place": "Unidade",
+    "last": "Data",
+    "measure": "Medida",
+    "parts": {
+      "HEIZUNG": "Aquecimento",
+      "DACH": "Telhado",
+      "FENSTER": "Janelas",
+      "TUEREN": "Portas",
+      "KUECHE": "Cozinha",
+      "BAD": "Banheiro",
+      "ELEKTRO": "Elétrica",
+      "WASSER": "Água/esgoto",
+      "BODEN": "Piso",
+      "FASSADE": "Fachada/varanda",
+      "MALER": "Pintura"
     }
   }
 }

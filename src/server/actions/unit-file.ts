@@ -198,6 +198,24 @@ export async function addMeasureCost(
   return done();
 }
 
+/** Datierter Kommentar zum Verlauf einer Maßnahme. */
+export async function addMeasureComment(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const text = str(fd.get("text")).slice(0, 5000);
+  const at = day(fd.get("date"));
+  if (!text || !at) return { error: "Datum und Text sind Pflicht" };
+  const m = await prisma.unitMeasure.findFirst({ where: { id: str(fd.get("measureId")), tenantId: user.tenantId }, select: { id: true } });
+  if (!m) return { error: "Nicht gefunden" };
+  await prisma.measureComment.create({ data: { tenantId: user.tenantId, measureId: m.id, date: at, text, authorName: user.name || null } });
+  return done();
+}
+
+export async function deleteMeasureComment(fd: FormData): Promise<void> {
+  const user = await requireWriter();
+  await prisma.measureComment.deleteMany({ where: { id: str(fd.get("id")), tenantId: user.tenantId } });
+  revalidatePath("/", "layout");
+}
+
 export async function deleteMeasureCost(fd: FormData): Promise<void> {
   const user = await requireWriter();
   await prisma.measureCost.deleteMany({
@@ -271,6 +289,33 @@ export async function uploadUnitPhotos(
       },
     });
   }
+  return done();
+}
+
+const MEASURE_FILE_KINDS = ["FOTO", "RECHNUNG", "ANGEBOT", "SONSTIGES"] as const;
+
+/** Fotos, Rechnungen und andere Dateien direkt an eine Maßnahme hängen; Wohnung und Objekt kommen von der Maßnahme. */
+export async function addMeasureFiles(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const category = MEASURE_FILE_KINDS.find((k) => k === str(fd.get("category")));
+  if (!category) return { error: "Ungültige Auswahl" };
+  const m = await prisma.unitMeasure.findFirst({ where: { id: str(fd.get("measureId")), tenantId: user.tenantId }, select: { id: true, unitId: true, propertyId: true } });
+  if (!m) return { error: "Maßnahme nicht gefunden" };
+  const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) return { error: "Bitte Dateien wählen" };
+  if (files.length > 30) return { error: "Höchstens 30 Dateien auf einmal" };
+  const photo = category === "FOTO";
+  for (const f of files)
+    if (!(photo ? IMAGE : PLAN).test(f.type) || f.size > 20_000_000) return { error: `${f.name}: ${photo ? "nur Bilder" : "nur Bilder oder PDF"} bis 20 MB` };
+  const phase = str(fd.get("photoPhase"));
+  for (const f of files)
+    await prisma.document.create({
+      data: {
+        tenantId: user.tenantId, propertyId: m.propertyId, unitId: m.unitId, measureId: m.id, category,
+        name: f.name.slice(0, 200), mime: f.type, size: f.size, storageKey: await saveFile(Buffer.from(await f.arrayBuffer()), f.name),
+        photoPhase: photo && ["VORHER", "NACHHER"].includes(phase) ? phase : null,
+      },
+    });
   return done();
 }
 
