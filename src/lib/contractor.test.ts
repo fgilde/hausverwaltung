@@ -9,7 +9,7 @@ describe("Handwerker-Buchungen", () => {
   it("findet den Begriff in Gegenpartei, Notiz oder Verwendungszweck", () => {
     const p = { counterparty: null, note: "Gegenpartei: A UND B MUSTERBAU GMBH", reference: "RG 2026" };
     expect(matchesTerms(p, ["musterbau"])).toBe(true);
-    expect(matchesTerms(p, ["Backes"])).toBe(false);
+    expect(matchesTerms(p, ["Beispielbau"])).toBe(false);
     expect(matchesTerms({ counterparty: "Fa.Musterbau", note: null, reference: null }, ["MUSTERBAU"])).toBe(true);
   });
   it("Saldo: Ausgaben minus Erstattungen", () => {
