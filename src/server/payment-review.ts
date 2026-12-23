@@ -12,7 +12,7 @@ import { loadCostTypes } from "@/server/cost-types";
 
 // Umsatz-Assistent: Bankumsätze als Liste mit Status und Vorschlag, dazu die Auswahllisten für einen Umsatz.
 
-export const REVIEW_VIEWS = ["open", "auto", "skipped", "done"] as const;
+export const REVIEW_VIEWS = ["open", "auto", "flagged", "skipped", "done"] as const;
 export type ReviewView = (typeof REVIEW_VIEWS)[number];
 
 /** Automatisch übernommen und ohne Abweichung: nur noch zu bestätigen. */
@@ -21,10 +21,11 @@ const AUTO_OK = { autoAssigned: true, expectedAmount: null };
 /** Filter je Ansicht; „open“ ist auch die Zahl auf dem Dashboard. */
 export function reviewWhere(tenantId: string, view: ReviewView): Prisma.PaymentWhereInput {
   const base = { tenantId, splitFromId: null };
+  if (view === "flagged") return { ...base, flaggedAt: { not: null } };
   if (view === "done") return { ...base, reviewedAt: { not: null } };
-  if (view === "skipped") return { ...base, reviewedAt: null, skippedAt: { not: null } };
-  if (view === "auto") return { ...base, reviewedAt: null, skippedAt: null, ...AUTO_OK };
-  return { ...base, reviewedAt: null, skippedAt: null, NOT: AUTO_OK };
+  if (view === "skipped") return { ...base, reviewedAt: null, flaggedAt: null, skippedAt: { not: null } };
+  if (view === "auto") return { ...base, reviewedAt: null, skippedAt: null, flaggedAt: null, ...AUTO_OK };
+  return { ...base, reviewedAt: null, skippedAt: null, flaggedAt: null, NOT: AUTO_OK };
 }
 
 const PERSON = { select: { firstName: true, lastName: true, iban: true, accountHolder: true } } as const;
@@ -155,17 +156,30 @@ function suggestionFor(p: Row, ctx: Context): Suggestion | null {
 export const isAssigned = (p: Row) =>
   !!(p.charge || p.splits.length || p.costEntry || p.costBookings.length || p.partnerEntry || p.transferAccount || p.expenseRule);
 
-/** Liste einer Ansicht mit Status, Vorschlag und den Zahlen aller Ansichten. */
-export async function reviewList(tenantId: string, view: ReviewView) {
+/** Ansicht, in der ein Umsatz steht (Aufruf nur mit id). */
+export async function reviewViewOf(tenantId: string, id: string): Promise<ReviewView | null> {
+  for (const v of REVIEW_VIEWS) if (await prisma.payment.count({ where: { AND: [reviewWhere(tenantId, v), { id }] } })) return v;
+  return null;
+}
+
+/** Liste einer Ansicht mit Status, Vorschlag und den Zahlen aller Ansichten; `id` ist auch jenseits der ersten 200 dabei. */
+export async function reviewList(tenantId: string, view: ReviewView, id?: string) {
   const [rows, ctx, ...counts] = await Promise.all([
     prisma.payment.findMany({
       where: reviewWhere(tenantId, view),
-      orderBy: view === "done" ? [{ date: "desc" }, { createdAt: "desc" }] : [{ date: "asc" }, { createdAt: "asc" }],
+      orderBy: [
+        ...(view === "flagged" ? [{ flagDueAt: { sort: "asc", nulls: "last" } } as const] : []),
+        ...(view === "done" ? [{ date: "desc" } as const, { createdAt: "desc" } as const] : [{ date: "asc" } as const, { createdAt: "asc" } as const]),
+      ],
       take: 200, include: INCLUDE,
     }),
     suggestContext(tenantId),
     ...REVIEW_VIEWS.map((v) => prisma.payment.count({ where: reviewWhere(tenantId, v) })),
   ]);
+  if (id && !rows.some((p) => p.id === id)) {
+    const p = await prisma.payment.findFirst({ where: { AND: [reviewWhere(tenantId, view), { id }] }, include: INCLUDE });
+    if (p) rows.unshift(p);
+  }
   return {
     counts: Object.fromEntries(REVIEW_VIEWS.map((v, i) => [v, counts[i]])) as Record<ReviewView, number>,
     items: rows.map((p) => ({ p, state: paymentState(p), assigned: isAssigned(p), suggestion: isAssigned(p) ? null : suggestionFor(p, ctx) })),

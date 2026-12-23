@@ -6,9 +6,11 @@ import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { accountOptions } from "@/lib/cost-account";
+import { FLAG_DAYS_DEFAULT, shiftDue, todayIso } from "@/lib/flag-due";
+import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
 import { ReviewWorkspace, type WorkItem } from "@/components/review-workspace";
-import { REVIEW_VIEWS, bankAmount, costPartsOf, reviewDetail, reviewList, type CostPart, type ReviewItem, type ReviewView } from "@/server/payment-review";
+import { REVIEW_VIEWS, bankAmount, costPartsOf, reviewDetail, reviewList, reviewViewOf, type CostPart, type ReviewItem, type ReviewView } from "@/server/payment-review";
 
 /** Umsatz-Assistent: links die Umsätze mit Status, rechts der gewählte Umsatz mit seiner Zuordnung. */
 export default async function PaymentReviewPage({ searchParams }: { searchParams: Promise<{ view?: string; id?: string }> }) {
@@ -19,8 +21,13 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
   const df = await getDateLocale(locale);
   const currency = await getTenantCurrency(user.tenantId);
   const m = (x: number) => money(x, locale, currency);
-  const view: ReviewView = (REVIEW_VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as ReviewView) : "open";
-  const { counts, items } = await reviewList(user.tenantId, view);
+  const view: ReviewView = (REVIEW_VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as ReviewView) : ((sp.id ? await reviewViewOf(user.tenantId, sp.id) : null) ?? "open");
+  const [{ counts, items }, tenant] = await Promise.all([
+    reviewList(user.tenantId, view, sp.id),
+    prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { flagDays: true } }),
+  ]);
+  const today = todayIso();
+  const dueIso = (d: Date | null) => d?.toISOString().slice(0, 10) ?? "";
   const selected = items.find((i) => i.p.id === sp.id) ?? items[0] ?? null;
   const detail = selected ? await reviewDetail(user.tenantId, selected) : null;
 
@@ -66,8 +73,11 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
     inbound: i.p.direction === "EINGANG",
     title: i.p.counterparty || i.p.reference || "—",
     text: i.p.counterparty ? (i.p.reference ?? "") : "",
-    state: i.state === "open" && i.suggestion ? (i.suggestion.kind === "past" && i.suggestion.was != null ? "deviation" : "suggested") : i.state,
+    state: i.p.flaggedAt && !i.p.reviewedAt ? "flagged" : i.state === "open" && i.suggestion ? (i.suggestion.kind === "past" && i.suggestion.was != null ? "deviation" : "suggested") : i.state,
     short: shortOf(i),
+    flag: i.p.flaggedAt ? (i.p.flagNote ?? "") : null,
+    due: i.p.flaggedAt && i.p.flagDueAt ? date(i.p.flagDueAt, df) : "",
+    dueNow: i.p.flagDueAt != null && dueIso(i.p.flagDueAt) <= today,
   }));
 
   const s = selected?.suggestion ?? null;
@@ -101,6 +111,11 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
                 counterparty: selected.p.counterparty ?? "",
                 reference: selected.p.reference ?? "",
                 note: selected.p.note ?? "",
+                flag: selected.p.flaggedAt ? date(selected.p.flaggedAt, df) : null,
+                flagNote: selected.p.flagNote ?? "",
+                flagDue: selected.p.flaggedAt ? dueIso(selected.p.flagDueAt) : shiftDue("", tenant?.flagDays ?? FLAG_DAYS_DEFAULT, today),
+                today,
+                booked: selected.p.reviewedAt != null,
                 contractor: detail.contractor ?? "",
                 contract: selected.p.contract,
                 assigned: selected.assigned,

@@ -28,6 +28,7 @@ import {
   ArrowLeftRight,
   FileStack,
   ListChecks,
+  Repeat,
   ListTree,
   type LucideIcon,
 } from "lucide-react";
@@ -76,6 +77,7 @@ export const navGroups: NavGroup[] = [
         icon: Banknote,
         children: [
           { key: "nav.review", href: "/finances/review", icon: ListChecks },
+          { key: "nav.recurring", href: "/finances?tab=recurring", icon: Repeat },
           { key: "nav.chart", href: "/finances?tab=chart", icon: ListTree },
           { key: "nav.dunning", href: "/dunning", icon: AlertTriangle },
         ],

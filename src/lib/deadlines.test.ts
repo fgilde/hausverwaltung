@@ -85,4 +85,9 @@ describe("collectDeadlines", () => {
     const r = collectDeadlines(input, d("2026-01-01"), d("2026-12-31"));
     expect(r.map((x) => x.id)).toEqual(["task-t1", "insurance-i", "maintenance-m"]);
   });
+
+  it("Umsätze zur Prüfung mit Wiedervorlage", () => {
+    const r = collectDeadlines({ ...empty, payments: [{ id: "u", title: "Muster GmbH", dueAt: d("2026-03-25") }, { id: "v", title: "Ohne Termin", dueAt: null }] }, d("2026-03-01"), d("2026-03-31"));
+    expect(r.map((x) => [x.kind, iso(x.date), x.href])).toEqual([["PAYMENT_REVIEW", "2026-03-25", "/finances/review?view=flagged&id=u"]]);
+  });
 });

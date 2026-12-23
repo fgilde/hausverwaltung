@@ -36,7 +36,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
       where: { tenantId, date: { gte: from, lte: to } },
       select: { id: true, title: true, date: true, location: true, property: { select: { name: true } } },
     }),
-    loadDeadlines(tenantId, from, to),
+    loadDeadlines(tenantId, from, to, true),
   ]);
 
   const events: IcsEvent[] = [

@@ -15,7 +15,8 @@ export type DeadlineKind =
   | "TASK_DUE"
   | "MAINTENANCE"
   | "CONTRACT_END"
-  | "CONTRACT_NOTICE";
+  | "CONTRACT_NOTICE"
+  | "PAYMENT_REVIEW";
 
 export type Deadline = {
   kind: DeadlineKind;
@@ -43,6 +44,8 @@ export type DeadlineInput = {
   maintenance: { id: string; title: string; property: string; nextDue: Date }[];
   /** Verträge mit Ende und Kündigungsfrist in Monaten */
   contracts?: { id: string; name: string; property: string; endDate: Date | null; noticeMonths: number | null }[];
+  /** Umsätze „Zur Prüfung“ mit Wiedervorlage */
+  payments?: { id: string; title: string; dueAt: Date | null }[];
 };
 
 const day = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -108,6 +111,9 @@ export function collectDeadlines(input: DeadlineInput, from: Date, to: Date): De
     // letzter Tag, an dem die Kündigung zugehen muss
     if (c.noticeMonths) add({ kind: "CONTRACT_NOTICE", date: noticeDeadline(day(c.endDate), c.noticeMonths)!, params, href: `/contracts/${c.id}`, id: `contract-notice-${c.id}` });
   }
+
+  for (const p of input.payments ?? [])
+    if (p.dueAt) add({ kind: "PAYMENT_REVIEW", date: day(p.dueAt), params: { title: p.title }, href: `/finances/review?view=flagged&id=${p.id}`, id: `payment-review-${p.id}` });
 
   return out.sort((a, b) => +a.date - +b.date || a.kind.localeCompare(b.kind));
 }

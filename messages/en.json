@@ -84,6 +84,7 @@
     "import": "Data migration",
     "contracts": "Contracts",
     "review": "Review transactions",
+    "recurring": "Recurring expenses",
     "chart": "Chart of accounts"
   },
   "dashboard": {
@@ -879,6 +880,7 @@
     "allAccounts": "All accounts",
     "allDirections": "Incoming & outgoing",
     "dateFrom": "Date from",
+    "tab_recurring": "Recurring expenses",
     "dateTo": "Date to",
     "amountMin": "Amount from",
     "amountMax": "to",
@@ -1836,6 +1838,7 @@
   "deadline": {
     "title": "Deadlines this month",
     "empty": "No deadlines this month.",
+    "PAYMENT_REVIEW": "Check transaction: {title}",
     "LEASE_END": "Lease ends: {unit} · {property}",
     "RENT_STEP": "Graduated rent: new base rent {unit} · {property}",
     "RENT_INCREASE": "Rent increase possible (§ 558 BGB): {unit} · {property}",
@@ -2473,6 +2476,13 @@
     "ruleHit": "Rule “{name}”",
     "ok": "Correct",
     "change": "change",
+    "flagOnly": "Set aside",
+    "flagBook": "Book and mark",
+    "flagDone": "Checked",
+    "flagDue": "Follow-up",
+    "plusDay": "+ Day",
+    "plusWeek": "+ Week",
+    "flagDays": "To check: follow-up after days",
     "skip": "Skip",
     "measure": "Measure",
     "transfer": "Transfer",
@@ -2515,12 +2525,14 @@
     "view": {
       "open": "Open",
       "auto": "Automatic",
+      "flagged": "To check",
       "skipped": "Skipped",
       "done": "Done"
     },
     "empty": {
       "open": "All transactions have been reviewed.",
       "auto": "Nothing to confirm.",
+      "flagged": "Nothing marked for checking.",
       "skipped": "Nothing skipped.",
       "done": "No reviewed transactions yet."
     },
@@ -2532,6 +2544,7 @@
       "autoDone": "Automatic",
       "manual": "Manual",
       "legacy": "Existing",
+      "flagged": "To check",
       "skipped": "Skipped"
     },
     "kind": {

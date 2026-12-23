@@ -9,10 +9,10 @@ describe("Handwerker-Buchungen", () => {
   it("findet den Begriff in Gegenpartei, Notiz oder Verwendungszweck", () => {
     const p = { counterparty: null, note: "Gegenpartei: A UND B MUSTERBAU GMBH", reference: "RG 2026" };
     expect(matchesTerms(p, ["musterbau"])).toBe(true);
-    expect(matchesTerms(p, ["Backes"])).toBe(false);
+    expect(matchesTerms(p, ["Beispielbau"])).toBe(false);
     expect(matchesTerms({ counterparty: "Fa.Musterbau", note: null, reference: null }, ["MUSTERBAU"])).toBe(true);
   });
   it("Saldo: Ausgaben minus Erstattungen", () => {
-    expect(paymentBalance([{ amount: 1244.7, direction: "AUSGANG" }, { amount: 1244.7, direction: "EINGANG" }, { amount: 10.05, direction: "AUSGANG" }])).toBe(10.05);
+    expect(paymentBalance([{ amount: 1000, direction: "AUSGANG" }, { amount: 1000, direction: "EINGANG" }, { amount: 12.5, direction: "AUSGANG" }])).toBe(12.5);
   });
 });

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
-import { Download, Printer } from "lucide-react";
+import { Flag, Download, Printer } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import {
   AccountDialog,
@@ -41,7 +41,7 @@ import { OpenItemsByLease } from "@/components/open-items-by-lease";
 import { reviewWhere } from "@/server/payment-review";
 
 // Finanzen in Reitern (#53), lange Listen seitenweise.
-const TABS = ["charges", "payments", "accounts", "mandates", "io", "chart", "ea"] as const;
+const TABS = ["charges", "payments", "accounts", "mandates", "recurring", "chart", "ea", "io"] as const;
 type Tab = (typeof TABS)[number];
 const PAGE_SIZE = 50;
 
@@ -77,7 +77,7 @@ export default async function FinancesPage({
 }) {
   const sp = await searchParams;
   // Such-/Filterkriterien der Transaktionen (#62)
-  const txnFilter: TxnFilter = { acc: sp.acc, from: sp.from, to: sp.to, min: sp.min, max: sp.max, dir: sp.dir, q: sp.q };
+  const txnFilter: TxnFilter = { acc: sp.acc, from: sp.from, to: sp.to, min: sp.min, max: sp.max, dir: sp.dir, q: sp.q, flag: sp.flag };
   const txnFiltered = Object.values(txnFilter).some(Boolean);
   const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "charges";
   const page = Math.max(1, Number(sp.page) || 1);
@@ -489,6 +489,10 @@ export default async function FinancesPage({
               –
               <input name="max" inputMode="decimal" defaultValue={txnFilter.max} placeholder={t("finances.amountMax")} className={cn(filterCls, "w-24")} />
             </span>
+            <label className="flex items-center gap-1.5 text-sm">
+              <input type="checkbox" name="flag" value="1" defaultChecked={txnFilter.flag === "1"} className="size-4 accent-primary" />
+              {t("review.view.flagged")}
+            </label>
             <Button type="submit" size="sm" variant="outline">{t("common.search")}</Button>
             {txnFiltered && (
               <Button size="sm" variant="ghost" render={<Link href={href("payments")} />}>
@@ -535,6 +539,14 @@ export default async function FinancesPage({
                     >
                       {p.reference || (p.charge ? t(`chargeType.${p.charge.type}`) : "")}
                       {p.note ? <span className="mt-0.5 block text-xs italic">{p.note}</span> : null}
+                      {p.flaggedAt ? (
+                        <Link href={`/finances/review?view=flagged&id=${p.id}`} className="mt-0.5 flex items-start gap-1 text-xs font-medium text-orange-700 hover:underline dark:text-orange-400" data-testid={`pay-flag-${p.id}`}>
+                          <Flag className="mt-0.5 size-3.5 shrink-0" />
+                          {[[t("review.view.flagged"), p.flagDueAt && date(p.flagDueAt, df)].filter(Boolean).join(" · "), p.flagNote].filter(Boolean).join(": ")}
+                        </Link>
+                      ) : (
+                        p.flagNote && <span className="mt-0.5 block text-xs italic">{p.flagNote}</span>
+                      )}
                       {p.partnerEntry && (
                         <Badge variant="outline" className="mt-0.5 flex w-fit">
                           {t(`partners.type.${p.partnerEntry.type}`)} ·{" "}
@@ -724,9 +736,9 @@ export default async function FinancesPage({
             </Button>
         </CardContent>
       </Card>
-      <ExpenseRulesCard tenantId={tenantId} currency={currency} />
         </>
       )}
+      {tab === "recurring" && <ExpenseRulesCard tenantId={tenantId} currency={currency} />}
       {/* Kontenplan und Einnahmen-Ausgaben-Übersicht (#202) */}
       {tab === "chart" && <CostAccountsTab tenantId={tenantId} />}
       {tab === "ea" && <EaTab tenantId={tenantId} propertyId={sp.prop} year={sp.y} group={sp.g} locale={locale} currency={currency} df={df} />}

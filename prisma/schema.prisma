@@ -149,6 +149,7 @@ model Tenant {
   partialNkFirst      Boolean @default(false) // NK vor Kaltmiete
   partialArrearsFirst Boolean @default(true) // Rückstände zuerst
   partialOverpayToNk  Boolean @default(true) // Überzahlung als NK-Vorauszahlung
+  flagDays            Int     @default(7) // Umsätze „Zur Prüfung“: Wiedervorlage nach Tagen
 
   // E-Mail-Benachrichtigungen an Verwalter (#77): aktivierte Arten (lib/notify-kinds),
   // notifyCursorAt = Ende des zuletzt geprüften Zeitfensters
@@ -934,6 +935,9 @@ model Payment {
   // Umsatz-Assistent: geprüft am (null = noch durchzugehen); Umbuchung von/auf eigenes Konto
   reviewedAt        DateTime?
   skippedAt         DateTime? // zurückgestellt, bleibt offen, bis wieder aufgenommen
+  flaggedAt         DateTime? // „Zur Prüfung“: es fehlt noch etwas; gebucht oder noch offen
+  flagNote          String? // was fehlt; bleibt nach der Prüfung stehen
+  flagDueAt         DateTime? // Wiedervorlage im Kalender (Kalendertag); nur solange markiert
   transferAccountId String?
   transferAccount   Account?          @relation("PaymentTransfer", fields: [transferAccountId], references: [id], onDelete: SetNull)
   chargeId          String?

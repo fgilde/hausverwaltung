@@ -84,6 +84,7 @@
     "import": "Datenübernahme",
     "contracts": "Verträge",
     "review": "Umsätze prüfen",
+    "recurring": "Wiederkehrende Ausgaben",
     "chart": "Kontenplan"
   },
   "dashboard": {
@@ -879,6 +880,7 @@
     "allAccounts": "Alle Konten",
     "allDirections": "Ein- & Ausgänge",
     "dateFrom": "Datum von",
+    "tab_recurring": "Wiederkehrende Ausgaben",
     "dateTo": "Datum bis",
     "amountMin": "Betrag ab",
     "amountMax": "bis",
@@ -1836,6 +1838,7 @@
   "deadline": {
     "title": "Fristen dieses Monats",
     "empty": "Keine Fristen in diesem Monat.",
+    "PAYMENT_REVIEW": "Umsatz prüfen: {title}",
     "LEASE_END": "Vertragsende: {unit} · {property}",
     "RENT_STEP": "Staffelmiete: neue Kaltmiete {unit} · {property}",
     "RENT_INCREASE": "Mieterhöhung möglich (§ 558 BGB): {unit} · {property}",
@@ -2473,6 +2476,13 @@
     "ruleHit": "Regel „{name}“",
     "ok": "Passt",
     "change": "ändern",
+    "flagOnly": "Zurücklegen",
+    "flagBook": "Buchen und markieren",
+    "flagDone": "Geprüft",
+    "flagDue": "Wiedervorlage",
+    "plusDay": "+ Tag",
+    "plusWeek": "+ Woche",
+    "flagDays": "Zur Prüfung: Wiedervorlage nach Tagen",
     "skip": "Überspringen",
     "measure": "Maßnahme",
     "transfer": "Umbuchung",
@@ -2515,12 +2525,14 @@
     "view": {
       "open": "Offen",
       "auto": "Automatisch",
+      "flagged": "Zur Prüfung",
       "skipped": "Übersprungen",
       "done": "Erledigt"
     },
     "empty": {
       "open": "Alle Umsätze sind geprüft.",
       "auto": "Nichts zu bestätigen.",
+      "flagged": "Nichts zur Prüfung markiert.",
       "skipped": "Nichts übersprungen.",
       "done": "Noch keine geprüften Umsätze."
     },
@@ -2532,6 +2544,7 @@
       "autoDone": "Automatisch",
       "manual": "Von Hand",
       "legacy": "Altbestand",
+      "flagged": "Zur Prüfung",
       "skipped": "Übersprungen"
     },
     "kind": {
