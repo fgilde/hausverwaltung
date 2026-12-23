@@ -516,7 +516,9 @@
     "occupancyStart": "desde o início do contrato ({date})",
     "occupancyFromDate": "a partir de {date}",
     "persons": "{count, plural, =1 {1 pessoa} other {# pessoas}}",
-    "newPerson": "Criar nova pessoa"
+    "newPerson": "Criar nova pessoa",
+    "extras": "Encargos etc.",
+    "endsSoon": "Em 90 dias"
   },
   "rentComponent": {
     "title": "Componentes do aluguel",
@@ -2326,7 +2328,8 @@
     "count": "{total} registros",
     "countFiltered": "{visible} de {total}",
     "noMatches": "Nenhum resultado",
-    "csvHint": "Baixar as linhas exibidas como CSV"
+    "csvHint": "Baixar as linhas exibidas como CSV",
+    "sum": "Total"
   },
   "costAccounts": {
     "account": "Conta",

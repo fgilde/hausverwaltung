@@ -1,5 +1,6 @@
 import type { Currency } from "@/lib/currency";
 import { money } from "@/lib/format";
+import { Link } from "@/i18n/navigation";
 
 // Kompakte, abhängigkeitsfreie SVG-Charts fürs Dashboard.
 // Farbpaar (Soll/Zahlung) ist CVD-geprüft; Werte zusätzlich als Label/Tooltip.
@@ -12,7 +13,7 @@ export function MonthlyBars({
   currency,
   labels,
 }: {
-  data: { label: string; soll: number; zahlung: number }[];
+  data: { label: string; soll: number; zahlung: number; href: string }[];
   locale: string;
   currency: Currency;
   labels: { soll: string; zahlung: string };
@@ -40,7 +41,8 @@ export function MonthlyBars({
           const hs = (d.soll / max) * chartH;
           const hz = (d.zahlung / max) * chartH;
           return (
-            <g key={i}>
+            <Link key={i} href={d.href} aria-label={d.label} data-testid={`dash-month-${i}`} className="group">
+              <rect x={i * groupW} y={0} width={groupW} height={H} rx={4} className="fill-transparent group-hover:fill-muted/60" />
               <rect x={cx - barW - 1} y={H - padB - hs} width={barW} height={hs} rx={3} fill={SOLL}>
                 <title>{`${d.label} · ${labels.soll}: ${money(d.soll, locale, currency)}`}</title>
               </rect>
@@ -50,7 +52,7 @@ export function MonthlyBars({
               <text x={cx} y={H - padB + 15} textAnchor="middle" className="fill-muted-foreground" fontSize={11}>
                 {d.label}
               </text>
-            </g>
+            </Link>
           );
         })}
       </svg>
@@ -94,14 +96,14 @@ export function OccupancyDonut({
         </text>
       </svg>
       <div className="space-y-2 text-sm">
-        <div className="flex items-center gap-2">
+        <Link href="/units?f.status=occupied" className="flex items-center gap-2 hover:underline">
           <span className="size-3 rounded-sm" style={{ background: "#059669" }} />
           {labels.occupied}: <span className="font-medium">{occupied}</span>
-        </div>
-        <div className="flex items-center gap-2">
+        </Link>
+        <Link href="/units?f.status=vacant" className="flex items-center gap-2 hover:underline">
           <span className="size-3 rounded-sm bg-muted" />
           {labels.vacant}: <span className="font-medium">{vacant}</span>
-        </div>
+        </Link>
       </div>
     </div>
   );

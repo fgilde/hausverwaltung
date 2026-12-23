@@ -516,7 +516,9 @@
     "occupancyStart": "ab Vertragsbeginn ({date})",
     "occupancyFromDate": "ab {date}",
     "persons": "{count, plural, =1 {1 Person} other {# Personen}}",
-    "newPerson": "Neue Person anlegen"
+    "newPerson": "Neue Person anlegen",
+    "extras": "Nebenkosten u. a.",
+    "endsSoon": "In 90 Tagen"
   },
   "rentComponent": {
     "title": "Miet-Bestandteile",
@@ -2326,7 +2328,8 @@
     "count": "{total} Einträge",
     "countFiltered": "{visible} von {total}",
     "noMatches": "Keine Treffer",
-    "csvHint": "Angezeigte Zeilen als CSV herunterladen"
+    "csvHint": "Angezeigte Zeilen als CSV herunterladen",
+    "sum": "Summe"
   },
   "costAccounts": {
     "account": "Konto",

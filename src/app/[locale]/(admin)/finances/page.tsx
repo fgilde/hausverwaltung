@@ -118,7 +118,7 @@ export default async function FinancesPage({
       include: {
         account: { select: { name: true } },
         // Mieter der Sollstellung als Gegenseite für manuell erfasste Zahlungen (#60)
-        charge: { select: { type: true, lease: { select: { renters: { select: { person: { select: { firstName: true, lastName: true } } } } } } } },
+        charge: { select: { type: true, lease: { select: { id: true, unit: { select: { label: true } }, renters: { select: { person: { select: { firstName: true, lastName: true } } } } } } } },
         documents: { select: { id: true, name: true } },
         // Aufteilung (#106): alle Teile der ursprünglichen Buchung für die Zuordnung im Dialog
         splits: { select: { amount: true, chargeId: true } },
@@ -511,6 +511,11 @@ export default async function FinancesPage({
                       {p.counterparty ||
                         p.charge?.lease?.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") ||
                         "—"}
+                      {p.charge?.lease && (
+                        <Link href={`/leases/${p.charge.lease.id}`} className="block text-xs text-muted-foreground hover:underline" data-testid={`pay-lease-${p.id}`}>
+                          {t("leases.unit")} {p.charge.lease.unit.label}
+                        </Link>
+                      )}
                       {p.counterpartyIban && (
                         <span className="block font-mono text-xs text-muted-foreground">{p.counterpartyIban}</span>
                       )}

@@ -1,6 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { recurringComponentAmountAt } from "@/lib/rent-components";
+import { recurringComponentAmountAt, rentColdAt } from "@/lib/rent-components";
 import {
   Building2,
   DoorOpen,
@@ -83,7 +83,10 @@ export default async function DashboardPage() {
     }),
     prisma.lease.findMany({
       where: { tenantId, startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: now } }] },
-      include: { components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } } },
+      include: {
+        components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+        adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
+      },
     }),
     prisma.charge.findMany({ where: { tenantId }, include: { payments: { select: { amount: true } } } }),
     prisma.ticket.count({ where: { tenantId, status: { not: "ERLEDIGT" } } }),
@@ -103,7 +106,7 @@ export default async function DashboardPage() {
   const rate = totalUnits ? Math.round((occupied / totalUnits) * 100) : 0;
 
   const monthlyRent = leases.reduce(
-    (a, l) => a + Number(l.rentCold) + recurringComponentAmountAt(l.components, now),
+    (a, l) => a + rentColdAt(l.rentCold, l.adjustments, now) + recurringComponentAmountAt(l.components, now),
     0,
   );
   let totalOpen = 0;
@@ -127,15 +130,15 @@ export default async function DashboardPage() {
   const stats: Record<(typeof STAT_TILES)[number], Stat> = {
     properties: { value: String(properties.length), icon: Building2, href: "/properties" },
     units: { value: String(totalUnits), icon: DoorOpen, href: "/units" },
-    occupied: { value: String(occupied), icon: KeyRound, sub: `${t("dashboard.occupancyRate")}: ${rate}%` },
+    occupied: { value: String(occupied), icon: KeyRound, sub: `${t("dashboard.occupancyRate")}: ${rate}%`, href: "/units?f.status=occupied" },
     vacant: { value: String(vacant), icon: DoorClosed, href: "/leasing" },
-    monthlyRent: { value: money(monthlyRent, locale, currency), icon: Banknote },
-    openItemsValue: { value: money(totalOpen, locale, currency), icon: Coins, href: "/finances?status=OVERDUE" },
+    monthlyRent: { value: money(monthlyRent, locale, currency), icon: Banknote, href: "/leases?sort=unit:asc" },
+    openItemsValue: { value: money(totalOpen, locale, currency), icon: Coins, href: "/finances" },
     bookedTx: {
       value: `${booked.length} / ${monthPayments.length}`,
       icon: ArrowLeftRight,
       sub: t("dashboard.bookedSub", { inc: money(sumDir("EINGANG"), locale, currency), out: money(sumDir("AUSGANG"), locale, currency) }),
-      href: "/finances?tab=payments",
+      href: `/finances?tab=payments&from=${monthStart.toISOString().slice(0, 10)}`,
     },
     openTickets: { value: String(openTickets), icon: Wrench, href: "/tickets" },
     dueMaintenance: { value: String(dueMaintenance), icon: CalendarClock, href: "/tickets" },
@@ -148,7 +151,7 @@ export default async function DashboardPage() {
   const toReview = await prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null } });
   if (toReview > 0) insights.push({ text: t("dashboard.insightReview", { count: toReview }), href: "/finances/review" });
   if (overdueCount > 0) insights.push({ text: t("dashboard.insightOverdue", { count: overdueCount }), href: "/finances?status=OVERDUE" });
-  if (expiringLeases.length > 0) insights.push({ text: t("dashboard.insightExpiring", { count: expiringLeases.length }), href: "/leases" });
+  if (expiringLeases.length > 0) insights.push({ text: t("dashboard.insightExpiring", { count: expiringLeases.length }), href: "/leases?f.status=*&f.ends=90&sort=end:asc" });
   if (openTickets > 0) insights.push({ text: t("dashboard.insightTickets", { count: openTickets }), href: "/tickets" });
   if (dueMaintenance > 0) insights.push({ text: t("dashboard.insightMaintenance", { count: dueMaintenance }), href: "/tickets" });
   if (upcomingMaint > 0) insights.push({ text: t("dashboard.insightUpcomingMaint", { count: upcomingMaint }), href: "/calendar" });
@@ -166,7 +169,9 @@ export default async function DashboardPage() {
       .filter((p) => { const x = new Date(p.date); return x.getUTCFullYear() === y && x.getUTCMonth() === m; })
       .reduce((a, p) => a + Number(p.amount), 0);
     const label = new Intl.DateTimeFormat(intlLocale(locale), { month: "short" }).format(d);
-    return { label, soll, zahlung };
+    const iso = (x: Date) => x.toISOString().slice(0, 10);
+    const href = `/finances?tab=payments&dir=EINGANG&from=${iso(d)}&to=${iso(new Date(Date.UTC(y, m + 1, 0)))}`;
+    return { label, soll, zahlung, href };
   });
 
   const statCard = (k: (typeof STAT_TILES)[number]) => {
