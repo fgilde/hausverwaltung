@@ -5,11 +5,12 @@ export function intlLocale(locale: string): string {
 }
 
 // Währungs-Default-Locale für Intl, unabhängig von UI-Sprache.
-// CZK/CHF sind regionalspezifisch genug, dass die Defaults der UI (de-DE/en-US) sie
+// CZK/CHF/UAH sind regionalspezifisch genug, dass die Defaults der UI (de-DE/en-US) sie
 // falsch formatierten.
 const CURRENCY_LOCALE: Record<string, string> = {
   CZK: "cs-CZ",
   CHF: "de-CH",
+  UAH: "uk-UA",
 };
 
 export function money(value: number | string, locale = "de", currency = "EUR", pdf = false) {

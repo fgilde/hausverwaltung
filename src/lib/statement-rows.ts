@@ -1,4 +1,5 @@
 import type { StatementItem } from "@/lib/allocation/statement";
+import type { Currency } from "@/lib/currency";
 
 // Zeilen der Einzelabrechnung (#94): je Kostenposition Gesamtkosten, Schlüssel, Verteilung
 // (Anteil der Einheit am Verteilerkreis), Zeitanteil und Betrag. Rein, damit testbar;
@@ -32,11 +33,11 @@ type CostRef = {
 };
 
 /** Bezeichnung einer Kostenposition, bei Leistungszeitraum mit dem anteiligen Teil. */
-export function costTitle(c: CostRef, costLabel: (type: string) => string): string {
+export function costTitle(c: CostRef, costLabel: (type: string) => string, currency: Currency = "EUR"): string {
   const base = `${costLabel(c.type)}${c.note ? ` (${c.note})` : ""}`;
   const s = c.serviceShare;
   if (!s) return base;
-  const full = c.fullAmount != null ? ` von ${num(c.fullAmount)} €` : "";
+  const full = c.fullAmount != null ? ` von ${num(c.fullAmount)} ${currency === "EUR" ? "€" : currency}` : "";
   return `${base}, anteilig ${s.text} (${s.days}/${s.totalDays} Tage${full})`;
 }
 
@@ -75,11 +76,12 @@ export function statementRows(
   costLabel: (type: string) => string,
   /** Zeitanteil als Text, z. B. "7/12" oder "139/365 Tage" (#108) */
   timeShare: string,
+  currency: Currency = "EUR",
 ): StatementRow[] {
   const byId = new Map(costs.map((c) => [c.id, c]));
   return items.map((i) => {
     const c = byId.get(i.costId);
-    const name = c ? costTitle(c, costLabel) : i.costId;
+    const name = c ? costTitle(c, costLabel, currency) : i.costId;
     // Externe Abrechnung (#120): „lt. Abrechnung ista vom 12.03.2026“
     const ext = c?.externalProvider
       ? ` lt. Abrechnung ${c.externalProvider}${c.externalDate ? ` vom ${c.externalDate.toLocaleDateString("de-DE", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" })}` : ""}`

@@ -33,6 +33,11 @@ describe("Zeilen der Einzelabrechnung (#94)", () => {
     expect(r.key).toBe("Einzelabrechnung");
     expect(r.basis).toBe("1.068,24 von 6.475,88");
   });
+  it("Leistungszeitraum: Gesamtbetrag in der Buchungswährung, im PDF als ISO-Code", () => {
+    const part = [{ id: "c", type: "GRUNDSTEUER", note: null, fullAmount: 1200, serviceShare: { days: 73, totalDays: 365, text: "01.01.–14.03." } }];
+    expect(statementRows([item({})], part, label, "12/12")[0].label).toBe("Grundsteuer, anteilig 01.01.–14.03. (73/365 Tage von 1.200,00 €)");
+    expect(statementRows([item({})], part, label, "12/12", "UAH")[0].label).toBe("Grundsteuer, anteilig 01.01.–14.03. (73/365 Tage von 1.200,00 UAH)");
+  });
   it("Fallback auf Fläche wird gekennzeichnet (#126)", () => {
     const r = statementRows([item({ costId: "h", fallback: true })], costs, label, "12/12")[0];
     expect(r.key).toBe("Wohnfläche (keine Verbrauchswerte)");
