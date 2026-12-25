@@ -228,7 +228,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const money2 = (n: number) => money(n, "de", currency, true);
   const costName = (id: string) => {
     const c = st.costs.find((x) => x.id === id);
-    return c ? costTitle(c, (k) => costLabel(k)) : id;
+    return c ? costTitle(c, (k) => costLabel(k), currency) : id;
   };
   const place = senderLines(t?.address).city || st.property.city;
   const fmt = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "UTC" });
@@ -242,7 +242,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const heatingPct = t?.heatingConsumptionPct ?? 70;
 
   const single = (u: (typeof units)[number]) => {
-    const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare);
+    const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare, currency);
     const first = recipients.get(u.renterPersonIds[0]) ?? [];
     const notes = [
       "Zeitanteil: Monate Ihres Nutzungszeitraums von 12 Monaten, bei Ein- oder Auszug im Laufe eines Monats Ihre Tage von den Tagen des Jahres; bei Verbrauchskosten Ihr Anteil am Verbrauch der Einheit. Kosten für Zeiten ohne Mietverhältnis (Leerstand) trägt der Vermieter.",
