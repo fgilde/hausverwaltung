@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { money } from "@/lib/format";
 import { BRAKE_EXEMPTIONS, exceedsCap, lettingOptions } from "@/lib/new-letting";
 
 /** Assistent Neuvermietung: Mietpreisbremse und Ausnahme wählen, Vorschlag übernehmen oder eigenen Betrag eingeben. */
@@ -27,7 +28,7 @@ export function NewRentPicker({
   const [brake, setBrake] = useState(initial.brake);
   const [exempt, setExempt] = useState(initial.exempt ?? "");
   const [rent, setRent] = useState(initial.rent != null ? String(initial.rent) : "");
-  const m = (x: number) => x.toLocaleString(locale, { style: "currency", currency });
+  const m = (x: number) => money(x, locale, currency);
   const o = lettingOptions({
     area,
     prevRent,

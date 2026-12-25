@@ -4,7 +4,7 @@ import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { loadDeadlines } from "@/server/deadlines";
 import { CalendarFeedCard } from "@/components/calendar-feed-card";
 import { prisma } from "@/lib/prisma";
-import { date, intlLocale } from "@/lib/format";
+import { date, intlLocale, weekdayNames } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -107,10 +107,7 @@ export default async function CalendarPage({
     month: "long",
     year: "numeric",
   }).format(new Date(Date.UTC(year, month, 1)));
-  const weekdays =
-    locale === "de"
-      ? ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-      : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const weekdays = weekdayNames(locale);
 
   const kindDot = (k: CalEvent["kind"]) =>
     k === "maintenance" ? "bg-amber-500" : k === "meeting" ? "bg-violet-500" : k === "deadline" ? "bg-red-500" : "bg-primary";
@@ -130,7 +127,7 @@ export default async function CalendarPage({
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base capitalize">{monthName}</CardTitle>
+          <CardTitle className="text-base first-letter:uppercase">{monthName}</CardTitle>
           <div className="flex gap-1">
             <Button variant="outline" size="icon" render={<Link href={`/calendar?year=${prev.year}&month=${prev.month}`} />}>
               <ChevronLeft className="size-4" />

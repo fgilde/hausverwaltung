@@ -406,6 +406,7 @@
     "currentTenant": "Current tenant"
   },
   "unitDetail": {
+    "roomCount": "{count} Rooms",
     "meters": "Meters",
     "newMeter": "New meter",
     "noMeters": "No meters recorded.",

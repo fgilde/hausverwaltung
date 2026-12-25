@@ -406,6 +406,7 @@
     "currentTenant": "Inquilino atual"
   },
   "unitDetail": {
+    "roomCount": "{count} Cômodos",
     "meters": "Medidores",
     "newMeter": "Novo medidor",
     "noMeters": "Nenhum medidor registrado.",

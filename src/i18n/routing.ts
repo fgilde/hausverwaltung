@@ -1,10 +1,10 @@
 import { defineRouting } from "next-intl/routing";
 
-const locales = ["de", "en", "pt-BR"] as const;
+const locales = ["de", "en", "pt-BR", "uk"] as const;
 type AppLocale = (typeof locales)[number];
 
 /**
- * Standardsprache der Instanz aus HAVEWA_DEFAULT_LOCALE (de, en, pt-BR); sonst Deutsch.
+ * Standardsprache der Instanz aus HAVEWA_DEFAULT_LOCALE (de, en, pt-BR, uk); sonst Deutsch.
  * Wird zur Laufzeit gelesen (Middleware, Server), im Client-Bundle ist sie undefiniert:
  * dort zählen nur die Sprachliste und die Sprache aus der URL.
  */
@@ -23,4 +23,5 @@ export const localeLabels: Record<AppLocale, string> = {
   de: "Deutsch",
   en: "English",
   "pt-BR": "Português (Brasil)",
+  uk: "Українська",
 };
