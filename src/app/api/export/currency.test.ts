@@ -25,8 +25,8 @@ describe("EUR-only export routes", () => {
   });
   afterEach(() => vi.resetAllMocks());
 
-  it.each([datev, sepa])("blocks direct export requests for CZK before loading payment data", async (exportRoute) => {
-    db.tenant.mockResolvedValue({ name: "Test", currency: "CZK" });
+  it.each([[datev, "CZK"], [sepa, "CZK"], [datev, "UAH"], [sepa, "UAH"]])("blocks direct export requests for non-EUR ledgers before loading payment data (%#)", async (exportRoute, currency) => {
+    db.tenant.mockResolvedValue({ name: "Test", currency });
     const response = await exportRoute();
     expect(response.status).toBe(403);
     expect(response.headers.get("Content-Disposition")).toBeNull();

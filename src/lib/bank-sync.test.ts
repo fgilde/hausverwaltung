@@ -24,6 +24,7 @@ vi.mock("@/lib/adapters/enablebanking", async (original) => ({
 it.each([
   { currency: "EUR", amounts: [1, 4] },
   { currency: "CZK", amounts: [3] },
+  { currency: "UAH", amounts: [] },
 ])("finishes a mixed-currency sync for a $currency ledger", async ({ currency, amounts }) => {
   vi.clearAllMocks();
   getTenantCurrency.mockResolvedValue(currency);
