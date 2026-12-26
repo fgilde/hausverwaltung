@@ -2626,5 +2626,53 @@
       "casavi": "Die Stammdaten-CSV (Liegenschaften, Einheiten, Kontakte), wie sie für casavi erzeugt wird, lässt sich direkt einlesen.",
       "zensus": "Der Export für die Gebäude- und Wohnungszählung 2022 (CSV ohne Kopfzeile) ist in vielen Programmen vorhanden, auch in Domus 1000 und Immoware24. Er enthält Gebäude, Wohnungen, Fläche, Zimmer, Nettokaltmiete und Namen der Bewohner, aber keine Kontaktdaten und keinen Mietbeginn."
     }
+  },
+  "landRegister": {
+    "title": "Grundbuch",
+    "acquisition": "Erwerb",
+    "acqType": "Art",
+    "acq": {
+      "KAUF": "Kauf",
+      "SCHENKUNG": "Schenkung",
+      "UEBERTRAGUNG": "Übertragung",
+      "ERBSCHAFT": "Erbschaft",
+      "ZWANGSVERSTEIGERUNG": "Zwangsversteigerung",
+      "SONSTIGES": "Sonstiges"
+    },
+    "notary": "Notar",
+    "deed": "Urkunde",
+    "deedNo": "UR-Nr.",
+    "deedDate": "Urkunde vom",
+    "possessionDate": "Übergang Nutzen und Lasten",
+    "document": "Beleg",
+    "note": "Notiz",
+    "parcels": "Flurstücke",
+    "parcel": "Flurstück",
+    "court": "Amtsgericht",
+    "district": "Grundbuch von",
+    "sheet": "Blatt",
+    "entryNo": "lfd. Nr.",
+    "gemarkung": "Gemarkung",
+    "flur": "Flur",
+    "parcelNo": "Flurstück",
+    "use": "Wirtschaftsart und Lage",
+    "area": "Fläche (m²)",
+    "landValue": "Bodenrichtwert (€/m²)",
+    "landValueShort": "Bodenrichtwert",
+    "landValueDate": "Stichtag",
+    "landValueZone": "Richtwertzone",
+    "landWorth": "Bodenwert",
+    "section": {
+      "ABT2": "Abteilung II",
+      "ABT3": "Abteilung III"
+    },
+    "kind": "Art",
+    "beneficiary": "Berechtigter",
+    "creditor": "Gläubiger",
+    "amount": "Betrag",
+    "currency": "Währung",
+    "registeredAt": "eingetragen",
+    "deletedAt": "gelöscht",
+    "none": "Keine Angaben."
   }
 }

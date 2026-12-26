@@ -2626,5 +2626,53 @@
       "casavi": "O CSV de dados mestres (imóveis, unidades, contatos) gerado para o casavi pode ser lido diretamente.",
       "zensus": "A exportação do censo alemão de 2022 de edifícios e moradias (CSV sem cabeçalho) existe em muitos programas, inclusive Domus 1000 e Immoware24. Contém edifícios, moradias, área, cômodos, aluguel base e nomes dos moradores, mas sem contatos e sem início do contrato."
     }
+  },
+  "landRegister": {
+    "title": "Registro de imóveis",
+    "acquisition": "Aquisição",
+    "acqType": "Tipo",
+    "acq": {
+      "KAUF": "Compra",
+      "SCHENKUNG": "Doação",
+      "UEBERTRAGUNG": "Transferência",
+      "ERBSCHAFT": "Herança",
+      "ZWANGSVERSTEIGERUNG": "Leilão judicial",
+      "SONSTIGES": "Outro"
+    },
+    "notary": "Tabelião",
+    "deed": "Escritura",
+    "deedNo": "Nº da escritura",
+    "deedDate": "Escritura de",
+    "possessionDate": "Transferência da posse",
+    "document": "Documento",
+    "note": "Nota",
+    "parcels": "Lotes",
+    "parcel": "Lote",
+    "court": "Cartório/tribunal",
+    "district": "Registro de",
+    "sheet": "Folha",
+    "entryNo": "Nº",
+    "gemarkung": "Distrito cadastral",
+    "flur": "Quadra",
+    "parcelNo": "Lote",
+    "use": "Uso e localização",
+    "area": "Área (m²)",
+    "landValue": "Valor de referência do terreno (€/m²)",
+    "landValueShort": "Valor de referência",
+    "landValueDate": "Data de referência",
+    "landValueZone": "Zona de valor",
+    "landWorth": "Valor do terreno",
+    "section": {
+      "ABT2": "Seção II",
+      "ABT3": "Seção III"
+    },
+    "kind": "Tipo",
+    "beneficiary": "Beneficiário",
+    "creditor": "Credor",
+    "amount": "Valor",
+    "currency": "Moeda",
+    "registeredAt": "registrado",
+    "deletedAt": "cancelado",
+    "none": "Sem dados."
   }
 }

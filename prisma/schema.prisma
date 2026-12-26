@@ -321,6 +321,9 @@ model Property {
   subcommunities    Subcommunity[]
   costEntries       CostEntry[]
   partners          PropertyPartner[] // Gesellschafter bzw. Beteiligte (GbR, Bruchteilsgemeinschaft)
+  landParcels       LandParcel[] // Grundbuch: Flurstücke
+  landEntries       LandRegisterEntry[] // Grundbuch: Abteilung II und III
+  acquisition       PropertyAcquisition? // Erwerb (Kauf, Schenkung, Übertragung …)
   features          Json                  @default("{}") // Hausakte: Ausstattung des Gebäudes (Energieausweis, Technik)
   wohnlage          String? // Wohnlage laut Mietspiegel, gilt für alle Einheiten ohne eigene Angabe
   measures          UnitMeasure[] // Maßnahmen am Haus und in den Einheiten
@@ -1208,6 +1211,8 @@ model Document {
   letterAttachments     Letter[]                 @relation("LetterAttachments") // als Anlage mitversendet (#66)
   appointments          Appointment[] // als Unterlage verknüpfte Termine (#74)
   createdAt             DateTime                 @default(now())
+  landEntries           LandRegisterEntry[]
+  acquisitions          PropertyAcquisition[]
 
   @@index([tenantId])
   @@index([propertyId])
@@ -1679,6 +1684,86 @@ model PropertyTax {
   hebesatz        Decimal? @db.Decimal(6, 2) // Prozent
   note            String?
   createdAt       DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+// Grundbuch: Flurstück(e) eines Objekts mit Grundbuchstelle (Bestandsverzeichnis)
+model LandParcel {
+  id         String   @id @default(cuid())
+  tenantId   String
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  court      String? // Amtsgericht
+  district   String? // Grundbuch von …
+  sheet      String? // Blatt
+  entryNo    String? // lfd. Nr. im Bestandsverzeichnis
+  gemarkung  String?
+  flur       String?
+  parcel     String? // Flurstück
+  use        String? // Wirtschaftsart und Lage
+  area       Decimal? @db.Decimal(12, 2) // m²
+  landValue     Decimal?  @db.Decimal(10, 2) // Bodenrichtwert €/m²
+  landValueDate DateTime? // Stichtag des Bodenrichtwerts
+  landValueZone String? // Richtwertzone
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([propertyId])
+}
+
+enum LandRegisterSection {
+  ABT2 // Lasten und Beschränkungen
+  ABT3 // Grundpfandrechte
+}
+
+// Grundbuch: Eintrag in Abteilung II oder III
+model LandRegisterEntry {
+  id           String              @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  property     Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  section      LandRegisterSection
+  entryNo      String? // lfd. Nr.
+  kind         String // z. B. Grundschuld, Reallast, Vormerkung, Wegerecht
+  beneficiary  String? // Berechtigter bzw. Gläubiger
+  amount       Decimal?            @db.Decimal(14, 2)
+  currency     String              @default("EUR")
+  registeredAt DateTime?
+  deletedAt    DateTime? // gelöscht im Grundbuch
+  note         String?
+  documentId   String?
+  document     Document?           @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
+
+  @@index([tenantId])
+  @@index([propertyId])
+}
+
+enum AcquisitionType {
+  KAUF
+  SCHENKUNG
+  UEBERTRAGUNG
+  ERBSCHAFT
+  ZWANGSVERSTEIGERUNG
+  SONSTIGES
+}
+
+// Erwerb eines Objekts (Urkunde, Übergang von Nutzen und Lasten); Kaufpreis steht am Objekt
+model PropertyAcquisition {
+  id             String           @id @default(cuid())
+  tenantId       String
+  propertyId     String           @unique
+  property       Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  type           AcquisitionType?
+  notary         String?
+  deedNo         String? // Urkundenrolle-Nr.
+  deedDate       DateTime?
+  possessionDate DateTime? // Übergang von Besitz, Nutzen und Lasten
+  documentId     String?
+  document       Document?        @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  note           String?
+  createdAt      DateTime         @default(now())
 
   @@index([tenantId])
 }

@@ -2626,5 +2626,53 @@
       "casavi": "The master data CSV (properties, units, contacts) as generated for casavi can be read directly.",
       "zensus": "The export for the German 2022 census of buildings and housing (CSV without header) exists in many programs, including Domus 1000 and Immoware24. It holds buildings, flats, area, rooms, base rent and occupant names, but no contact details and no lease start."
     }
+  },
+  "landRegister": {
+    "title": "Land register",
+    "acquisition": "Acquisition",
+    "acqType": "Type",
+    "acq": {
+      "KAUF": "Purchase",
+      "SCHENKUNG": "Gift",
+      "UEBERTRAGUNG": "Transfer",
+      "ERBSCHAFT": "Inheritance",
+      "ZWANGSVERSTEIGERUNG": "Foreclosure auction",
+      "SONSTIGES": "Other"
+    },
+    "notary": "Notary",
+    "deed": "Deed",
+    "deedNo": "Deed no.",
+    "deedDate": "Deed dated",
+    "possessionDate": "Transfer of possession",
+    "document": "Document",
+    "note": "Note",
+    "parcels": "Parcels",
+    "parcel": "Parcel",
+    "court": "Local court",
+    "district": "Register district",
+    "sheet": "Sheet",
+    "entryNo": "No.",
+    "gemarkung": "Cadastral district",
+    "flur": "Corridor",
+    "parcelNo": "Parcel",
+    "use": "Use and location",
+    "area": "Area (m²)",
+    "landValue": "Standard land value (€/m²)",
+    "landValueShort": "Standard land value",
+    "landValueDate": "Reference date",
+    "landValueZone": "Land value zone",
+    "landWorth": "Land value",
+    "section": {
+      "ABT2": "Section II",
+      "ABT3": "Section III"
+    },
+    "kind": "Type",
+    "beneficiary": "Beneficiary",
+    "creditor": "Creditor",
+    "amount": "Amount",
+    "currency": "Currency",
+    "registeredAt": "registered",
+    "deletedAt": "deleted",
+    "none": "No entries."
   }
 }
