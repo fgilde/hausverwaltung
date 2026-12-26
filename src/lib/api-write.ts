@@ -152,7 +152,9 @@ function normalize(body: Record<string, unknown>, custom: boolean) {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(body ?? {})) {
     if (v === null || v === undefined || k === "custom") continue;
-    out[k] = typeof v === "object" ? JSON.stringify(v) : String(v);
+    // Listen einfacher Werte (z. B. tags) bleiben Listen, sonst würde ["a"] zum Text '["a"]'
+    if (Array.isArray(v) && v.every((x) => x === null || typeof x !== "object")) out[k] = v.filter((x) => x != null).map(String);
+    else out[k] = typeof v === "object" ? JSON.stringify(v) : String(v);
   }
   const customData = custom && body?.custom && typeof body.custom === "object" ? (body.custom as Record<string, unknown>) : undefined;
   return { out, customData };
