@@ -1052,7 +1052,11 @@
     "presetQuarter": "Q{index} {year}",
     "presetMonth": "{month}/{year}",
     "taxDeductible": "Deductible expense (tax)",
-    "s35aLine": "§ 35a {kind}: {amount}"
+    "s35aLine": "§ 35a {kind}: {amount}",
+    "building": "Building",
+    "wholeProperty": "Whole property",
+    "buildingHint": "Only the units of this building bear the costs, e.g. central heating or common electricity of the main house only.",
+    "onlyBuilding": "only {name}"
   },
   "costType": {
     "GRUNDSTEUER": "Property tax",
@@ -1694,7 +1698,10 @@
     "tags": "Tags",
     "calibrationYear": "Calibration year",
     "newPropertyMeter": "Main/common meter",
-    "propertyLevel": "Property (common)"
+    "propertyLevel": "Property (common)",
+    "building": "Building",
+    "wholeProperty": "Whole property",
+    "buildingHint": "Main or common meter of this building only."
   },
   "readingReason": {
     "JAHRESABLESUNG": "Annual reading",

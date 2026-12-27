@@ -52,6 +52,7 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
     mea: u.mea ?? 0,
     consumption: meterConsumption(u.meters),
     subcommunityId: u.subcommunityId,
+    buildingId: u.buildingId,
     type: u.type,
     ...(u.heatingArea != null ? { heatingArea: Number(u.heatingArea) } : {}),
     rooms: u.rooms == null ? 0 : Number(u.rooms),
@@ -73,6 +74,7 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
         heating,
         consumptionShare: heating && pct != null ? pct / 100 : undefined,
         subcommunityId: c.subcommunityId,
+        buildingId: c.buildingId,
         unitTypes: c.unitTypes,
         ...(c.method === "CUSTOM" ? { shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])) } : {}),
       };

@@ -1052,7 +1052,11 @@
     "presetQuarter": "{index}. Quartal {year}",
     "presetMonth": "{month}/{year}",
     "taxDeductible": "Werbungskosten (Anlage V)",
-    "s35aLine": "§ 35a {kind}: {amount}"
+    "s35aLine": "§ 35a {kind}: {amount}",
+    "building": "Gebäude",
+    "wholeProperty": "Ganzes Objekt",
+    "buildingHint": "Nur die Einheiten dieses Gebäudes tragen die Kosten, z. B. Zentralheizung oder Allgemeinstrom nur des Haupthauses.",
+    "onlyBuilding": "nur {name}"
   },
   "costType": {
     "GRUNDSTEUER": "Grundsteuer",
@@ -1694,7 +1698,10 @@
     "tags": "Schlagworte",
     "calibrationYear": "Eichjahr",
     "newPropertyMeter": "Haupt-/Allgemeinzähler",
-    "propertyLevel": "Objekt (allgemein)"
+    "propertyLevel": "Objekt (allgemein)",
+    "building": "Gebäude",
+    "wholeProperty": "Ganzes Objekt",
+    "buildingHint": "Haupt- oder Allgemeinzähler nur dieses Gebäudes."
   },
   "readingReason": {
     "JAHRESABLESUNG": "Jahresablesung",

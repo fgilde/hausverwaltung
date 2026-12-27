@@ -1052,7 +1052,11 @@
     "presetQuarter": "{index}º trimestre {year}",
     "presetMonth": "{month}/{year}",
     "taxDeductible": "Despesa dedutível (imposto)",
-    "s35aLine": "§ 35a {kind}: {amount}"
+    "s35aLine": "§ 35a {kind}: {amount}",
+    "building": "Edifício",
+    "wholeProperty": "Imóvel inteiro",
+    "buildingHint": "Somente as unidades deste edifício arcam com os custos, p. ex. aquecimento central ou energia comum apenas da casa principal.",
+    "onlyBuilding": "somente {name}"
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",
@@ -1694,7 +1698,10 @@
     "tags": "Etiquetas",
     "calibrationYear": "Ano de aferição",
     "newPropertyMeter": "Medidor geral/comum",
-    "propertyLevel": "Imóvel (geral)"
+    "propertyLevel": "Imóvel (geral)",
+    "building": "Edifício",
+    "wholeProperty": "Imóvel inteiro",
+    "buildingHint": "Medidor principal ou comum apenas deste edifício."
   },
   "readingReason": {
     "JAHRESABLESUNG": "Leitura anual",
