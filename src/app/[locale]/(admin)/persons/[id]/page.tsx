@@ -149,7 +149,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
   return (
     <AttachmentImportProvider options={importOptions}>
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div className="space-y-1">
           <Button variant="ghost" size="sm" render={<Link href="/persons" />}>
             <ArrowLeft className="size-4" />

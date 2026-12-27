@@ -85,7 +85,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
   return (
     <AttachmentImportProvider options={importOptions}>
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div className="min-w-0 space-y-1">
           <Button variant="ghost" size="sm" render={<Link href="/communication" />}>
             <ArrowLeft className="size-4" />

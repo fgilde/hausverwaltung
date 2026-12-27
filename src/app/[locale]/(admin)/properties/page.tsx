@@ -38,12 +38,12 @@ export default async function PropertiesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("properties.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("properties.subtitle")}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" render={<a href="/api/export/properties" />}>
             <Download className="size-4" />
             {t("common.exportCsv")}

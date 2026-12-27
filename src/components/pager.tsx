@@ -17,10 +17,10 @@ export async function Pager({ page, pages, href, nativeNavigation = false }: {
     <div className="flex items-center justify-between px-1 text-sm text-muted-foreground">
       <span>{t("audit.pageOf", { page, pages })}</span>
       <div className="flex gap-1">
-        <Button variant="outline" size="icon" disabled={page <= 1} render={page <= 1 ? <span /> : <PageLink href={href(page - 1)} />}>
+        <Button variant="outline" size="icon" aria-label={t("table.prevPage")} disabled={page <= 1} render={page <= 1 ? <span /> : <PageLink href={href(page - 1)} />}>
           <ChevronLeft className="size-4" />
         </Button>
-        <Button variant="outline" size="icon" disabled={page >= pages} render={page >= pages ? <span /> : <PageLink href={href(page + 1)} />}>
+        <Button variant="outline" size="icon" aria-label={t("table.nextPage")} disabled={page >= pages} render={page >= pages ? <span /> : <PageLink href={href(page + 1)} />}>
           <ChevronRight className="size-4" />
         </Button>
       </div>

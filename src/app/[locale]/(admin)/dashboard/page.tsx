@@ -348,7 +348,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("dashboard.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("dashboard.subtitle")}</p>
@@ -397,7 +397,7 @@ export default async function DashboardPage() {
 
       {blocks.map((b) =>
         Array.isArray(b) ? (
-          <div key={b.join()} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div key={b.join()} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {b.map((k) => statCard(k as (typeof STAT_TILES)[number]))}
           </div>
         ) : (

@@ -63,12 +63,12 @@ export default async function TicketsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("tickets.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("tickets.subtitle")}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" render={<a href="/api/export/tickets" />}>
             {t("common.exportCsv")}
           </Button>

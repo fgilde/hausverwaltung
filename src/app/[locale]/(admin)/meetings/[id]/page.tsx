@@ -37,7 +37,7 @@ export default async function MeetingDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div className="space-y-1">
           <Button variant="ghost" size="sm" render={<Link href="/meetings" />}>
             <ArrowLeft className="size-4" />
@@ -52,7 +52,7 @@ export default async function MeetingDetailPage({ params }: { params: Promise<{ 
             {t(`meetingStatus.${meeting.status}`)}
           </Badge>
         </div>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           <MeetingDialog
             meeting={{
               id: meeting.id,

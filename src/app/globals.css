@@ -160,3 +160,50 @@
   .mail-html blockquote { border-left: 3px solid var(--border); padding-left: 0.8em; color: var(--muted-foreground); margin: 0 0 0.6em; }
   .mail-html.ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
 }
+
+/* Tabellen auf Handy und Tablet: Text darf umbrechen. */
+@media screen and (max-width: 1279px) {
+  [data-slot="table"] > * > tr > td {
+    white-space: normal;
+    @media (max-width: 639px) { overflow-wrap: anywhere; }
+    &.text-right:not(:has(button, a)) { white-space: nowrap; }
+  }
+}
+
+/* Karten statt Tabelle (ui/table.tsx): erste Zelle als Titel, darunter die Werte mit Beschriftung. */
+@media screen {
+  [data-slot="table"][data-cards="on"] {
+    &, & > tbody, & > tfoot { display: block; }
+    & > thead { display: none; }
+    & > tbody > tr, & > tfoot > tr {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(max(8.5rem, 22%), 1fr));
+      gap: 0.375rem 0.75rem;
+      padding: 0.75rem;
+    }
+    & > tbody > tr > td, & > tfoot > tr > td {
+      display: block;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      padding: 0;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    & td[data-label]:not([data-label=""])::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      font-weight: 400;
+      color: var(--muted-foreground);
+    }
+    & td:first-child, & td[data-wide] { grid-column: 1 / -1; }
+    & td[data-action] { grid-column-end: -1; align-self: end; }
+    & td[data-action] > .flex { flex-wrap: wrap; }
+    & td:not([data-action]) > .justify-end { justify-content: flex-start; }
+    & td:first-child::before { display: none !important; }
+    & td[data-empty] { display: none !important; }
+  }
+}
