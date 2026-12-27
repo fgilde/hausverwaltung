@@ -148,7 +148,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("fields.date")}</TableHead>
-                    <TableHead>{t("review.reference")}</TableHead>
+                    <TableHead>{t("finances.reference")}</TableHead>
                     <TableHead className="text-right">{t("fields.amount")}</TableHead>
                   </TableRow>
                 </TableHeader>
