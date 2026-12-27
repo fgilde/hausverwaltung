@@ -168,7 +168,7 @@ export function SetupWizard() {
               {SOURCE_SYSTEMS.filter((s) => s !== "other").map((s) => (
                 <option key={s} value={s}>{SYSTEM_NAMES[s]}</option>
               ))}
-              <option value="other">Andere / Other</option>
+              <option value="other">{t("migrate.otherSystem")}</option>
             </select>
             <p id="importSystemHint" className="text-xs text-muted-foreground">{t("setup.importText")}</p>
           </div>

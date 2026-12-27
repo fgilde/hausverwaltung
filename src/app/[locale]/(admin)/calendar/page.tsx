@@ -107,10 +107,10 @@ export default async function CalendarPage({
     month: "long",
     year: "numeric",
   }).format(new Date(Date.UTC(year, month, 1)));
-  const weekdays =
-    locale === "de"
-      ? ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-      : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  // 1.1.2024 war ein Montag
+  const weekdays = Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(intlLocale(locale), { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + i))),
+  );
 
   const kindDot = (k: CalEvent["kind"]) =>
     k === "maintenance" ? "bg-amber-500" : k === "meeting" ? "bg-violet-500" : k === "deadline" ? "bg-red-500" : "bg-primary";

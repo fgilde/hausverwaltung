@@ -749,6 +749,8 @@
     "applicationId": "ID do aplicativo",
     "privateKey": "Chave privada (PEM)",
     "psuType": "Tipo de usuário",
+    "psuBusiness": "Empresarial",
+    "psuPersonal": "Pessoal",
     "baseUrl": "URL base da API",
     "save": "Salvar",
     "saved": "Salvo",
@@ -2659,6 +2661,7 @@
     "movedOut": "Saída {date}"
   },
   "migrate": {
+    "otherSystem": "Outro",
     "title": "Migração de dados",
     "subtitle": "Trazer imóveis, unidades, pessoas e contratos de outro sistema",
     "welcome": "Bem-vindo! Traga aqui o seu portfólio do sistema anterior. Você também pode fazer isso depois.",

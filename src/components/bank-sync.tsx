@@ -55,8 +55,8 @@ export function BankConnectorConfig({ connector, redirectUrl }: { connector: Con
                 defaultValue={connector?.psuType ?? "business"}
                 className="flex h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30"
               >
-                <option value="business">business</option>
-                <option value="personal">personal</option>
+                <option value="business">{t("psuBusiness")}</option>
+                <option value="personal">{t("psuPersonal")}</option>
               </select>
             </div>
             <div className="space-y-1">

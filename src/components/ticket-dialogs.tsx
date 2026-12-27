@@ -1,5 +1,7 @@
 import { Plus, Pencil, MessageSquare } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getDateLocale } from "@/lib/date-locale";
+import { dateTime, wallTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField, TextAreaField } from "@/components/form-fields";
@@ -223,7 +225,7 @@ export async function TicketHistoryDialog({
   updates: { id: string; createdAt: Date; author: string | null; status: string | null; visitAt: Date | null; message: string | null }[];
 }) {
   const t = await getTranslations();
-  const when = (d: Date) => d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+  const dl = await getDateLocale(await getLocale());
   return (
     <CrudDialog
       trigger={
@@ -244,9 +246,9 @@ export async function TicketHistoryDialog({
           {updates.map((u) => (
             <li key={u.id} className="rounded-lg border p-2 text-sm">
               <div className="text-xs text-muted-foreground">
-                {when(u.createdAt)} · {u.author ?? "—"}
+                {dateTime(u.createdAt, dl)} · {u.author ?? "—"}
                 {u.status && <> · {t(`ticketStatus.${u.status}`)}</>}
-                {u.visitAt !== null && <> · {t("tickets.visit")}: {when(u.visitAt)}</>}
+                {u.visitAt !== null && <> · {t("tickets.visit")}: {wallTime(u.visitAt, dl)}</>}
               </div>
               {u.message && <p className="mt-1 whitespace-pre-wrap">{u.message}</p>}
             </li>
