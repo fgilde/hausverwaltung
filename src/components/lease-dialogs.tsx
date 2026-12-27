@@ -540,7 +540,7 @@ export async function ReductionDialog({ leaseId, reduction }: { leaseId: string;
   );
 }
 
-type ResidentEdit = { id: string; personId: string | null; name: string | null; moveIn: Date | null; moveOut: Date | null; note: string | null };
+type ResidentEdit = { id: string; personId: string | null; name: string | null; moveIn: Date | null; moveOut: Date | null; note: string | null; counted: boolean };
 
 /** Mitbewohner ohne Vertragspartei-Status; optional Personenstand mitführen. */
 export async function ResidentDialog({ leaseId, persons, resident }: { leaseId: string; persons: Opt[]; resident?: ResidentEdit }) {
@@ -570,7 +570,7 @@ export async function ResidentDialog({ leaseId, persons, resident }: { leaseId: 
       </div>
       <TextField name="note" label={t("resident.note")} required={false} defaultValue={resident?.note ?? undefined} />
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="adjustPersons" defaultChecked={!resident} className="size-4" data-testid="resident-adjust" />
+        <input type="checkbox" name="adjustPersons" defaultChecked={resident ? resident.counted : true} className="size-4" data-testid="resident-adjust" />
         {t("resident.adjustPersons")}
       </label>
     </CrudDialog>
