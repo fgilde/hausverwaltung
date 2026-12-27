@@ -1,5 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
@@ -112,11 +113,11 @@ export default async function DunningPage({
               <DataBody colSpan={7}>
                 {rows.map((r) => (
                   <DataRow key={r.propertyId} sort={{ name: r.name, debtors: r.debitoren.size, open: r.opOpen, dunned: r.opGemahnt, notDunned: r.opNichtGemahnt, delay: r.maxVerzug, debt: r.schuld }} search={r.name}>
-                    <TableCell className="font-medium">{r.name}</TableCell>
+                    <TableCell className="font-medium">{r.propertyId === "__none__" ? r.name : <Link href={`/properties/${r.propertyId}`} className="hover:underline">{r.name}</Link>}</TableCell>
                     <TableCell className="text-right">{r.debitoren.size}</TableCell>
-                    <TableCell className="text-right">{r.opOpen}</TableCell>
+                    <TableCell className="text-right"><Link href="/finances" className="hover:underline">{r.opOpen}</Link></TableCell>
                     <TableCell className="text-right">{r.opGemahnt}</TableCell>
-                    <TableCell className="text-right text-destructive">{r.opNichtGemahnt}</TableCell>
+                    <TableCell className="text-right text-destructive"><Link href="/finances?status=OVERDUE" className="hover:underline">{r.opNichtGemahnt}</Link></TableCell>
                     <TableCell className="text-right">{r.maxVerzug}</TableCell>
                     <TableCell className="text-right font-medium">{money(r.schuld, locale, currency)}</TableCell>
                   </DataRow>

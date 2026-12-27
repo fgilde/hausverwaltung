@@ -116,6 +116,10 @@
     "insightExpiring": "{count, plural, one {# Vertrag läuft in 90 Tagen aus} other {# Verträge laufen in 90 Tagen aus}}",
     "insightUpcomingMaint": "{count, plural, one {# Wartung in 30 Tagen fällig} other {# Wartungen in 30 Tagen fällig}}",
     "chartCashflow": "Sollstellung & Zahlungseingang (6 Monate)",
+    "chartMode": {
+      "assigned": "Zuordnungsmonat",
+      "booked": "Buchungsmonat"
+    },
     "chartSoll": "Sollstellung",
     "chartZahlung": "Zahlungseingang",
     "chartOccupancy": "Auslastung",
@@ -529,7 +533,9 @@
     "occupancyStart": "ab Vertragsbeginn ({date})",
     "occupancyFromDate": "ab {date}",
     "persons": "{count, plural, =1 {1 Person} other {# Personen}}",
-    "newPerson": "Neue Person anlegen"
+    "newPerson": "Neue Person anlegen",
+    "extras": "Nebenkosten u. a.",
+    "endsSoon": "In 90 Tagen"
   },
   "rentComponent": {
     "title": "Miet-Bestandteile",
@@ -882,6 +888,7 @@
     "allDirections": "Ein- & Ausgänge",
     "dateFrom": "Datum von",
     "tab_recurring": "Wiederkehrende Ausgaben",
+    "forMonth": "für Monat",
     "dateTo": "Datum bis",
     "amountMin": "Betrag ab",
     "amountMax": "bis",
@@ -2367,7 +2374,8 @@
     "count": "{total} Einträge",
     "countFiltered": "{visible} von {total}",
     "noMatches": "Keine Treffer",
-    "csvHint": "Angezeigte Zeilen als CSV herunterladen"
+    "csvHint": "Angezeigte Zeilen als CSV herunterladen",
+    "sum": "Summe"
   },
   "costAccounts": {
     "account": "Konto",
