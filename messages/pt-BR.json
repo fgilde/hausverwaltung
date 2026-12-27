@@ -85,7 +85,8 @@
     "contracts": "Contratos",
     "review": "Revisar transações",
     "recurring": "Despesas recorrentes",
-    "chart": "Plano de contas"
+    "chart": "Plano de contas",
+    "houseFile": "Dossiê do prédio"
   },
   "dashboard": {
     "title": "Painel",
@@ -2365,7 +2366,10 @@
       }
     },
     "house": "Prédio",
-    "houseTitle": "Arquivo do prédio"
+    "houseTitle": "Arquivo do prédio",
+    "addComment": "Comentário",
+    "comment": "Comentário",
+    "addFile": "Foto/fatura"
   },
   "table": {
     "search": "Pesquisar na tabela …",
@@ -2830,5 +2834,26 @@
     "history": "Histórico de valores",
     "since": "a partir de {date}",
     "overdue": "Pagamento atrasado – último pagamento em {date}."
+  },
+  "houseStatus": {
+    "house": "Últimas obras",
+    "unit": "Últimas obras",
+    "part": "Componente",
+    "place": "Unidade",
+    "last": "Data",
+    "measure": "Medida",
+    "parts": {
+      "HEIZUNG": "Aquecimento",
+      "DACH": "Telhado",
+      "FENSTER": "Janelas",
+      "TUEREN": "Portas",
+      "KUECHE": "Cozinha",
+      "BAD": "Banheiro",
+      "ELEKTRO": "Elétrica",
+      "WASSER": "Água/esgoto",
+      "BODEN": "Piso",
+      "FASSADE": "Fachada/varanda",
+      "MALER": "Pintura"
+    }
   }
 }

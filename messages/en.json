@@ -85,7 +85,8 @@
     "contracts": "Contracts",
     "review": "Review transactions",
     "recurring": "Recurring expenses",
-    "chart": "Chart of accounts"
+    "chart": "Chart of accounts",
+    "houseFile": "House file"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -2365,7 +2366,10 @@
       }
     },
     "house": "Building",
-    "houseTitle": "Building file"
+    "houseTitle": "Building file",
+    "addComment": "Comment",
+    "comment": "Comment",
+    "addFile": "Photo/invoice"
   },
   "table": {
     "search": "Search table …",
@@ -2830,5 +2834,26 @@
     "history": "Amount history",
     "since": "from {date}",
     "overdue": "Payment overdue – last payment on {date}."
+  },
+  "houseStatus": {
+    "house": "Last done",
+    "unit": "Last done",
+    "part": "Component",
+    "place": "Unit",
+    "last": "Date",
+    "measure": "Measure",
+    "parts": {
+      "HEIZUNG": "Heating",
+      "DACH": "Roof",
+      "FENSTER": "Windows",
+      "TUEREN": "Doors",
+      "KUECHE": "Kitchen",
+      "BAD": "Bathroom",
+      "ELEKTRO": "Electrics",
+      "WASSER": "Water/sewage",
+      "BODEN": "Flooring",
+      "FASSADE": "Facade/balcony",
+      "MALER": "Painting"
+    }
   }
 }

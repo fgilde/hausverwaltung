@@ -85,7 +85,8 @@
     "contracts": "Verträge",
     "review": "Umsätze prüfen",
     "recurring": "Wiederkehrende Ausgaben",
-    "chart": "Kontenplan"
+    "chart": "Kontenplan",
+    "houseFile": "Hausakte"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -2365,7 +2366,10 @@
       }
     },
     "house": "Haus",
-    "houseTitle": "Hausakte"
+    "houseTitle": "Hausakte",
+    "addComment": "Kommentar",
+    "comment": "Kommentar",
+    "addFile": "Foto/Rechnung"
   },
   "table": {
     "search": "In Tabelle suchen …",
@@ -2830,5 +2834,26 @@
     "history": "Betragsverlauf",
     "since": "ab {date}",
     "overdue": "Zahlung überfällig – letzte Zahlung am {date}."
+  },
+  "houseStatus": {
+    "house": "Zuletzt gemacht",
+    "unit": "Zuletzt gemacht",
+    "part": "Bauteil",
+    "place": "Wohnung",
+    "last": "Datum",
+    "measure": "Maßnahme",
+    "parts": {
+      "HEIZUNG": "Heizung",
+      "DACH": "Dach",
+      "FENSTER": "Fenster",
+      "TUEREN": "Türen",
+      "KUECHE": "Küche",
+      "BAD": "Bad",
+      "ELEKTRO": "Elektrik",
+      "WASSER": "Wasser/Abwasser",
+      "BODEN": "Boden",
+      "FASSADE": "Fassade/Balkon",
+      "MALER": "Malerarbeiten"
+    }
   }
 }

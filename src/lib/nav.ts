@@ -30,6 +30,7 @@ import {
   ListChecks,
   Repeat,
   ListTree,
+  Hammer,
   type LucideIcon,
 } from "lucide-react";
 
@@ -51,6 +52,7 @@ export const navGroups: NavGroup[] = [
         children: [
           { key: "nav.units", href: "/units", icon: DoorOpen },
           { key: "nav.contracts", href: "/contracts", icon: FileStack },
+          { key: "nav.houseFile", href: "/house-file", icon: Hammer },
           { key: "nav.insurance", href: "/insurance", icon: ShieldCheck },
           { key: "nav.zensus", href: "/zensus", icon: ClipboardList },
         ],
