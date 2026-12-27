@@ -171,6 +171,7 @@ docker compose -f docker-compose.registry.yml up -d
 | `AUTH_SECRET` | Session secret (`openssl rand -base64 32`) |
 | `DOMAIN` | Domain for Caddy/HTTPS (DNS must point to the server) |
 | `HAVEWA_DEFAULT_LOCALE` | Optional: language for `/` and URLs without a language (`de`, `en`, `pt-BR`; default `de`). Read at startup, no rebuild needed. |
+| `AI_REASONING_EFFORT` | Optional: `reasoning_effort` sent to OpenAI-compatible AI providers (e.g. `none`, `low`, `medium`, `high`; which values work depends on the model). Unset: not sent, the provider's default applies. |
 
 #### Optional first-run bootstrap (all optional)
 
