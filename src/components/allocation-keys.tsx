@@ -11,7 +11,7 @@ import { date } from "@/lib/format";
 
 /** Zahl mit fester Nachkommazahl, z. B. Schlüsselwerte. */
 export const fixed = (v: number, locale: string, digits: number) =>
-  new Intl.NumberFormat(locale === "pt-BR" ? "pt-BR" : locale === "en" ? "en-GB" : "de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+  new Intl.NumberFormat(locale === "pt-BR" || locale === "cs" ? locale : locale === "en" ? "en-GB" : "de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
 
 const today = () => new Date().toISOString().slice(0, 10);
 
