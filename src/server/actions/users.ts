@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole, assignableRoles, canDeleteUser } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
+import { updateSession } from "@/auth";
+import { MIN_PASSWORD_LENGTH, passwordTooShort } from "@/lib/password";
 import { userCreateSchema, userEditSchema, type ActionState } from "@/lib/schemas";
 
 const MANAGE_ROLES = ["VERWALTER"] as const; // ADMIN ist via roleAllows immer dabei
@@ -94,7 +96,7 @@ export async function resetPassword(_p: ActionState, fd: FormData): Promise<Acti
   const actor = await requireRole([...MANAGE_ROLES]);
   const id = String(fd.get("id") ?? "");
   const password = String(fd.get("password") ?? "");
-  if (password.length < 6) return { error: "Passwort zu kurz (min. 6 Zeichen)." };
+  if (passwordTooShort(password)) return { error: `Passwort zu kurz (min. ${MIN_PASSWORD_LENGTH} Zeichen).` };
 
   const target = await prisma.user.findFirst({
     where: { id, tenantId: actor.tenantId },
@@ -107,6 +109,8 @@ export async function resetPassword(_p: ActionState, fd: FormData): Promise<Acti
   }
   await prisma.user.update({ where: { id: target.id }, data: { passwordHash: await bcrypt.hash(password, 10) } });
   await audit(actor, "UPDATE", "User", target.id, `Passwort zurückgesetzt: ${target.name}`);
+  // Sitzungen des Benutzers enden damit; beim eigenen Passwort bleibt die aktuelle bestehen
+  if (target.id === actor.id) await updateSession({});
   return { ok: true };
 }
 

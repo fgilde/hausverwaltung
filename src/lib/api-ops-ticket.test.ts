@@ -15,6 +15,7 @@ vi.mock("next-intl/server", () => ({ getTranslations: async () => (k: string) =>
 vi.mock("@/server/outbox", () => ({ deliverEmail: vi.fn() }));
 vi.mock("@/lib/bank-booking", () => ({ importCamtStatement: vi.fn() }));
 vi.mock("@/lib/adapters/erechnung", () => ({ invoiceCurrency: vi.fn(), isEInvoice: vi.fn(), parseEInvoice: vi.fn() }));
+vi.mock("server-only", () => ({}));
 const { runOperation } = await import("./api-ops");
 
 const p = { userId: "u1", tenantId: "t1", role: "VERWALTER" as const, name: "Voice Agent" };

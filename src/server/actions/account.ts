@@ -8,7 +8,8 @@ import type { ActionState } from "@/lib/schemas";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getToken } from "next-auth/jwt";
-import { signOut } from "@/auth";
+import { signOut, updateSession } from "@/auth";
+import { MIN_PASSWORD_LENGTH, passwordTooShort } from "@/lib/password";
 import { ssoLogoutUrl } from "@/lib/sso";
 import { routing } from "@/i18n/routing";
 
@@ -17,7 +18,7 @@ export async function changePassword(_p: ActionState, fd: FormData): Promise<Act
   const user = await requireUser();
   const current = String(fd.get("current") ?? "");
   const next = String(fd.get("next") ?? "");
-  if (next.length < 6) return { error: "Neues Passwort zu kurz (min. 6 Zeichen)." };
+  if (passwordTooShort(next)) return { error: `Neues Passwort zu kurz (min. ${MIN_PASSWORD_LENGTH} Zeichen).` };
 
   const dbUser = await prisma.user.findUnique({ where: { id: user.id } });
   if (!dbUser || !(await bcrypt.compare(current, dbUser.passwordHash))) {
@@ -25,6 +26,9 @@ export async function changePassword(_p: ActionState, fd: FormData): Promise<Act
   }
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 10) } });
   await audit(user, "UPDATE", "User", user.id, "Passwort geändert");
+  // Andere Sitzungen dieses Benutzers enden (Passwortstand im Token passt nicht mehr), die eigene
+  // bekommt den neuen Stand.
+  await updateSession({});
   return { ok: true };
 }
 

@@ -6,7 +6,7 @@ const db = vi.hoisted(() => {
   const m = () => ({ delete: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), count: vi.fn(), createMany: vi.fn() });
   const d = {
     payment: m(), charge: m(), document: m(), costEntry: m(), costUnitShare: m(), unit: m(), property: m(), subcommunity: m(),
-    meter: m(), meterReading: m(), costAccount: m(), expenseRule: m(), costBooking: { ...m(), aggregate: vi.fn() },
+    meter: m(), meterReading: m(), costAccount: m(), expenseRule: m(), costBooking: { ...m(), aggregate: vi.fn() }, note: m(), template: m(),
     $transaction: vi.fn(),
   };
   d.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(d) : Promise.all(arg as Promise<unknown>[])));
@@ -30,6 +30,31 @@ beforeEach(() => {
   vi.clearAllMocks();
   for (const m of Object.values(db)) if (typeof m === "object") for (const f of Object.values(m)) (f as ReturnType<typeof vi.fn>).mockReset?.();
   db.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(db) : Promise.all(arg as Promise<unknown>[])));
+});
+
+describe("HTML aus der API bereinigen (Stored XSS)", () => {
+  const evil = `<p onclick="x()">Hallo</p><script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">l</a>`;
+
+  it("Notiz anlegen und ändern: Skripte, Handler und javascript:-Links fliegen raus", async () => {
+    db.note.create.mockResolvedValue({ id: "n1" });
+    await apiCreate(p, "note", { title: "T", body: evil });
+    const body = db.note.create.mock.calls[0][0].data.body as string;
+    expect(body).toContain("Hallo");
+    expect(body).not.toMatch(/script|onclick|onerror|javascript:|<img/i);
+
+    db.note.updateMany.mockResolvedValue({ count: 1 });
+    await apiUpdate(p, "note", "n1", { body: evil });
+    expect(db.note.updateMany.mock.calls[0][0].data.body).not.toMatch(/script|onclick|onerror|javascript:|<img/i);
+  });
+
+  it("Vorlage ebenso; Teil-Update ohne body lässt body unberührt", async () => {
+    db.template.create.mockResolvedValue({ id: "v1" });
+    await apiCreate(p, "template", { category: "ANSCHREIBEN", name: "V", body: evil });
+    expect(db.template.create.mock.calls[0][0].data.body).not.toMatch(/script|onclick|onerror|javascript:|<img/i);
+    db.template.updateMany.mockResolvedValue({ count: 1 });
+    await apiUpdate(p, "template", "v1", { name: "Neu" });
+    expect(db.template.updateMany.mock.calls[0][0].data).toEqual({ name: "Neu" });
+  });
 });
 
 describe("list_entities (#139)", () => {
