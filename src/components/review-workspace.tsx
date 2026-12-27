@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, Check, CheckCheck, Circle, History, Pause, Sparkles, Undo2, UserCheck, Zap, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Check, CheckCheck, Circle, Flag, History, Pause, Plus, Sparkles, Undo2, UserCheck, X, Zap, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
@@ -11,25 +11,28 @@ import type { Currency } from "@/lib/currency";
 import { parseAmount } from "@/lib/transactions";
 import { allocateRent, type RentMode } from "@/lib/rent-allocate";
 import { accountDefaults } from "@/lib/cost-account";
+import { splitRest } from "@/lib/cost-split";
+import { shiftDue } from "@/lib/flag-due";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ReviewDetail, ReviewView, Target } from "@/server/payment-review";
 import type { PaymentState } from "@/lib/payment-suggest";
 import {
-  acceptNewAmount, confirmAutoAssigned, reviewCost, reviewDone, reviewMeasure, reviewPartner, reviewRent, reviewSkip, reviewTransfer, reviewUndo, type ReviewResult,
+  acceptNewAmount, confirmAutoAssigned, reviewCost, reviewDone, reviewFlag, reviewPartner, reviewRent, reviewSkip, reviewTransfer, reviewUndo, type ReviewResult,
 } from "@/server/actions/payment-review";
 
-type State = PaymentState | "suggested";
-export type WorkItem = { id: string; date: string; amount: string; inbound: boolean; title: string; text: string; state: State; short: string };
+type State = PaymentState | "suggested" | "flagged";
+export type WorkItem = { id: string; date: string; amount: string; inbound: boolean; title: string; text: string; state: State; short: string; /** Notiz, wenn zur Prüfung markiert */ flag: string | null; /** Wiedervorlage */ due: string; dueNow: boolean };
 type Options = ReviewDetail & { accountOptions: { value: string; label: string }[] };
 type Selected = {
   id: string; inbound: boolean; amount: number; day: string; account: string; iban: string; counterparty: string; reference: string; note: string;
+  /** zur Prüfung markiert am */ flag: string | null; flagNote: string; /** Wiedervorlage JJJJ-MM-TT, ohne Markierung der Vorschlag */ flagDue: string; today: string; booked: boolean;
   contractor: string; contract: { id: string; name: string } | null; assigned: boolean; lines: string[];
   deviation: { expected: string; pct: number | null } | null;
   suggestion: { kind: "rent"; leaseId: string; text: string } | { kind: Target["kind"]; target: Target; text: string } | null;
   options: Options;
 };
-type Kind = "rent" | "cost" | "measure" | "transfer" | "partner" | "none";
+type Kind = "rent" | "cost" | "transfer" | "partner" | "none";
 type Action = (fd: FormData) => Promise<ReviewResult>;
 type Run = (action: Action, fd: FormData, o?: { undo?: boolean; stay?: boolean }) => void;
 
@@ -42,6 +45,7 @@ const STATE: Record<State, { icon: LucideIcon; cls: string }> = {
   autoDone: { icon: Zap, cls: "text-emerald-600 dark:text-emerald-400" },
   manual: { icon: UserCheck, cls: "text-emerald-600 dark:text-emerald-400" },
   legacy: { icon: History, cls: "text-muted-foreground" },
+  flagged: { icon: Flag, cls: "text-orange-700 dark:text-orange-400" },
   skipped: { icon: Pause, cls: "text-violet-600 dark:text-violet-400" },
 };
 
@@ -139,7 +143,7 @@ export function ReviewWorkspace({ view, counts, items, selected, locale, currenc
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {(["open", "auto", "skipped", "done"] as const).map((v) => (
+        {(["open", "auto", "flagged", "skipped", "done"] as const).map((v) => (
           <Button key={v} size="sm" variant={v === view ? "default" : "outline"} render={<Link href={href(v)} />} data-testid={`review-view-${v}`} aria-current={v === view}>
             {t(`review.view.${v}`)}
             <span className="tabular-nums opacity-70">{counts[v]}</span>
@@ -190,6 +194,13 @@ export function ReviewWorkspace({ view, counts, items, selected, locale, currenc
                     <StateBadge state={i.state} />
                     <span className="truncate">{i.short}</span>
                   </span>
+                  {i.flag != null && (i.flag || i.due || i.state !== "flagged") && (
+                    <span className="flex items-center gap-1 text-xs text-orange-700 dark:text-orange-400">
+                      <Flag className="size-3 shrink-0" />
+                      {i.due && <span className={cn("shrink-0 tabular-nums", i.dueNow && "font-semibold text-red-600 dark:text-red-400")} data-due-now={i.dueNow}>{i.due}</span>}
+                      <span className="truncate">{i.flag || (!i.due && t("review.view.flagged"))}</span>
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -203,6 +214,26 @@ export function ReviewWorkspace({ view, counts, items, selected, locale, currenc
 
 const Key = ({ k }: { k: string }) => <kbd className="hidden rounded border bg-muted px-1 font-sans text-[10px] text-muted-foreground lg:inline">{k}</kbd>;
 
+/** Wiedervorlage um einen Tag bzw. eine Woche schieben. */
+function DueButtons({ due, today, pending, onChange }: { due: string; today: string; pending: boolean; onChange: (due: string) => void }) {
+  const t = useTranslations("review");
+  return ([["Day", 1], ["Week", 7]] as const).map(([k, n]) => (
+    <Button key={k} type="button" size="sm" variant="outline" disabled={pending} onClick={() => onChange(shiftDue(due, n, today))} data-testid={`review-flag-plus-${n}`}>
+      {t(`plus${k}`)}
+    </Button>
+  ));
+}
+
+function FlagButton({ pending, open, onClick }: { pending: boolean; open: boolean; onClick: () => void }) {
+  const t = useTranslations("review");
+  return (
+    <Button type="button" variant="outline" disabled={pending} aria-expanded={open} onClick={onClick} data-testid="review-flag">
+      <Flag className="size-4" />
+      {t("view.flagged")}
+    </Button>
+  );
+}
+
 function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }: {
   s: Selected; item: WorkItem; view: ReviewView; pending: boolean; run: Run; skip: (resume?: boolean) => void;
   formRef: React.RefObject<HTMLFormElement | null>; locale: string; currency: Currency;
@@ -211,11 +242,24 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
   const o = s.options;
   const kinds: Kind[] = [
     ...(s.inbound ? (["rent"] as const) : []), "cost",
-    ...(!s.inbound && o.measures.length ? (["measure"] as const) : []),
     ...(o.ownAccounts.length ? (["transfer"] as const) : []),
     ...(o.partners.length ? (["partner"] as const) : []), "none",
   ];
   const [kind, setKind] = useState<Kind>(s.suggestion && kinds.includes(s.suggestion.kind) ? s.suggestion.kind : s.inbound ? "rent" : "cost");
+  const [flagging, setFlagging] = useState(false);
+  const [flagNote, setFlagNote] = useState(s.flagNote);
+  const [flagDue, setFlagDue] = useState(s.flagDue);
+  const saveFlag = (on: boolean, stay = false, due = flagDue) => {
+    const fd = new FormData();
+    fd.set("paymentId", s.id);
+    if (on) {
+      fd.set("flag", "1");
+      fd.set("flagNote", flagNote);
+      fd.set("flagDue", due);
+    }
+    run(reviewFlag, fd, { stay });
+    if (stay) setFlagging(false);
+  };
   const submit = (action: Action, undo = true) => (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -227,20 +271,71 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
     fd.set("paymentId", s.id);
     run(action, fd, { stay });
   };
-  const done = view === "done";
+  const done = s.booked;
   // Notizzeilen, die nur Gegenseite oder IBAN wiederholen (Altimport), nicht doppelt zeigen
   const note = s.note.split("\n").filter((l) => !(s.iban && l.endsWith(s.iban)) && !(s.counterparty && l.endsWith(s.counterparty))).join("\n");
   const foot = (
     <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+      {/* „Buchen und markieren“ setzt flag für dieses eine Absenden */}
+      <input type="hidden" name="flag" defaultValue="" />
+      <input type="hidden" name="flagNote" value={flagNote} />
+      <input type="hidden" name="flagDue" value={flagDue} />
       <Button type="submit" disabled={pending} data-testid="review-book">
         <Check className="size-4" />
         {kind === "none" ? t("review.markDone") : t("review.book")}
         <Key k="↵" />
       </Button>
-      <Button type="button" variant="outline" disabled={pending} onClick={() => skip(view === "skipped")} data-testid="review-skip">
-        {view === "skipped" ? t("review.resume") : t("review.skip")}
-        {view === "open" && <Key k="S" />}
-      </Button>
+      {!s.flag && (
+        <Button type="button" variant="outline" disabled={pending} onClick={() => skip(view === "skipped")} data-testid="review-skip">
+          {view === "skipped" ? t("review.resume") : t("review.skip")}
+          {view === "open" && <Key k="S" />}
+        </Button>
+      )}
+      {!s.flag && <FlagButton pending={pending} open={flagging} onClick={() => setFlagging(!flagging)} />}
+    </div>
+  );
+  const flagForm = flagging && (
+    <div className="space-y-3 rounded-lg border border-orange-500/40 bg-orange-500/10 p-3" data-testid="review-flag-form">
+      <label className="grid gap-1 text-sm">
+        {t("review.note")}
+        <input value={flagNote} onChange={(e) => setFlagNote(e.target.value)} maxLength={500} autoFocus className={cn(FIELD, "bg-background")} data-testid="review-flag-note" />
+      </label>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="grid gap-1 text-sm">
+          {t("review.flagDue")}
+          <input type="date" value={flagDue} min={s.today} onChange={(e) => setFlagDue(e.target.value)} className={cn(FIELD, "w-40 bg-background")} data-testid="review-flag-due" />
+        </label>
+        <DueButtons due={flagDue} today={s.today} pending={pending} onChange={setFlagDue} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" disabled={pending} onClick={() => saveFlag(true, !!s.flag)} data-testid="review-flag-save">
+          {s.flag ? t("common.save") : t("review.flagOnly")}
+        </Button>
+        {!s.flag && !s.booked && (
+          <Button
+            type="button" size="sm" variant="outline" disabled={pending} data-testid="review-flag-book"
+            onClick={() => {
+              const flag = formRef.current?.elements.namedItem("flag") as HTMLInputElement | null;
+              if (!flag) return;
+              flag.value = "1";
+              formRef.current?.requestSubmit();
+              flag.value = "";
+            }}
+          >
+            {t("review.flagBook")}
+          </Button>
+        )}
+        <Button
+          type="button" size="sm" variant="ghost" disabled={pending}
+          onClick={() => {
+            setFlagging(false);
+            setFlagNote(s.flagNote);
+            setFlagDue(s.flagDue);
+          }}
+        >
+          {t("common.cancel")}
+        </Button>
+      </div>
     </div>
   );
 
@@ -266,6 +361,34 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
           {note && <div className="whitespace-pre-line text-xs text-muted-foreground">{note}</div>}
         </div>
 
+        {s.flag && !flagging && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-orange-500/40 bg-orange-500/10 p-2 text-sm" data-testid="review-flagged">
+            <Flag className="size-4 shrink-0 text-orange-700 dark:text-orange-400" />
+            <span className="min-w-0 break-words">
+              {s.flagNote || t("review.view.flagged")} <span className="text-muted-foreground">· {s.flag}</span>
+              {item.due && (
+                <span className={cn("block text-muted-foreground", item.dueNow && "font-medium text-red-600 dark:text-red-400")} data-testid="review-flag-due-text">
+                  {t("review.flagDue")}: {item.due}
+                </span>
+              )}
+            </span>
+            <span className="ml-auto flex flex-wrap gap-2">
+              <DueButtons
+                due={s.flagDue} today={s.today} pending={pending}
+                onChange={(due) => {
+                  setFlagDue(due);
+                  saveFlag(true, true, due);
+                }}
+              />
+              <Button size="sm" variant="ghost" disabled={pending} onClick={() => setFlagging(true)} data-testid="review-flag-edit">{t("common.edit")}</Button>
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => saveFlag(false)} data-testid="review-flag-clear">
+                {s.booked ? t("review.flagDone") : t("review.resume")}
+              </Button>
+            </span>
+          </div>
+        )}
+        {!s.flag && s.flagNote && <div className="text-xs text-muted-foreground">{s.flagNote}</div>}
+
         {s.deviation && (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-sm" data-testid="review-deviation">
             <AlertTriangle className="size-4 text-amber-600" />
@@ -273,7 +396,7 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
               {t("review.expected", { amount: s.deviation.expected })}
               {s.deviation.pct != null && ` (${s.deviation.pct > 0 ? "+" : ""}${s.deviation.pct} %)`}
             </span>
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => single(acceptNewAmount)} data-testid="review-accept-amount">{t("review.acceptAmount")}</Button>
+            {s.assigned && <Button size="sm" variant="outline" disabled={pending} onClick={() => single(acceptNewAmount)} data-testid="review-accept-amount">{t("review.acceptAmount")}</Button>}
           </div>
         )}
 
@@ -299,6 +422,7 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
                 <Undo2 className="size-4" />
                 {t("review.unassign")}
               </Button>
+              {!s.flag && <FlagButton pending={pending} open={flagging} onClick={() => setFlagging(!flagging)} />}
             </div>
           </form>
         ) : (
@@ -322,13 +446,7 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
             {kind === "rent" && <RentForm s={s} formRef={formRef} run={run} foot={foot} locale={locale} currency={currency} />}
             {kind === "cost" && (
               <form ref={formRef} onSubmit={submit(reviewCost)} className="space-y-4" data-testid="review-cost">
-                <CostFields s={s} />
-                {foot}
-              </form>
-            )}
-            {kind === "measure" && (
-              <form ref={formRef} onSubmit={submit(reviewMeasure)} className="space-y-4">
-                <Select name="measureId" label={t("review.kind.measure")} options={o.measures.map((x) => ({ value: x.id, label: x.label }))} />
+                <CostFields s={s} locale={locale} currency={currency} />
                 {foot}
               </form>
             )}
@@ -367,6 +485,7 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
             )}
           </>
         )}
+        {flagForm}
       </CardContent>
     </Card>
   );
@@ -422,7 +541,9 @@ function RentForm({ s, formRef, run, foot, locale, currency }: {
       ref={formRef} className="space-y-4" data-testid="review-rent"
       onSubmit={(e) => {
         e.preventDefault();
+        const form = new FormData(e.currentTarget);
         const fd = new FormData();
+        for (const k of ["flag", "flagNote", "flagDue"]) fd.set(k, String(form.get(k) ?? ""));
         fd.set("paymentId", s.id);
         fd.set("leaseId", leaseId);
         fd.set("rows", JSON.stringify((lease?.rows ?? []).map((r) => ({ id: r.id, amount: num(r.id) })).filter((r) => r.amount > 0)));
@@ -496,13 +617,34 @@ function RentForm({ s, formRef, run, foot, locale, currency }: {
   );
 }
 
-/** Kosten: nur Konto und Objekt/Wohnung; Umlage, Schlüssel und Vertrag stehen als Text da und öffnen sich mit „ändern“. */
-function CostFields({ s }: { s: Selected }) {
+type Line = { account: string; place: string; measureId: string; /** leer = Rest (letzte Zeile) */ amount: string };
+
+/**
+ * Kosten: Konto und Objekt/Wohnung, bei Bedarf auf mehrere Zeilen aufgeteilt; Umlage, Schlüssel und Vertrag stehen
+ * als Text da und öffnen sich mit „ändern“.
+ */
+function CostFields({ s, locale, currency }: { s: Selected; locale: string; currency: Currency }) {
   const t = useTranslations();
   const o = s.options;
-  const [account, setAccount] = useState(o.suggest.account);
-  const [place, setPlace] = useState(o.suggest.place);
+  const m = (x: number) => money(x, locale, currency);
+  const show = (n: number) => (locale.startsWith("en") ? n.toFixed(2) : n.toFixed(2).replace(".", ","));
+  const [lines, setLines] = useState<Line[]>(() => o.suggest.lines.map((l) => ({ ...l, amount: l.amount == null || o.suggest.lines.length === 1 ? "" : show(l.amount) })));
   const [more, setMore] = useState(false);
+  const [rule, setRule] = useState(false);
+  const split = lines.length > 1;
+  const set = (i: number, x: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...x } : l)));
+  // Maßnahme nur bei Instandhaltung anbieten; eine schon gewählte bleibt sichtbar
+  const upkeep = (account: string) => account === "type:INSTANDHALTUNG" || o.accounts.some((a) => `acc:${a.id}` === account && a.costType === "INSTANDHALTUNG");
+  const withMeasure = (l: Line) => !s.inbound && o.measures.length > 0 && (upkeep(l.account) || !!l.measureId);
+
+  // das letzte leere Betragsfeld zeigt den Rest, sobald alle anderen ausgefüllt sind
+  const given = lines.map((l) => parseAmount(l.amount));
+  const empty = lines.map((l, i) => (l.amount.trim() ? -1 : i)).filter((i) => i >= 0);
+  const left = splitRest(s.amount, given.map((x) => x ?? 0));
+  const amounts = !split ? [s.amount] : given.map((x, i) => x ?? (empty.length === 1 && empty[0] === i && Math.abs(left) >= 0.005 ? left : null));
+  const rest = splitRest(s.amount, amounts.map((x) => x ?? 0));
+
+  const { account, place } = lines[0];
   const propertyId = place.startsWith("u:") ? o.properties.find((p) => p.units.some((u) => `u:${u.id}` === place))?.id : place.slice(2);
   const defaults = useMemo(() => accountDefaults(o.accounts, o.types, o.overrides.filter((x) => x.propertyId === propertyId)), [o, propertyId]);
   const d = defaults[account];
@@ -515,30 +657,69 @@ function CostFields({ s }: { s: Selected }) {
     ...(d?.s35aKind ? [t("keys.s35aKind")] : []),
     ...(o.suggest.contractId ? [`${t("contracts.contract")}: ${o.contracts.find((c) => c.id === o.suggest.contractId)?.label ?? ""}`] : []),
   ].join(" · ");
+  // mit gewählter Maßnahme gilt deren Wohnung bzw. Haus
+  const pickMeasure = (i: number, id: string) => set(i, { measureId: id, ...(id ? { place: o.measures.find((x) => x.id === id)!.place } : {}) });
+
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Select name="account" label={t("review.costAccount")} options={o.accountOptions} value={account} onChange={setAccount} />
-        <label className="grid gap-1 text-sm">
-          {t("review.place")}
-          <select name="place" required value={place} onChange={(e) => setPlace(e.target.value)} className={FIELD}>
-            <option value="">—</option>
-            {o.properties.map((p) => (
-              <optgroup key={p.id} label={p.name}>
-                <option value={`p:${p.id}`}>{o.properties.length > 1 ? `${p.name} · ${t("review.wholeProperty")}` : t("review.wholeProperty")}</option>
-                {p.units.map((u) => <option key={u.id} value={`u:${u.id}`}>{u.label}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+      <input type="hidden" name="lines" value={JSON.stringify(lines.map((l, i) => ({ account: l.account, place: l.place, measureId: l.measureId, amount: amounts[i] })))} />
+      <div className="space-y-3">
+        {lines.map((l, i) => (
+          <div key={i} className={cn("grid gap-3 sm:grid-cols-2", split && "rounded-lg border p-3")} data-testid={`cost-line-${i}`}>
+            <Select name={i ? `account_${i}` : "account"} label={t("review.costAccount")} options={o.accountOptions} value={l.account} onChange={(v) => set(i, { account: v, ...(upkeep(v) ? {} : { measureId: "" }) })} />
+            <label className="grid gap-1 text-sm">
+              {t("review.place")}
+              <select name={i ? `place_${i}` : "place"} required value={l.place} onChange={(e) => set(i, { place: e.target.value })} className={FIELD}>
+                <option value="">—</option>
+                {o.properties.map((p) => (
+                  <optgroup key={p.id} label={p.name}>
+                    <option value={`p:${p.id}`}>{o.properties.length > 1 ? `${p.name} · ${t("review.wholeProperty")}` : t("review.wholeProperty")}</option>
+                    {p.units.map((u) => <option key={u.id} value={`u:${u.id}`}>{u.label}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            {withMeasure(l) && (
+              <Select name={`measure_${i}`} label={t("review.measure")} required={false} options={o.measures.map((x) => ({ value: x.id, label: x.label }))} value={l.measureId} onChange={(v) => pickMeasure(i, v)} />
+            )}
+            {split && (
+              <div className="flex items-end gap-2">
+                <label className="grid flex-1 gap-1 text-sm">
+                  {t("review.amount")}
+                  <input
+                    name={`amount_${i}`} inputMode="decimal" required={amounts[i] == null} value={l.amount} placeholder={amounts[i] != null ? show(amounts[i]!) : ""} onChange={(e) => set(i, { amount: e.target.value })}
+                    className={cn(FIELD, "text-right tabular-nums")}
+                  />
+                </label>
+                <Button type="button" size="icon" variant="ghost" aria-label={t("common.delete")} title={t("common.delete")} onClick={() => setLines(lines.filter((_, j) => j !== i))} data-testid={`cost-remove-${i}`}>
+                  <X className="size-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <Button
+            type="button" size="sm" variant="outline" data-testid="cost-split"
+            onClick={() => setLines([...lines, { account: "", place: lines[lines.length - 1].place, measureId: "", amount: "" }])}
+          >
+            <Plus className="size-4" />
+            {t(split ? "review.addLine" : "review.split")}
+          </Button>
+          {split && (
+            <span className={cn("tabular-nums", Math.abs(rest) >= 0.005 && "text-destructive")} data-testid="cost-rest">
+              {t("review.sumRest", { sum: m(s.amount - rest), rest: m(rest) })}
+            </span>
+          )}
+        </div>
       </div>
-      {account && place && (
+      {!split && account && place && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="review-derived">
           <span>{text}</span>
           {!more && <Button type="button" size="sm" variant="link" className="h-auto p-0" onClick={() => setMore(true)} data-testid="review-more">{t("review.change")}</Button>}
         </div>
       )}
-      {more ? (
+      {more && !split ? (
         <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
           <label className="grid gap-1 text-sm">
             {t("review.umlage")}
@@ -565,10 +746,18 @@ function CostFields({ s }: { s: Selected }) {
         <input type="hidden" name="contractId" value={o.suggest.contractId} />
       )}
       {!s.inbound && (s.iban || s.counterparty) && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="rule" value="1" className="size-4" />
-          {t("review.rule")}
-        </label>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="rule" value="1" className="size-4" checked={rule} onChange={(e) => setRule(e.target.checked)} />
+            {t("review.rule")}
+          </label>
+          {rule && (
+            <label className="flex items-center gap-2 text-muted-foreground">
+              {t("expenseRule.matchText")}
+              <input name="ruleText" defaultValue={o.suggest.ruleText} className={cn(FIELD, "w-48")} />
+            </label>
+          )}
+        </div>
       )}
     </>
   );

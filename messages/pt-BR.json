@@ -84,6 +84,7 @@
     "import": "Migração de dados",
     "contracts": "Contratos",
     "review": "Revisar transações",
+    "recurring": "Despesas recorrentes",
     "chart": "Plano de contas"
   },
   "dashboard": {
@@ -880,6 +881,7 @@
     "allAccounts": "Todas as contas",
     "allDirections": "Entradas e saídas",
     "dateFrom": "Data de",
+    "tab_recurring": "Despesas recorrentes",
     "dateTo": "Data até",
     "amountMin": "Valor de",
     "amountMax": "até",
@@ -1837,6 +1839,7 @@
   "deadline": {
     "title": "Prazos deste mês",
     "empty": "Nenhum prazo neste mês.",
+    "PAYMENT_REVIEW": "Verificar movimentação: {title}",
     "LEASE_END": "Fim do contrato: {unit} · {property}",
     "RENT_STEP": "Aluguel escalonado: novo aluguel {unit} · {property}",
     "RENT_INCREASE": "Reajuste possível (§ 558 BGB): {unit} · {property}",
@@ -2474,6 +2477,13 @@
     "ruleHit": "Regra “{name}”",
     "ok": "Correto",
     "change": "alterar",
+    "flagOnly": "Deixar de lado",
+    "flagBook": "Lançar e marcar",
+    "flagDone": "Verificado",
+    "flagDue": "Lembrete",
+    "plusDay": "+ Dia",
+    "plusWeek": "+ Semana",
+    "flagDays": "A verificar: lembrete após dias",
     "skip": "Pular",
     "measure": "Medida",
     "transfer": "Transferência",
@@ -2504,6 +2514,10 @@
     "arrearsFirst": "Atrasados primeiro",
     "onlyMonth": "Somente {month}",
     "laterMonths": "Meses seguintes",
+    "split": "Dividir",
+    "addLine": "Adicionar linha",
+    "amount": "Valor",
+    "unit": "Unidade",
     "sumRest": "Atribuído {sum} · restante {rest}",
     "place": "Imóvel / unidade",
     "umlageYes": "rateável",
@@ -2512,12 +2526,14 @@
     "view": {
       "open": "Em aberto",
       "auto": "Automático",
+      "flagged": "A verificar",
       "skipped": "Pulados",
       "done": "Concluídos"
     },
     "empty": {
       "open": "Todos os lançamentos foram conferidos.",
       "auto": "Nada a confirmar.",
+      "flagged": "Nada marcado para verificação.",
       "skipped": "Nada pulado.",
       "done": "Nenhum lançamento conferido ainda."
     },
@@ -2529,6 +2545,7 @@
       "autoDone": "Automático",
       "manual": "Manual",
       "legacy": "Existente",
+      "flagged": "A verificar",
       "skipped": "Pulado"
     },
     "kind": {

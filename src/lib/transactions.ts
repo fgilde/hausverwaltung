@@ -22,7 +22,7 @@ export function summarizeTransactions(txns: Txn[]): {
   return { inTotal: round(inTotal), outTotal: round(outTotal), net: round(inTotal - outTotal), count: txns.length };
 }
 
-export type TxnFilter = { acc?: string; from?: string; to?: string; min?: string; max?: string; dir?: string; q?: string };
+export type TxnFilter = { acc?: string; from?: string; to?: string; min?: string; max?: string; dir?: string; q?: string; /** „1“: nur zur Prüfung markierte */ flag?: string };
 
 /** "1.234,56" / "12,5" / "12.5" / "1'234.50" → Zahl; leer oder ungültig → undefined. */
 export function parseAmount(v: string | undefined): number | undefined {
@@ -46,10 +46,11 @@ export function txnWhere(f: TxnFilter): Prisma.PaymentWhereInput {
   return {
     ...(f.acc ? { accountId: f.acc } : {}),
     ...(f.dir === "EINGANG" || f.dir === "AUSGANG" ? { direction: f.dir } : {}),
+    ...(f.flag === "1" ? { flaggedAt: { not: null } } : {}),
     ...(from || to ? { date: { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) } } : {}),
     ...(min !== undefined || max !== undefined
       ? { amount: { ...(min !== undefined ? { gte: min } : {}), ...(max !== undefined ? { lte: max } : {}) } }
       : {}),
-    ...(q ? { OR: ["counterparty", "counterpartyIban", "reference", "note"].map(contains) } : {}),
+    ...(q ? { OR: ["counterparty", "counterpartyIban", "reference", "note", "flagNote"].map(contains) } : {}),
   };
 }

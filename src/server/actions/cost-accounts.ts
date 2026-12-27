@@ -109,6 +109,7 @@ export async function saveCostAccount(_p: ActionState, fd: FormData): Promise<Ac
     await prisma.$transaction([
       prisma.costEntry.updateMany({ where: { tenantId: user.tenantId, accountId: id }, data: { type: data.costType } }),
       prisma.expenseRule.updateMany({ where: { tenantId: user.tenantId, accountId: id }, data: { costType: data.costType } }),
+      prisma.expenseRulePart.updateMany({ where: { tenantId: user.tenantId, accountId: id }, data: { costType: data.costType } }),
     ]);
   } else {
     await prisma.costAccount.create({ data: { ...data, tenantId: user.tenantId } });

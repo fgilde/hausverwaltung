@@ -126,7 +126,7 @@ async function AssetFile({ scope, tenantId, canWrite, fmt }: FileProps & { scope
         where: {
           tenantId,
           direction: "AUSGANG",
-          measureCost: null,
+          measureCosts: { none: {} },
           splits: { none: {} },
         },
         orderBy: { date: "desc" },

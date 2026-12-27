@@ -57,7 +57,7 @@ export default async function CalendarPage({
     prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.person.findMany({ where: { tenantId }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], select: { id: true, firstName: true, lastName: true } }),
     prisma.document.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 500, select: { id: true, name: true } }),
-    loadDeadlines(tenantId, first, last),
+    loadDeadlines(tenantId, first, last, writer),
     prisma.user.findUnique({ where: { id: user.id }, select: { calendarTokenHash: true } }),
   ]);
   // Wartungen stehen schon als eigene Einträge im Kalender

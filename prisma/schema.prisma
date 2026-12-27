@@ -149,6 +149,7 @@ model Tenant {
   partialNkFirst      Boolean @default(false) // NK vor Kaltmiete
   partialArrearsFirst Boolean @default(true) // Rückstände zuerst
   partialOverpayToNk  Boolean @default(true) // Überzahlung als NK-Vorauszahlung
+  flagDays            Int     @default(7) // Umsätze „Zur Prüfung“: Wiedervorlage nach Tagen
 
   // E-Mail-Benachrichtigungen an Verwalter (#77): aktivierte Arten (lib/notify-kinds),
   // notifyCursorAt = Ende des zuletzt geprüften Zeitfensters
@@ -422,6 +423,7 @@ model Unit {
   owners               Owner[]
   meters               Meter[]
   costShares           CostUnitShare[] // Festanteile/Direktbeträge (#120)
+  expenseRuleParts     ExpenseRulePart[]
   tickets              Ticket[]
   documents            Document[]
   measures             UnitMeasure[] // Maßnahmen der Wohnungsakte (Issue 07)
@@ -937,6 +939,9 @@ model Payment {
   // Umsatz-Assistent: geprüft am (null = noch durchzugehen); Umbuchung von/auf eigenes Konto
   reviewedAt        DateTime?
   skippedAt         DateTime? // zurückgestellt, bleibt offen, bis wieder aufgenommen
+  flaggedAt         DateTime? // „Zur Prüfung“: es fehlt noch etwas; gebucht oder noch offen
+  flagNote          String? // was fehlt; bleibt nach der Prüfung stehen
+  flagDueAt         DateTime? // Wiedervorlage im Kalender (Kalendertag); nur solange markiert
   transferAccountId String?
   transferAccount   Account?          @relation("PaymentTransfer", fields: [transferAccountId], references: [id], onDelete: SetNull)
   chargeId          String?
@@ -955,7 +960,7 @@ model Payment {
   splitFrom         Payment?          @relation("PaymentSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
   splits            Payment[]         @relation("PaymentSplit")
   documents         Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
-  measureCost       MeasureCost? // als Kosten einer Maßnahme der Wohnungsakte
+  measureCosts      MeasureCost[] // Kosten von Maßnahmen, je Teil einer aufgeteilten Buchung
   partnerEntry      PartnerEntry? // Einlage, Entnahme oder Erstattung eines Gesellschafters
   // Wiederkehrende Ausgabe (Issue 03): erkannte Regel und ggf. daraus erfasste Kostenposition
   expenseRuleId     String?
@@ -1745,9 +1750,27 @@ model ExpenseRule {
   provisional    Boolean            @default(false) // Abschlag: Kosten erst mit der Jahresrechnung
   active         Boolean            @default(true)
   payments       Payment[]
+  parts          ExpenseRulePart[] // Aufteilung auf mehrere Konten bzw. eine Wohnung; leer = alles auf das Konto der Regel
   createdAt      DateTime           @default(now())
 
   @@index([tenantId])
+}
+
+/// Teilbetrag einer wiederkehrenden Ausgabe. Bei mehreren Teilen wird nur gebucht, wenn der Betrag genau stimmt.
+model ExpenseRulePart {
+  id        String       @id @default(cuid())
+  tenantId  String
+  ruleId    String
+  rule      ExpenseRule  @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  position  Int          @default(0)
+  costType  CostType
+  accountId String?
+  account   CostAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  unitId    String? // nur diese Wohnung
+  unit      Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  amount    Decimal      @db.Decimal(12, 2)
+
+  @@index([ruleId])
 }
 
 // Festanteil bzw. Direktbetrag einer Einheit an einer Kostenposition (#120). Summe = Kosten → Euro-Beträge.
@@ -2037,11 +2060,12 @@ model MeasureCost {
   date      DateTime
   amount    Decimal     @db.Decimal(12, 2)
   note      String?
-  paymentId String?     @unique
+  paymentId String?
   payment   Payment?    @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   createdAt DateTime    @default(now())
 
   @@index([measureId])
+  @@index([paymentId])
 }
 
 // Kontenplan (#202): eigene Konten als benannte Unterart einer Kostenart, z. B. „4080 Allgemeinstrom“ → Beleuchtung.
@@ -2077,6 +2101,7 @@ model CostAccount {
   active       Boolean             @default(true)
   costs        CostEntry[]
   rules        ExpenseRule[]
+  ruleParts    ExpenseRulePart[]
   createdAt    DateTime            @default(now())
 
   @@unique([tenantId, number])

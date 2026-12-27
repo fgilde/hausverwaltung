@@ -1,12 +1,14 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { assignPayment } from "@/lib/payment-edit";
+import { syncCostAmount } from "@/lib/cost-booking-db";
 
 const MINUTE = 60_000;
 
 /**
  * Zuordnung eines Umsatzes vollständig lösen: danach ist er wieder offen. Was der Assistent dabei angelegt hat
  * (Kostenposition, Regel, Gegenbuchung, Sollstellung), wird entfernt; von Hand Angelegtes wird nur gelöst.
+ * Einzelbuchungen (Aufteilung, Altimport) werden aus ihrer Kostenposition herausgerechnet.
  */
 export async function unassignPayment(tenantId: string, id: string): Promise<{ error: string } | { ok: true }> {
   const p = await prisma.payment.findFirst({
@@ -15,13 +17,16 @@ export async function unassignPayment(tenantId: string, id: string): Promise<{ e
       costEntry: { include: { _count: { select: { bookings: true, documents: true } } } },
       expenseRule: { select: { id: true, name: true, createdAt: true, _count: { select: { payments: true } } } },
       splits: { select: { chargeId: true, statementCredit: { select: { id: true } } } },
-      statementCredit: { select: { id: true } }, measureCost: { select: { id: true } }, partnerEntry: { select: { id: true, costEntryId: true } },
-      _count: { select: { costBookings: true } },
+      statementCredit: { select: { id: true } }, measureCosts: { select: { id: true } }, partnerEntry: { select: { id: true, costEntryId: true } },
+      costBookings: { select: { id: true, costEntry: { select: { id: true, propertyId: true, year: true, property: { select: { name: true } } } } } },
     },
   });
   if (!p) return { error: "Buchung nicht gefunden" };
   if (p.statementCredit || p.splits.some((s) => s.statementCredit)) return { error: "Die Buchung gehört zu einem ausgezahlten Guthaben einer Abrechnung" };
   if (p.partnerEntry?.costEntryId) return { error: "Zur Buchung gehört eine Auslage des Gesellschafters" };
+  const entries = new Map(p.costBookings.map((b) => [b.costEntry.id, b.costEntry]));
+  for (const e of entries.values())
+    if (await prisma.statementRun.count({ where: { tenantId, propertyId: e.propertyId, year: e.year } })) return { error: `Die Abrechnung ${e.year} (${e.property.name}) ist schon festgeschrieben` };
   // im selben Zug wie die Prüfung entstanden = vom Assistenten angelegt
   const fresh = (d: Date) => !!p.reviewedAt && Math.abs(+d - +p.reviewedAt) < MINUTE;
   const chargeIds = [p.chargeId, ...p.splits.map((s) => s.chargeId)].filter((x): x is string => !!x);
@@ -36,7 +41,16 @@ export async function unassignPayment(tenantId: string, id: string): Promise<{ e
       if ((fresh(c.createdAt) || byRule) && c._count.bookings === 0 && c._count.documents === 0) await tx.costEntry.delete({ where: { id: c.id } });
       else await tx.costEntry.update({ where: { id: c.id }, data: { paymentId: null } });
     }
-    if (p.measureCost) await tx.measureCost.delete({ where: { id: p.measureCost.id } });
+    if (entries.size) {
+      await tx.costBooking.deleteMany({ where: { tenantId, id: { in: p.costBookings.map((b) => b.id) } } });
+      for (const id of entries.keys()) {
+        if ((await syncCostAmount(tenantId, id, tx)).count) continue;
+        // letzte Buchung der Position: ohne Dokumente entfällt sie, sonst bleibt sie mit 0 stehen
+        const { count } = await tx.costEntry.deleteMany({ where: { id, tenantId, documents: { none: {} }, partnerEntry: null } });
+        if (!count) await tx.costEntry.updateMany({ where: { id, tenantId }, data: { amount: 0 } });
+      }
+    }
+    if (p.measureCosts.length) await tx.measureCost.deleteMany({ where: { id: { in: p.measureCosts.map((x) => x.id) } } });
     if (p.partnerEntry) await tx.partnerEntry.delete({ where: { id: p.partnerEntry.id } });
     if (p.transferAccountId) {
       const mirror = await tx.payment.findFirst({
