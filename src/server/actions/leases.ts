@@ -383,10 +383,11 @@ async function shiftPersons(tenantId: string, leaseId: string, at: Date, delta: 
 }
 
 /** Wirkung eines mitgezählten Mitbewohners auf den Personenstand: +1 ab Einzug, −1 ab dem Tag nach dem Auszug; `sign` −1 nimmt sie zurück. */
-async function countResident(tenantId: string, leaseId: string, r: { moveIn: Date | null; moveOut: Date | null; counted: boolean } | null, sign: 1 | -1) {
+async function countResident(tenantId: string, leaseId: string, r: { name: string | null; moveIn: Date | null; moveOut: Date | null; counted: boolean } | null, sign: 1 | -1) {
   if (!r?.counted) return;
-  if (r.moveIn) await shiftPersons(tenantId, leaseId, r.moveIn, sign);
-  if (r.moveOut) await shiftPersons(tenantId, leaseId, new Date(r.moveOut.getTime() + 86_400_000), -sign);
+  const label = r.name ?? "Mitbewohner";
+  if (r.moveIn) await shiftPersons(tenantId, leaseId, r.moveIn, sign, `Einzug ${label}`);
+  if (r.moveOut) await shiftPersons(tenantId, leaseId, new Date(r.moveOut.getTime() + 86_400_000), -sign, `Auszug ${label}`);
 }
 
 export async function saveResident(_p: ActionState, fd: FormData): Promise<ActionState> {

@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 // Notizen über die API: jede Zuordnung muss zum eigenen Mandanten gehören
 const db = { contract: { findFirst: vi.fn() }, lease: { findFirst: vi.fn() }, note: { create: vi.fn() } };
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/rbac", () => ({ roleAllows: () => true, WRITE_ROLES: [], assignableRoles: () => [], canDeleteUser: () => false }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
