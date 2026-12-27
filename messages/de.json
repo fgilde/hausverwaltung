@@ -224,6 +224,7 @@
     "aiTitle": "KI-Assistent",
     "aiHint": "API-Schlüssel für Claude. Ohne Schlüssel zeigt der Assistent nur eine Kennzahlen-Zusammenfassung.",
     "provider": "KI-Anbieter",
+    "providerOpenaiCompatible": "OpenAI-kompatibel (OpenAI, OpenRouter, Groq, Ollama …)",
     "baseUrl": "Basis-URL (OpenAI-kompatibel)",
     "apiKey": "API-Schlüssel",
     "model": "Modell",

@@ -224,6 +224,7 @@
     "aiTitle": "AI assistant",
     "aiHint": "Choose a provider and enter an API key. Without a key the assistant only shows a metrics summary.",
     "provider": "AI provider",
+    "providerOpenaiCompatible": "OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama …)",
     "baseUrl": "Base URL (OpenAI-compatible)",
     "apiKey": "API key",
     "model": "Model",
