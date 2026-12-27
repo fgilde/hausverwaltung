@@ -5,7 +5,7 @@ import { ApiWriteError, actorOf, patchTicket } from "@/lib/api-write";
 import { saveFile } from "@/lib/storage";
 import { deliverEmail, updateEmailDraft } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
-import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
+import { readInvoice } from "@/lib/adapters/invoice-pdf";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { monthCharges, NK_PREPAYMENT_DESC, type RentReductionLike } from "@/lib/rent-components";
 import { DUNNING_FEE } from "@/lib/dunning";
@@ -475,18 +475,16 @@ export const OPERATIONS: Record<string, Op> = {
         link[field] = id;
       }
       const storageKey = await saveFile(buffer, name);
-      const eInvoice = isEInvoice(mime, name) || category === "ERECHNUNG";
-      const parsed = eInvoice ? parseEInvoice(buffer, mime) : null;
+      const invoice = await readInvoice(buffer, mime, name, category);
       const doc = await prisma.document.create({
         data: {
-          tenantId: p.tenantId, name, category: category as never, mime, size: buffer.length, storageKey, eInvoice,
+          tenantId: p.tenantId, name, category: category as never, mime, size: buffer.length, storageKey,
           propertyId: link.propertyId, unitId: link.unitId, personId: link.personId,
-          invoiceNo: parsed?.invoiceNumber ?? null, invoiceTotal: parsed?.total ?? null,
-          invoiceCurrency: invoiceCurrency(parsed),
+          ...invoice,
         },
       });
       queueOcr(p.tenantId, doc.id);
-      return { id: doc.id, eInvoice, invoiceNo: doc.invoiceNo };
+      return { id: doc.id, eInvoice: doc.eInvoice, invoiceNo: doc.invoiceNo };
     },
   },
 

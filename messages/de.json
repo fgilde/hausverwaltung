@@ -2917,5 +2917,17 @@
     "registeredAt": "eingetragen",
     "deletedAt": "gelöscht",
     "none": "Keine Angaben."
+  },
+  "inboundRule": {
+    "title": "Belege per Mail",
+    "new": "Neue Regel",
+    "edit": "Regel bearbeiten",
+    "sender": "Absender (Adresse oder @domain)",
+    "category": "Kategorie",
+    "property": "Objekt",
+    "account": "Konto (Vorschlag für die Buchung)",
+    "autoImport": "Anhänge automatisch übernehmen",
+    "empty": "Noch keine Regeln.",
+    "off": "aus"
   }
 }

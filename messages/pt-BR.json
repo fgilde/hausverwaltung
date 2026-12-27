@@ -2917,5 +2917,17 @@
     "registeredAt": "registrado",
     "deletedAt": "cancelado",
     "none": "Sem dados."
+  },
+  "inboundRule": {
+    "title": "Comprovantes por e-mail",
+    "new": "Nova regra",
+    "edit": "Editar regra",
+    "sender": "Remetente (endereço ou @domínio)",
+    "category": "Categoria",
+    "property": "Imóvel",
+    "account": "Conta (sugestão de lançamento)",
+    "autoImport": "Importar anexos automaticamente",
+    "empty": "Nenhuma regra ainda.",
+    "off": "desligada"
   }
 }
