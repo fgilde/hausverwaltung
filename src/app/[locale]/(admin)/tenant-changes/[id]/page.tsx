@@ -108,7 +108,7 @@ export default async function TenantChangePage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div className="space-y-1">
           <Button
             variant="ghost"

@@ -86,7 +86,7 @@ export default async function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("reports.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("reports.subtitle")}</p>
@@ -217,12 +217,12 @@ export default async function ReportsPage() {
               <TableBody>
                 {depositRows.map(({ d, interest }) => (
                   <TableRow key={d.id}>
-                    <TableCell className="font-medium">
+                    <TableCell className="whitespace-normal font-medium">
                       <Link href={`/leases/${d.lease.id}`} className="hover:underline">
                         {d.lease.unit.building.property.name} · {d.lease.unit.label}
                       </Link>
                     </TableCell>
-                    <TableCell>{d.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")}</TableCell>
+                    <TableCell className="whitespace-normal">{d.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")}</TableCell>
                     <TableCell>{t(`depositType.${d.type}`)}</TableCell>
                     <TableCell className="text-muted-foreground">{d.account?.name ?? "–"}</TableCell>
                     <TableCell>{d.receivedDate ? date(d.receivedDate, df) : "–"}</TableCell>

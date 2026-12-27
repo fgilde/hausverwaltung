@@ -217,14 +217,14 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
                 return (
                   <TableRow key={`type:${r.x.type}`} data-testid={`chart-type-${r.x.type}`}>
                     <TableCell className="tabular-nums">{r.x.number ?? "–"}</TableCell>
-                    <TableCell className="font-medium">
+                    <TableCell className="whitespace-normal font-medium">
                       <a href={`?tab=ea&g=${encodeURIComponent(`type:${r.x.type}`)}#ea-journal`} className="hover:underline">{r.name}</a>{" "}
                       <Badge variant="outline">{t("costAccounts.standard")}</Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{r.name}</TableCell>
                     <TableCell>{yesNo(d?.umlagefaehig)}</TableCell>
                     <TableCell>{keyText(d)}</TableCell>
-                    <TableCell>{s35aText(d)}</TableCell>
+                    <TableCell className="whitespace-normal">{s35aText(d)}</TableCell>
                     <TableCell className="text-right tabular-nums">{typeUsed.get(r.x.type) ?? 0}</TableCell>
                     <TableCell>
                       <div className="flex justify-end">
@@ -240,7 +240,7 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
               return (
                 <TableRow key={a.id} className={a.active ? "" : "text-muted-foreground"} data-testid={`chart-acc-${a.number ?? a.id}`}>
                   <TableCell className="tabular-nums">{a.number ?? "–"}</TableCell>
-                  <TableCell className="font-medium">
+                  <TableCell className="whitespace-normal font-medium">
                     <a href={`?tab=ea&g=${encodeURIComponent(`acc:${a.id}`)}#ea-journal`} className="hover:underline" data-testid={`account-detail-${a.number ?? a.id}`}>
                       {a.name}
                     </a>{" "}
@@ -249,7 +249,7 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
                   <TableCell>{t(`costType.${a.costType}`)}</TableCell>
                   <TableCell className={a.umlagefaehig == null ? inh : ""}>{yesNo(d?.umlagefaehig)}</TableCell>
                   <TableCell className={a.method == null ? inh : ""}>{keyText(d)}</TableCell>
-                  <TableCell className={a.s35aKind == null && a.s35aPct == null ? inh : ""}>{s35aText(d)}</TableCell>
+                  <TableCell className={`whitespace-normal ${a.s35aKind == null && a.s35aPct == null ? inh : ""}`}>{s35aText(d)}</TableCell>
                   <TableCell className="text-right tabular-nums">{used.get(a.id) ?? 0}</TableCell>
                   <TableCell>
                     <div className="flex justify-end">

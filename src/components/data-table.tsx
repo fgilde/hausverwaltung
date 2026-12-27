@@ -168,6 +168,36 @@ export function DataTable({
     URL.revokeObjectURL(a.href);
   };
 
+  // Als Karten (Handy, Tablet) sind die Spaltenköpfe ausgeblendet: Sortierung dort als Auswahl
+  const [sortCols, setSortCols] = useState<{ col: string; label: string }[]>([]);
+  useEffect(() => {
+    const heads = [...(box.current?.querySelectorAll<HTMLElement>("thead th[data-sort]") ?? [])];
+    setSortCols(heads.map((h) => ({ col: h.dataset.sort!, label: h.textContent?.trim() ?? "" })));
+  }, []);
+  const mobileSort = sortCols.length > 0 && (
+    <div className="hidden items-center gap-1 group-has-data-[cards=on]/cards:flex">
+      <select
+        aria-label={t("sortBy")}
+        value={query.sort?.col ?? ""}
+        onChange={(e) => update({ sort: e.target.value ? { col: e.target.value, dir: query.sort?.dir ?? "asc" } : def })}
+        className="h-8 max-w-44 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
+      >
+        <option value="">{t("sortBy")}</option>
+        {sortCols.map((c) => (
+          <option key={c.col} value={c.col}>{c.label}</option>
+        ))}
+      </select>
+      {query.sort && (
+        <Button
+          variant="ghost" size="icon-sm" aria-label={t("sortFlip")} title={t("sortFlip")}
+          onClick={() => update({ sort: { col: query.sort!.col, dir: query.sort!.dir === "asc" ? "desc" : "asc" } })}
+        >
+          {query.sort.dir === "asc" ? <ArrowUp className="size-4" /> : <ArrowDown className="size-4" />}
+        </Button>
+      )}
+    </div>
+  );
+
   const active = !!query.q || Object.values(query.filters).some(Boolean);
   // Zurücksetzen nur, wenn etwas vom Standard abweicht (Vorauswahl zählt nicht)
   const changed = !!query.q || filters.some((f) => (query.filters[f.col] ?? "") !== (f.defaultValue ?? ""));
@@ -175,7 +205,7 @@ export function DataTable({
 
   return (
     <TableCtx.Provider value={{ query, defaultSort: def, server, update, setCounts }}>
-      <div ref={box}>
+      <div ref={box} className="group/cards">
         {showToolbar && (
           <div className="flex flex-wrap items-center gap-2 border-b p-2">
             {search && (
@@ -207,6 +237,7 @@ export function DataTable({
                 ))}
               </select>
             ))}
+            {mobileSort}
             {changed && (
               <Button
                 variant="ghost"
@@ -231,6 +262,7 @@ export function DataTable({
             )}
           </div>
         )}
+        {!showToolbar && mobileSort && <div className="hidden border-b p-2 group-has-data-[cards=on]/cards:block">{mobileSort}</div>}
         {children}
       </div>
     </TableCtx.Provider>
@@ -270,6 +302,7 @@ export function SortHead({
       className={className}
       aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none"}
       data-csv={csv ? undefined : "false"}
+      data-sort={col}
     >
       <button
         type="button"

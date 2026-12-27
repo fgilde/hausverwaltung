@@ -203,7 +203,7 @@ export default async function StatementsPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("statements.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("statements.subtitle")}</p>
@@ -343,7 +343,7 @@ export default async function StatementsPage({
                       {/* Mehrfachauswahl für „Konto zuweisen“ (#203) */}
                       <input type="checkbox" name="ids" value={c.id} form="bulk-account" className="size-4" aria-label={t("costAccounts.select")} />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="min-w-56 whitespace-normal">
                       {c.account ? (
                         <>
                           {accountLabel(c.account)} <span className="text-muted-foreground">({t(`costType.${c.type}`)})</span>
@@ -369,7 +369,7 @@ export default async function StatementsPage({
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       {costKeyText(c, st?.keys, (m) => t(`allocationMethod.${m}`))}
                       {/* Vergleich der Teil- und Gesamtkosten (#288) */}
                       {c.method === "CUSTOM" && Math.abs(sharesSum(c) - c.fullAmount) >= 0.01 && (

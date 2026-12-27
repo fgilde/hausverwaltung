@@ -120,7 +120,7 @@ export default async function CalendarPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("calendar.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("calendar.subtitle")}</p>
@@ -131,14 +131,14 @@ export default async function CalendarPage({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base capitalize">{monthName}</CardTitle>
-          <div className="flex gap-1">
-            <Button variant="outline" size="icon" render={<Link href={`/calendar?year=${prev.year}&month=${prev.month}`} />}>
+          <div className="flex flex-wrap gap-1">
+            <Button variant="outline" size="icon" aria-label={t("calendar.prev")} render={<Link href={`/calendar?year=${prev.year}&month=${prev.month}`} />}>
               <ChevronLeft className="size-4" />
             </Button>
             <Button variant="outline" size="sm" render={<Link href="/calendar" />}>
               {t("calendar.today")}
             </Button>
-            <Button variant="outline" size="icon" render={<Link href={`/calendar?year=${next.year}&month=${next.month}`} />}>
+            <Button variant="outline" size="icon" aria-label={t("calendar.next")} render={<Link href={`/calendar?year=${next.year}&month=${next.month}`} />}>
               <ChevronRight className="size-4" />
             </Button>
           </div>

@@ -86,7 +86,7 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
   const amount = selected ? bankAmount(selected.p) : 0;
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap">
         <h1 className="text-2xl font-semibold tracking-tight">{t("review.title")}</h1>
         <Button variant="ghost" size="sm" render={<Link href="/finances?tab=payments" />}>
           <ArrowLeft className="size-4" />

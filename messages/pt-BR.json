@@ -1386,7 +1386,9 @@
     "legendAppointment": "Compromisso",
     "legendMaintenance": "Manutenção",
     "legendMeeting": "Reunião",
-    "legendDeadline": "Prazo"
+    "legendDeadline": "Prazo",
+    "prev": "Mês anterior",
+    "next": "Próximo mês"
   },
   "appointmentType": {
     "BESICHTIGUNG": "Visita",
@@ -1495,7 +1497,8 @@
     "placeholder": "Imóveis, unidades, pessoas…",
     "prompt": "Informe um termo para pesquisar imóveis, unidades, pessoas e contratos.",
     "resultsFor": "{count, plural, one {# resultado} other {# resultados}} para “{q}”",
-    "noResults": "Nenhum resultado."
+    "noResults": "Nenhum resultado.",
+    "shortcut": "Ctrl K"
   },
   "setupColors": {
     "indigo": "Índigo",
@@ -2393,7 +2396,11 @@
     "countFiltered": "{visible} de {total}",
     "noMatches": "Nenhum resultado",
     "csvHint": "Baixar as linhas exibidas como CSV",
-    "sum": "Total"
+    "sum": "Total",
+    "prevPage": "Página anterior",
+    "nextPage": "Próxima página",
+    "sortBy": "Ordenar por",
+    "sortFlip": "Inverter ordem"
   },
   "costAccounts": {
     "account": "Conta",

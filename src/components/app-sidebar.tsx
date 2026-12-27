@@ -91,10 +91,10 @@ function SidebarInner({ logoUrl, superAdmin = false, hasWeg = true, search }: Si
                             <ChevronRight className={cn("transition-transform", open && "rotate-90")} />
                           </SidebarMenuAction>
                           {open && (
-                            <SidebarMenuSub>
+                            <SidebarMenuSub className="mr-0 pr-0 pl-1.5">
                               {kids.map((k) => (
                                 <SidebarMenuSubItem key={k.href}>
-                                  <SidebarMenuSubButton render={<Link href={k.href} />} isActive={active === k.href} data-testid={`nav-${k.href.slice(1).replace(/[/?=]/g, "-")}`}>
+                                  <SidebarMenuSubButton className="gap-1.5 px-1.5" title={t(k.key)} render={<Link href={k.href} />} isActive={active === k.href} data-testid={`nav-${k.href.slice(1).replace(/[/?=]/g, "-")}`}>
                                     <k.icon />
                                     <span>{t(k.key)}</span>
                                   </SidebarMenuSubButton>

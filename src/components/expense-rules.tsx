@@ -176,7 +176,7 @@ export async function ExpenseRulesCard({ tenantId, currency }: { tenantId: strin
                 const cell = (s?: { count: number; sum: number }) => (s ? `${money(s.sum, locale, currency)} (${s.count}×)` : "–");
                 return (
                   <TableRow key={r.id} className={r.active ? undefined : "opacity-60"}>
-                    <TableCell className="font-medium">
+                    <TableCell className="whitespace-normal font-medium">
                       {r.name}
                       {r.provisional && <Badge variant="outline" className="ml-2">{t("expenseRule.provisionalBadge")}</Badge>}
                     </TableCell>

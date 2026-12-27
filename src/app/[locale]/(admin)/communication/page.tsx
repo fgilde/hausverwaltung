@@ -151,12 +151,12 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
   return (
     <AttachmentImportProvider options={importOptions}>
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("email.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("email.subtitle")}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {propertyOpts.length > 0 && <BulkEmailDialog properties={propertyOpts} templates={templates} documents={documents} />}
           {canWrite && (
             <LetterDialog
@@ -177,13 +177,13 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="flex items-center justify-between gap-4 border-b">
-        <div className="flex gap-1">
+        <div className="flex gap-1 overflow-x-auto">
           {(["threads", "in", "out", "letters"] as const).map((b) => (
             <Link
               key={b}
               href={b === "threads" ? "/communication" : `/communication?box=${b}`}
               className={cn(
-                "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
+                "-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium",
                 box === b ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >

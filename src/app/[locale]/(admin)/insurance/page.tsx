@@ -35,7 +35,7 @@ export default async function InsurancePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("insurance.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("insurance.subtitle")}</p>

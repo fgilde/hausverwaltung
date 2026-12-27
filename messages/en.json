@@ -1386,7 +1386,9 @@
     "legendAppointment": "Appointment",
     "legendMaintenance": "Maintenance",
     "legendMeeting": "Meeting",
-    "legendDeadline": "Deadline"
+    "legendDeadline": "Deadline",
+    "prev": "Previous month",
+    "next": "Next month"
   },
   "appointmentType": {
     "BESICHTIGUNG": "Viewing",
@@ -1495,7 +1497,8 @@
     "placeholder": "Properties, units, people…",
     "prompt": "Enter a search term to search properties, units, people and leases.",
     "resultsFor": "{count, plural, one {# result} other {# results}} for “{q}”",
-    "noResults": "No results."
+    "noResults": "No results.",
+    "shortcut": "Ctrl K"
   },
   "setupColors": {
     "indigo": "Indigo",
@@ -2393,7 +2396,11 @@
     "countFiltered": "{visible} of {total}",
     "noMatches": "No matches",
     "csvHint": "Download the shown rows as CSV",
-    "sum": "Total"
+    "sum": "Total",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "sortBy": "Sort by",
+    "sortFlip": "Reverse order"
   },
   "costAccounts": {
     "account": "Account",

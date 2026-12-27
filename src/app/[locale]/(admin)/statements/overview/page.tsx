@@ -104,7 +104,7 @@ export default async function StatementOverviewPage({ searchParams }: { searchPa
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("statementRun.overviewTitle")}</h1>
           <p className="text-sm text-muted-foreground">{t("statementRun.overviewSubtitle")}</p>
@@ -168,7 +168,7 @@ export default async function StatementOverviewPage({ searchParams }: { searchPa
                 const late = r.hasCosts && !r.run?.sentAt && r.deadline < now;
                 return (
                   <TableRow key={r.p.id}>
-                    <TableCell className="font-medium">
+                    <TableCell className="whitespace-normal font-medium">
                       <Link className="hover:underline" href={`/statements?propertyId=${r.p.id}&year=${year}`}>{r.p.name}</Link>
                     </TableCell>
                     <TableCell>{r.st.period.text}</TableCell>
@@ -224,7 +224,7 @@ export default async function StatementOverviewPage({ searchParams }: { searchPa
                 {unitRows.map((u) => (
                   <TableRow key={u.key}>
                     <TableCell>{u.property}</TableCell>
-                    <TableCell className="font-medium">
+                    <TableCell className="whitespace-normal font-medium">
                       {u.unit}
                       {u.renters && !u.unit.includes(u.renters) && <span className="block text-xs font-normal text-muted-foreground">{u.renters}</span>}
                     </TableCell>
