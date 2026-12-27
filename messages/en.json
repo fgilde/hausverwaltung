@@ -1366,6 +1366,7 @@
     "votingBasis": "Eligible: {name} (share basis {mea})"
   },
   "assistant": {
+    "sources": "Documents read:",
     "title": "AI assistant",
     "placeholder": "Ask about your portfolio…",
     "ask": "Ask",

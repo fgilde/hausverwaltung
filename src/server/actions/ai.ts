@@ -1,14 +1,17 @@
 "use server";
 
+import { getLocale } from "next-intl/server";
+
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/rbac";
-import { isAiConfigured, askAssistant } from "@/lib/ai";
+import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { isAiConfigured, askAssistant, askWithLookups, lookupsEnabled } from "@/lib/ai";
+import type { AiSource } from "@/lib/ai-tools";
 import { computeStatement } from "@/server/statements";
 import { money } from "@/lib/format";
 
-export type AssistantState = { answer?: string; configured?: boolean; error?: string };
+export type AssistantState = { answer?: string; sources?: AiSource[]; configured?: boolean; error?: string };
 
 /** Baut einen kompakten Bestands-Kontext (nur Kennzahlen, keine PII) für den Assistenten. */
 async function buildContext(tenantId: string) {
@@ -43,16 +46,16 @@ async function buildContext(tenantId: string) {
   }
 
   return {
-    objekte: properties.length,
-    einheiten: units.length,
-    vermietet: occupied,
-    leerstand: units.length - occupied,
-    sollmieteMonatlich: Math.round(monthlyRent * 100) / 100,
-    offenePostenSumme: Math.round(totalOpen * 100) / 100,
-    ueberfaelligeForderungen: overdue,
-    offeneTickets: openTickets,
-    faelligeWartungen: dueMaintenance,
-    objektliste: properties.map((p) => `${p.name} (${p.city}, ${p.management})`),
+    properties: properties.length,
+    units: units.length,
+    rented: occupied,
+    vacant: units.length - occupied,
+    monthlyRentDue: Math.round(monthlyRent * 100) / 100,
+    openItemsTotal: Math.round(totalOpen * 100) / 100,
+    overdueReceivables: overdue,
+    openTickets: openTickets,
+    overdueMaintenance: dueMaintenance,
+    propertyList: properties.map((p) => `${p.name} (${p.city}, ${p.management})`),
   };
 }
 
@@ -66,7 +69,7 @@ export async function askAssistantAction(_prev: AssistantState, fd: FormData): P
     where: { id: user.tenantId },
     select: { aiProvider: true, aiBaseUrl: true, aiApiKey: true, aiModel: true, currency: true },
   });
-  const ctx = { ...portfolio, waehrung: tenant?.currency ?? "EUR" };
+  const ctx = { ...portfolio, currency: tenant?.currency ?? "EUR" };
   const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: tenant?.aiApiKey, model: tenant?.aiModel };
   const configured = isAiConfigured(aiCfg);
 
@@ -74,15 +77,19 @@ export async function askAssistantAction(_prev: AssistantState, fd: FormData): P
     // Regelbasierter Fallback ohne LLM: fasst die Kennzahlen zusammen.
     const answer =
       `KI-Assistent nicht konfiguriert (ANTHROPIC_API_KEY fehlt). Kennzahlen zum Bestand:\n` +
-      `• ${ctx.objekte} Objekte, ${ctx.einheiten} Einheiten (${ctx.vermietet} vermietet, ${ctx.leerstand} leer)\n` +
-      `• Sollmiete/Monat: ${money(ctx.sollmieteMonatlich, "de", ctx.waehrung)}\n` +
-      `• Offene Posten: ${money(ctx.offenePostenSumme, "de", ctx.waehrung)} (${ctx.ueberfaelligeForderungen} überfällig)\n` +
-      `• ${ctx.offeneTickets} offene Tickets, ${ctx.faelligeWartungen} fällige Wartungen`;
+      `• ${ctx.properties} Objekte, ${ctx.units} Einheiten (${ctx.rented} vermietet, ${ctx.vacant} leer)\n` +
+      `• Sollmiete/Monat: ${money(ctx.monthlyRentDue, "de", ctx.currency)}\n` +
+      `• Offene Posten: ${money(ctx.openItemsTotal, "de", ctx.currency)} (${ctx.overdueReceivables} überfällig)\n` +
+      `• ${ctx.openTickets} offene Tickets, ${ctx.overdueMaintenance} fällige Wartungen`;
     return { answer, configured: false };
   }
 
   try {
-    const answer = await askAssistant(JSON.stringify(ctx), question, aiCfg);
+    // Nachschlagen liest alle Mandantendaten: nur für Rollen, die sie auch per API lesen dürfen
+    if (lookupsEnabled(aiCfg) && roleAllows(user.role, WRITE_ROLES)) {
+      return { ...(await askWithLookups(user.tenantId, question, aiCfg, await getLocale())), configured: true };
+    }
+    const answer = await askAssistant(JSON.stringify(ctx), question, aiCfg, { locale: await getLocale() });
     return { answer, configured: true };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "KI-Anfrage fehlgeschlagen", configured: true };
@@ -101,21 +108,21 @@ export async function explainStatement(_p: AssistantState, fd: FormData): Promis
   const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: tenant?.aiApiKey, model: tenant?.aiModel };
 
   const ctx = {
-    objekt: st.property?.name,
-    waehrung: tenant?.currency ?? "EUR",
-    jahr: st.period.label,
-    abrechnungszeitraum: st.period.text,
-    summeUmlagefaehig: st.totalUmlage,
-    kosten: st.costs.map((c) => ({ typ: c.type, betrag: c.amount, schluessel: c.method, umlagefaehig: c.umlagefaehig })),
-    einheiten: st.units.map((u) => ({ einheit: u.label, umgelegt: u.allocated, vorauszahlung: u.prepayment, saldo: u.balance })),
+    property: st.property?.name,
+    currency: tenant?.currency ?? "EUR",
+    year: st.period.label,
+    billingPeriod: st.period.text,
+    recoverableTotal: st.totalUmlage,
+    costs: st.costs.map((c) => ({ type: c.type, amount: c.amount, allocationKey: c.method, recoverable: c.umlagefaehig })),
+    units: st.units.map((u) => ({ unit: u.label, allocated: u.allocated, prepayment: u.prepayment, balance: u.balance })),
   };
 
   if (!isAiConfigured(aiCfg)) {
     const answer =
       `KI-Assistent nicht konfiguriert (ANTHROPIC_API_KEY fehlt). Kurzfassung der Abrechnung ${st.period.label}:\n` +
-      `• Objekt: ${ctx.objekt}\n` +
-      `• Umlagefähige Kosten gesamt: ${money(st.totalUmlage, "de", ctx.waehrung)}\n` +
-      st.units.map((u) => `• ${u.label}: umgelegt ${money(u.allocated, "de", ctx.waehrung)}, VZ ${money(u.prepayment, "de", ctx.waehrung)}, Saldo ${money(u.balance, "de", ctx.waehrung)} ${u.balance >= 0 ? "(Guthaben)" : "(Nachzahlung)"}`).join("\n");
+      `• Objekt: ${ctx.property}\n` +
+      `• Umlagefähige Kosten gesamt: ${money(st.totalUmlage, "de", ctx.currency)}\n` +
+      st.units.map((u) => `• ${u.label}: umgelegt ${money(u.allocated, "de", ctx.currency)}, VZ ${money(u.prepayment, "de", ctx.currency)}, Saldo ${money(u.balance, "de", ctx.currency)} ${u.balance >= 0 ? "(Guthaben)" : "(Nachzahlung)"}`).join("\n");
     return { answer, configured: false };
   }
   try {
@@ -123,6 +130,7 @@ export async function explainStatement(_p: AssistantState, fd: FormData): Promis
       JSON.stringify(ctx),
       "Erkläre diese Betriebskostenabrechnung einem Mieter in einfachen, freundlichen Worten: was wurde nach welchem Schlüssel umgelegt, und wie kommt der Saldo je Einheit zustande. Kurz und verständlich.",
       aiCfg,
+      { locale: await getLocale(), fixedLanguage: true },
     );
     return { answer, configured: true };
   } catch (e) {

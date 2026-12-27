@@ -1366,6 +1366,7 @@
     "votingBasis": "Com direito a voto: {name} (base de fração ideal {mea})"
   },
   "assistant": {
+    "sources": "Documentos lidos:",
     "title": "Assistente de IA",
     "placeholder": "Pergunte sobre seu portfólio…",
     "ask": "Perguntar",
