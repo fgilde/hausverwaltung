@@ -929,6 +929,11 @@ model Charge {
   dueDate          DateTime
   amount           Decimal           @db.Decimal(10, 2)
   description      String?
+  // Offener Rest wird nicht weiter verfolgt: Betrag, Notiz und ggf. der Umsatz, beim Buchen dessen das entschieden wurde
+  waivedAmount     Decimal?          @db.Decimal(10, 2)
+  waivedAt         DateTime?
+  waivedNote       String?
+  waivedPaymentId  String?
   payments         Payment[]
   dunnings         DunningNotice[]
   statementLine    StatementRunLine? @relation("StatementCharge")

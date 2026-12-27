@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen, chargePaid } from "@/lib/charge-open";
 import { requireWriter } from "@/lib/rbac";
 import {
   accountSchema,
@@ -85,6 +86,27 @@ export async function updateCharge(_p: ActionState, fd: FormData): Promise<Actio
   const paid = charge.payments.reduce((s, p) => s + Number(p.amount), 0);
   // ok + error = Hinweis im Toast (wie beim Import)
   return { ok: true, ...(r.data.amount < paid - 0.005 ? { error: "Gespeichert. Der neue Betrag liegt unter dem bereits gezahlten." } : {}) };
+}
+/** Offene Reste nicht weiter verfolgen (`id` mehrfach, `note`); `resume=1` nimmt sie wieder auf. */
+export async function waiveCharges(fd: FormData): Promise<{ error?: string; count?: number }> {
+  const user = await requireWriter();
+  const resume = fd.get("resume") === "1";
+  const note = String(fd.get("note") ?? "").trim().slice(0, 500) || null;
+  const charges = await prisma.charge.findMany({
+    where: { tenantId: user.tenantId, id: { in: fd.getAll("id").map(String) } },
+    select: { id: true, amount: true, waivedAmount: true, payments: { select: { amount: true } } },
+  });
+  const hit = charges.filter((c) => (resume ? c.waivedAmount != null : chargeOpen(c) > 0.004));
+  if (!hit.length) return { error: "Kein offener Posten gefunden" };
+  await prisma.$transaction(hit.map((c) => prisma.charge.update({
+    where: { id: c.id },
+    data: resume
+      ? { waivedAmount: null, waivedAt: null, waivedNote: null, waivedPaymentId: null }
+      : { waivedAmount: Number(c.amount) - chargePaid(c), waivedAt: new Date(), waivedNote: note, waivedPaymentId: null },
+  })));
+  for (const c of hit) await audit(user, "UPDATE", "Charge", c.id, resume ? "Wieder verfolgt" : ["Nicht verfolgt", note].filter(Boolean).join(": "));
+  revalidatePath("/", "layout");
+  return { count: hit.length };
 }
 export async function deleteCharge(fd: FormData): Promise<void> {
   const user = await requireWriter();

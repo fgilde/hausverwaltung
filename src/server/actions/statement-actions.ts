@@ -3,6 +3,7 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { money } from "@/lib/format";
@@ -185,8 +186,7 @@ export async function setStatementDelivery(_p: ActionState, fd: FormData): Promi
   const sentAt = day(fd.get("sentAt")) ?? line.sentAt ?? deliveredAt;
   await prisma.statementRunLine.update({ where: { id: line.id }, data: { deliveredAt, sentAt } });
   if (sentAt) await prisma.statementRun.updateMany({ where: { id: line.run.id, OR: [{ sentAt: null }, { sentAt: { gt: sentAt } }] }, data: { sentAt } });
-  const paid = line.charge?.payments.reduce((s, p) => s + Number(p.amount), 0) ?? 0;
-  if (line.charge && paid < Number(line.charge.amount))
+  if (line.charge && chargeOpen(line.charge) > 0)
     await prisma.charge.update({ where: { id: line.charge.id }, data: { dueDate: settlementDue({ deliveredAt, sentAt }) } });
   await audit(user, "UPDATE", "StatementRunLine", line.id, `Zugang ${line.label}`);
   revalidatePath("/", "layout");
@@ -216,10 +216,10 @@ export async function settleStatementCredit(_p: ActionState, fd: FormData): Prom
     if (line.creditStatus !== "OFFEN") return { error: "Guthaben ist bereits erledigt" };
     const charges = await prisma.charge.findMany({
       where: { tenantId: user.tenantId, leaseId: line.leaseId },
-      select: { id: true, dueDate: true, amount: true, payments: { select: { amount: true } } },
+      select: { id: true, dueDate: true, amount: true, waivedAmount: true, payments: { select: { amount: true } } },
     });
     const open = charges
-      .map((c) => ({ id: c.id, dueDate: c.dueDate, open: r2(Number(c.amount) - c.payments.reduce((s, p) => s + Number(p.amount), 0)) }))
+      .map((c) => ({ id: c.id, dueDate: c.dueDate, open: chargeOpen(c) }))
       .filter((c) => c.open > 0);
     const parts = offsetCredit(credit, open);
     if (!parts) {

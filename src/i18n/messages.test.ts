@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { routing } from "./routing";
 import de from "../../messages/de.json";
@@ -18,4 +20,11 @@ describe("message catalogs", () => {
       expect(keys(msgs).sort()).toEqual(ref);
     });
   }
+});
+
+// JSON.parse nimmt bei doppelten Schlüsseln still den letzten: der frühere Text wäre verloren
+it.each(["de", "en", "pt-BR"])("keine doppelten Schlüssel: %s", (locale) => {
+  const text = readFileSync(join(process.cwd(), "messages", `${locale}.json`), "utf8");
+  const count = (o: object): number => Object.values(o).reduce((n: number, v) => n + 1 + (v && typeof v === "object" ? count(v) : 0), 0);
+  expect(text.match(/(?<=[{,]\s*)"(?:[^"\\]|\\.)+"\s*:/g)?.length).toBe(count(JSON.parse(text)));
 });

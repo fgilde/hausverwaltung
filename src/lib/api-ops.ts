@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import type { ApiPrincipal } from "@/lib/api-auth";
 import { ApiWriteError, actorOf, patchTicket } from "@/lib/api-write";
@@ -184,7 +185,7 @@ export const OPERATIONS: Record<string, Op> = {
       });
       let dunned = 0;
       for (const c of charges) {
-        const open = Number(c.amount) - c.payments.reduce((x, pay) => x + Number(pay.amount), 0);
+        const open = chargeOpen(c);
         if (open <= 0.005) continue;
         const level = c.dunnings.length + 1;
         if (level > 3) continue;

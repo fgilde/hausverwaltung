@@ -1,6 +1,7 @@
 import "server-only";
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { dunningDocument, dunningLetterBody } from "@/lib/dunning";
 import { buildLetterPdf, letterRecipients, paymentAccount, senderLines, tenantContact, tenantGreeting } from "@/server/letters";
 
@@ -25,8 +26,7 @@ export async function dunningFor(tenantId: string, chargeId: string) {
   });
   if (!charge?.lease) return null;
   const lease = charge.lease;
-  const paid = charge.payments.reduce((a, p) => a + Number(p.amount), 0);
-  const open = Number(charge.amount) - paid;
+  const open = chargeOpen(charge);
   const dun = charge.dunnings[0];
   const fee = dun ? Number(dun.fee) : 0;
   const property = lease.unit.building.property;

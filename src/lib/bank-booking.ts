@@ -1,6 +1,7 @@
 import { matchesLedgerCurrency } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import type { Prisma } from "@prisma/client";
+import { chargeOpen } from "@/lib/charge-open";
 import { prisma } from "@/lib/prisma";
 import { parseCamt053, type BankEntry } from "@/lib/adapters/bankImport";
 import { applyExpenseRules } from "@/server/expense-rules";
@@ -259,7 +260,7 @@ export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
   return charges
     .map((c) => ({
       id: c.id,
-      open: Number(c.amount) - c.payments.reduce((a, p) => a + Number(p.amount), 0),
+      open: chargeOpen(c),
       payers: [
         ...(c.lease?.renters.map((r) => r.person) ?? []),
         ...(c.areaAllocation?.person ? [c.areaAllocation.person] : []),

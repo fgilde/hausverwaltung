@@ -1,6 +1,7 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { date, dateTime, money } from "@/lib/format";
 import { notifyByEmail, notifyManagers } from "@/lib/notify";
 import { DAY_MS, HOUR_MS, digest, leadRange, type NotifyKind } from "@/lib/notify-kinds";
@@ -32,7 +33,7 @@ export async function runNotifications(tenantId: string, kinds: NotifyKind[], pr
       orderBy: { dueDate: "asc" },
     });
     const open = charges
-      .map((c) => ({ c, open: Number(c.amount) - c.payments.reduce((a, p) => a + Number(p.amount), 0) }))
+      .map((c) => ({ c, open: chargeOpen(c) }))
       .filter((x) => x.open > 0.005);
     if (open.length) {
       const items = open.map(({ c, open }) => {

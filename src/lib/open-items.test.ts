@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { groupOpenItems } from "./open-items";
+import { groupOpenItems, monthTotals } from "./open-items";
 
 it("je Vertrag und Monat, größte Summe zuerst, gleiche Differenzen erkannt", () => {
   const g = groupOpenItems([
@@ -11,4 +11,11 @@ it("je Vertrag und Monat, größte Summe zuerst, gleiche Differenzen erkannt", (
   ]);
   expect(g.map((x) => [x.key, x.sum, x.each, x.months.length])).toEqual([["b", 725, null, 2], ["a", 20, 10, 2]]);
   expect(g[0].months[0]).toEqual({ month: "2026-10", rent: 600, nk: 120, other: 0, sum: 720 });
+});
+
+it("Soll und Gezahltes je Monat und Art zusammengezählt", () => {
+  const i = { key: "a", month: "2026-01", type: "MIETE" };
+  expect(monthTotals([{ ...i, due: 500, paid: 500 }, { ...i, due: 0.1, paid: 0.2 }, { ...i, type: "NEBENKOSTEN", due: 90, paid: 0 }])).toEqual({
+    "a|2026-01|MIETE": { due: 500.1, paid: 500.2 }, "a|2026-01|NEBENKOSTEN": { due: 90, paid: 0 },
+  });
 });

@@ -2,6 +2,7 @@ import { supportsEuroExports } from "@/lib/currency";
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { roleAllows } from "@/lib/rbac";
 import { toPain008, type SepaEntry } from "@/lib/adapters/sepa";
 
@@ -36,7 +37,7 @@ export async function GET() {
     let open = 0;
     for (const r of m.person.renters) {
       for (const c of r.lease.charges) {
-        open += Number(c.amount) - c.payments.reduce((a, p) => a + Number(p.amount), 0);
+        open += chargeOpen(c);
       }
     }
     open = Math.round(open * 100) / 100;

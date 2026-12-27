@@ -966,7 +966,18 @@
     "byCharge": "Individually",
     "monthsEach": "{count, plural, one {# month} other {# months}} at {amount} each",
     "monthsSince": "{count, plural, one {# month} other {# months}} since {month}",
-    "tenantCount": "{count, plural, one {# tenant} other {# tenants}}"
+    "tenantCount": "{count, plural, one {# tenant} other {# tenants}}",
+    "statusWAIVED": "Not pursued",
+    "waive": "Do not pursue",
+    "waiveAll": "All",
+    "waiveSave": "Do not pursue {amount}",
+    "waiveDone": "{count, plural, one {# item closed} other {# items closed}}",
+    "waiveResume": "Pursue again",
+    "waiveSmall": "Small remainders ({count})",
+    "paidOfDue": "{paid} of {due} paid",
+    "waivedCount": "Not pursued ({count})",
+    "monthOpen": "{amount} open",
+    "monthWaived": "{amount} open · not pursued"
   },
   "accountType": {
     "BANK": "Bank account",
@@ -2602,7 +2613,8 @@
       "name": "Tenant's name",
       "unit": "Unit in the text",
       "past": "As on {date}"
-    }
+    },
+    "bookWaive": "Book, do not pursue remaining {amount}"
   },
   "salutation": {
     "none": "— not specified —",

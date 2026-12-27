@@ -64,7 +64,7 @@ export default async function StatementOverviewPage({ searchParams }: { searchPa
         settle = !s?.charge
           ? { text: t("statementRun.chargeNotBooked"), open: true }
           : open < 0.005
-            ? { text: t("statementRun.chargePaid"), open: false }
+            ? { text: s.charge.waived > 0.004 ? t("finances.monthWaived", { amount: m(s.charge.waived) }) : t("statementRun.chargePaid"), open: false }
             : { text: t("statementRun.chargeOpen", { open: m(open), date: d(s.charge.dueDate) }), open: true };
       } else if (u.balance > 0) {
         credit += u.balance;

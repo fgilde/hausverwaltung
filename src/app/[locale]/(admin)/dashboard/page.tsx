@@ -29,6 +29,7 @@ import { saveDashboardTiles } from "@/server/actions/dashboard";
 import { Link } from "@/i18n/navigation";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { money, date, intlLocale } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import {
@@ -121,7 +122,7 @@ export default async function DashboardPage() {
   let totalOpen = 0;
   let overdueCount = 0;
   for (const c of charges) {
-    const open = Number(c.amount) - c.payments.reduce((a, p) => a + Number(p.amount), 0);
+    const open = chargeOpen(c);
     if (open > 0.001) {
       totalOpen += open;
       if (c.dueDate < now) overdueCount++;

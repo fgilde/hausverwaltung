@@ -966,7 +966,18 @@
     "byCharge": "Individualmente",
     "monthsEach": "{count, plural, one {# mês} other {# meses}} de {amount}",
     "monthsSince": "{count, plural, one {# mês} other {# meses}} desde {month}",
-    "tenantCount": "{count, plural, one {# inquilino} other {# inquilinos}}"
+    "tenantCount": "{count, plural, one {# inquilino} other {# inquilinos}}",
+    "statusWAIVED": "Não cobrado",
+    "waive": "Não cobrar",
+    "waiveAll": "Todos",
+    "waiveSave": "Não cobrar {amount}",
+    "waiveDone": "{count, plural, one {# item encerrado} other {# itens encerrados}}",
+    "waiveResume": "Voltar a cobrar",
+    "waiveSmall": "Restos pequenos ({count})",
+    "paidOfDue": "{paid} de {due} pagos",
+    "waivedCount": "Não cobrados ({count})",
+    "monthOpen": "{amount} em aberto",
+    "monthWaived": "{amount} em aberto · não cobrado"
   },
   "accountType": {
     "BANK": "Conta bancária",
@@ -2602,7 +2613,8 @@
       "name": "Nome do inquilino",
       "unit": "Unidade no texto",
       "past": "Como em {date}"
-    }
+    },
+    "bookWaive": "Lançar, não cobrar o resto de {amount}"
   },
   "salutation": {
     "none": "— não informado —",
