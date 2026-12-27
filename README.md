@@ -172,6 +172,7 @@ docker compose -f docker-compose.registry.yml up -d
 | `DOMAIN` | Domain for Caddy/HTTPS (DNS must point to the server) |
 | `HAVEWA_DEFAULT_LOCALE` | Optional: language for `/` and URLs without a language (`de`, `en`, `pt-BR`; default `de`). Read at startup, no rebuild needed. |
 | `AI_REASONING_EFFORT` | Optional: `reasoning_effort` sent to OpenAI-compatible AI providers (e.g. `none`, `low`, `medium`, `high`; which values work depends on the model). Unset: not sent, the provider's default applies. |
+| `AI_ASSISTANT_LOOKUPS` | Optional: `true` lets the AI assistant look things up itself (leases, payments, documents …; read-only, management roles only). Tenant data and document text then go to the AI provider, so prefer a local model. OpenAI-compatible providers only; the model must support tool calls. |
 
 #### Optional first-run bootstrap (all optional)
 

@@ -1366,6 +1366,7 @@
     "votingBasis": "Stimmberechtigt: {name} (MEA-Basis {mea})"
   },
   "assistant": {
+    "sources": "Gelesene Dokumente:",
     "title": "KI-Assistent",
     "placeholder": "Frage zum Bestand stellen…",
     "ask": "Fragen",

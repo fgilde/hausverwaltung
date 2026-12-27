@@ -5,12 +5,13 @@ import { getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/rbac";
-import { isAiConfigured, askAssistant } from "@/lib/ai";
+import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { isAiConfigured, askAssistant, askWithLookups, lookupsEnabled } from "@/lib/ai";
+import type { AiSource } from "@/lib/ai-tools";
 import { computeStatement } from "@/server/statements";
 import { money } from "@/lib/format";
 
-export type AssistantState = { answer?: string; configured?: boolean; error?: string };
+export type AssistantState = { answer?: string; sources?: AiSource[]; configured?: boolean; error?: string };
 
 /** Baut einen kompakten Bestands-Kontext (nur Kennzahlen, keine PII) für den Assistenten. */
 async function buildContext(tenantId: string) {
@@ -84,6 +85,10 @@ export async function askAssistantAction(_prev: AssistantState, fd: FormData): P
   }
 
   try {
+    // Nachschlagen liest alle Mandantendaten: nur für Rollen, die sie auch per API lesen dürfen
+    if (lookupsEnabled(aiCfg) && roleAllows(user.role, WRITE_ROLES)) {
+      return { ...(await askWithLookups(user.tenantId, question, aiCfg, await getLocale())), configured: true };
+    }
     const answer = await askAssistant(JSON.stringify(ctx), question, aiCfg, { locale: await getLocale() });
     return { answer, configured: true };
   } catch (e) {

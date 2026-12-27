@@ -44,6 +44,17 @@ export function AiAssistant() {
             {state.answer}
           </div>
         )}
+        {!!state.sources?.length && (
+          <p className="text-xs text-muted-foreground">
+            {t("sources")}{" "}
+            {state.sources.map((d, i) => (
+              <span key={d.id}>
+                {i > 0 && ", "}
+                <a href={`/api/documents/${d.id}`} target="_blank" rel="noreferrer" className="underline">{d.name}</a>
+              </span>
+            ))}
+          </p>
+        )}
         {state.configured === false && (
           <p className="text-xs text-muted-foreground">{t("notConfigured")}</p>
         )}

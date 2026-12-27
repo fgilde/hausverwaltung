@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
+import { AI_TOOLS, runAiTool, type AiSource } from "@/lib/ai-tools";
 
 // KI-Adapter. Unterstützt Anthropic (Claude) und beliebige OpenAI-kompatible
 // Anbieter (OpenAI, OpenRouter → Hermes/Llama/…, Groq, Ollama, LM Studio …)
@@ -99,6 +100,60 @@ export async function askAssistant(
   return resolveProvider(cfg) === "openai"
     ? openaiChat(cfg!, apiKey, user, 1024)
     : anthropicChat(cfg ?? {}, apiKey, user, 1024);
+}
+
+const LOOKUP_SYSTEM = `You are the assistant in HaVeWa, a German property management application.
+Look things up with the tools before you answer, and use only what they return. Never invent figures; if something is missing or not recorded, say so openly.
+Facts about contracts and insurance are usually in a document: find it, then read it.
+Tables in document text lose their columns: do not guess which heading a number belongs to, say when it is unclear.
+Answer briefly, in plain text without Markdown, and name the document or record each fact comes from.`;
+
+const MAX_LOOKUP_ROUNDS = 8;
+
+/**
+ * Nachschlagen im Bestand (Werkzeuge in ai-tools.ts) statt nur Kennzahlen. Dabei gehen Mieterdaten und
+ * Dokumenttexte an den KI-Anbieter, deshalb nur mit AI_ASSISTANT_LOOKUPS=true.
+ */
+export function lookupsEnabled(cfg?: AiConfig): boolean {
+  return process.env.AI_ASSISTANT_LOOKUPS?.trim() === "true" && resolveProvider(cfg) === "openai";
+}
+
+/** Wie askAssistant, das Modell schlägt aber selbst nach. Liefert auch die gelesenen Dokumente. */
+export async function askWithLookups(
+  tenantId: string,
+  question: string,
+  cfg: AiConfig,
+  locale = "de",
+): Promise<{ answer: string; sources: AiSource[] }> {
+  const apiKey = resolveKey(cfg);
+  if (!apiKey) throw new Error("Kein API-Schlüssel konfiguriert");
+  const client = new OpenAI({ apiKey, baseURL: cfg.baseUrl || undefined });
+  const effort = resolveReasoningEffort();
+  const ctx = { tenantId, sources: new Map<string, AiSource>() };
+  const today = new Date().toISOString().slice(0, 10);
+  const rule = `Answer in the language of the question above; if that is unclear, in ${languageName(locale)}.`;
+  const messages: OpenAI.ChatCompletionMessageParam[] = [
+    { role: "system", content: `${LOOKUP_SYSTEM}\nToday is ${today}.` },
+    { role: "user", content: `${question}\n\n${rule}` },
+  ];
+  for (let round = 1; ; round++) {
+    const last = round === MAX_LOOKUP_ROUNDS;
+    if (last) messages.push({ role: "user", content: `Stop looking things up. Answer the question now with what you found, and say what is missing. ${rule}` });
+    const res = await client.chat.completions.create({
+      model: resolveModel(cfg),
+      max_tokens: 2048,
+      ...(effort ? { reasoning_effort: effort } : {}),
+      messages,
+      ...(last ? {} : { tools: AI_TOOLS }),
+    });
+    const m = res.choices[0]?.message;
+    const calls = last ? [] : (m?.tool_calls ?? []).filter((c) => c.type === "function");
+    if (calls.length === 0) return { answer: m?.content?.trim() ?? "", sources: [...ctx.sources.values()] };
+    messages.push({ role: "assistant", content: m?.content ?? "", tool_calls: calls });
+    for (const c of calls) {
+      messages.push({ role: "tool", tool_call_id: c.id, content: await runAiTool(ctx, c.function.name, c.function.arguments) });
+    }
+  }
 }
 
 /** Test-Aufruf für die Einstellungen: kurze Anfrage, wirft bei Fehler. */
