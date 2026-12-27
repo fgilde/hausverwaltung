@@ -1,8 +1,11 @@
 import { supportsEuroExports } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen, chargePaid, isWaived, smallRests } from "@/lib/charge-open";
+import { monthTotals } from "@/lib/open-items";
+import { ResumeButton, WaiveDialog } from "@/components/waive-dialog";
 import { BankConnectButton, SyncAllButton } from "@/components/bank-sync";
 import { Pager } from "@/components/pager";
 import type { Prisma } from "@prisma/client";
@@ -67,7 +70,7 @@ const CHARGE_SORT: Record<string, (r: ChargeRow) => SortValue> = {
   amount: (r) => Number(r.c.amount),
   open: (r) => r.open,
   due: (r) => r.c.dueDate.getTime(),
-  status: (r) => ["OVERDUE", "OPEN", "PARTIAL", "PAID"].indexOf(r.status),
+  status: (r) => ["OVERDUE", "OPEN", "PARTIAL", "WAIVED", "PAID"].indexOf(r.status),
 };
 
 export default async function FinancesPage({
@@ -149,26 +152,29 @@ export default async function FinancesPage({
     paymentSums.map((g) => ({ direction: g.direction, amount: Number(g._sum.amount ?? 0) })),
   );
   const isAdmin = user.role === "ADMIN";
+  const canWrite = roleAllows(user.role, WRITE_ROLES);
   const linkByAccount = new Map(bankLinks.map((l) => [l.accountId, l]));
 
   const now = new Date();
   const rows = charges.map((c) => {
-    const paid = c.payments.reduce((a, p) => a + Number(p.amount), 0);
-    const open = Number(c.amount) - paid;
-    let status: "OPEN" | "PARTIAL" | "PAID" | "OVERDUE";
-    if (open <= 0.001) status = "PAID";
+    const paid = chargePaid(c);
+    const open = chargeOpen(c);
+    let status: "OPEN" | "PARTIAL" | "PAID" | "OVERDUE" | "WAIVED";
+    if (isWaived(c)) status = "WAIVED";
+    else if (open <= 0.001) status = "PAID";
     else if (c.dueDate < now) status = "OVERDUE";
     else status = paid > 0 ? "PARTIAL" : "OPEN";
     const dunLevel = c.dunnings.reduce((m, d) => Math.max(m, d.level), 0);
     return { c, paid, open, status, dunLevel };
   });
   const totalOpen = rows.reduce((a, r) => a + Math.max(0, r.open), 0);
-  const STATUSES = ["OPEN", "PARTIAL", "PAID", "OVERDUE"];
+  const STATUSES = ["OPEN", "PARTIAL", "PAID", "OVERDUE", "WAIVED"];
+  const unpaid = (r: { status: string }) => r.status !== "PAID" && r.status !== "WAIVED";
   const CHARGE_TYPES = ["MIETE", "NEBENKOSTEN", "HAUSGELD", "KAUTION", "SONSTIGES"];
   const years = [...new Set(charges.map((c) => c.period.getUTCFullYear()))].sort((a, b) => b - a);
   const visibleRows = rows.filter(
     (r) =>
-      (statusFilter === "ALL" || (statusFilter === "UNPAID" ? r.status !== "PAID" : r.status === statusFilter)) &&
+      (statusFilter === "ALL" || (statusFilter === "UNPAID" ? unpaid(r) : r.status === statusFilter)) &&
       (!typeFilter || r.c.type === typeFilter) &&
       (!leaseFilter || r.c.leaseId === leaseFilter) &&
       (!yearFilter || r.c.period.getUTCFullYear() === Number(yearFilter)),
@@ -239,7 +245,7 @@ export default async function FinancesPage({
       .filter((r) => r.status !== "PAID" || mine.has(r.c.id))
       // bereits zugeordnete zuerst, dann älteste Fälligkeit
       .sort((a, b) => Number(mine.has(b.c.id)) - Number(mine.has(a.c.id)) || a.c.dueDate.getTime() - b.c.dueDate.getTime())
-      .map((r) => ({ value: r.c.id, label: chargeLabel(r.c), open: r2(Math.max(0, r.open) + (mine.get(r.c.id) ?? 0)) }));
+      .map((r) => ({ value: r.c.id, label: chargeLabel(r.c), open: r2(Math.max(0, r.status === "WAIVED" ? Number(r.c.amount) - r.paid : r.open) + (mine.get(r.c.id) ?? 0)) }));
   };
 
   const filterCls = "flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30";
@@ -281,7 +287,12 @@ export default async function FinancesPage({
 
       {tab === "charges" && grouped && (
         <OpenItemsByLease
-          rows={rows.filter((r) => r.status !== "PAID").map((r) => ({ ...r, open: r2(r.open) }))}
+          rows={rows.filter(unpaid)}
+          small={smallRests(rows.map((r) => ({
+            id: r.c.id, group: r.c.leaseId && `${r.c.leaseId}|${+r.c.period}`, type: r.c.type, due: Number(r.c.amount), open: r.open, overdue: r.status === "OVERDUE",
+          }))).map((i) => i.id)}
+          totals={monthTotals(rows.map((r) => ({ key: r.c.leaseId ?? "", month: r.c.period.toISOString().slice(0, 7), type: r.c.type, due: Number(r.c.amount), paid: r.paid })))}
+          waived={rows.filter((r) => r.status === "WAIVED").length} canWrite={canWrite}
           locale={locale} currency={currency} df={df}
         />
       )}
@@ -358,7 +369,7 @@ export default async function FinancesPage({
                 </TableRow>
               </TableHeader>
               <DataBody colSpan={8}>
-                {pagedRows.map(({ c, open, status, dunLevel }) => (
+                {pagedRows.map(({ c, paid, open, status, dunLevel }) => (
                   <DataRow key={c.id} sort={{}}>
                     <TableCell>{date(c.period, df)}</TableCell>
                     <TableCell>
@@ -385,13 +396,20 @@ export default async function FinancesPage({
                       )}
                     </TableCell>
                     <TableCell className="text-right">{money(Number(c.amount), locale, currency)}</TableCell>
-                    <TableCell className="text-right">{money(Math.max(0, open), locale, currency)}</TableCell>
+                    <TableCell className={cn("text-right", status === "WAIVED" && "text-muted-foreground")}>
+                      {money(status === "WAIVED" ? Number(c.amount) - paid : Math.max(0, open), locale, currency)}
+                    </TableCell>
                     <TableCell>{date(c.dueDate, df)}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
                         <Badge variant={statusVariant(status)}>{t(`finances.status${status}`)}</Badge>
                         {dunLevel > 0 && <Badge variant="outline">M{dunLevel}</Badge>}
                       </div>
+                      {status === "WAIVED" && (
+                        <div className="mt-1 max-w-56 whitespace-normal text-xs text-muted-foreground">
+                          {[money(Number(c.amount) - paid, locale, currency), c.waivedNote].filter(Boolean).join(" · ")}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
@@ -427,6 +445,13 @@ export default async function FinancesPage({
                             description: c.description,
                           }}
                         />
+                        {canWrite && unpaid({ status }) && (
+                          <WaiveDialog
+                            icon label={t("finances.waive")} testId={`waive-open-${c.id}`} total={{ locale, currency }}
+                            items={[{ id: c.id, label: chargeLabel(c), open, amount: money(open, locale, currency), checked: true }]}
+                          />
+                        )}
+                        {canWrite && status === "WAIVED" && <ResumeButton id={c.id} />}
                         <DeleteButton action={deleteCharge} id={c.id} />
                       </div>
                     </TableCell>

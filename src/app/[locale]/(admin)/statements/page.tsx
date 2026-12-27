@@ -153,7 +153,9 @@ export default async function StatementsPage({
           ? {
               text: s?.charge
                 ? s.charge.paid >= s.charge.amount - 0.005
-                  ? t("statementRun.chargePaid")
+                  ? s.charge.waived > 0.004
+                    ? t("finances.monthWaived", { amount: money(s.charge.waived, locale, currency) })
+                    : t("statementRun.chargePaid")
                   : t("statementRun.chargeOpen", { open: money(s.charge.amount - s.charge.paid, locale, currency), date: d(s.charge.dueDate) })
                 : t("statementRun.chargeNotBooked"),
             }
@@ -181,7 +183,9 @@ export default async function StatementsPage({
         !s?.charge
           ? { text: t("statementRun.chargeNotBooked"), tone: "open" }
           : s.charge.paid >= s.charge.amount - 0.005
-            ? { text: t("statementRun.chargePaid"), tone: "ok" }
+            ? s.charge.waived > 0.004
+              ? { text: t("finances.statusWAIVED"), tone: "muted" }
+              : { text: t("statementRun.chargePaid"), tone: "ok" }
             : { text: t("statementRun.chargeOpenShort"), tone: "open" },
       );
     if (l.creditStatus)

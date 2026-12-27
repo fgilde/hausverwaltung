@@ -3,6 +3,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireRole, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { PrintButton } from "@/components/print-button";
@@ -38,8 +39,7 @@ export default async function PrintDunningPage({
   });
   if (!charge || !charge.lease) notFound();
 
-  const paid = charge.payments.reduce((a, p) => a + Number(p.amount), 0);
-  const open = Number(charge.amount) - paid;
+  const open = chargeOpen(charge);
   const dun = charge.dunnings[0];
   const level = dun?.level ?? 1;
   const fee = dun ? Number(dun.fee) : 0;

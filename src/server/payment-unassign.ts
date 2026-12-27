@@ -52,6 +52,8 @@ export async function unassignPayment(tenantId: string, id: string): Promise<{ e
       }
     }
     if (p.measureCosts.length) await tx.measureCost.deleteMany({ where: { id: { in: p.measureCosts.map((x) => x.id) } } });
+    // beim Buchen dieses Umsatzes nicht weiter verfolgte Reste sind wieder offen
+    await tx.charge.updateMany({ where: { tenantId, waivedPaymentId: id }, data: { waivedAmount: null, waivedAt: null, waivedNote: null, waivedPaymentId: null } });
     if (p.partnerEntry) await tx.partnerEntry.delete({ where: { id: p.partnerEntry.id } });
     if (p.transferAccountId) {
       const mirror = await tx.payment.findFirst({

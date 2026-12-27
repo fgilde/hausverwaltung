@@ -3,6 +3,7 @@
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { requireUser } from "@/lib/rbac";
 import { isAiConfigured, askAssistant } from "@/lib/ai";
 import { computeStatement } from "@/server/statements";
@@ -35,7 +36,7 @@ async function buildContext(tenantId: string) {
   let totalOpen = 0;
   let overdue = 0;
   for (const c of charges) {
-    const open = Number(c.amount) - c.payments.reduce((a, p) => a + Number(p.amount), 0);
+    const open = chargeOpen(c);
     if (open > 0.001) {
       totalOpen += open;
       if (c.dueDate < now) overdue++;

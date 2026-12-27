@@ -1,12 +1,14 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen, waivedRest } from "@/lib/charge-open";
 import { componentActive } from "@/lib/rent-components";
 import { nextMonthStart, prepaymentProposal } from "@/lib/statement-run";
 import type { StatementRunWithLines } from "@/server/statement-runs";
 import type { StatementResult } from "@/server/statements";
 
 export type LineState = {
-  charge: { amount: number; paid: number; dueDate: Date } | null;
+  // paid: erledigt (gezahlt oder nicht verfolgt); waived: davon nicht verfolgt, also unbezahlt
+  charge: { amount: number; paid: number; waived: number; dueDate: Date } | null;
   /** Ausgänge, die als Auszahlung des Guthabens in Frage kommen (gleicher Betrag, nicht zugeordnet) */
   payoutCandidates: { id: string; date: Date; amount: number; counterparty: string | null }[];
   prepayment: {
@@ -23,7 +25,7 @@ export async function loadLineStates(tenantId: string, st: StatementResult, run:
   const chargeIds = run.lines.map((l) => l.chargeId).filter((x): x is string => !!x);
   const [leases, charges, outgoing] = await Promise.all([
     prisma.lease.findMany({ where: { tenantId, id: { in: leaseIds } }, select: { id: true, endDate: true, components: true } }),
-    prisma.charge.findMany({ where: { tenantId, id: { in: chargeIds } }, select: { id: true, amount: true, dueDate: true, payments: { select: { amount: true } } } }),
+    prisma.charge.findMany({ where: { tenantId, id: { in: chargeIds } }, select: { id: true, amount: true, waivedAmount: true, dueDate: true, payments: { select: { amount: true } } } }),
     prisma.payment.findMany({
       where: {
         tenantId, direction: "AUSGANG", chargeId: null, statementCredit: null, splits: { none: {} },
@@ -64,7 +66,7 @@ export async function loadLineStates(tenantId: string, st: StatementResult, run:
       }
     }
     out.set(line.id, {
-      charge: c ? { amount: Number(c.amount), paid: c.payments.reduce((s, p) => s + Number(p.amount), 0), dueDate: c.dueDate } : null,
+      charge: c ? { amount: Number(c.amount), paid: Number(c.amount) - chargeOpen(c), waived: waivedRest(c), dueDate: c.dueDate } : null,
       payoutCandidates:
         balance > 0 && line.creditStatus === "OFFEN"
           ? outgoing.filter((p) => Math.abs(Math.abs(Number(p.amount)) - balance) < 0.01).map((p) => ({ ...p, amount: Number(p.amount) }))

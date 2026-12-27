@@ -6,6 +6,19 @@ export type OpenGroup<T> = { key: string; items: T[]; months: OpenMonth[]; rent:
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+export type MonthTotals = Record<string, { due: number; paid: number }>;
+
+/** Soll und Gezahltes je Vertrag, Monat und Art (`Vertrag|JJJJ-MM|Art`), auch für schon bezahlte Posten. */
+export function monthTotals(items: { key: string; month: string; type: string; due: number; paid: number }[]): MonthTotals {
+  const out: MonthTotals = {};
+  for (const i of items) {
+    const x = (out[`${i.key}|${i.month}|${i.type}`] ??= { due: 0, paid: 0 });
+    x.due = r2(x.due + i.due);
+    x.paid = r2(x.paid + i.paid);
+  }
+  return out;
+}
+
 /** Gruppen nach offener Summe, größte zuerst; Monate aufsteigend. */
 export function groupOpenItems<T extends Item>(items: T[]): OpenGroup<T>[] {
   const by = new Map<string, T[]>();

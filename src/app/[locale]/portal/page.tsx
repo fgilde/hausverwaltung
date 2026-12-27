@@ -3,6 +3,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { Plus } from "lucide-react";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { money, date, dateTime, wallTime, decimal } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
@@ -82,10 +83,7 @@ export default async function PortalPage() {
   const now = new Date();
   const openItems = renters.flatMap((r) =>
     r.lease.charges
-      .map((c) => {
-        const paid = c.payments.reduce((a, p) => a + Number(p.amount), 0);
-        return { c, open: Number(c.amount) - paid };
-      })
+      .map((c) => ({ c, open: chargeOpen(c) }))
       .filter((x) => x.open > 0.001),
   );
 

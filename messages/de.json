@@ -966,7 +966,18 @@
     "byCharge": "Einzeln",
     "monthsEach": "{count, plural, one {# Monat} other {# Monate}} je {amount}",
     "monthsSince": "{count, plural, one {# Monat} other {# Monate}} seit {month}",
-    "tenantCount": "{count, plural, one {# Mieter} other {# Mieter}}"
+    "tenantCount": "{count, plural, one {# Mieter} other {# Mieter}}",
+    "statusWAIVED": "Nicht verfolgt",
+    "waive": "Nicht verfolgen",
+    "waiveAll": "Alle",
+    "waiveSave": "{amount} nicht verfolgen",
+    "waiveDone": "{count, plural, one {# Posten abgeschlossen} other {# Posten abgeschlossen}}",
+    "waiveResume": "Wieder verfolgen",
+    "waiveSmall": "Kleine Reste ({count})",
+    "paidOfDue": "{paid} von {due} gezahlt",
+    "waivedCount": "Nicht verfolgt ({count})",
+    "monthOpen": "{amount} offen",
+    "monthWaived": "{amount} offen · nicht verfolgt"
   },
   "accountType": {
     "BANK": "Bankkonto",
@@ -2602,7 +2613,8 @@
       "name": "Name des Mieters",
       "unit": "Wohnung im Verwendungszweck",
       "past": "Wie am {date}"
-    }
+    },
+    "bookWaive": "Buchen, Rest {amount} nicht verfolgen"
   },
   "salutation": {
     "none": "— keine Angabe —",

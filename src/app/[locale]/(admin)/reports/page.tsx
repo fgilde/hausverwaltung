@@ -3,6 +3,7 @@ import { Download, Building2, DoorOpen, KeyRound, DoorClosed, Coins } from "luci
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { depositInterest } from "@/lib/deposit";
@@ -70,7 +71,7 @@ export default async function ReportsPage() {
   );
   const vacant = units.filter((u) => !occupied.includes(u));
   const totalOpen = charges.reduce((a, c) => {
-    const open = Number(c.amount) - c.payments.reduce((s, p) => s + Number(p.amount), 0);
+    const open = chargeOpen(c);
     return a + Math.max(0, open);
   }, 0);
 

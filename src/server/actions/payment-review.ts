@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import type { AllocationMethodDb, CostType, Payment, Prisma } from "@prisma/client";
+import { audit } from "@/lib/audit";
+import { chargeOpen, chargePaid, isSmallRest } from "@/lib/charge-open";
+import { date, money } from "@/lib/format";
+import { getTenantCurrency } from "@/lib/tenant-currency";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { assignPayment } from "@/lib/payment-edit";
@@ -144,8 +148,38 @@ export async function reviewRent(fd: FormData): Promise<ReviewResult> {
   const r = await assignPayment(tenantId, p.id, allocations);
   if ("error" in r) return back(fd, r.error);
   await prisma.payment.update({ where: { id: p.id }, data: { reviewedAt: new Date(), skippedAt: null, ...flagData(fd), expectedAmount: null } });
+  const waived = str(fd.get("waive")) === "1" ? await waiveRentRest(user, p.id, total, allocations.map((a) => a.chargeId)) : null;
+  if (waived === false) return { ...back(fd), info: "Gebucht. Der Rest ist nicht gering und bleibt offen." } as ReviewResult;
   const learned = area ? null : await learnIban(tenantId, target, p.counterparty, p.counterpartyIban);
   return { ...back(fd), ...(learned ? { info: learned } : {}) } as ReviewResult;
+}
+
+/**
+ * Geringer Rest der eben bezahlten Monate wird nicht weiter verfolgt; die Notiz hält Zahlung und Soll fest.
+ * false, wenn in einem Monat mehr als ein geringer Rest offen ist: dann bleibt alles offen.
+ */
+async function waiveRentRest(user: Awaited<ReturnType<typeof requireWriter>>, paymentId: string, paid: number, chargeIds: string[]): Promise<boolean> {
+  const { tenantId } = user;
+  const touched = await prisma.charge.findMany({ where: { tenantId, id: { in: chargeIds }, type: { in: ["MIETE", "NEBENKOSTEN"] } }, select: { leaseId: true, areaAllocationId: true, period: true } });
+  if (!touched.length) return false;
+  const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { date: true } });
+  const charges = await prisma.charge.findMany({
+    where: { tenantId, type: { in: ["MIETE", "NEBENKOSTEN"] }, OR: touched.map((c) => ({ leaseId: c.leaseId, areaAllocationId: c.areaAllocationId, period: c.period })) },
+    select: { id: true, period: true, amount: true, waivedAmount: true, payments: { select: { amount: true } } },
+  });
+  for (const period of new Set(charges.map((c) => +c.period))) {
+    const month = charges.filter((c) => +c.period === period);
+    const open = month.reduce((s, c) => s + Math.max(0, chargeOpen(c)), 0);
+    if (open > 0.004 && !isSmallRest(open, month.reduce((s, c) => s + Number(c.amount), 0))) return false;
+  }
+  const rest = charges.filter((c) => chargeOpen(c) > 0.004);
+  const sum = rest.reduce((s, c) => s + chargeOpen(c), 0);
+  const currency = await getTenantCurrency(tenantId);
+  const note = `Zahlung vom ${date(p.date)}: ${money(paid, "de", currency)} statt ${money(paid + sum, "de", currency)}`;
+  await prisma.$transaction(rest.map((c) =>
+    prisma.charge.update({ where: { id: c.id }, data: { waivedAmount: Number(c.amount) - chargePaid(c), waivedAt: new Date(), waivedNote: note, waivedPaymentId: paymentId } })));
+  for (const c of rest) await audit(user, "UPDATE", "Charge", c.id, `Nicht verfolgt: ${note}`);
+  return true;
 }
 
 /** IBAN des Zahlers beim passenden Mieter speichern, wenn dort noch keine steht und sie sonst niemand hat. */

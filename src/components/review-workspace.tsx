@@ -10,6 +10,7 @@ import { money } from "@/lib/format";
 import type { Currency } from "@/lib/currency";
 import { parseAmount } from "@/lib/transactions";
 import { allocateRent, type RentMode } from "@/lib/rent-allocate";
+import { isSmallRest } from "@/lib/charge-open";
 import { accountDefaults } from "@/lib/cost-account";
 import { splitRest } from "@/lib/cost-split";
 import { shiftDue } from "@/lib/flag-due";
@@ -443,7 +444,7 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
                 </button>
               ))}
             </div>
-            {kind === "rent" && <RentForm s={s} formRef={formRef} run={run} foot={foot} locale={locale} currency={currency} />}
+            {kind === "rent" && <RentForm pending={pending} s={s} formRef={formRef} run={run} foot={foot} locale={locale} currency={currency} />}
             {kind === "cost" && (
               <form ref={formRef} onSubmit={submit(reviewCost)} className="space-y-4" data-testid="review-cost">
                 <CostFields s={s} locale={locale} currency={currency} />
@@ -505,9 +506,11 @@ function Select({ name, label, options, value = "", required = true, onChange }:
   );
 }
 
+const RENT = ["MIETE", "NEBENKOSTEN"];
+
 /** Mieteingang: Vertrag, darunter die offenen Monate mit Kaltmiete und Nebenkosten; Beträge änderbar, Rest live. */
-function RentForm({ s, formRef, run, foot, locale, currency }: {
-  s: Selected; formRef: React.RefObject<HTMLFormElement | null>; run: Run; foot: React.ReactNode; locale: string; currency: Currency;
+function RentForm({ s, formRef, run, pending, foot, locale, currency }: {
+  s: Selected; formRef: React.RefObject<HTMLFormElement | null>; run: Run; pending: boolean; foot: React.ReactNode; locale: string; currency: Currency;
 }) {
   const t = useTranslations();
   const leases = s.options.rent;
@@ -530,6 +533,12 @@ function RentForm({ s, formRef, run, foot, locale, currency }: {
   const months = [...new Set((lease?.rows ?? []).map((r) => r.month))].filter((x) => later || x <= month || lease?.rows.some((r) => r.month === x && num(r.id) > 0));
   const hasLater = (lease?.rows ?? []).some((r) => r.month > month && !num(r.id));
   const hasArrears = (lease?.rows ?? []).some((r) => r.month < month) && (lease?.rows ?? []).some((r) => r.month === month);
+  // geringer Rest der bezahlten Monate: auf Wunsch mit abschließen
+  const monthRests = [...new Set((lease?.rows ?? []).filter((r) => RENT.includes(r.type) && num(r.id) > 0).map((r) => r.month))].map((x) => ({
+    open: (lease?.rows ?? []).filter((r) => r.month === x && RENT.includes(r.type)).reduce((a, r) => a + Math.max(0, r.open - num(r.id)), 0), due: lease?.due[x] ?? 0,
+  })).filter((x) => x.open > 0.004);
+  const waivable = Math.abs(rest) < 0.005 && monthRests.length > 0 && monthRests.every((x) => isSmallRest(x.open, x.due)) ? monthRests.reduce((a, x) => a + x.open, 0) : 0;
+  const waive = useRef(false);
   const monthName = (x: string) => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${x}-01T00:00:00Z`));
   const cols = [
     { key: "MIETE", label: t("review.cold") }, { key: "NEBENKOSTEN", label: t("review.nk") },
@@ -547,6 +556,8 @@ function RentForm({ s, formRef, run, foot, locale, currency }: {
         fd.set("paymentId", s.id);
         fd.set("leaseId", leaseId);
         fd.set("rows", JSON.stringify((lease?.rows ?? []).map((r) => ({ id: r.id, amount: num(r.id) })).filter((r) => r.amount > 0)));
+        if (waive.current) fd.set("waive", "1");
+        waive.current = false;
         run(reviewRent, fd, { undo: true });
       }}
     >
@@ -611,6 +622,18 @@ function RentForm({ s, formRef, run, foot, locale, currency }: {
             </span>
           </div>
         </div>
+      )}
+      {waivable > 0 && (
+        <Button
+          type="button" variant="secondary" disabled={pending} data-testid="review-waive"
+          onClick={() => {
+            waive.current = true;
+            formRef.current?.requestSubmit();
+          }}
+        >
+          <CheckCheck className="size-4" />
+          {t("review.bookWaive", { amount: m(waivable) })}
+        </Button>
       )}
       {foot}
     </form>

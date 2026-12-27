@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { toCsv, csvResponse } from "@/lib/csv";
 import { showCurrencyColumn } from "@/lib/currency";
 
@@ -25,7 +26,7 @@ export async function GET() {
 
   const rows = charges
     .map((c) => {
-      const open = Number(c.amount) - c.payments.reduce((a, p) => a + Number(p.amount), 0);
+      const open = chargeOpen(c);
       return { c, open };
     })
     .filter((x) => x.open > 0.001)

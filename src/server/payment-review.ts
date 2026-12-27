@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { chargeOpen } from "@/lib/charge-open";
 import { prisma } from "@/lib/prisma";
 import { monthCharges } from "@/lib/rent-components";
 import { bankTerms, matchesTerms } from "@/lib/contractor";
@@ -187,7 +188,7 @@ export async function reviewList(tenantId: string, view: ReviewView, id?: string
 }
 export type ReviewItem = Awaited<ReturnType<typeof reviewList>>["items"][number];
 
-export type RentLease = { id: string; label: string; who: string; rows: (RentRow & { isNew?: boolean })[] };
+export type RentLease = { id: string; label: string; who: string; rows: (RentRow & { isNew?: boolean })[]; /** Miete und Nebenkosten je Monat laut Sollstellung */ due: Record<string, number> };
 
 /** Offene Posten je Vertrag; fehlt die Sollstellung des Zahlungs- oder Folgemonats, wird sie als neue Zeile angeboten. */
 async function rentLeases(tenantId: string, p: Row, suggested: string | null): Promise<RentLease[]> {
@@ -203,7 +204,7 @@ async function rentLeases(tenantId: string, p: Row, suggested: string | null): P
     prisma.charge.findMany({
       where: { tenantId },
       select: {
-        id: true, type: true, period: true, amount: true, leaseId: true, areaAllocationId: true,
+        id: true, type: true, period: true, amount: true, waivedAmount: true, leaseId: true, areaAllocationId: true,
         areaAllocation: { select: { label: true, person: { select: { firstName: true, lastName: true } } } },
         payments: { select: { id: true, splitFromId: true, amount: true } },
       },
@@ -212,6 +213,7 @@ async function rentLeases(tenantId: string, p: Row, suggested: string | null): P
   ]);
   const month = (d: Date) => d.toISOString().slice(0, 7);
   const groups = new Map<string, RentLease["rows"]>();
+  const due = new Map<string, Record<string, number>>();
   const booked = new Set<string>(); // Vertrag|Monat mit Miet-Sollstellung
   const areas = new Map<string, { label: string; who: string }>();
   for (const c of charges) {
@@ -221,7 +223,8 @@ async function rentLeases(tenantId: string, p: Row, suggested: string | null): P
     if (c.type === "MIETE" || c.type === "NEBENKOSTEN") booked.add(`${key}|${month(c.period)}`);
     // ohne den Anteil dieses Umsatzes (nicht per NOT in der Abfrage: splitFromId ist meist NULL und fiele heraus)
     const others = c.payments.filter((x) => x.id !== p.id && x.splitFromId !== p.id);
-    const open = cents(Number(c.amount) - others.reduce((s, x) => s + Number(x.amount), 0));
+    const open = chargeOpen({ ...c, payments: others });
+    if (c.type === "MIETE" || c.type === "NEBENKOSTEN") due.set(key, { ...due.get(key), [month(c.period)]: (due.get(key)?.[month(c.period)] ?? 0) + Number(c.amount) });
     if (open > 0.004) groups.set(key, [...(groups.get(key) ?? []), { id: c.id, month: month(c.period), type: c.type, open }]);
   }
   const manyProperties = new Set(leases.map((l) => l.unit.building.property.name)).size > 1;
@@ -232,18 +235,21 @@ async function rentLeases(tenantId: string, p: Row, suggested: string | null): P
     for (const at of [new Date(Date.UTC(y, mo, 1)), new Date(Date.UTC(y, mo + 1, 1))]) {
       if (booked.has(`${l.id}|${month(at)}`)) continue;
       for (const c of monthCharges(l, at.getUTCFullYear(), at.getUTCMonth(), !!tenant?.splitRentCharges))
-        rows.push({ id: `new:${month(at)}:${c.type}`, month: month(at), type: c.type, open: c.amount, isNew: true });
+        {
+          rows.push({ id: `new:${month(at)}:${c.type}`, month: month(at), type: c.type, open: c.amount, isNew: true });
+          due.set(l.id, { ...due.get(l.id), [month(at)]: (due.get(l.id)?.[month(at)] ?? 0) + c.amount });
+        }
     }
     return {
       id: l.id, label: manyProperties ? `${l.unit.building.property.name} · ${l.unit.label}` : l.unit.label, who: l.renters.map((r) => name(r.person)).join(", "),
-      rows: rows.sort((a, b) => a.month.localeCompare(b.month)), ended: !!l.endDate && l.endDate < p.date,
+      rows: rows.sort((a, b) => a.month.localeCompare(b.month)), due: due.get(l.id) ?? {}, ended: !!l.endDate && l.endDate < p.date,
     };
   });
-  for (const [id, a] of areas) if (groups.has(id)) out.push({ id, ...a, rows: groups.get(id)!, ended: false });
+  for (const [id, a] of areas) if (groups.has(id)) out.push({ id, ...a, rows: groups.get(id)!, due: due.get(id) ?? {}, ended: false });
   return out
     .filter((l) => l.rows.length > 0 || l.id === suggested)
     .sort((a, b) => Number(a.ended) - Number(b.ended) || a.label.localeCompare(b.label, "de", { numeric: true }))
-    .map(({ id, label, who, rows }) => ({ id, label, who, rows }));
+    .map(({ id, label, who, rows, due }) => ({ id, label, who, rows, due }));
 }
 
 /** Auswahllisten für die Zuordnung eines Umsatzes. */

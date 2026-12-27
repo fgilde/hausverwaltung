@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { chargeOpen } from "@/lib/charge-open";
 import { accountLabel } from "@/lib/cost-account";
 import { contentSnippet } from "@/lib/search-snippet";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
@@ -206,8 +207,7 @@ export async function listOpenItems(tenantId: string) {
   const now = new Date();
   return charges
     .map((c) => {
-      const paid = c.payments.reduce((a, p) => a + Number(p.amount), 0);
-      const open = Number(c.amount) - paid;
+      const open = chargeOpen(c);
       return {
         id: c.id,
         type: c.type,
@@ -416,6 +416,8 @@ export async function listCharges(tenantId: string) {
       dueDate: day(c.dueDate),
       amount: num(c.amount),
       paid: Math.round(paid * 100) / 100,
+      waivedAmount: num(c.waivedAmount),
+      waivedNote: c.waivedNote,
       unit: c.lease?.unit.label ?? null,
     };
   });
@@ -653,7 +655,7 @@ export async function portfolioSummary(tenantId: string) {
     0,
   );
   const totalOpen = charges.reduce((a, c) => {
-    const open = Number(c.amount) - c.payments.reduce((s, p) => s + Number(p.amount), 0);
+    const open = chargeOpen(c);
     return a + Math.max(0, open);
   }, 0);
   return {
