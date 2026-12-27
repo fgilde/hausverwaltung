@@ -20,8 +20,8 @@ import { chargeMonth } from "@/lib/api-ops";
 import { audit } from "@/lib/audit";
 import { saveFile } from "@/lib/storage";
 import { money } from "@/lib/format";
-import { dunningFor } from "@/server/dunning";
-import { DUNNING_FEE } from "@/lib/dunning";
+import { dunningFor, dunningTarget, leaseArrears } from "@/server/dunning";
+import { DUNNING_FEE, DUNNING_MIN_DAYS } from "@/lib/dunning";
 import { queueEmails } from "@/server/outbox";
 
 // Standard-Kontenrahmen für den Mandanten anlegen (idempotent).
@@ -205,9 +205,9 @@ export async function importCamt(_p: ActionState, fd: FormData): Promise<ActionS
 }
 
 // --- Mahnung: nächste Stufe für überfällige Sollstellung ---
-const DUNNING_MIN_DAYS = 14; // Mindestabstand zwischen zwei Mahnstufen
 export async function createDunning(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
+  if (fd.get("leaseId")) return createLeaseDunning(user.tenantId, String(fd.get("leaseId")));
   const chargeId = String(fd.get("chargeId") ?? "");
   const charge = await prisma.charge.findFirst({
     where: { id: chargeId, tenantId: user.tenantId },
@@ -219,12 +219,7 @@ export async function createDunning(_p: ActionState, fd: FormData): Promise<Acti
   const last = charge.dunnings[0];
   if (last) {
     const days = Math.floor((Date.now() - last.date.getTime()) / 86_400_000);
-    if (days < DUNNING_MIN_DAYS) {
-      const remaining = DUNNING_MIN_DAYS - days;
-      return {
-        error: `Letzte Mahnung vor ${days} Tag(en) erstellt. Nächste Mahnstufe frühestens in ${remaining} Tag(en) möglich.`,
-      };
-    }
+    if (days < DUNNING_MIN_DAYS) return tooEarly(days);
   }
 
   const level = Math.min((last?.level ?? 0) + 1, 3);
@@ -235,11 +230,26 @@ export async function createDunning(_p: ActionState, fd: FormData): Promise<Acti
   return { ok: true };
 }
 
+const tooEarly = (days: number) =>
+  fail(`Letzte Mahnung vor ${days} Tag(en) erstellt. Nächste Mahnstufe frühestens in ${DUNNING_MIN_DAYS - days} Tag(en) möglich.`);
+
+/** Ein Schreiben über alles Überfällige des Vertrags: gleiche Stufe und Zeit je Posten, die Gebühr nur einmal. */
+async function createLeaseDunning(tenantId: string, leaseId: string): Promise<ActionState> {
+  const due = await leaseArrears(tenantId, leaseId);
+  if (!due) return fail("Keine überfälligen Posten");
+  if (due.wait > 0) return tooEarly(due.ago ?? 0);
+  const date = new Date();
+  await prisma.dunningNotice.createMany({
+    data: due.items.map((c, i) => ({ tenantId, chargeId: c.id, level: due.nextLevel, date, fee: i === 0 ? (DUNNING_FEE[due.nextLevel] ?? 0) : 0 })),
+  });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 // --- Mahnung als PDF an den Mieter mailen (Entwurf im Postausgang) + Ablage ---
 export async function emailDunning(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  const chargeId = String(fd.get("chargeId") ?? "");
-  const res = await dunningFor(user.tenantId, chargeId);
+  const res = await dunningFor(user.tenantId, dunningTarget(fd));
   if (!res) return fail("Sollstellung nicht gefunden");
   const { lease, property, renter, total } = res;
   if (!renter?.email) return fail("Kein Mieter mit E-Mail-Adresse hinterlegt.");

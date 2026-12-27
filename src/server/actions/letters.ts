@@ -20,7 +20,7 @@ import { getLocale } from "next-intl/server";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { dunningLetterBody } from "@/lib/dunning";
-import { dunningFor } from "@/server/dunning";
+import { dunningFor, dunningTarget } from "@/server/dunning";
 import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
 import { deliverLetter, queueLetter, type QueueResult } from "@/server/outbox";
 import { ensureStatementRun, markStatementSent } from "@/server/statement-runs";
@@ -119,7 +119,7 @@ async function placeAndDate(tenantId: string) {
 /** Mahnung als Brief (#78): Text der zuletzt erstellten Mahnstufe, an den ersten Mieter. */
 export async function letterDunning(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  const res = await dunningFor(user.tenantId, str(fd.get("chargeId")));
+  const res = await dunningFor(user.tenantId, dunningTarget(fd));
   if (!res) return { error: "Sollstellung nicht gefunden" };
   if (!res.renter) return { error: "Kein Mieter am Vertrag hinterlegt" };
   const recipient = await postalAddress(user.tenantId, res.renter.id);

@@ -856,18 +856,17 @@
     "rent": "Net cold rent"
   },
   "dunning": {
-    "title": "Portfolio dunning",
-    "subtitle": "Open items and arrears across all properties",
+    "title": "Dunning",
+    "subtitle": "Overdue items per tenant",
     "minDays": "Min. days overdue",
-    "empty": "No outstanding arrears.",
+    "empty": "No overdue items.",
     "property": "Property",
-    "debtors": "Debtors w. debt",
-    "openItems": "Open items",
-    "dunned": "dunned",
-    "notDunned": "not dunned",
-    "maxDelay": "Max. days overdue",
-    "debt": "Total debt",
-    "total": "Grand total"
+    "debt": "Open",
+    "tenant": "Tenant",
+    "items": "Items",
+    "since": "Open since",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "level": "Dunned"
   },
   "finances": {
     "eurExportsUnavailable": "The DATEV and SEPA exports are available only in EUR.",

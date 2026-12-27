@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DUNNING_FEE, dunningDocument, dunningLetterBody } from "./dunning";
+import { arrears, DUNNING_FEE, dunningDocument, dunningLetterBody, lastNotice } from "./dunning";
 
 const base = {
   propertyName: "Haus A",
@@ -66,5 +66,41 @@ describe("Mahnung als Brief, Gebühren (#128)", () => {
     expect(DUNNING_FEE[1]).toBe(0);
     expect(DUNNING_FEE[2]).toBeLessThanOrEqual(3);
     expect(DUNNING_FEE[3]).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("Mahnung je Mieter", () => {
+  const now = new Date("2026-06-20T12:00:00Z");
+  const d = (x: string) => new Date(`${x}T00:00:00Z`);
+  const charge = (dueDate: string, paid = 0, dunnings: { level: number; date: Date; fee: number }[] = []) => ({ amount: 500, paid, dueDate: d(dueDate), dunnings });
+
+  it("zählt nur Überfälliges, ältestes zuerst", () => {
+    const a = arrears([charge("2026-06-03"), charge("2026-05-03", 200), charge("2026-04-03", 500), charge("2026-07-03")], now)!;
+    expect(a.items.map((i) => i.open)).toEqual([300, 500]);
+    expect(a).toMatchObject({ sum: 800, since: d("2026-05-03"), days: 48, level: 0, nextLevel: 1, wait: 0, last: null });
+    expect(arrears([charge("2026-07-03"), charge("2026-04-03", 500)], now)).toBeNull();
+  });
+
+  it("nächste Stufe erst nach 14 Tagen, höchstens 3", () => {
+    const at = (date: string, level: number) => arrears([charge("2026-05-03", 0, [{ level, date: d(date), fee: 0 }])], now)!;
+    expect(at("2026-06-15", 1)).toMatchObject({ wait: 9, nextLevel: 2 });
+    expect(at("2026-06-01", 3)).toMatchObject({ wait: 0, nextLevel: 3 });
+  });
+
+  it("letztes Schreiben: nur dessen Posten, Gebühr einmal", () => {
+    const x = d("2026-06-10");
+    const a = arrears([charge("2026-04-03", 0, [{ level: 1, date: d("2026-05-01"), fee: 0 }, { level: 2, date: x, fee: 2.5 }]), charge("2026-05-03", 0, [{ level: 2, date: x, fee: 0 }]), charge("2026-06-13")], now)!;
+    expect(lastNotice(a.items, a.last)).toMatchObject({ level: 2, fee: 2.5, items: [{ dueDate: d("2026-04-03") }, { dueDate: d("2026-05-03") }] });
+  });
+
+  it("ein Schreiben listet alle Posten", () => {
+    const item = (month: string) => ({ chargeTypeLabel: "Miete", period: d(`2026-${month}-01`), dueDate: d(`2026-${month}-03`), open: 800 });
+    const input = { ...base, level: 2, open: 1600, fee: 2.5, iban: "DE89 3704 0044 0532 0130 00", items: [item("04"), item("05")] };
+    const body = dunningLetterBody(input);
+    expect(body).toContain("sind bei uns folgende Beträge offen");
+    expect(body.match(/Miete · /g)).toHaveLength(2);
+    expect(body).toMatch(/Offener Gesamtbetrag: 1\.602,50\s€/);
+    expect(body).toContain("Verwendungszweck: Haus A EG Links.");
+    expect(dunningDocument(input).lines.filter((l) => l.startsWith("Miete"))).toHaveLength(2);
   });
 });

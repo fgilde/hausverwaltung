@@ -28,11 +28,13 @@ const noop = () => {};
 // weitere Aktionen im selben Dialog nutzen dieselbe Mahnung (kein Doppel-Level).
 export function DunningDialog({
   chargeId,
+  leaseId,
   renterName,
   hasEmail,
   providers = [],
 }: {
-  chargeId: string;
+  chargeId?: string;
+  leaseId?: string; // statt chargeId: ein Schreiben über alles Überfällige des Vertrags
   renterName: string;
   hasEmail: boolean;
   providers?: ProviderInfo[]; // eingerichtete Briefanbieter → „Per Brief senden“ (#78)
@@ -45,10 +47,14 @@ export function DunningDialog({
   const [pending, start] = useTransition();
   const shipping = useRef<HTMLFormElement>(null);
 
-  function form() {
-    const fd = new FormData();
-    fd.set("chargeId", chargeId);
+  function target(fd: FormData) {
+    if (leaseId) fd.set("leaseId", leaseId);
+    else fd.set("chargeId", chargeId ?? "");
     return fd;
+  }
+
+  function form() {
+    return target(new FormData());
   }
 
   // Mahnung genau einmal je Dialog-Öffnung erstellen; Fehler (z. B. 14-Tage-Sperre)
@@ -72,7 +78,7 @@ export function DunningDialog({
   const doPrint = () =>
     start(async () => {
       if (!(await ensureCreated())) return;
-      window.open(`/api/dunning/${chargeId}/pdf`, "_blank", "noopener");
+      window.open(leaseId ? `/api/dunning/${leaseId}/pdf?by=lease` : `/api/dunning/${chargeId}/pdf`, "_blank", "noopener");
       router.refresh();
     });
 
@@ -96,8 +102,7 @@ export function DunningDialog({
   const doLetter = () =>
     start(async () => {
       if (!(await ensureCreated())) return;
-      const fd = shipping.current ? new FormData(shipping.current) : new FormData();
-      fd.set("chargeId", chargeId);
+      const fd = target(shipping.current ? new FormData(shipping.current) : new FormData());
       const res = await letterDunning({}, fd);
       if (res.error) {
         toast.error(res.error);

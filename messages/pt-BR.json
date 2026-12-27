@@ -856,18 +856,17 @@
     "rent": "Aluguel líquido (sem encargos)"
   },
   "dunning": {
-    "title": "Cobranças em aberto",
-    "subtitle": "Cobranças e débitos em aberto de todos os imóveis administrados",
+    "title": "Cobranças em atraso",
+    "subtitle": "Débitos vencidos por inquilino",
     "minDays": "Mín. de dias em atraso",
-    "empty": "Nenhum débito pendente.",
+    "empty": "Nenhum débito vencido.",
     "property": "Imóvel",
-    "debtors": "Devedores com débito",
-    "openItems": "Itens em aberto",
-    "dunned": "cobrados",
-    "notDunned": "não cobrados",
-    "maxDelay": "Máx. de dias em atraso",
-    "debt": "Dívida total",
-    "total": "Total geral"
+    "debt": "Em aberto",
+    "tenant": "Inquilino",
+    "items": "Itens",
+    "since": "Em aberto desde",
+    "days": "{count, plural, one {# dia} other {# dias}}",
+    "level": "Cobrado"
   },
   "finances": {
     "eurExportsUnavailable": "As exportações DATEV e SEPA só estão disponíveis em EUR.",
