@@ -1,5 +1,5 @@
 import { Pencil, Pin, Plus } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { sanitizeMailHtml } from "@/server/mail-sanitize";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { RichTextEditor } from "@/components/rich-text-editor";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
 import { createNote, updateNote, deleteNote } from "@/server/actions/notes";
+import { getDateLocale } from "@/lib/date-locale";
 import { dateTime } from "@/lib/format";
 
 // Zentrale Notizen (#89): Dialog und Kartenliste, genutzt auf /notes und bei Objekt,
@@ -111,6 +112,7 @@ export async function NoteCards({
   options?: { properties: Opt[]; units: Opt[]; persons: Opt[] };
 }) {
   const t = await getTranslations();
+  const dl = await getDateLocale(await getLocale());
   if (notes.length === 0) return <p className="text-sm text-muted-foreground">{t("notes.empty")}</p>;
   return (
     <div className="space-y-3">
@@ -123,7 +125,7 @@ export async function NoteCards({
                 <span className="truncate">{n.title}</span>
               </div>
               <div className="text-xs text-muted-foreground">
-                {dateTime(n.updatedAt)}
+                {dateTime(n.updatedAt, dl)}
                 {n.author ? ` · ${n.author}` : ""}
                 {n.linked ? (
                   <>

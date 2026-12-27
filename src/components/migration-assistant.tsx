@@ -103,7 +103,7 @@ export function MigrationAssistant({ properties, initialSystem }: { properties: 
           <div className="flex flex-wrap gap-2">
             {SOURCE_SYSTEMS.map((s) => (
               <Button key={s} type="button" size="sm" variant={system === s ? "default" : "outline"} aria-pressed={system === s} onClick={() => setSystem(s)} data-testid={`migrate-system-${s}`}>
-                {s === "other" ? "Andere / Other" : SYSTEM_NAMES[s]}
+                {s === "other" ? t("otherSystem") : SYSTEM_NAMES[s]}
               </Button>
             ))}
           </div>

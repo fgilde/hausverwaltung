@@ -224,6 +224,7 @@
     "aiTitle": "KI-Assistent",
     "aiHint": "API-Schlüssel für Claude. Ohne Schlüssel zeigt der Assistent nur eine Kennzahlen-Zusammenfassung.",
     "provider": "KI-Anbieter",
+    "providerOpenaiCompatible": "OpenAI-kompatibel (OpenAI, OpenRouter, Groq, Ollama …)",
     "baseUrl": "Basis-URL (OpenAI-kompatibel)",
     "apiKey": "API-Schlüssel",
     "model": "Modell",
@@ -748,6 +749,8 @@
     "applicationId": "Application ID",
     "privateKey": "Private Key (PEM)",
     "psuType": "Nutzertyp",
+    "psuBusiness": "Geschäftlich",
+    "psuPersonal": "Privat",
     "baseUrl": "API-Basis-URL",
     "save": "Speichern",
     "saved": "Gespeichert",
@@ -2658,6 +2661,7 @@
     "movedOut": "Auszug {date}"
   },
   "migrate": {
+    "otherSystem": "Andere",
     "title": "Datenübernahme",
     "subtitle": "Objekte, Einheiten, Personen und Mietverträge aus einem anderen System übernehmen",
     "welcome": "Willkommen! Hier holen Sie Ihren Bestand aus dem bisherigen System. Sie können das auch später jederzeit nachholen.",

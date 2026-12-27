@@ -207,7 +207,7 @@ export default async function SettingsPage() {
           autoSync: tenant.imapAutoSync, intervalMin: tenant.imapSyncIntervalMin,
           attachments: tenant.imapAttachments, attachMaxMb: tenant.imapAttachMaxMb,
           lastSyncAt: tenant.lastInboundSyncAt
-            ? new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }).format(tenant.lastInboundSyncAt)
+            ? dateTime(tenant.lastInboundSyncAt, await getDateLocale(await getLocale()))
             : null,
         },
       }
