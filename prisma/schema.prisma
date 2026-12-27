@@ -113,6 +113,7 @@ enum Currency {
   EUR
   CZK
   CHF
+  UAH
 }
 
 // Mandant = Verwaltungsfirma. Jede Domänen-Zeile trägt tenantId.

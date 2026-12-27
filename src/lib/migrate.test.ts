@@ -51,6 +51,9 @@ describe("Werte", () => {
 
   it("Zahlen", () => {
     expect(parseImportNumber("1.234,56 €")).toBe(1234.56);
+    expect(parseImportNumber("1\u00a0234,56\u00a0₴")).toBe(1234.56);
+    expect(parseImportNumber("1 234,56 грн.")).toBe(1234.56);
+    expect(parseImportNumber("1234.56 UAH")).toBe(1234.56);
     expect(parseImportNumber("65,5 m²")).toBe(65.5);
     expect(parseImportNumber("1'234.50")).toBe(1234.5);
     expect(parseImportNumber("k. A.")).toBeNull();

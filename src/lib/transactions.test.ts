@@ -24,6 +24,10 @@ describe("Transaktionsfilter (#62)", () => {
     expect(parseAmount("1.234,56")).toBe(1234.56);
     expect(parseAmount("12.5")).toBe(12.5);
     expect(parseAmount("850 €")).toBe(850);
+    // so wie money() UAH ausgibt (geschützte Leerzeichen), und die üblichen Schreibweisen
+    expect(parseAmount("1\u00a0234,50\u00a0₴")).toBe(1234.5);
+    expect(parseAmount("1 234,50 грн.")).toBe(1234.5);
+    expect(parseAmount("850 UAH")).toBe(850);
     expect(parseAmount("")).toBeUndefined();
     expect(parseAmount("abc")).toBeUndefined();
   });

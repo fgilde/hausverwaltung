@@ -244,7 +244,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const money2 = (n: number) => money(n, "de", currency, true);
   const costName = (id: string) => {
     const c = st.costs.find((x) => x.id === id);
-    return c ? costTitle(c, (k) => costLabel(k)) : id;
+    return c ? costTitle(c, (k) => costLabel(k), currency) : id;
   };
   const place = senderLines(t?.address).city || st.property.city;
   const fmt = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "UTC" });
@@ -258,7 +258,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const heatingPct = t?.heatingConsumptionPct ?? 70;
 
   const single = (u: (typeof units)[number]) => {
-    const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare, st.keys);
+    const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare, st.keys, currency);
     const s35a = s35aRows(u.items, st.costs, (k) => costLabel(k));
     const first = recipients.get(u.renterPersonIds[0]) ?? [];
     const notes = [
