@@ -2925,6 +2925,7 @@
     "status": "Status",
     "invoice": "Fatura",
     "due": "Vencimento",
+    "select": "Selecionar para o arquivo de transferência",
     "filter": {
       "open": "Em aberto",
       "paid": "Pagas",
@@ -2936,12 +2937,17 @@
       "all": "Nenhuma fatura com valor ainda."
     },
     "openSum": "{count} em aberto · {amount}",
+    "fromAccount": "Conta de débito",
+    "noIban": "Nenhuma conta com IBAN",
+    "transferFile": "Arquivo de transferência",
     "paidOn": "Paga em {date}",
     "done": "Concluída",
     "debit": "Débito direto",
     "fitsPayment": "Corresponde ao lançamento de {date}",
     "open": "Em aberto",
     "overdue": "Vencida",
+    "transferAt": "Arquivo de transferência em {date}",
+    "qrHint": "Escaneie com o app do banco",
     "reopen": "Reabrir",
     "why": {
       "ref": "Nº na referência",
@@ -2967,6 +2973,10 @@
     "paidUmlage": "repassável",
     "advancedBy": "Pago por {name} em {date}",
     "doneNoPayment": "Quitada sem pagamento",
+    "slip": "Transferência",
+    "payee": "Beneficiário",
+    "reference": "Referência",
+    "copy": "Copiar",
     "service": "Período de serviço"
   },
   "inboundRule": {

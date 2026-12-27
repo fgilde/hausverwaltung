@@ -2925,6 +2925,7 @@
     "status": "Status",
     "invoice": "Rechnung",
     "due": "Fällig",
+    "select": "Für die Überweisungsdatei auswählen",
     "filter": {
       "open": "Offen",
       "paid": "Bezahlt",
@@ -2936,12 +2937,17 @@
       "all": "Noch keine Rechnungen mit Betrag."
     },
     "openSum": "{count} offen · {amount}",
+    "fromAccount": "Auftraggeberkonto",
+    "noIban": "Kein Konto mit IBAN",
+    "transferFile": "Überweisungsdatei",
     "paidOn": "Bezahlt am {date}",
     "done": "Erledigt",
     "debit": "Lastschrift",
     "fitsPayment": "Passt zu Umsatz vom {date}",
     "open": "Offen",
     "overdue": "Überfällig",
+    "transferAt": "Überweisungsdatei am {date}",
+    "qrHint": "Mit der Banking-App scannen",
     "reopen": "Wieder offen",
     "why": {
       "ref": "Nr. im Verwendungszweck",
@@ -2967,6 +2973,10 @@
     "paidUmlage": "umlagefähig",
     "advancedBy": "Ausgelegt von {name} am {date}",
     "doneNoPayment": "Ohne Zahlung erledigt",
+    "slip": "Überweisung",
+    "payee": "Empfänger",
+    "reference": "Verwendungszweck",
+    "copy": "Kopieren",
     "service": "Leistungszeitraum"
   },
   "inboundRule": {

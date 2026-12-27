@@ -2925,6 +2925,7 @@
     "status": "Status",
     "invoice": "Invoice",
     "due": "Due",
+    "select": "Select for the transfer file",
     "filter": {
       "open": "Open",
       "paid": "Paid",
@@ -2936,12 +2937,17 @@
       "all": "No invoices with an amount yet."
     },
     "openSum": "{count} open · {amount}",
+    "fromAccount": "Debit account",
+    "noIban": "No account with IBAN",
+    "transferFile": "Transfer file",
     "paidOn": "Paid on {date}",
     "done": "Done",
     "debit": "Direct debit",
     "fitsPayment": "Matches transaction of {date}",
     "open": "Open",
     "overdue": "Overdue",
+    "transferAt": "Transfer file on {date}",
+    "qrHint": "Scan with your banking app",
     "reopen": "Reopen",
     "why": {
       "ref": "No. in reference",
@@ -2967,6 +2973,10 @@
     "paidUmlage": "allocable",
     "advancedBy": "Paid by {name} on {date}",
     "doneNoPayment": "Settled without payment",
+    "slip": "Transfer",
+    "payee": "Payee",
+    "reference": "Reference",
+    "copy": "Copy",
     "service": "Service period"
   },
   "inboundRule": {
