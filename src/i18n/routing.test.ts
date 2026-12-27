@@ -10,7 +10,7 @@ describe("resolveDefaultLocale", () => {
   it("fällt bei leer oder unbekannt auf Deutsch zurück", () => {
     expect(resolveDefaultLocale(undefined)).toBe("de");
     expect(resolveDefaultLocale("")).toBe("de");
-    expect(resolveDefaultLocale("cs")).toBe("de");
+    expect(resolveDefaultLocale("fr")).toBe("de");
     expect(resolveDefaultLocale("EN")).toBe("de");
   });
 });
