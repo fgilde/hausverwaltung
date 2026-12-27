@@ -1,7 +1,9 @@
 import { getTranslations, getLocale } from "next-intl/server";
-import { ChevronLeft, ChevronRight, Wrench, Gavel, CalendarDays, FileText, User, AlarmClock } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarDays, FileText, User } from "lucide-react";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { loadDeadlines } from "@/server/deadlines";
+import { CALENDAR_GROUPS, deadlineGroup, type CalendarGroup } from "@/lib/deadlines";
+import { cn } from "@/lib/utils";
 import { CalendarFeedCard } from "@/components/calendar-feed-card";
 import { prisma } from "@/lib/prisma";
 import { date, intlLocale } from "@/lib/format";
@@ -14,12 +16,21 @@ import { AppointmentDialog } from "@/components/appointment-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteAppointment } from "@/server/actions/appointments";
 
-type CalEvent = { day: number; label: string; kind: "appointment" | "maintenance" | "meeting" | "deadline"; id?: string };
+type CalEvent = { id: string; date: Date; label: string; group: CalendarGroup; href: string };
+
+const DOT: Record<CalendarGroup, string> = {
+  appointment: "bg-primary",
+  lease: "bg-sky-500",
+  maintenance: "bg-amber-500",
+  meeting: "bg-violet-500",
+  deadline: "bg-red-500",
+};
+const SHOWN = 3; // Einträge je Tag, der Rest klappt auf
 
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ year?: string; month?: string }>;
+  searchParams: Promise<{ year?: string; month?: string; hide?: string }>;
 }) {
   const sp = await searchParams;
   const user = await requireUser();
@@ -36,7 +47,7 @@ export default async function CalendarPage({
   const daysInMonth = last.getUTCDate();
 
   const writer = roleAllows(user.role, WRITE_ROLES);
-  const [appointments, maintenance, meetings, properties, persons, documents, allDeadlines, feedUser] = await Promise.all([
+  const [allAppointments, meetings, properties, persons, documents, allDeadlines, feedUser] = await Promise.all([
     prisma.appointment.findMany({
       where: { tenantId, start: { gte: first, lte: last } },
       include: {
@@ -45,10 +56,6 @@ export default async function CalendarPage({
         documents: { select: { id: true, name: true }, orderBy: { name: "asc" } },
       },
       orderBy: { start: "asc" },
-    }),
-    prisma.maintenanceContract.findMany({
-      where: { tenantId, nextDue: { gte: first, lte: last } },
-      include: { property: { select: { name: true } } },
     }),
     prisma.meeting.findMany({
       where: { tenantId, date: { gte: first, lte: last } },
@@ -60,38 +67,30 @@ export default async function CalendarPage({
     loadDeadlines(tenantId, first, last, writer),
     prisma.user.findUnique({ where: { id: user.id }, select: { calendarTokenHash: true } }),
   ]);
-  // Wartungen stehen schon als eigene Einträge im Kalender
-  const deadlines = allDeadlines.filter((d) => d.kind !== "MAINTENANCE");
+  // ausgeblendete Gruppen stehen in der URL und gelten beim Blättern weiter
+  const hidden = new Set((sp.hide ?? "").split(",").filter((g): g is CalendarGroup => (CALENDAR_GROUPS as string[]).includes(g)));
+  const appointments = hidden.has("appointment") ? [] : allAppointments;
+  const calHref = (at: { year: number; month: number } | null, hide: Iterable<string> = hidden) => {
+    const q = new URLSearchParams(at ? { year: String(at.year), month: String(at.month) } : {});
+    const h = [...hide].join(",");
+    if (h) q.set("hide", h);
+    return `/calendar${q.size ? `?${q}` : ""}`;
+  };
   const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
   const documentOpts = documents.map((d) => ({ value: d.id, label: d.name }));
 
   const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));
 
   const events: CalEvent[] = [
-    ...appointments.map((a) => ({
-      day: new Date(a.start).getUTCDate(),
-      label: `${a.title}${a.property ? " · " + a.property.name : ""}`,
-      kind: "appointment" as const,
-      id: a.id,
-    })),
-    ...maintenance.map((m) => ({
-      day: new Date(m.nextDue).getUTCDate(),
-      label: `${t("nav.tickets")}: ${m.title}`,
-      kind: "maintenance" as const,
-    })),
-    ...meetings.map((m) => ({
-      day: new Date(m.date).getUTCDate(),
-      label: `${t("appointmentType.VERSAMMLUNG")}: ${m.title}`,
-      kind: "meeting" as const,
-    })),
-    ...deadlines.map((d) => ({
-      day: d.date.getUTCDate(),
-      label: t(`deadline.${d.kind}`, d.params),
-      kind: "deadline" as const,
-    })),
-  ];
+    ...allAppointments.map((a) => ({ id: a.id, date: a.start, label: `${a.title}${a.property ? ` · ${a.property.name}` : ""}`, group: "appointment" as const, href: `#termin-${a.id}` })),
+    ...meetings.map((m) => ({ id: m.id, date: m.date, label: `${t("appointmentType.VERSAMMLUNG")}: ${m.title}`, group: "meeting" as const, href: "/meetings" })),
+    ...allDeadlines.map((d) => ({ id: d.id, date: d.date, label: t(`deadline.${d.kind}`, d.params), group: deadlineGroup(d.kind), href: d.href })),
+  ]
+    .filter((e) => !hidden.has(e.group))
+    .sort((a, b) => +a.date - +b.date);
+  const deadlines = events.filter((e) => e.group !== "appointment");
   const byDay = new Map<number, CalEvent[]>();
-  for (const e of events) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e]);
+  for (const e of events) byDay.set(e.date.getUTCDate(), [...(byDay.get(e.date.getUTCDate()) ?? []), e]);
 
   // Monatsraster, Woche beginnt Montag.
   const firstWeekday = (first.getUTCDay() + 6) % 7; // 0 = Montag
@@ -112,8 +111,20 @@ export default async function CalendarPage({
       ? ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
       : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-  const kindDot = (k: CalEvent["kind"]) =>
-    k === "maintenance" ? "bg-amber-500" : k === "meeting" ? "bg-violet-500" : k === "deadline" ? "bg-red-500" : "bg-primary";
+  const entry = (e: CalEvent) => {
+    const cls = "flex items-center gap-1 rounded text-[11px] hover:bg-muted hover:underline max-sm:justify-center max-sm:py-0.5";
+    const inner = (
+      <>
+        <span className={cn("size-1.5 shrink-0 rounded-full max-sm:size-2", DOT[e.group])} />
+        <span className="truncate max-sm:sr-only">{e.label}</span>
+      </>
+    );
+    return e.href.startsWith("#") ? (
+      <a key={e.id} href={e.href} title={e.label} className={cls}>{inner}</a>
+    ) : (
+      <Link key={e.id} href={e.href} title={e.label} className={cls}>{inner}</Link>
+    );
+  };
 
   const isToday = (d: number) =>
     now.getUTCFullYear() === year && now.getUTCMonth() === month && now.getUTCDate() === d;
@@ -132,18 +143,32 @@ export default async function CalendarPage({
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base capitalize">{monthName}</CardTitle>
           <div className="flex gap-1">
-            <Button variant="outline" size="icon" render={<Link href={`/calendar?year=${prev.year}&month=${prev.month}`} />}>
+            <Button variant="outline" size="icon" render={<Link href={calHref(prev)} />}>
               <ChevronLeft className="size-4" />
             </Button>
-            <Button variant="outline" size="sm" render={<Link href="/calendar" />}>
+            <Button variant="outline" size="sm" render={<Link href={calHref(null)} />}>
               {t("calendar.today")}
             </Button>
-            <Button variant="outline" size="icon" render={<Link href={`/calendar?year=${next.year}&month=${next.month}`} />}>
+            <Button variant="outline" size="icon" render={<Link href={calHref(next)} />}>
               <ChevronRight className="size-4" />
             </Button>
           </div>
         </CardHeader>
         <CardContent>
+          <div className="mb-3 flex flex-wrap gap-1.5" data-testid="calendar-groups">
+            {CALENDAR_GROUPS.map((g) => {
+              const on = !hidden.has(g);
+              return (
+                <Link
+                  key={g} href={calHref({ year, month }, on ? [...hidden, g] : [...hidden].filter((x) => x !== g))} scroll={false} data-testid={`calendar-group-${g}`} data-on={on}
+                  className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs hover:bg-muted", !on && "text-muted-foreground line-through opacity-60")}
+                >
+                  <span className={cn("size-2 rounded-full", DOT[g])} />
+                  {t(`calendar.group.${g}`)}
+                </Link>
+              );
+            })}
+          </div>
           <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border bg-border text-sm">
             {weekdays.map((w) => (
               <div key={w} className="bg-muted px-2 py-1.5 text-center text-xs font-medium text-muted-foreground">
@@ -151,7 +176,7 @@ export default async function CalendarPage({
               </div>
             ))}
             {cells.map((d, i) => (
-              <div key={i} className="min-h-24 bg-card p-1.5 align-top">
+              <div key={i} className="min-h-24 min-w-0 bg-card p-1.5 align-top max-sm:min-h-14">
                 {d && (
                   <>
                     <div className={`mb-1 text-xs ${isToday(d) ? "font-bold text-primary" : "text-muted-foreground"}`}>
@@ -164,14 +189,14 @@ export default async function CalendarPage({
                       )}
                     </div>
                     <div className="space-y-0.5">
-                      {(byDay.get(d) ?? []).slice(0, 3).map((e, j) => (
-                        <div key={j} className="flex items-center gap-1 truncate text-[11px]" title={e.label}>
-                          <span className={`size-1.5 shrink-0 rounded-full ${kindDot(e.kind)}`} />
-                          <span className="truncate">{e.label}</span>
-                        </div>
-                      ))}
-                      {(byDay.get(d)?.length ?? 0) > 3 && (
-                        <div className="text-[10px] text-muted-foreground">+{(byDay.get(d)?.length ?? 0) - 3}</div>
+                      {(byDay.get(d) ?? []).slice(0, SHOWN).map(entry)}
+                      {(byDay.get(d)?.length ?? 0) > SHOWN && (
+                        <details className="group/more">
+                          <summary className="cursor-pointer list-none text-[11px] font-medium text-muted-foreground hover:text-foreground group-open/more:hidden max-sm:text-center">
+                            +{byDay.get(d)!.length - SHOWN}
+                          </summary>
+                          <div className="space-y-0.5">{byDay.get(d)!.slice(SHOWN).map(entry)}</div>
+                        </details>
                       )}
                     </div>
                   </>
@@ -193,9 +218,9 @@ export default async function CalendarPage({
           ) : (
             deadlines.map((d) => (
               <Link key={d.id} href={d.href} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted/50">
-                <AlarmClock className="size-4 text-red-500" />
+                <span className={cn("size-2 shrink-0 rounded-full", DOT[d.group])} />
                 <span className="w-24 shrink-0 text-muted-foreground">{date(d.date, df)}</span>
-                <span>{t(`deadline.${d.kind}`, d.params)}</span>
+                <span>{d.label}</span>
               </Link>
             ))
           )}
@@ -212,7 +237,7 @@ export default async function CalendarPage({
             <p className="text-sm text-muted-foreground">{t("calendar.empty")}</p>
           ) : (
             appointments.map((a) => (
-              <div key={a.id} className="flex items-center justify-between rounded-md border px-3 py-2">
+              <div key={a.id} id={`termin-${a.id}`} className="flex scroll-mt-20 items-center justify-between rounded-md border px-3 py-2 target:border-primary">
                 <div className="flex items-center gap-2 text-sm">
                   <CalendarDays className="size-4 text-muted-foreground" />
                   <div>
@@ -266,13 +291,6 @@ export default async function CalendarPage({
           )}
         </CardContent>
       </Card>
-
-      <div className="flex gap-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary" /> {t("calendar.legendAppointment")}</span>
-        <span className="flex items-center gap-1"><Wrench className="size-3" /> <span className="size-2 rounded-full bg-amber-500" /> {t("calendar.legendMaintenance")}</span>
-        <span className="flex items-center gap-1"><Gavel className="size-3" /> <span className="size-2 rounded-full bg-violet-500" /> {t("calendar.legendMeeting")}</span>
-        <span className="flex items-center gap-1"><AlarmClock className="size-3" /> <span className="size-2 rounded-full bg-red-500" /> {t("calendar.legendDeadline")}</span>
-      </div>
 
       {writer && <CalendarFeedCard active={!!feedUser?.calendarTokenHash} />}
     </div>

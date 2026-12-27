@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectDeadlines, earliestRentIncreaseRequest, type DeadlineInput, type DeadlineLease } from "./deadlines";
+import { collectDeadlines, deadlineGroup, earliestRentIncreaseRequest, type DeadlineInput, type DeadlineLease } from "./deadlines";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 const iso = (x: Date) => x.toISOString().slice(0, 10);
@@ -47,7 +47,7 @@ describe("collectDeadlines", () => {
   });
   it("keine Mieterhöhung nach Vertragsende", () => {
     const r = collectDeadlines({ ...empty, leases: [lease({ startDate: d("2026-01-01"), endDate: d("2026-12-31") })] }, d("2026-01-01"), d("2027-12-31"));
-    expect(r.map((x) => x.kind)).toEqual(["LEASE_END"]);
+    expect(r.map((x) => x.kind)).toEqual(["LEASE_START", "LEASE_END"]);
   });
   it("Abrechnungsfrist 31.12. des Folgejahres, nur Mietobjekte mit Vertrag im Jahr", () => {
     const input: DeadlineInput = {
@@ -86,8 +86,29 @@ describe("collectDeadlines", () => {
     expect(r.map((x) => x.id)).toEqual(["task-t1", "insurance-i", "maintenance-m"]);
   });
 
-  it("Umsätze zur Prüfung mit Wiedervorlage", () => {
-    const r = collectDeadlines({ ...empty, payments: [{ id: "u", title: "Muster GmbH", dueAt: d("2026-03-25") }, { id: "v", title: "Ohne Termin", dueAt: null }] }, d("2026-03-01"), d("2026-03-31"));
-    expect(r.map((x) => [x.kind, iso(x.date), x.href])).toEqual([["PAYMENT_REVIEW", "2026-03-25", "/finances/review?view=flagged&id=u"]]);
+  it("Mietbeginn und zugestimmte Erhöhung", () => {
+    const l = lease({ startDate: d("2026-05-01"), adjustments: [
+      { type: "ZUSTIMMUNG", effectiveDate: d("2026-08-01"), newRentCold: 1, applied: false, status: "ZUGESTIMMT" },
+      { type: "ZUSTIMMUNG", effectiveDate: d("2026-09-01"), newRentCold: 1, applied: false, status: "ABGELEHNT" },
+    ] });
+    expect(collectDeadlines({ ...empty, leases: [l] }, d("2026-01-01"), d("2026-12-31")).map((x) => [x.kind, iso(x.date)])).toEqual([["LEASE_START", "2026-05-01"], ["RENT_NEW", "2026-08-01"]]);
+  });
+  it("Aufträge, Zinsbindung, Bankzugang; Eichung je Objekt und Tag zusammengefasst", () => {
+    const m = (propertyId: string, x: string) => ({ propertyId, property: propertyId, calibratedUntil: d(x) });
+    const out = collectDeadlines({
+      ...empty,
+      tickets: [{ id: "t", title: "Dach & Rinne", dueDate: d("2026-03-05"), reminderDate: null, visitAt: new Date("2026-03-02T09:30:00Z") }],
+      loans: [{ id: "k", lender: "Musterbank", propertyId: "p", property: "Haus A", fixedUntil: d("2026-03-31") }],
+      meters: [m("p", "2026-03-10"), m("p", "2026-03-10"), m("q", "2026-03-10"), m("p", "2027-03-10")],
+      bankLinks: [{ id: "b", bank: "Musterbank", validUntil: d("2026-03-20") }],
+      payments: [{ id: "u", title: "Muster GmbH", dueAt: d("2026-03-25") }, { id: "v", title: "Ohne Frist", dueAt: null }],
+    }, d("2026-03-01"), d("2026-03-31"));
+    expect(out.map((x) => [x.kind, iso(x.date)])).toEqual([
+      ["TICKET_VISIT", "2026-03-02"], ["TICKET_DUE", "2026-03-05"], ["METER_CALIBRATION", "2026-03-10"], ["METER_CALIBRATION", "2026-03-10"], ["BANK_CONSENT", "2026-03-20"], ["PAYMENT_REVIEW", "2026-03-25"], ["LOAN_FIXED", "2026-03-31"],
+    ]);
+    expect(out[2].params).toEqual({ count: 2, property: "p" });
+    expect(out[0].href).toBe("/tickets?q=Dach%20%26%20Rinne");
+    expect(out[5].href).toBe("/finances/review?view=flagged&id=u");
+    expect(out.map((x) => deadlineGroup(x.kind))).toEqual(["maintenance", "maintenance", "deadline", "deadline", "deadline", "deadline", "deadline"]);
   });
 });

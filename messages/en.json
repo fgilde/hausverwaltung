@@ -1386,7 +1386,14 @@
     "legendAppointment": "Appointment",
     "legendMaintenance": "Maintenance",
     "legendMeeting": "Meeting",
-    "legendDeadline": "Deadline"
+    "legendDeadline": "Deadline",
+    "group": {
+      "appointment": "Appointments",
+      "lease": "Leases",
+      "maintenance": "Maintenance",
+      "meeting": "Meetings",
+      "deadline": "Deadlines"
+    }
   },
   "appointmentType": {
     "BESICHTIGUNG": "Viewing",
@@ -1877,7 +1884,15 @@
     "TASK_DUE": "Task due: {title}",
     "MAINTENANCE": "Maintenance: {title} · {property}",
     "CONTRACT_END": "Contract ends: {name} · {property}",
-    "CONTRACT_NOTICE": "Notice deadline: {name} · {property}"
+    "CONTRACT_NOTICE": "Notice deadline: {name} · {property}",
+    "LEASE_START": "Lease starts: {unit} · {property}",
+    "RENT_NEW": "New rent applies: {unit} · {property}",
+    "TICKET_VISIT": "Contractor visit: {title}",
+    "TICKET_DUE": "Ticket due: {title}",
+    "TICKET_REMINDER": "Follow-up: {title}",
+    "LOAN_FIXED": "Fixed interest ends: {lender} · {property}",
+    "METER_CALIBRATION": "Calibration expires: {count, plural, one {# meter} other {# meters}} · {property}",
+    "BANK_CONSENT": "Renew bank access: {bank}"
   },
   "calendarFeed": {
     "title": "Subscribe to calendar",

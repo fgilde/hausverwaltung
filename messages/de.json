@@ -1386,7 +1386,14 @@
     "legendAppointment": "Termin",
     "legendMaintenance": "Wartung",
     "legendMeeting": "Versammlung",
-    "legendDeadline": "Frist"
+    "legendDeadline": "Frist",
+    "group": {
+      "appointment": "Termine",
+      "lease": "Mietverträge",
+      "maintenance": "Instandhaltung",
+      "meeting": "Versammlungen",
+      "deadline": "Fristen"
+    }
   },
   "appointmentType": {
     "BESICHTIGUNG": "Besichtigung",
@@ -1877,7 +1884,15 @@
     "TASK_DUE": "Aufgabe fällig: {title}",
     "MAINTENANCE": "Wartung: {title} · {property}",
     "CONTRACT_END": "Vertrag endet: {name} · {property}",
-    "CONTRACT_NOTICE": "Kündigungsfrist: {name} · {property}"
+    "CONTRACT_NOTICE": "Kündigungsfrist: {name} · {property}",
+    "LEASE_START": "Mietbeginn: {unit} · {property}",
+    "RENT_NEW": "Neue Miete gilt: {unit} · {property}",
+    "TICKET_VISIT": "Handwerkertermin: {title}",
+    "TICKET_DUE": "Auftrag fällig: {title}",
+    "TICKET_REMINDER": "Wiedervorlage: {title}",
+    "LOAN_FIXED": "Zinsbindung endet: {lender} · {property}",
+    "METER_CALIBRATION": "Eichung läuft ab: {count, plural, one {# Zähler} other {# Zähler}} · {property}",
+    "BANK_CONSENT": "Bankzugang erneuern: {bank}"
   },
   "calendarFeed": {
     "title": "Kalender abonnieren",

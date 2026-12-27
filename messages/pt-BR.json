@@ -1386,7 +1386,14 @@
     "legendAppointment": "Compromisso",
     "legendMaintenance": "Manutenção",
     "legendMeeting": "Reunião",
-    "legendDeadline": "Prazo"
+    "legendDeadline": "Prazo",
+    "group": {
+      "appointment": "Compromissos",
+      "lease": "Contratos de locação",
+      "maintenance": "Manutenção",
+      "meeting": "Assembleias",
+      "deadline": "Prazos"
+    }
   },
   "appointmentType": {
     "BESICHTIGUNG": "Visita",
@@ -1877,7 +1884,15 @@
     "TASK_DUE": "Tarefa vence: {title}",
     "MAINTENANCE": "Manutenção: {title} · {property}",
     "CONTRACT_END": "Contrato termina: {name} · {property}",
-    "CONTRACT_NOTICE": "Prazo de rescisão: {name} · {property}"
+    "CONTRACT_NOTICE": "Prazo de rescisão: {name} · {property}",
+    "LEASE_START": "Início do contrato: {unit} · {property}",
+    "RENT_NEW": "Novo aluguel em vigor: {unit} · {property}",
+    "TICKET_VISIT": "Visita do prestador: {title}",
+    "TICKET_DUE": "Chamado com vencimento: {title}",
+    "TICKET_REMINDER": "Lembrete: {title}",
+    "LOAN_FIXED": "Fim dos juros fixos: {lender} · {property}",
+    "METER_CALIBRATION": "Calibração expira: {count, plural, one {# medidor} other {# medidores}} · {property}",
+    "BANK_CONSENT": "Renovar acesso bancário: {bank}"
   },
   "calendarFeed": {
     "title": "Assinar calendário",
