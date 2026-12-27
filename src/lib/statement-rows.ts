@@ -1,4 +1,5 @@
 import type { StatementItem } from "@/lib/allocation/statement";
+import { noteAccountNumber } from "@/lib/cost-account";
 
 // Zeilen der Einzelabrechnung (#94): je Kostenposition Gesamtkosten, Schlüssel, Verteilung
 // (Anteil der Einheit am Verteilerkreis), Zeitanteil und Betrag. Rein, damit testbar;
@@ -31,9 +32,12 @@ type CostRef = {
   fullAmount?: number; serviceShare?: { days: number; totalDays: number; text: string } | null;
 };
 
-/** Bezeichnung einer Kostenposition, bei Leistungszeitraum mit dem anteiligen Teil. */
+/**
+ * Bezeichnung einer Kostenposition, bei Leistungszeitraum mit dem anteiligen Teil. Notizen, die nur auf ein
+ * Konto verweisen („Konto 4010 …“ aus einem Import), sind intern und erscheinen nicht in der Abrechnung.
+ */
 export function costTitle(c: CostRef, costLabel: (type: string) => string): string {
-  const base = `${costLabel(c.type)}${c.note ? ` (${c.note})` : ""}`;
+  const base = `${costLabel(c.type)}${c.note && noteAccountNumber(c.note) == null ? ` (${c.note})` : ""}`;
   const s = c.serviceShare;
   if (!s) return base;
   const full = c.fullAmount != null ? ` von ${num(c.fullAmount)} €` : "";
@@ -62,8 +66,9 @@ function basisText(i: StatementItem): string {
   }
 }
 
+/** Zeitanteil, leer wenn das Mietverhältnis die Position ganz trägt; bei Personen steckt er in den Personenjahren. */
 function shareText(i: StatementItem, timeShare: string): string {
-  if (i.apportion === "persons") return "tagesgenau";
+  if (i.apportion === "persons" || i.leaseFactor >= 1 - 1e-9) return "";
   if (i.apportion === "months") return timeShare;
   if (i.apportion === "reading") return `${num(i.leaseFactor * 100, 0)} % lt. Ablesung`;
   return `${num(i.leaseFactor * 100, 0)} %`;
