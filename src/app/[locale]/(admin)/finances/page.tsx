@@ -37,6 +37,8 @@ import { PartnerAssignDialog, partnerOptions } from "@/components/property-partn
 import { deletePartnerEntry } from "@/server/actions/partners";
 import { CostAccountsTab } from "@/components/cost-accounts";
 import { EaTab } from "@/components/ea-overview";
+import { OpenItemsByLease } from "@/components/open-items-by-lease";
+import { reviewWhere } from "@/server/payment-review";
 
 // Finanzen in Reitern (#53), lange Listen seitenweise.
 const TABS = ["charges", "payments", "accounts", "mandates", "io", "chart", "ea"] as const;
@@ -71,7 +73,7 @@ const CHARGE_SORT: Record<string, (r: ChargeRow) => SortValue> = {
 export default async function FinancesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; tab?: string; page?: string; sort?: string; prop?: string; y?: string; g?: string } & TxnFilter>;
+  searchParams: Promise<{ status?: string; type?: string; lease?: string; year?: string; by?: string; tab?: string; page?: string; sort?: string; prop?: string; y?: string; g?: string } & TxnFilter>;
 }) {
   const sp = await searchParams;
   // Such-/Filterkriterien der Transaktionen (#62)
@@ -182,7 +184,9 @@ export default async function FinancesPage({
   const pagedRows = visibleRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const paymentPages = Math.max(1, Math.ceil(paymentCount / PAGE_SIZE));
   // automatisch übernommene ohne Abweichung zählen nicht als „zu prüfen“ (eigene Liste)
-  const toReview = tab === "payments" ? await prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null, NOT: { autoAssigned: true, expectedAmount: null } } }) : 0;
+  const toReview = tab === "payments" ? await prisma.payment.count({ where: reviewWhere(tenantId, "open") }) : 0;
+  // Standard: je Mieter zusammengefasst; mit Filter, Sortierung oder „Einzeln“ jede Sollstellung für sich
+  const grouped = !(sp.by === "charge" || sp.status || sp.type || sp.lease || sp.year || sp.sort || sp.page);
   const filters = { status: statusFilter, type: typeFilter, lease: leaseFilter, year: yearFilter };
   const href = (to: Tab, p = 1, keepFilters = false) => {
     const q = new URLSearchParams();
@@ -275,11 +279,20 @@ export default async function FinancesPage({
         </span>
       </div>
 
-      {tab === "charges" && (
+      {tab === "charges" && grouped && (
+        <OpenItemsByLease
+          rows={rows.filter((r) => r.status !== "PAID").map((r) => ({ ...r, open: r2(r.open) }))}
+          locale={locale} currency={currency} df={df}
+        />
+      )}
+      {tab === "charges" && !grouped && (
         <>
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base">{t("finances.openItems")}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-base">
+            {t("finances.openItems")}
+            <Button size="sm" variant="ghost" render={<Link href="/finances" />} data-testid="open-by-lease">{t("finances.byLease")}</Button>
+          </CardTitle>
           <form className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="tab" value="charges" />
             <select

@@ -1,176 +1,263 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { openCharges, payerMatches } from "@/lib/bank-booking";
+import { monthCharges } from "@/lib/rent-components";
 import { bankTerms, matchesTerms } from "@/lib/contractor";
+import { ibanKey, paymentState, suggestLease, suggestPast, type LeaseWhy, type Past, type SuggestLease } from "@/lib/payment-suggest";
+import type { RentRow } from "@/lib/rent-allocate";
 import { loadCostTypes } from "@/server/cost-types";
 
-// Umsatz-Assistent: Bankumsätze nacheinander prüfen und zuordnen.
+// Umsatz-Assistent: Bankumsätze als Liste mit Status und Vorschlag, dazu die Auswahllisten für einen Umsatz.
 
-/** Automatisch übernommen und ohne Abweichung: nicht im Assistenten, sondern in der Liste zum Bestätigen. */
+export const REVIEW_VIEWS = ["open", "auto", "skipped", "done"] as const;
+export type ReviewView = (typeof REVIEW_VIEWS)[number];
+
+/** Automatisch übernommen und ohne Abweichung: nur noch zu bestätigen. */
 const AUTO_OK = { autoAssigned: true, expectedAmount: null };
 
-/** Noch nicht geprüfte Umsätze (ohne Teilbeträge), älteste zuerst; `skip` = in dieser Runde übersprungen. */
-export async function reviewQueue(tenantId: string, skip: string[]) {
-  const where = { tenantId, reviewedAt: null, splitFromId: null, NOT: AUTO_OK };
-  const [total, auto, next] = await Promise.all([
-    prisma.payment.count({ where }),
-    prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null, ...AUTO_OK } }),
-    prisma.payment.findFirst({
-      where: { ...where, id: { notIn: skip } },
-      orderBy: [{ date: "asc" }, { createdAt: "asc" }],
-      include: {
-        account: { select: { id: true, name: true } },
-        charge: { select: { id: true, type: true, period: true, lease: { select: { unit: { select: { label: true } } } } } },
-        splits: { select: { amount: true, charge: { select: { type: true, period: true, lease: { select: { unit: { select: { label: true } } } } } } } },
-        costEntry: { select: { type: true, amount: true, account: { select: { number: true, name: true } }, property: { select: { name: true } } } },
-        measureCost: { select: { measure: { select: { title: true } } } },
-        partnerEntry: { select: { type: true, partner: { select: { person: { select: { firstName: true, lastName: true } } } } } },
-        expenseRule: { select: { id: true, name: true, expectedAmount: true } },
-        transferAccount: { select: { name: true } },
-        contract: { select: { id: true, name: true } },
+/** Filter je Ansicht; „open“ ist auch die Zahl auf dem Dashboard. */
+export function reviewWhere(tenantId: string, view: ReviewView): Prisma.PaymentWhereInput {
+  const base = { tenantId, splitFromId: null };
+  if (view === "done") return { ...base, reviewedAt: { not: null } };
+  if (view === "skipped") return { ...base, reviewedAt: null, skippedAt: { not: null } };
+  if (view === "auto") return { ...base, reviewedAt: null, skippedAt: null, ...AUTO_OK };
+  return { ...base, reviewedAt: null, skippedAt: null, NOT: AUTO_OK };
+}
+
+const PERSON = { select: { firstName: true, lastName: true, iban: true, accountHolder: true } } as const;
+const CHARGE = {
+  select: {
+    type: true, period: true, leaseId: true,
+    lease: { select: { unit: { select: { label: true } }, renters: { select: { person: { select: { firstName: true, lastName: true } } } } } },
+  },
+} as const;
+const INCLUDE = {
+  account: { select: { id: true, name: true } },
+  charge: CHARGE,
+  splits: { select: { amount: true, charge: CHARGE } },
+  costEntry: {
+    select: {
+      type: true, propertyId: true, accountId: true, umlagefaehig: true, method: true, account: { select: { number: true, name: true } },
+      property: { select: { name: true } }, unitShares: { select: { unitId: true, unit: { select: { label: true } } } },
+    },
+  },
+  measureCost: { select: { measure: { select: { title: true } } } },
+  partnerEntry: { select: { type: true, partnerId: true, partner: { select: { person: { select: { firstName: true, lastName: true } } } } } },
+  expenseRule: { select: { id: true, name: true } },
+  transferAccount: { select: { id: true, name: true } },
+  contract: { select: { id: true, name: true } },
+  costBookings: { select: { costEntry: { select: { type: true, propertyId: true, accountId: true, umlagefaehig: true, method: true, account: { select: { number: true, name: true } }, property: { select: { name: true } }, unitShares: { select: { unitId: true, unit: { select: { label: true } } } } } } }, take: 1 },
+} satisfies Prisma.PaymentInclude;
+
+type Row = Prisma.PaymentGetPayload<{ include: typeof INCLUDE }>;
+const name = (x: { firstName: string | null; lastName: string }) => [x.firstName, x.lastName].filter(Boolean).join(" ");
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+/** Betrag laut Bank: Buchung samt abgespaltener Teilbeträge. */
+export const bankAmount = (p: { amount: unknown; splits: { amount: unknown }[] }) => cents(p.splits.reduce((s, x) => s + Number(x.amount), Number(p.amount)));
+
+export type Target =
+  | { kind: "cost"; propertyId: string; unitId: string; account: string; umlagefaehig: boolean; label: string; costType: string | null }
+  | { kind: "transfer"; accountId: string; label: string }
+  | { kind: "partner"; partnerId: string; type: string; label: string };
+
+/** Zuordnung eines Umsatzes als Vorlage für gleiche Umsätze. */
+function targetOf(p: Pick<Row, "costEntry" | "costBookings" | "transferAccount" | "partnerEntry">): Target | null {
+  const c = p.costEntry ?? p.costBookings[0]?.costEntry;
+  if (c)
+    return {
+      kind: "cost", propertyId: c.propertyId, unitId: c.method === "CUSTOM" && c.unitShares.length === 1 ? c.unitShares[0].unitId : "",
+      account: c.accountId ? `acc:${c.accountId}` : `type:${c.type}`, umlagefaehig: c.umlagefaehig,
+      label: c.account ? [c.account.number, c.account.name].filter(Boolean).join(" ") : "", costType: c.account ? null : c.type,
+    };
+  if (p.transferAccount) return { kind: "transfer", accountId: p.transferAccount.id, label: p.transferAccount.name };
+  if (p.partnerEntry) return { kind: "partner", partnerId: p.partnerEntry.partnerId, type: p.partnerEntry.type, label: name(p.partnerEntry.partner.person) };
+  return null;
+}
+
+/** Mieter, gelernte IBANs und frühere Zuordnungen: einmal laden, für alle Umsätze der Liste nutzen. */
+async function suggestContext(tenantId: string) {
+  const [leases, assigned, past] = await Promise.all([
+    prisma.lease.findMany({
+      where: { tenantId },
+      select: { id: true, paymentReference: true, startDate: true, endDate: true, unit: { select: { label: true } }, renters: { select: { person: PERSON } } },
+    }),
+    prisma.payment.findMany({
+      where: { tenantId, direction: "EINGANG", counterpartyIban: { not: null }, charge: { leaseId: { not: null } } },
+      orderBy: { date: "asc" }, select: { counterpartyIban: true, charge: { select: { leaseId: true } } },
+    }),
+    prisma.payment.findMany({
+      where: {
+        tenantId, splitFromId: null, reviewedAt: { not: null },
+        OR: [{ costEntry: { isNot: null } }, { partnerEntry: { isNot: null } }, { transferAccountId: { not: null } }, { costBookings: { some: {} } }],
       },
+      orderBy: { date: "desc" }, take: 3000, include: INCLUDE,
     }),
   ]);
-  return { total, auto, next };
+  const learned = new Map<string, string>();
+  for (const a of assigned) {
+    const k = ibanKey(a.counterpartyIban);
+    if (k && a.charge?.leaseId) learned.set(k, a.charge.leaseId); // jüngste Zuordnung gewinnt
+  }
+  return {
+    leases: leases.map((l): SuggestLease & { who: string } => ({
+      id: l.id, unitLabel: l.unit.label, paymentReference: l.paymentReference, startDate: l.startDate, endDate: l.endDate,
+      payers: l.renters.map((r) => r.person), who: l.renters.map((r) => name(r.person)).join(", "),
+    })),
+    learned,
+    past: past.flatMap((p): Past<Target>[] => {
+      const target = targetOf(p);
+      return target ? [{ ...p, amount: Number(p.amount), target }] : [];
+    }),
+  };
+}
+type Context = Awaited<ReturnType<typeof suggestContext>>;
+
+export type Suggestion =
+  | { kind: "rent"; leaseId: string; why: LeaseWhy; label: string; who: string }
+  | { kind: "past"; target: Target; date: Date };
+
+function suggestionFor(p: Row, ctx: Context): Suggestion | null {
+  const x = { ...p, amount: bankAmount(p) };
+  const lease = suggestLease(x, ctx.leases, ctx.learned);
+  if (lease) {
+    const l = ctx.leases.find((y) => y.id === lease.leaseId)!;
+    return { kind: "rent", ...lease, label: l.unitLabel, who: l.who };
+  }
+  const past = suggestPast(x, ctx.past);
+  return past ? { kind: "past", target: past.target, date: past.date } : null;
 }
 
-/** Automatisch übernommene Umsätze ohne Abweichung, die noch bestätigt werden können. */
-export async function autoAssignedList(tenantId: string) {
-  return prisma.payment.findMany({
-    where: { tenantId, reviewedAt: null, splitFromId: null, ...AUTO_OK },
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-    take: 500,
-    include: {
-      account: { select: { name: true } },
-      charge: { select: { type: true, period: true, lease: { select: { unit: { select: { label: true } } } } } },
-      splits: { select: { amount: true, charge: { select: { type: true, period: true } } } },
-      costEntry: { select: { type: true, account: { select: { number: true, name: true } }, property: { select: { name: true } } } },
-      expenseRule: { select: { name: true } },
-      contract: { select: { name: true } },
-    },
-  });
-}
-
-export type ReviewPayment = NonNullable<Awaited<ReturnType<typeof reviewQueue>>["next"]>;
-
-/** Ist der Umsatz schon zugeordnet (automatisch beim Abruf oder von Hand)? */
-export const isAssigned = (p: ReviewPayment) =>
+export const isAssigned = (p: Row) =>
   !!(p.charge || p.splits.length || p.costEntry || p.measureCost || p.partnerEntry || p.transferAccount || p.expenseRule);
 
-/** Auswahllisten und Vorschläge für einen Umsatz. */
-export async function reviewOptions(tenantId: string, p: ReviewPayment) {
-  const amount = Number(p.amount);
-  const [open, charges, properties, units, accounts, measures, partners, contractors, ownAccounts, last, types, contracts] = await Promise.all([
-    p.direction === "EINGANG" ? openCharges(tenantId) : Promise.resolve([]),
-    p.direction === "EINGANG"
-      ? prisma.charge.findMany({
-          where: { tenantId },
-          select: {
-            id: true, type: true, period: true, description: true,
-            lease: { select: { unit: { select: { label: true } }, renters: { select: { person: { select: { firstName: true, lastName: true } } } } } },
-            areaAllocation: { select: { person: { select: { firstName: true, lastName: true } } } },
-          },
-        })
-      : Promise.resolve([]),
-    prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.unit.findMany({
+/** Liste einer Ansicht mit Status, Vorschlag und den Zahlen aller Ansichten. */
+export async function reviewList(tenantId: string, view: ReviewView) {
+  const [rows, ctx, ...counts] = await Promise.all([
+    prisma.payment.findMany({
+      where: reviewWhere(tenantId, view),
+      orderBy: view === "done" ? [{ date: "desc" }, { createdAt: "desc" }] : [{ date: "asc" }, { createdAt: "asc" }],
+      take: 200, include: INCLUDE,
+    }),
+    suggestContext(tenantId),
+    ...REVIEW_VIEWS.map((v) => prisma.payment.count({ where: reviewWhere(tenantId, v) })),
+  ]);
+  return {
+    counts: Object.fromEntries(REVIEW_VIEWS.map((v, i) => [v, counts[i]])) as Record<ReviewView, number>,
+    items: rows.map((p) => ({ p, state: paymentState(p), assigned: isAssigned(p), suggestion: isAssigned(p) ? null : suggestionFor(p, ctx) })),
+  };
+}
+export type ReviewItem = Awaited<ReturnType<typeof reviewList>>["items"][number];
+
+export type RentLease = { id: string; label: string; who: string; rows: (RentRow & { isNew?: boolean })[] };
+
+/** Offene Posten je Vertrag; fehlt die Sollstellung des Zahlungs- oder Folgemonats, wird sie als neue Zeile angeboten. */
+async function rentLeases(tenantId: string, p: Row, suggested: string | null): Promise<RentLease[]> {
+  const [leases, charges, tenant] = await Promise.all([
+    prisma.lease.findMany({
       where: { tenantId },
-      orderBy: { label: "asc" },
-      select: {
-        id: true, label: true, building: { select: { propertyId: true, property: { select: { name: true } } } },
-        leases: { select: { renters: { select: { person: { select: { firstName: true, lastName: true } } } } } },
+      include: {
+        unit: { select: { label: true, building: { select: { property: { select: { name: true } } } } } },
+        renters: { select: { person: { select: { firstName: true, lastName: true } } } },
+        components: true, adjustments: true, reductions: true,
       },
     }),
-    prisma.costAccount.findMany({ where: { tenantId }, select: { id: true, number: true, name: true, costType: true, active: true, method: true, umlagefaehig: true } }),
-    prisma.unitMeasure.findMany({
+    prisma.charge.findMany({
       where: { tenantId },
-      orderBy: { startDate: "desc" },
-      take: 100,
+      select: {
+        id: true, type: true, period: true, amount: true, leaseId: true, areaAllocationId: true,
+        areaAllocation: { select: { label: true, person: { select: { firstName: true, lastName: true } } } },
+        payments: { select: { id: true, splitFromId: true, amount: true } },
+      },
+    }),
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { splitRentCharges: true } }),
+  ]);
+  const month = (d: Date) => d.toISOString().slice(0, 7);
+  const groups = new Map<string, RentLease["rows"]>();
+  const booked = new Set<string>(); // Vertrag|Monat mit Miet-Sollstellung
+  const areas = new Map<string, { label: string; who: string }>();
+  for (const c of charges) {
+    const key = c.leaseId ?? (c.areaAllocationId ? `area:${c.areaAllocationId}` : null);
+    if (!key) continue;
+    if (!c.leaseId && c.areaAllocation) areas.set(key, { label: c.areaAllocation.label ?? "", who: c.areaAllocation.person ? name(c.areaAllocation.person) : "" });
+    if (c.type === "MIETE" || c.type === "NEBENKOSTEN") booked.add(`${key}|${month(c.period)}`);
+    // ohne den Anteil dieses Umsatzes (nicht per NOT in der Abfrage: splitFromId ist meist NULL und fiele heraus)
+    const others = c.payments.filter((x) => x.id !== p.id && x.splitFromId !== p.id);
+    const open = cents(Number(c.amount) - others.reduce((s, x) => s + Number(x.amount), 0));
+    if (open > 0.004) groups.set(key, [...(groups.get(key) ?? []), { id: c.id, month: month(c.period), type: c.type, open }]);
+  }
+  const manyProperties = new Set(leases.map((l) => l.unit.building.property.name)).size > 1;
+  const y = p.date.getUTCFullYear();
+  const mo = p.date.getUTCMonth();
+  const out: (RentLease & { ended: boolean })[] = leases.map((l) => {
+    const rows = groups.get(l.id) ?? [];
+    for (const at of [new Date(Date.UTC(y, mo, 1)), new Date(Date.UTC(y, mo + 1, 1))]) {
+      if (booked.has(`${l.id}|${month(at)}`)) continue;
+      for (const c of monthCharges(l, at.getUTCFullYear(), at.getUTCMonth(), !!tenant?.splitRentCharges))
+        rows.push({ id: `new:${month(at)}:${c.type}`, month: month(at), type: c.type, open: c.amount, isNew: true });
+    }
+    return {
+      id: l.id, label: manyProperties ? `${l.unit.building.property.name} · ${l.unit.label}` : l.unit.label, who: l.renters.map((r) => name(r.person)).join(", "),
+      rows: rows.sort((a, b) => a.month.localeCompare(b.month)), ended: !!l.endDate && l.endDate < p.date,
+    };
+  });
+  for (const [id, a] of areas) if (groups.has(id)) out.push({ id, ...a, rows: groups.get(id)!, ended: false });
+  return out
+    .filter((l) => l.rows.length > 0 || l.id === suggested)
+    .sort((a, b) => Number(a.ended) - Number(b.ended) || a.label.localeCompare(b.label, "de", { numeric: true }))
+    .map(({ id, label, who, rows }) => ({ id, label, who, rows }));
+}
+
+/** Auswahllisten für die Zuordnung eines Umsatzes. */
+export async function reviewDetail(tenantId: string, item: ReviewItem) {
+  const { p, suggestion } = item;
+  const [rent, properties, units, accounts, types, overrides, keys, measures, partners, contractors, ownAccounts, contracts] = await Promise.all([
+    p.direction === "EINGANG" ? rentLeases(tenantId, p, suggestion?.kind === "rent" ? suggestion.leaseId : null) : Promise.resolve([]),
+    prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.unit.findMany({
+      where: { tenantId }, orderBy: { label: "asc" },
+      select: { id: true, label: true, building: { select: { propertyId: true } }, leases: { select: { renters: { select: { person: { select: { lastName: true } } } } } } },
+    }),
+    prisma.costAccount.findMany({
+      where: { tenantId },
+      select: { id: true, number: true, name: true, costType: true, active: true, method: true, umlagefaehig: true, method2: true, share1Pct: true, s35aKind: true, s35aPct: true },
+    }),
+    loadCostTypes(tenantId),
+    prisma.propertyKeySetting.findMany({ where: { tenantId }, select: { propertyId: true, choice: true, method: true, keyId: true, method2: true, key2Id: true, share1Pct: true } }),
+    prisma.allocationKey.findMany({ where: { tenantId }, select: { id: true, name: true } }),
+    prisma.unitMeasure.findMany({
+      where: { tenantId }, orderBy: { startDate: "desc" }, take: 100,
       select: { id: true, title: true, unit: { select: { label: true } }, property: { select: { name: true } } },
     }),
-    prisma.propertyPartner.findMany({
-      where: { tenantId },
-      select: { id: true, property: { select: { name: true } }, person: { select: { firstName: true, lastName: true } } },
-    }),
-    prisma.contractor.findMany({ where: { tenantId, bankName: { not: null } }, select: { id: true, name: true, bankName: true } }),
+    prisma.propertyPartner.findMany({ where: { tenantId }, select: { id: true, property: { select: { name: true } }, person: { select: { firstName: true, lastName: true } } } }),
+    prisma.contractor.findMany({ where: { tenantId, bankName: { not: null } }, select: { name: true, bankName: true } }),
     prisma.account.findMany({ where: { tenantId, type: { in: ["BANK", "KAUTION", "RUECKLAGE"] }, id: { not: p.accountId ?? "" } }, select: { id: true, name: true } }),
-    // „wie zuletzt“: letzte geprüfte Ausgabe an denselben Empfänger mit Kostenposition
-    p.counterpartyIban || p.counterparty
-      ? prisma.payment.findFirst({
-          where: {
-            tenantId, direction: p.direction, reviewedAt: { not: null }, id: { not: p.id },
-            ...(p.counterpartyIban ? { counterpartyIban: p.counterpartyIban } : { counterparty: p.counterparty }),
-            costEntry: { isNot: null },
-          },
-          orderBy: { date: "desc" },
-          select: {
-            costEntry: {
-              select: { propertyId: true, type: true, accountId: true, umlagefaehig: true, method: true, unitShares: { select: { unitId: true } } },
-            },
-          },
-        })
-      : null,
-    loadCostTypes(tenantId),
-    prisma.contract.findMany({
-      where: { tenantId, active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, iban: true, property: { select: { name: true } } },
-    }),
+    prisma.contract.findMany({ where: { tenantId, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, iban: true, accountChoice: true, propertyId: true } }),
   ]);
-
-  const name = (x: { firstName: string | null; lastName: string }) => [x.firstName, x.lastName].filter(Boolean).join(" ");
-  const openById = new Map(open.map((o) => [o.id, o]));
-  // Sollstellungen: offene zuerst die des Zahlers, dann nach Fälligkeit (openCharges ist schon so sortiert)
-  const chargeOpts = charges
-    .filter((c) => openById.has(c.id))
-    .map((c) => {
-      const o = openById.get(c.id)!;
-      const who = c.lease ? c.lease.renters.map((r) => name(r.person)).join(", ") : c.areaAllocation?.person ? name(c.areaAllocation.person) : "";
-      return {
-        id: c.id,
-        type: c.type,
-        period: c.period,
-        open: Math.round(o.open * 100) / 100,
-        unit: c.lease?.unit.label ?? "",
-        who,
-        description: c.description,
-        payer: o.payers.some((x) => payerMatches(x, p.counterparty, p.counterpartyIban)),
-        exact: Math.abs(o.open - amount) < 0.005,
-      };
-    })
-    .sort((a, b) => Number(b.payer) - Number(a.payer) || Number(b.exact) - Number(a.exact) || +a.period - +b.period);
-
-  // Wohnung aus dem Verwendungszweck: Nachname eines (auch früheren) Mieters
+  const past = suggestion?.kind === "past" && suggestion.target.kind === "cost" ? suggestion.target : null;
+  const iban = ibanKey(p.counterpartyIban);
+  const contract = p.contract?.id ?? (iban ? contracts.find((c) => ibanKey(c.iban) === iban)?.id : undefined) ?? "";
+  const byContract = contracts.find((c) => c.id === contract);
+  // Wohnung aus dem Text: Nachname eines (auch früheren) Mieters
   const text = `${p.reference ?? ""} ${p.counterparty ?? ""}`.toLowerCase();
-  const unitHit = units.find((u) =>
-    u.leases.some((l) => l.renters.some((r) => r.person.lastName.length >= 4 && text.includes(r.person.lastName.toLowerCase()))),
-  );
-  const contractor = contractors.find((c) => matchesTerms(p, bankTerms(c.bankName))) ?? null;
-  const lastCost = last?.costEntry ?? null;
-
+  const unitHit = units.find((u) => u.leases.some((l) => l.renters.some((r) => r.person.lastName.length >= 4 && text.includes(r.person.lastName.toLowerCase()))));
+  const only = properties.length === 1 ? properties[0].id : "";
+  const propertyId = past?.propertyId ?? byContract?.propertyId ?? unitHit?.building.propertyId ?? only;
+  const unitId = past ? past.unitId : (unitHit?.id ?? "");
   return {
-    charges: chargeOpts,
-    properties,
-    units: units.map((u) => ({ id: u.id, label: u.label, propertyId: u.building.propertyId, property: u.building.property.name })),
-    accounts,
+    rent,
+    properties: properties.map((x) => ({ ...x, units: units.filter((u) => u.building.propertyId === x.id).map((u) => ({ id: u.id, label: u.label })) })),
+    accounts, types, overrides, keys,
     measures: measures.map((m) => ({ id: m.id, label: [m.title, m.unit?.label ?? m.property.name].join(" · ") })),
     partners: partners.map((x) => ({ id: x.id, label: `${name(x.person)} · ${x.property.name}` })),
     ownAccounts,
-    contractor,
-    types,
-    contracts: contracts.map((c) => ({ id: c.id, label: c.property ? `${c.name} · ${c.property.name}` : c.name })),
+    contracts: contracts.map((c) => ({ id: c.id, label: c.name })),
+    contractor: contractors.find((c) => matchesTerms(p, bankTerms(c.bankName)))?.name ?? null,
     suggest: {
-      contractId:
-        p.contract?.id ??
-        (p.counterpartyIban ? contracts.find((c) => c.iban && c.iban.replace(/\s/g, "").toUpperCase() === p.counterpartyIban!.replace(/\s/g, "").toUpperCase())?.id : undefined) ??
-        "",
-      propertyId: lastCost?.propertyId ?? (unitHit ? unitHit.building.propertyId : properties.length === 1 ? properties[0].id : ""),
-      account: lastCost ? (lastCost.accountId ? `acc:${lastCost.accountId}` : `type:${lastCost.type}`) : "",
-      unitId: lastCost?.method === "CUSTOM" && lastCost.unitShares.length === 1 ? lastCost.unitShares[0].unitId : (unitHit?.id ?? ""),
-      umlagefaehig: lastCost ? (lastCost.umlagefaehig ? "1" : "0") : "",
-      fromLast: !!lastCost,
+      place: unitId ? `u:${unitId}` : propertyId ? `p:${propertyId}` : "",
+      account: past?.account ?? byContract?.accountChoice ?? "",
+      contractId: contract,
     },
   };
 }
-
-export type ReviewOptions = Awaited<ReturnType<typeof reviewOptions>>;
+export type ReviewDetail = Awaited<ReturnType<typeof reviewDetail>>;
