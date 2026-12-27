@@ -27,6 +27,9 @@ describe("activeNavHref", () => {
     expect(q("/finances", "tab=chart")).toBe("/finances?tab=chart");
     expect(q("/finances", "tab=payments")).toBe("/finances");
   });
+  it("Personen ist ein Hauptpunkt (#241)", () => {
+    expect(navGroups.flatMap((g) => g.items).some((i) => i.href === "/persons")).toBe(true);
+  });
   it("jedes Ziel ist eindeutig", () => {
     const all = flatNav(navGroups).map((i) => i.href);
     expect(new Set(all).size).toBe(all.length);
