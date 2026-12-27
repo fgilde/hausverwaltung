@@ -2917,5 +2917,17 @@
     "registeredAt": "registered",
     "deletedAt": "deleted",
     "none": "No entries."
+  },
+  "inboundRule": {
+    "title": "Receipts by email",
+    "new": "New rule",
+    "edit": "Edit rule",
+    "sender": "Sender (address or @domain)",
+    "category": "Category",
+    "property": "Property",
+    "account": "Account (booking suggestion)",
+    "autoImport": "Import attachments automatically",
+    "empty": "No rules yet.",
+    "off": "off"
   }
 }
