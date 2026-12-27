@@ -856,18 +856,17 @@
     "rent": "Nettokaltmiete"
   },
   "dunning": {
-    "title": "Objektübergreifendes Mahnwesen",
-    "subtitle": "Offene Posten und Rückstände über alle Objekte",
+    "title": "Mahnwesen",
+    "subtitle": "Überfällige Posten je Mieter",
     "minDays": "Mindest-Verzugstage",
-    "empty": "Keine offenen Rückstände.",
+    "empty": "Keine überfälligen Posten.",
     "property": "Objekt",
-    "debtors": "Debitoren m. Schuld",
-    "openItems": "Offene Posten",
-    "dunned": "gemahnt",
-    "notDunned": "nicht gemahnt",
-    "maxDelay": "Max. Verzugstage",
-    "debt": "Summe Schuld",
-    "total": "Gesamtsumme"
+    "debt": "Offen",
+    "tenant": "Mieter",
+    "items": "Posten",
+    "since": "Offen seit",
+    "days": "{count, plural, one {# Tag} other {# Tage}}",
+    "level": "Gemahnt"
   },
   "finances": {
     "eurExportsUnavailable": "DATEV- und SEPA-Exporte sind nur in EUR verfügbar.",
