@@ -86,7 +86,8 @@
     "review": "Umsätze prüfen",
     "recurring": "Wiederkehrende Ausgaben",
     "chart": "Kontenplan",
-    "houseFile": "Hausakte"
+    "houseFile": "Hausakte",
+    "invoices": "Rechnungen"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -966,7 +967,8 @@
     "byCharge": "Einzeln",
     "monthsEach": "{count, plural, one {# Monat} other {# Monate}} je {amount}",
     "monthsSince": "{count, plural, one {# Monat} other {# Monate}} seit {month}",
-    "tenantCount": "{count, plural, one {# Mieter} other {# Mieter}}"
+    "tenantCount": "{count, plural, one {# Mieter} other {# Mieter}}",
+    "tab_invoices": "Rechnungen"
   },
   "accountType": {
     "BANK": "Bankkonto",
@@ -2917,5 +2919,66 @@
     "registeredAt": "eingetragen",
     "deletedAt": "gelöscht",
     "none": "Keine Angaben."
+  },
+  "invoices": {
+    "title": "Rechnungen",
+    "status": "Status",
+    "invoice": "Rechnung",
+    "due": "Fällig",
+    "filter": {
+      "open": "Offen",
+      "paid": "Bezahlt",
+      "all": "Alle"
+    },
+    "empty": {
+      "open": "Keine offenen Rechnungen.",
+      "paid": "Noch keine bezahlten Rechnungen.",
+      "all": "Noch keine Rechnungen mit Betrag."
+    },
+    "openSum": "{count} offen · {amount}",
+    "paidOn": "Bezahlt am {date}",
+    "done": "Erledigt",
+    "debit": "Lastschrift",
+    "fitsPayment": "Passt zu Umsatz vom {date}",
+    "open": "Offen",
+    "overdue": "Überfällig",
+    "reopen": "Wieder offen",
+    "why": {
+      "ref": "Nr. im Verwendungszweck",
+      "amount": "Betrag und Empfänger"
+    },
+    "attach": "Als Beleg anhängen",
+    "attachOnBook": "„{name}“ als Beleg anhängen",
+    "byRule": "Konto und Objekt laut Regel für {sender}",
+    "paid": "Bezahlt …",
+    "save": "Speichern",
+    "paidMode": {
+      "payment": "Mit Kontobewegung verbinden",
+      "account": "Bar oder von einem anderen Konto",
+      "partner": "Privat ausgelegt (Gesellschafter)",
+      "done": "Ohne Zahlung erledigt"
+    },
+    "paidPayment": "Kontobewegung",
+    "paidDate": "Bezahlt am",
+    "paidAmount": "Betrag",
+    "paidFrom": "Konto",
+    "paidBy": "Ausgelegt von",
+    "paidAccount": "Konto / Kostenart",
+    "paidUmlage": "umlagefähig",
+    "advancedBy": "Ausgelegt von {name} am {date}",
+    "doneNoPayment": "Ohne Zahlung erledigt",
+    "service": "Leistungszeitraum"
+  },
+  "inboundRule": {
+    "title": "Belege per Mail",
+    "new": "Neue Regel",
+    "edit": "Regel bearbeiten",
+    "sender": "Absender (Adresse oder @domain)",
+    "category": "Kategorie",
+    "property": "Objekt",
+    "account": "Konto (Vorschlag für die Buchung)",
+    "autoImport": "Anhänge automatisch übernehmen",
+    "empty": "Noch keine Regeln.",
+    "off": "aus"
   }
 }

@@ -353,6 +353,7 @@ model Property {
   noteEntries       Note[] // Notizen (#89)
   statementRuns     StatementRun[] // festgeschriebene NK-Abrechnungen
   createdAt         DateTime              @default(now())
+  inboundRules      InboundRule[]
 
   @@index([tenantId])
 }
@@ -572,6 +573,23 @@ model InboundEmail {
   @@index([tenantId])
   @@index([personId])
   @@index([tenantId, threadId])
+}
+
+// Regel für eingehende Mails (Belege per Mail): Anhänge eines Absenders automatisch als
+// Dokument übernehmen, mit Kategorie und Objekt; Konto als Vorschlag für die Buchung.
+model InboundRule {
+  id         String           @id @default(cuid())
+  tenantId   String
+  sender     String // Adresse oder Domain (@stadtwerke.de)
+  autoImport Boolean          @default(true)
+  category   DocumentCategory @default(RECHNUNG)
+  propertyId String?
+  property   Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  accountId  String?
+  account    CostAccount?     @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  createdAt  DateTime         @default(now())
+
+  @@index([tenantId])
 }
 
 // Anhang einer eingehenden Mail (#52): liegt zunächst nur an der Mail (eigene
@@ -1342,6 +1360,19 @@ model Document {
   invoiceNo             String? // aus E-Rechnung extrahiert
   invoiceCurrency       String?
   invoiceTotal          Decimal?                 @db.Decimal(12, 2) // aus E-Rechnung extrahiert
+  // Zahlungsangaben aus der E-Rechnung (Belege per Mail): Überweisung, QR-Code, Abgleich mit dem Umsatz
+  invoiceDue            Decimal?                 @db.Decimal(12, 2) // zu zahlen (ohne Rechnung = Gesamtbetrag)
+  invoiceSeller         String?
+  invoiceIban           String?
+  invoiceBic            String?
+  invoiceRef            String? // Verwendungszweck laut Rechnung
+  invoiceDate           DateTime?
+  invoiceDueDate        DateTime? // fällig am
+  invoiceFrom           DateTime? // Leistungszeitraum
+  invoiceTo             DateTime?
+  invoiceDebit          Boolean                  @default(false) // wird per Lastschrift eingezogen
+  invoiceDoneAt         DateTime? // ohne Umsatz als erledigt markiert
+  transferAt            DateTime? // Überweisungsdatei erzeugt
   ocrAt                 DateTime? // Texterkennung gelaufen (#148): Text kann Erkennungsfehler enthalten
   content               String? // Textinhalt für die Volltextsuche (#157), im Hintergrund aus der Datei gelesen
   contentAt             DateTime? // null = noch nicht gelesen (neu oder Datei ersetzt)
@@ -2217,6 +2248,7 @@ model CostAccount {
   costs        CostEntry[]
   rules        ExpenseRule[]
   ruleParts    ExpenseRulePart[]
+  inboundRules InboundRule[]
   createdAt    DateTime            @default(now())
 
   @@unique([tenantId, number])

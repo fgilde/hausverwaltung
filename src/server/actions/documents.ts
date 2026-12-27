@@ -6,7 +6,7 @@ import { DocumentFileError, deleteDocumentStorage, replaceDocumentFile } from "@
 import { ocrDocument, OcrError, queueOcr } from "@/lib/ocr";
 import { requireWriter } from "@/lib/rbac";
 import { saveFile } from "@/lib/storage";
-import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
+import { readInvoice } from "@/lib/adapters/invoice-pdf";
 import { documentEditSchema, type ActionState } from "@/lib/schemas";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { resolveDocumentLink } from "@/server/document-links";
@@ -42,10 +42,8 @@ export async function uploadDocument(_p: ActionState, fd: FormData): Promise<Act
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const storageKey = await saveFile(buffer, file.name);
-  const eInvoice = isEInvoice(file.type, file.name) || category === "ERECHNUNG";
-
-  // E-Rechnung automatisch auslesen (nur XML-Syntaxen; PDF/A-3-Einbettung = Ceiling).
-  const parsed = eInvoice ? parseEInvoice(buffer, file.type) : null;
+  // E-Rechnung automatisch auslesen (XML oder ZUGFeRD-PDF)
+  const invoice = await readInvoice(buffer, file.type, file.name, category);
 
   const doc = await prisma.document.create({
     data: {
@@ -59,10 +57,7 @@ export async function uploadDocument(_p: ActionState, fd: FormData): Promise<Act
       mime: file.type || "application/octet-stream",
       size: file.size,
       storageKey,
-      eInvoice,
-      invoiceNo: parsed?.invoiceNumber ?? null,
-      invoiceTotal: parsed?.total ?? null,
-      invoiceCurrency: invoiceCurrency(parsed),
+      ...invoice,
     },
   });
   // Gescannte PDF im Hintergrund erkennen (#148)

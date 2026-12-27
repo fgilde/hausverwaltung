@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { UserDialog, EditUserDialog, ResetPasswordDialog } from "@/components/user-dialogs";
 import { SettingsConfig } from "@/components/settings-config";
+import { InboundRulesCard } from "@/components/inbound-rules";
 import { OutboxConfig } from "@/components/outbox-config";
 import { NotifyConfig } from "@/components/notify-config";
 import { isMailerConfigured } from "@/lib/adapters/mailer";
@@ -233,6 +234,7 @@ export default async function SettingsPage() {
           <NotifyConfig enabled={tenant?.notifyEmail ?? []} smtpConfigured={isMailerConfigured({ host: tenant?.smtpHost })} />
           <SettingsConfig section="smtp" ai={cfgProps.ai} smtp={cfgProps.smtp} />
           <SettingsConfig section="imap" ai={cfgProps.ai} smtp={cfgProps.smtp} imap={cfgProps.imap} />
+          <InboundRulesCard tenantId={user.tenantId} />
         </div>
       ),
     });

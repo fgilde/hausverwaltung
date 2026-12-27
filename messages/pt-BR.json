@@ -86,7 +86,8 @@
     "review": "Revisar transações",
     "recurring": "Despesas recorrentes",
     "chart": "Plano de contas",
-    "houseFile": "Dossiê do prédio"
+    "houseFile": "Dossiê do prédio",
+    "invoices": "Faturas"
   },
   "dashboard": {
     "title": "Painel",
@@ -966,7 +967,8 @@
     "byCharge": "Individualmente",
     "monthsEach": "{count, plural, one {# mês} other {# meses}} de {amount}",
     "monthsSince": "{count, plural, one {# mês} other {# meses}} desde {month}",
-    "tenantCount": "{count, plural, one {# inquilino} other {# inquilinos}}"
+    "tenantCount": "{count, plural, one {# inquilino} other {# inquilinos}}",
+    "tab_invoices": "Faturas"
   },
   "accountType": {
     "BANK": "Conta bancária",
@@ -2917,5 +2919,66 @@
     "registeredAt": "registrado",
     "deletedAt": "cancelado",
     "none": "Sem dados."
+  },
+  "invoices": {
+    "title": "Faturas",
+    "status": "Status",
+    "invoice": "Fatura",
+    "due": "Vencimento",
+    "filter": {
+      "open": "Em aberto",
+      "paid": "Pagas",
+      "all": "Todas"
+    },
+    "empty": {
+      "open": "Nenhuma fatura em aberto.",
+      "paid": "Nenhuma fatura paga ainda.",
+      "all": "Nenhuma fatura com valor ainda."
+    },
+    "openSum": "{count} em aberto · {amount}",
+    "paidOn": "Paga em {date}",
+    "done": "Concluída",
+    "debit": "Débito direto",
+    "fitsPayment": "Corresponde ao lançamento de {date}",
+    "open": "Em aberto",
+    "overdue": "Vencida",
+    "reopen": "Reabrir",
+    "why": {
+      "ref": "Nº na referência",
+      "amount": "Valor e beneficiário"
+    },
+    "attach": "Anexar como comprovante",
+    "attachOnBook": "Anexar “{name}” como comprovante",
+    "byRule": "Conta e imóvel pela regra para {sender}",
+    "paid": "Pago …",
+    "save": "Salvar",
+    "paidMode": {
+      "payment": "Vincular a movimentação bancária",
+      "account": "Em dinheiro ou de outra conta",
+      "partner": "Pago pelo sócio",
+      "done": "Quitada sem pagamento"
+    },
+    "paidPayment": "Movimentação bancária",
+    "paidDate": "Pago em",
+    "paidAmount": "Valor",
+    "paidFrom": "Conta",
+    "paidBy": "Pago por",
+    "paidAccount": "Conta / tipo de custo",
+    "paidUmlage": "repassável",
+    "advancedBy": "Pago por {name} em {date}",
+    "doneNoPayment": "Quitada sem pagamento",
+    "service": "Período de serviço"
+  },
+  "inboundRule": {
+    "title": "Comprovantes por e-mail",
+    "new": "Nova regra",
+    "edit": "Editar regra",
+    "sender": "Remetente (endereço ou @domínio)",
+    "category": "Categoria",
+    "property": "Imóvel",
+    "account": "Conta (sugestão de lançamento)",
+    "autoImport": "Importar anexos automaticamente",
+    "empty": "Nenhuma regra ainda.",
+    "off": "desligada"
   }
 }

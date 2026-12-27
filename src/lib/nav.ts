@@ -28,6 +28,7 @@ import {
   ArrowLeftRight,
   FileStack,
   ListChecks,
+  Receipt,
   Repeat,
   ListTree,
   Hammer,
@@ -79,6 +80,7 @@ export const navGroups: NavGroup[] = [
         icon: Banknote,
         children: [
           { key: "nav.review", href: "/finances/review", icon: ListChecks },
+          { key: "nav.invoices", href: "/finances?tab=invoices", icon: Receipt },
           { key: "nav.recurring", href: "/finances?tab=recurring", icon: Repeat },
           { key: "nav.chart", href: "/finances?tab=chart", icon: ListTree },
           { key: "nav.dunning", href: "/dunning", icon: AlertTriangle },
