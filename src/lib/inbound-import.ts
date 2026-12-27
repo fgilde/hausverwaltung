@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { readFile } from "@/lib/storage";
 import { readInvoice } from "@/lib/adapters/invoice-pdf";
 import { queueOcr } from "@/lib/ocr";
+import { flagBookedMatch } from "@/lib/invoice-match";
 
 // Anhang einer eingegangenen Mail als Dokument übernehmen: per Klick (Kommunikation)
 // oder automatisch nach einer Regel für den Absender (Belege per Mail).
@@ -25,6 +26,7 @@ export async function importAttachment(tenantId: string, attachmentId: string, t
   });
   await prisma.inboundEmailAttachment.update({ where: { id: att.id }, data: { documentId: doc.id } });
   queueOcr(tenantId, doc.id);
+  if (doc.invoiceDue != null) await flagBookedMatch(tenantId, doc.id);
   return doc;
 }
 
