@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 import { normalizePostalAddress, postalAddressError } from "@/lib/postal-address";
 import { parseSalutation } from "@/lib/greeting";
 
@@ -96,6 +97,7 @@ export const unitSchema = z.object({
     .transform(parseDecimal)
     .refine((v) => Number.isFinite(v) && v >= 0, "Ungültige Fläche"),
   rooms: optionalNum.refine((v) => v === undefined || v >= 0, "Ungültige Zimmerzahl"),
+  heatingArea: optionalNum.refine((v) => v === undefined || v >= 0, "Ungültige Heizfläche"),
   mea: optionalNum
     .refine((v) => v === undefined || v >= 0, "MEA darf nicht negativ sein")
     .transform((v) => (v === undefined ? undefined : round4(v))),
@@ -169,6 +171,8 @@ export const meterSchema = z.object({
   // Einheit oder, für Haupt- und Allgemeinzähler, das Objekt (#162)
   unitId: optionalStr,
   propertyId: optionalStr,
+  // Gebäude eines Haupt-/Allgemeinzählers am Objekt; leer = ganzes Objekt
+  buildingId: nullableStr,
   type: z.enum(["STROM", "GAS", "WASSER_KALT", "WASSER_WARM", "WAERME"]),
   serialNo: z.string().trim().min(1),
   // Funk-ID für Gateways (#146), Einbaudatum und Eichfrist (#145)
@@ -196,6 +200,9 @@ export const readingSchema = z.object({
   note: nullableStr,
 });
 
+// Personenzahl in halben Schritten, z. B. ein Kleinkind als 0,5 (#278)
+export const personsNum = z.coerce.number().min(0).multipleOf(0.5, "Personenzahl in Schritten von 0,5");
+
 export const leaseCreateSchema = z.object({
   unitId: z.string().min(1),
   // Einzelperson für die REST-API (api-write); das Web-Formular nutzt personIds
@@ -204,7 +211,7 @@ export const leaseCreateSchema = z.object({
   startDate: z.coerce.date(),
   endDate: optionalDate,
   rentCold: z.coerce.number().nonnegative(),
-  personCount: z.coerce.number().int().min(0),
+  personCount: personsNum,
   noticePeriodM: optionalNum,
   paymentReference: clearableStr,
   note: clearableStr,
@@ -215,7 +222,7 @@ export const leaseUpdateSchema = z.object({
   startDate: z.coerce.date(),
   endDate: optionalDate,
   rentCold: z.coerce.number().nonnegative(),
-  personCount: z.coerce.number().int().min(0),
+  personCount: personsNum,
   noticePeriodM: optionalNum,
   paymentReference: clearableStr,
   note: clearableStr,
@@ -244,6 +251,17 @@ export const rentAdjustmentSchema = z.object({
   indexBase: optionalNum,
   indexNew: optionalNum,
   note: optionalStr,
+});
+
+// Mietminderung über REST/MCP (#265); Zeitraum und Höhe prüft reductionError
+export const rentReductionSchema = z.object({
+  leaseId: z.string("leaseId: erforderlich").min(1, "leaseId: erforderlich"),
+  from: z.coerce.date("from: Beginn fehlt oder ist ungültig"),
+  to: optionalDate.refine((v) => !v || !Number.isNaN(v.getTime()), "to: ungültiges Datum"),
+  pct: optionalNum,
+  amount: optionalNum,
+  warm: z.enum(["true", "false"], "warm: true oder false erwartet").optional().transform((v) => v !== "false"),
+  reason: optionalStr,
 });
 
 // Mieterhöhung mit Zustimmung (#155): Begründung Pflicht, Bezugsmiete für die Kappungsgrenze optional
@@ -300,13 +318,15 @@ export const noteSchema = z.object({
   propertyId: optionalStr,
   unitId: optionalStr,
   personId: optionalStr,
+  contractId: optionalStr, // Notiz zu einem Vertrag
+  leaseId: optionalStr, // Notiz zu einem Mietvertrag (#249)
 });
 
 // Personenzahl ab Datum im laufenden Vertrag (#90)
 export const occupancySchema = z.object({
   leaseId: z.string().min(1),
   validFrom: z.coerce.date(),
-  persons: z.coerce.number().int().min(0),
+  persons: personsNum,
 });
 
 export const accountSchema = z.object({
@@ -357,12 +377,14 @@ export const costEntrySchema = z.object({
     "GRUNDSTEUER", "WASSER", "ENTWAESSERUNG", "HEIZUNG", "WARMWASSER", "AUFZUG",
     "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG", "GARTENPFLEGE", "BELEUCHTUNG",
     "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
+    "ALLGEMEINSTROM", "WINTERDIENST",
   ]),
   // negativ = Gutschrift/Erstattung (#123)
   amount: z.coerce.number().refine(Number.isFinite, "Ungültige Zahl"),
-  method: z.enum(["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM"]),
+  method: z.enum(["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA", "CUSTOM", "HEATING_AREA", "ROOMS", "KEY"]),
   umlagefaehig: z.enum(["true", "false"]).transform((v) => v === "true"),
   subcommunityId: optionalStr, // nur Einheiten dieser Untergemeinschaft (#42)
+  buildingId: optionalStr, // nur Einheiten dieses Gebäudes (Objekt mit mehreren Häusern)
   // CO2KostAufG (#125): CO2-Kosten € und Ausstoß kg/Jahr (nur Heizung/Warmwasser)
   co2Cost: optionalNum,
   co2Kg: optionalNum,
@@ -379,6 +401,7 @@ export const costEntrySchema = z.object({
     .optional()
     .transform((v) => (v ? Math.min(100, Math.max(0, parseInt(v, 10))) : undefined)),
   note: optionalStr,
+  internalNote: optionalStr, // nur intern, nicht in der Abrechnung (#267)
   accountId: optionalStr, // Konto aus dem Kontenplan (#202, #203); die Kostenart folgt dem Konto
   taxDeductible: optionalNum, // Werbungskosten Anlage V, z. B. Zinsanteil einer Kaufpreisrente (#205)
 });
@@ -484,7 +507,7 @@ export const setupSchema = z.object({
   tenantName: z.string().trim().min(1),
   name: z.string().trim().min(1),
   email: z.string().trim().email(),
-  password: z.string().min(6),
+  password: z.string().min(MIN_PASSWORD_LENGTH),
   locale: z.enum(routing.locales),
   brandColor: optionalStr,
   // optionales erstes Objekt
@@ -518,6 +541,58 @@ export const propertyTaxSchema = z.object({
   messbetrag: optionalNum,
   hebesatz: optionalNum,
   note: optionalStr,
+});
+
+// Grundbuch und Erwerb: leere Felder löschen den Wert (Bearbeiten), fehlende bleiben unverändert
+const clearableNum = z
+  .string()
+  .trim()
+  .nullable()
+  .optional()
+  // „75.000“ = fünfundsiebzigtausend (Tausenderpunkte), „53.9“ bleibt 53,9
+  .transform((v) => (v === undefined ? undefined : v ? parseDecimal(/^\d{1,3}(\.\d{3})+$/.test(v.replace(/\s/g, "")) ? v.replace(/\./g, "") : v) : null))
+  .refine((v) => v == null || Number.isFinite(v), "Ungültige Zahl");
+
+export const landParcelSchema = z.object({
+  propertyId: z.string().min(1),
+  court: nullableStr,
+  district: nullableStr,
+  sheet: nullableStr,
+  entryNo: nullableStr,
+  gemarkung: nullableStr,
+  flur: nullableStr,
+  parcel: nullableStr,
+  use: nullableStr,
+  area: clearableNum,
+  landValue: clearableNum,
+  landValueDate: nullableDate,
+  landValueZone: nullableStr,
+});
+
+export const landRegisterEntrySchema = z.object({
+  propertyId: z.string().min(1),
+  section: z.enum(["ABT2", "ABT3"]),
+  entryNo: nullableStr,
+  kind: z.string().trim().min(1, "Art angeben"),
+  beneficiary: nullableStr,
+  amount: clearableNum,
+  currency: z.enum(["EUR", "DM"]).default("EUR"),
+  registeredAt: nullableDate,
+  deletedAt: nullableDate,
+  note: nullableStr,
+  documentId: nullableStr,
+});
+
+export const acquisitionSchema = z.object({
+  propertyId: z.string().min(1),
+  type: z.enum(["KAUF", "SCHENKUNG", "UEBERTRAGUNG", "ERBSCHAFT", "ZWANGSVERSTEIGERUNG", "SONSTIGES"]).nullable().optional()
+    .or(z.literal("").transform(() => null)),
+  notary: nullableStr,
+  deedNo: nullableStr,
+  deedDate: nullableDate,
+  possessionDate: nullableDate,
+  documentId: nullableStr,
+  note: nullableStr,
 });
 
 export const templateSchema = z.object({
@@ -571,7 +646,7 @@ const roleEnum = z.enum(["ADMIN", "VERWALTER", "BUCHHALTUNG", "BEIRAT", "EIGENTU
 export const userCreateSchema = z.object({
   name: z.string().trim().min(1),
   email: z.string().trim().email(),
-  password: z.string().min(6),
+  password: z.string().min(MIN_PASSWORD_LENGTH),
   role: roleEnum,
   personId: optionalStr,
 });

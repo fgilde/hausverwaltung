@@ -1,5 +1,7 @@
 import { Pencil, Pin, Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { sanitizeMailHtml } from "@/server/mail-sanitize";
+import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CrudDialog } from "@/components/crud-dialog";
@@ -23,10 +25,13 @@ export type NoteData = {
   propertyId: string | null;
   unitId: string | null;
   personId: string | null;
+  contractId?: string | null;
+  leaseId?: string | null;
   author: string | null;
   updatedAt: Date;
   /** Anzeige der Zuordnung, z. B. „Lindenstraße · EG links“ */
   linked?: string;
+  linkedHref?: string;
   documentCount?: number;
 };
 
@@ -42,7 +47,7 @@ export async function NoteDialog({
   units?: Opt[];
   persons?: Opt[];
   /** von Objekt/Einheit/Person aus: Zuordnung fest */
-  preset?: { propertyId?: string | null; unitId?: string | null; personId?: string | null };
+  preset?: { propertyId?: string | null; unitId?: string | null; personId?: string | null; contractId?: string | null; leaseId?: string | null };
 }) {
   const t = await getTranslations();
   const edit = !!note;
@@ -76,6 +81,8 @@ export async function NoteDialog({
           <input type="hidden" name="propertyId" value={fixed.propertyId ?? ""} />
           <input type="hidden" name="unitId" value={fixed.unitId ?? ""} />
           <input type="hidden" name="personId" value={fixed.personId ?? ""} />
+          {fixed.contractId && <input type="hidden" name="contractId" value={fixed.contractId} />}
+          {fixed.leaseId && <input type="hidden" name="leaseId" value={fixed.leaseId} />}
         </>
       ) : (
         <>
@@ -121,7 +128,11 @@ export async function NoteCards({
                 {n.linked ? (
                   <>
                     {" · "}
-                    <Badge variant="outline" className="align-middle">{n.linked}</Badge>
+                    {n.linkedHref ? (
+                      <Link href={n.linkedHref} className="hover:underline"><Badge variant="outline" className="align-middle">{n.linked}</Badge></Link>
+                    ) : (
+                      <Badge variant="outline" className="align-middle">{n.linked}</Badge>
+                    )}
                   </>
                 ) : null}
               </div>
@@ -135,8 +146,9 @@ export async function NoteCards({
             )}
           </div>
           {n.body && (
-            // HTML wurde beim Speichern mit sanitize-html bereinigt
-            <div className="mail-html mt-2 text-sm" dangerouslySetInnerHTML={{ __html: n.body }} />
+            // Beim Speichern bereinigt; hier nochmals, damit auch ältere, über die API
+            // ungefiltert gespeicherte Notizen kein Skript ausführen
+            <div className="mail-html mt-2 text-sm" dangerouslySetInnerHTML={{ __html: sanitizeMailHtml(n.body) }} />
           )}
         </div>
       ))}

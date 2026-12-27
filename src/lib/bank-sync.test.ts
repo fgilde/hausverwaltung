@@ -12,6 +12,7 @@ const getTenantCurrency = vi.hoisted(() => vi.fn());
 const bankRows = vi.hoisted(() => ({ current: null as null | Record<string, unknown>[] }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/tenant-currency", () => ({ getTenantCurrency }));
+vi.mock("@/lib/notify", () => ({ notifyManagers: vi.fn() }));
 vi.mock("@/lib/adapters/enablebanking", async (original) => ({
   ...await original<typeof import("./adapters/enablebanking")>(),
   getTransactions: async () => bankRows.current ?? ["EUR", "USD", "CZK", undefined].map((currency, i) => ({
@@ -24,6 +25,7 @@ vi.mock("@/lib/adapters/enablebanking", async (original) => ({
 it.each([
   { currency: "EUR", amounts: [1, 4] },
   { currency: "CZK", amounts: [3] },
+  { currency: "UAH", amounts: [] },
 ])("finishes a mixed-currency sync for a $currency ledger", async ({ currency, amounts }) => {
   vi.clearAllMocks();
   getTenantCurrency.mockResolvedValue(currency);

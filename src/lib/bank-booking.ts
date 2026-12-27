@@ -340,6 +340,7 @@ export async function importCamtStatement(
         tenantId, accountId, date: new Date(e.date), amount: e.amount, direction: e.direction,
         reference: e.reference, counterparty: e.counterparty, counterpartyIban: e.counterpartyIban, externalId: e.ref,
         ...(note ? { note } : {}),
+        ...(hits ? { autoAssigned: true } : {}),
       },
       hits,
     );

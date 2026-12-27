@@ -2,7 +2,8 @@ import { matchesLedgerCurrency } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { prisma } from "@/lib/prisma";
 import { createMatchedPayment, matchBooking, openCharges, partialRules } from "@/lib/bank-booking";
-import { applyExpenseRules } from "@/server/expense-rules";
+import { applyExpenseRulesDetailed } from "@/server/expense-rules";
+import { notifyManagers } from "@/lib/notify";
 import { decryptSecret } from "@/lib/crypto";
 import * as eb from "@/lib/adapters/enablebanking";
 
@@ -113,12 +114,19 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
         direction: m.direction, reference: m.reference, externalId: m.externalId,
         counterparty: m.counterparty, counterpartyIban: m.counterpartyIban,
         ...(note ? { note } : {}),
+        // Miete o. ä. automatisch erkannt: zählt als „automatisch übernommen“ (Assistent)
+        ...(hits ? { autoAssigned: true } : {}),
       },
       hits,
     );
     imported++;
   }
-  await applyExpenseRules(tenantId, startedAt).catch((e) => console.error("[expense-rules]", e)); // wiederkehrende Ausgaben (Issue 03)
+  // wiederkehrende Ausgaben (Issue 03); ein Fehler dort darf den Abruf nicht abbrechen
+  const ruleRun = await applyExpenseRulesDetailed(tenantId, startedAt).catch((e) => {
+    console.error("[expense-rules]", e);
+    return { applied: 0, deviations: 0 };
+  });
+  if (imported > 0) await notifySync(tenantId, imported, matched + ruleRun.applied - ruleRun.deviations, ruleRun.deviations);
   await prisma.bankLink.update({ where: { id: link.id }, data: { lastSyncAt: new Date() } });
   // Kontostand laut Bank (#57); manche Banken liefern keine Salden, dann bleibt der alte Wert.
   try {
@@ -161,4 +169,19 @@ export async function syncTenantBank(tenantId: string): Promise<BankSyncResult |
     }
   }
   return res;
+}
+
+/** Zusammenfassung eines Bankabrufs als Benachrichtigung: automatisch übernommen, zu prüfen, Abweichungen. */
+export async function notifySync(tenantId: string, imported: number, auto: number, deviations: number) {
+  const review = Math.max(0, imported - auto);
+  const parts = [
+    `${auto} automatisch übernommen`,
+    `${review} zu prüfen`,
+    ...(deviations ? [`${deviations} mit abweichendem Betrag`] : []),
+  ];
+  await notifyManagers(tenantId, {
+    title: `Bankabruf: ${imported} neue ${imported === 1 ? "Buchung" : "Buchungen"}`,
+    body: parts.join(", "),
+    link: auto > 0 && review === 0 ? "/finances/review/auto" : "/finances/review",
+  });
 }

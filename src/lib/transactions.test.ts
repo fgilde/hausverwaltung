@@ -24,6 +24,10 @@ describe("Transaktionsfilter (#62)", () => {
     expect(parseAmount("1.234,56")).toBe(1234.56);
     expect(parseAmount("12.5")).toBe(12.5);
     expect(parseAmount("850 €")).toBe(850);
+    // so wie money() UAH ausgibt (geschützte Leerzeichen), und die üblichen Schreibweisen
+    expect(parseAmount("1\u00a0234,50\u00a0₴")).toBe(1234.5);
+    expect(parseAmount("1 234,50 грн.")).toBe(1234.5);
+    expect(parseAmount("850 UAH")).toBe(850);
     expect(parseAmount("")).toBeUndefined();
     expect(parseAmount("abc")).toBeUndefined();
   });
@@ -33,6 +37,8 @@ describe("Transaktionsfilter (#62)", () => {
     expect(w).toMatchObject({ accountId: "a1", direction: "EINGANG", amount: { gte: 100 } });
     expect(w.date).toEqual({ gte: new Date("2026-01-01T00:00:00Z"), lt: new Date("2026-02-01T00:00:00Z") });
     expect(w.OR?.[0]).toEqual({ counterparty: { contains: "Müller", mode: "insensitive" } });
-    expect(txnWhere({ dir: "x", from: "kaputt" })).toEqual({});
+    expect(txnWhere({ flag: "1" })).toEqual({ flaggedAt: { not: null } });
+    expect(txnWhere({ dir: "x", from: "kaputt", month: "2026-13" })).toEqual({});
+    expect(txnWhere({ month: "2026-12" })).toEqual({ charge: { period: { gte: new Date("2026-12-01T00:00:00Z"), lt: new Date("2027-01-01T00:00:00Z") } } });
   });
 });

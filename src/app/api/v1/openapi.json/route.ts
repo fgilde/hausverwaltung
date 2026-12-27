@@ -67,7 +67,7 @@ const spec = {
     "/api/v1/leases": {
       get: {
         ...listOp("Verträge", "Mietverträge auflisten"),
-        description: "Je Vertrag personIds, tenants (Namen) und renters [{id, personId, name}]; die Renter-ID dient zum Entfernen eines Mieters (DELETE /api/v1/records/renter/{id}).",
+        description: "Je Vertrag personIds, tenants (Namen) und renters [{id, personId, name}]; die Renter-ID dient zum Entfernen eines Mieters (DELETE /api/v1/records/renter/{id}). Mietminderungen: reductions [{id, from, to, pct, amount, warm, reason}], ändern über /api/v1/records/rent-reduction.",
       },
     },
     "/api/v1/open-items": { get: listOp("Finanzen", "Offene Posten auflisten") },
@@ -149,7 +149,8 @@ const spec = {
           "optional Status/Handwerkertermin ändern; ein Melder wird wie in der Oberfläche benachrichtigt (notifyReporter false unterdrückt das). " +
           "record_readings {readings: [{meter, date, value, reason?, note?}], propertyId?}: Zählerstände per Zählernummer oder Funk-ID, z. B. von einem Gateway; " +
           "gleicher Zähler, Tag und Stand wird nicht doppelt angelegt. ocr_document {id}: Texterkennung einer gescannten PDF. " +
-          "upload_document {url} lädt die Datei von einer http(s)-URL (interne Adressen gesperrt).",
+          "upload_document {url} lädt die Datei von einer http(s)-URL (interne Adressen gesperrt). " +
+          "send_email {toAddress, subject, body, draft: true} legt nur einen Entwurf an, update_email_draft {id, …} ändert ihn (409, wenn geplant oder gesendet).",
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "name", in: "path", required: true, schema: { type: "string" } }],
         requestBody: { content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
@@ -174,6 +175,7 @@ const spec = {
         description:
           "entity z. B. property, unit, person, lease, charge, payment, meeting, resolution, insurance, user … Mietvertrag (lease): personId oder personIds (Array, mehrere Mieter), optional paymentReference (Zahlungskennung/VS für die Bankzuordnung). " +
           "Mitmieter (renter): {leaseId, personId} fügt einem bestehenden Vertrag eine weitere Person hinzu; ist sie schon Mieter, kommt die vorhandene ID mit existing: true zurück. " +
+          "Mietminderung (rent-reduction): {leaseId, from, to?, pct oder amount (je Monat), warm (Standard true = Bruttomiete, false = Kaltmiete), reason?}; schon erzeugte Sollstellungen werden nachgezogen. " +
           "Kostenposition (cost) mit method CUSTOM: unitShares [{unitId, value}] für Einheiten des Objekts. Untergemeinschaft (subcommunity): {propertyId, name} an einem WEG-Objekt.",
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "entity", in: "path", required: true, schema: { type: "string" } }],
@@ -187,6 +189,7 @@ const spec = {
         summary: "Datensatz ändern (generisch)",
         description:
           "Nur gesendete Felder ändern sich. Zahlung (payment): nur chargeId (null löst), note, documentIds. Sollstellung (charge): period, dueDate, amount, description; Zahlungen bleiben zugeordnet. " +
+          "Mietminderung (rent-reduction): from, to, pct, amount, warm, reason; null leert to, pct, amount oder reason (Wechsel auf Betrag: pct null + amount). " +
           "Kostenposition (cost): unitShares ersetzt die Festanteile. Zähler (meter): serialNo, type, radioId, installedAt, calibratedUntil. Ablesung (reading): date, value, reason, note. Untergemeinschaft: name. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Handwerkertermin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung. Dokumente werden über die Operation upload_document angelegt (contentBase64 oder url).",
         security: [{ bearerAuth: [] }],
         parameters: [

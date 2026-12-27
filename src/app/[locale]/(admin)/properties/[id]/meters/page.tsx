@@ -1,4 +1,5 @@
-import { ArrowLeft, Gauge } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { PropertyNav } from "@/components/property-nav";
 import { getTranslations, getLocale } from "next-intl/server";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -49,6 +50,7 @@ export default async function PropertyMetersPage({
     },
     include: {
       unit: { select: { id: true, label: true, building: { select: { name: true } } } },
+      building: { select: { name: true } }, // Haupt-/Allgemeinzähler eines Gebäudes
       readings: { orderBy: { date: "desc" }, take: 1 },
       _count: { select: { readings: true } },
     },
@@ -67,15 +69,11 @@ export default async function PropertyMetersPage({
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <Button variant="ghost" size="sm" render={<Link href={`/properties/${id}`} />}>
+          <Button variant="ghost" size="sm" render={<Link href="/properties" />}>
             <ArrowLeft className="size-4" />
-            {property.name}
+            {t("properties.title")}
           </Button>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            <Gauge className="size-5" />
-            {t("meters.title")}
-          </h1>
-          <p className="text-sm text-muted-foreground">{t("meters.subtitle")}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{property.name}</h1>
         </div>
         {canWrite && (
           <div className="flex items-center gap-2">
@@ -85,6 +83,7 @@ export default async function PropertyMetersPage({
         )}
       </div>
 
+      <PropertyNav propertyId={id} active="meters" />
       <div className="flex gap-1 border-b">
         {FILTERS.map((f) => (
           <Link
@@ -121,7 +120,7 @@ export default async function PropertyMetersPage({
                 {meters.map((m) => {
                   const last = m.readings[0];
                   return (
-                    <DataRow key={m.id} sort={{ unit: m.unit ? unitSortKey(m.unit.building.name, m.unit.label) : "", type: t(`meterType.${m.type}`), serial: m.serialNo, calib: m.calibratedUntil?.getTime() ?? null, last: last ? last.date.getTime() : null }} search={`${m.unit?.label ?? t("meters.propertyLevel")} ${m.unit?.building.name ?? ""} ${m.location ?? ""} ${t(`meterType.${m.type}`)} ${m.serialNo} ${m.tags.join(" ")} ${m.radioId ?? ""}`} filter={{ type: m.type }}>
+                    <DataRow key={m.id} sort={{ unit: m.unit ? unitSortKey(m.unit.building.name, m.unit.label) : "", type: t(`meterType.${m.type}`), serial: m.serialNo, calib: m.calibratedUntil?.getTime() ?? null, last: last ? last.date.getTime() : null }} search={`${m.unit?.label ?? t("meters.propertyLevel")} ${m.unit?.building.name ?? m.building?.name ?? ""} ${m.location ?? ""} ${t(`meterType.${m.type}`)} ${m.serialNo} ${m.tags.join(" ")} ${m.radioId ?? ""}`} filter={{ type: m.type }}>
                       <TableCell>
                         {m.unit ? (
                           <>
@@ -131,7 +130,10 @@ export default async function PropertyMetersPage({
                             <div className="text-xs text-muted-foreground">{m.unit.building.name}</div>
                           </>
                         ) : (
-                          <span className="font-medium">{t("meters.propertyLevel")}</span>
+                          <>
+                            <span className="font-medium">{t("meters.propertyLevel")}</span>
+                            {m.building && <div className="text-xs text-muted-foreground">{m.building.name}</div>}
+                          </>
                         )}
                         {m.location && <div className="text-xs text-muted-foreground">{m.location}</div>}
                       </TableCell>

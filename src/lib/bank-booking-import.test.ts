@@ -45,6 +45,14 @@ it("rejects a CZK statement in an EUR ledger", async () => {
   expect(db.payment.create).not.toHaveBeenCalled();
 });
 
+it("imports a UAH statement into a UAH ledger and rejects it in an EUR ledger", async () => {
+  getTenantCurrency.mockResolvedValue("UAH");
+  expect(await importCamtStatement("tenant", null, camt(`<Amt Ccy="UAH">8000.00</Amt>`))).toEqual({ imported: 1, skipped: 0, matched: 0 });
+  getTenantCurrency.mockResolvedValue("EUR");
+  expect(await importCamtStatement("tenant", null, camt(`<Amt Ccy="UAH">8000.00</Amt>`))).toEqual({ error: expect.stringContaining("UAH") });
+  expect(db.payment.create).toHaveBeenCalledTimes(1);
+});
+
 it("speichert die Bankreferenz (AcctSvcrRef) als externalId und überspringt sie beim zweiten Import (#136)", async () => {
   getTenantCurrency.mockResolvedValue("CZK");
   const xml = camt(`<Amt>500.00</Amt><AcctSvcrRef>REF-1</AcctSvcrRef>`);

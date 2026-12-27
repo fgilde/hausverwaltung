@@ -3,7 +3,7 @@ import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import type { ApiPrincipal } from "@/lib/api-auth";
 import { ApiWriteError, actorOf, patchTicket } from "@/lib/api-write";
 import { saveFile } from "@/lib/storage";
-import { deliverEmail } from "@/server/outbox";
+import { deliverEmail, updateEmailDraft } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
@@ -16,7 +16,7 @@ import { exchangeMeter } from "@/lib/meter-exchange";
 import { recordReading, type ReadingInput } from "@/lib/meter-readings";
 import { fetchUrl, UrlFetchError } from "@/lib/url-fetch";
 import { ocrDocument, OcrError, queueOcr } from "@/lib/ocr";
-import { DOCUMENT_CATEGORIES, rentIncreaseSchema } from "@/lib/schemas";
+import { DOCUMENT_CATEGORIES, emailSchema, rentIncreaseSchema } from "@/lib/schemas";
 import { DocumentFileError, replaceDocumentFile } from "@/lib/document-file";
 import { audit } from "@/lib/audit";
 
@@ -85,11 +85,12 @@ export async function generateAreaCharges(tenantId: string, first: Date, due: Da
 /**
  * Miet-Sollstellungen aller im Monat aktiven Verträge (#108 anteilig, #109 getrennt).
  * Dedup: ein Vertrag mit Miet- oder NK-Vorauszahlungs-Sollstellung im Monat wird übersprungen.
+ * Mit `leaseId` nur für diesen Vertrag.
  */
-export async function generateLeaseCharges(tenantId: string, first: Date, last: Date, due: Date): Promise<number> {
+export async function generateLeaseCharges(tenantId: string, first: Date, last: Date, due: Date, leaseId?: string): Promise<number> {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { splitRentCharges: true } });
   const leases = await prisma.lease.findMany({
-    where: { tenantId, startDate: { lte: last }, OR: [{ endDate: null }, { endDate: { gte: first } }] },
+    where: { tenantId, ...(leaseId ? { id: leaseId } : {}), startDate: { lte: last }, OR: [{ endDate: null }, { endDate: { gte: first } }] },
     include: {
       components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
       adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } }, // Staffel zum Datum (#151)
@@ -389,8 +390,8 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   send_email: {
-    description: "E-Mail anlegen und sofort versenden (nutzt die SMTP-Konfiguration; ohne SMTP bleibt sie im Postausgang). toAddress kommagetrennt, documentIds optional als Anhänge aus der Ablage.",
-    params: { toAddress: "Empfänger (kommagetrennt)", subject: "Betreff", body: "Text", cc: "optional", bcc: "optional", documentIds: "optional: Array von Dokument-IDs" },
+    description: "E-Mail anlegen und sofort versenden (nutzt die SMTP-Konfiguration; ohne SMTP bleibt sie im Postausgang). toAddress kommagetrennt, documentIds optional als Anhänge aus der Ablage. draft: true legt sie nur als Entwurf in den Postausgang, ohne Versand; ändern mit update_email_draft.",
+    params: { toAddress: "Empfänger (kommagetrennt)", subject: "Betreff", body: "Text", cc: "optional", bcc: "optional", documentIds: "optional: Array von Dokument-IDs", draft: "optional: true = nur Entwurf, nicht senden" },
     required: ["toAddress", "subject", "body"],
     run: async (p, a) => {
       const toAddress = String(need(a, "toAddress"));
@@ -408,9 +409,35 @@ export const OPERATIONS: Record<string, Op> = {
         },
         select: { id: true },
       });
+      if (a.draft === true || a.draft === "true") return { id: msg.id, status: "ENTWURF" };
       // API sendet bewusst sofort (am Postausgang vorbei, #79)
       const error = await deliverEmail(p.tenantId, msg.id);
       return error ? { id: msg.id, status: "FEHLER", error } : { id: msg.id, status: "GESENDET" };
+    },
+  },
+
+  update_email_draft: {
+    description: "E-Mail-Entwurf oder fehlgeschlagene E-Mail ändern (#244), ohne Versand; danach Status ENTWURF. Nur angegebene Felder ändern sich, cc/bcc leer = entfernen, documentIds ersetzt alle Anhänge (leeres Array entfernt sie). body ist reiner Text und ersetzt auch eine formatierte Fassung. Geplante, gerade gesendete und versendete E-Mails werden abgelehnt.",
+    params: { id: "EmailMessage-ID (aus send_email)", toAddress: "optional: Empfänger (kommagetrennt)", subject: "optional", body: "optional: Text", cc: "optional", bcc: "optional", documentIds: "optional: Array von Dokument-IDs" },
+    required: ["id"],
+    run: async (p, a) => {
+      const id = String(need(a, "id"));
+      const given = Object.fromEntries(["toAddress", "cc", "bcc", "subject", "body"].filter((k) => a[k] !== undefined).map((k) => [k, s(a[k]) ?? ""]));
+      const r = emailSchema.partial().safeParse(given);
+      if (!r.success) throw new ApiWriteError(`${r.error.issues[0]?.path.join(".")}: ${r.error.issues[0]?.message}`, 400);
+      if (a.documentIds !== undefined && !Array.isArray(a.documentIds)) throw new ApiWriteError("documentIds: Array erwartet", 400);
+      const error = await updateEmailDraft(
+        actorOf(p), id,
+        {
+          ...r.data,
+          ...("cc" in given ? { cc: r.data.cc ?? null } : {}),
+          ...("bcc" in given ? { bcc: r.data.bcc ?? null } : {}),
+          ...("body" in given ? { html: null } : {}),
+        },
+        a.documentIds?.map(String),
+      );
+      if (error) throw new ApiWriteError(error, error === "Dokument nicht gefunden" ? 400 : 409);
+      return { id, status: "ENTWURF" };
     },
   },
 

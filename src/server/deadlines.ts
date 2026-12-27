@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { collectDeadlines, type Deadline } from "@/lib/deadlines";
 
-/** Fristen eines Mandanten im Zeitraum (Kalenderseite und ICS-Abo). */
-export async function loadDeadlines(tenantId: string, from: Date, to: Date): Promise<Deadline[]> {
-  const [leases, properties, insurances, tasks, maintenance] = await Promise.all([
+/** Fristen eines Mandanten im Zeitraum (Kalenderseite und ICS-Abo). Umsätze nur mit `finance` (Verwaltungsrollen). */
+export async function loadDeadlines(tenantId: string, from: Date, to: Date, finance: boolean): Promise<Deadline[]> {
+  const [leases, properties, insurances, tasks, maintenance, contracts, payments] = await Promise.all([
     prisma.lease.findMany({
       where: { tenantId, OR: [{ endDate: null }, { endDate: { gte: from } }] },
       select: {
@@ -19,6 +19,8 @@ export async function loadDeadlines(tenantId: string, from: Date, to: Date): Pro
     prisma.insurance.findMany({ where: { tenantId, endDate: { gte: from, lte: to } }, select: { id: true, insurer: true, endDate: true, property: { select: { name: true } } } }),
     prisma.task.findMany({ where: { tenantId, done: false, dueDate: { gte: from, lte: to } }, select: { id: true, title: true, dueDate: true, done: true } }),
     prisma.maintenanceContract.findMany({ where: { tenantId, nextDue: { gte: from, lte: to } }, select: { id: true, title: true, nextDue: true, property: { select: { name: true } } } }),
+    prisma.contract.findMany({ where: { tenantId, active: true, endDate: { gte: from } }, select: { id: true, name: true, endDate: true, noticeMonths: true, property: { select: { name: true } } } }),
+    finance ? prisma.payment.findMany({ where: { tenantId, splitFromId: null, flaggedAt: { not: null }, flagDueAt: { gte: from, lte: to } }, select: { id: true, counterparty: true, reference: true, flagNote: true, flagDueAt: true } }) : [],
   ]);
   return collectDeadlines(
     {
@@ -33,6 +35,8 @@ export async function loadDeadlines(tenantId: string, from: Date, to: Date): Pro
       insurances: insurances.map((i) => ({ id: i.id, insurer: i.insurer, endDate: i.endDate, property: i.property.name })),
       tasks,
       maintenance: maintenance.map((m) => ({ id: m.id, title: m.title, nextDue: m.nextDue, property: m.property.name })),
+      contracts: contracts.map((c) => ({ id: c.id, name: c.name, endDate: c.endDate, noticeMonths: c.noticeMonths, property: c.property?.name ?? "" })),
+      payments: payments.map((p) => ({ id: p.id, title: [p.counterparty || p.reference, p.flagNote].filter(Boolean).join(" · ") || "—", dueAt: p.flagDueAt })),
     },
     from,
     to,

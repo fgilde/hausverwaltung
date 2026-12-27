@@ -1,5 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
-import { ArrowLeft, Gauge, Percent } from "lucide-react";
+import { ArrowLeft, Percent } from "lucide-react";
+import { PropertyNav } from "@/components/property-nav";
 import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { notFound } from "next/navigation";
@@ -83,8 +84,13 @@ export default async function PropertyDetailPage({
       startDate: { lte: now },
       OR: [{ endDate: null }, { endDate: { gte: now } }],
     },
-    include: { components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } } },
+    include: {
+      components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+      renters: { select: { person: { select: { firstName: true, lastName: true } } } },
+    },
   });
+  const tenantOf = (unitId: string) =>
+    activeLeases.filter((l) => l.unitId === unitId).flatMap((l) => l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim())).join(", ");
   const [customDefs, unitDefs] = await Promise.all([
     prisma.customFieldDef.findMany({
       where: { tenantId: user.tenantId, entity: "PROPERTY" },
@@ -187,11 +193,6 @@ export default async function PropertyDetailPage({
           </div>
         </div>
         <div className="flex gap-1">
-          {/* Zählerübersicht (#145) */}
-          <Button variant="outline" size="sm" render={<Link href={`/properties/${property.id}/meters`} />}>
-            <Gauge className="size-4" />
-            {t("meters.title")}
-          </Button>
           <PropertyDialog
             customDefs={customDefs}
             property={{
@@ -217,6 +218,7 @@ export default async function PropertyDetailPage({
           <DeleteButton action={deleteProperty} id={property.id} />
         </div>
       </div>
+      <PropertyNav propertyId={property.id} active="overview" />
 
       {/* Verwalterhonorar; ausgeblendet bei „Kein Honorar“ */}
       {property.feeType !== "KEINE" && (
@@ -391,6 +393,7 @@ export default async function PropertyDetailPage({
                     <TableRow>
                       <TableHead>{t("fields.label")}</TableHead>
                       <TableHead>{t("fields.type")}</TableHead>
+                      <TableHead>{t("units.currentTenant")}</TableHead>
                       <TableHead className="text-right">{t("fields.area")}</TableHead>
                       <TableHead className="text-right">{t("fields.rooms")}</TableHead>
                       <TableHead className="text-right">MEA</TableHead>
@@ -406,6 +409,7 @@ export default async function PropertyDetailPage({
                           </Link>
                         </TableCell>
                         <TableCell>{t(`unitType.${u.type}`)}</TableCell>
+                        <TableCell>{tenantOf(u.id)}</TableCell>
                         <TableCell className="text-right">{String(u.area)}</TableCell>
                         <TableCell className="text-right">
                           {u.rooms ? String(u.rooms) : t("common.none")}
@@ -422,6 +426,7 @@ export default async function PropertyDetailPage({
                                 type: u.type,
                                 area: String(u.area),
                                 rooms: u.rooms ? String(u.rooms) : undefined,
+                                heatingArea: u.heatingArea != null ? String(u.heatingArea) : undefined,
                                 mea: u.mea != null ? String(u.mea) : undefined,
                                 excludeFromOccupancy: u.excludeFromOccupancy,
                                 wohnlage: u.wohnlage,

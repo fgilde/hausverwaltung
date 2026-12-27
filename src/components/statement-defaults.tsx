@@ -14,10 +14,10 @@ import { DEFAULT_TEXT_CREDIT, DEFAULT_TEXT_DUE, STATEMENT_PLACEHOLDERS } from "@
 const area = "w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm";
 
 export function StatementDefaults({
-  heatingConsumptionPct, splitRentCharges, autoCharges, paidPrepayments, statementTextDue, statementTextCredit, letterFooter,
+  heatingConsumptionPct, splitRentCharges, autoCharges, paidPrepayments, statementTextDue, statementTextCredit, letterFooter, letterHideSender,
 }: {
   heatingConsumptionPct: number | null; splitRentCharges: boolean; autoCharges: boolean; paidPrepayments: boolean;
-  statementTextDue: string | null; statementTextCredit: string | null; letterFooter: string | null;
+  statementTextDue: string | null; statementTextCredit: string | null; letterFooter: string | null; letterHideSender: boolean;
 }) {
   const t = useTranslations("statements");
   const [state, action, pending] = useActionState<ActionState, FormData>(updateStatementDefaults, {});
@@ -73,6 +73,10 @@ export function StatementDefaults({
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="letterFooter">{t("letterFooter")}</Label>
               <textarea id="letterFooter" name="letterFooter" rows={2} defaultValue={letterFooter ?? ""} placeholder={t("letterFooterPlaceholder")} className={area} />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="letterHideSender" defaultChecked={letterHideSender} className="size-4" />
+                {t("letterHideSender")}
+              </label>
             </div>
           </div>
           <Button type="submit" disabled={pending}>{t("save")}</Button>

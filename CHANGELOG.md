@@ -3,6 +3,65 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.6.0 - 2026-12-27
+
+### Update-Hinweise
+- Vor dem Update sichern (`deploy/backup.sh`). Die Migrationen laufen beim Start automatisch.
+- **Alle Benutzer mit Passwort müssen sich einmal neu anmelden** (#239).
+- Neue Passwörter brauchen mindestens 10 Zeichen, bestehende funktionieren weiter.
+- Login-Begrenzung: 10 Fehlversuche je Konto und IP, 50 je IP in 15 Minuten. Läuft HaVeWa hinter mehr als einem eigenen
+  Reverse-Proxy, `TRUSTED_PROXY_HOPS` auf deren Anzahl setzen.
+- Umlage nach Personen rechnet jetzt in **Personenmonaten** statt nach Tagen des Jahres. Beträge noch nicht
+  festgeschriebener Abrechnungen mit Wechsel im Jahr können sich um kleine Beträge ändern; bei festgeschriebenen kann
+  deshalb der Hinweis auf eine Abweichung erscheinen, ihr Stand bleibt unverändert.
+- Stellplätze und Keller zählen bei der Umlage nach Personen nicht mehr mit (außer das Objekt hat nur solche). Das
+  verschiebt die Anteile der Wohnungen in offenen Abrechnungen.
+- Mitbewohner mit eingetragenem Auszug: bitte einmal prüfen, ob die Personenzahl nach dem Auszug stimmt. In 0.5.x wurde
+  der Auszug nur auf Wunsch mitgezählt, das lässt sich nicht in jedem Fall nachträglich erkennen.
+
+### Neu
+- **Umlageschlüssel je Objekt:** Übersicht, eigene Schlüssel mit Verlauf, Heizfläche und Zimmer, zwei Schlüssel je
+  Kostenart, Vorgabe je Konto (#224, PR #253 von @lupsch)
+- **Verträge** mit Versorgern und Dienstleistern: Fristen, Zahlungen, Betragsverlauf (#225, PR #253 von @lupsch)
+- **§ 35a EStG** in der Einzelabrechnung (#226, PR #253 von @lupsch)
+- **Umsatz-Assistent** neu: Liste und Detail, Status, Vorschläge, Rückgängig, offene Posten je Mieter (PR #254 von @lupsch)
+- Umsätze auf mehrere Konten aufteilen, „Zur Prüfung“ mit Wiedervorlage (PR #260 von @lupsch)
+- Notizen am Mietvertrag (#249, PR #255 von @lupsch)
+- Kosten und Hauptzähler einem Gebäude zuordnen (#245, PR #246 von @Antiheld86)
+- Grundbuch in der Hausakte: Flurstücke, Abteilung II/III, Erwerb, Bodenrichtwert (#274, PR #275 von @lupsch)
+- Fotos, Rechnungen und Kommentare an der Maßnahme, Hausakte im Menü (PR #259 von @lupsch)
+- Dashboard-Kacheln führen zu ihren Listen, Zeilen anklickbar, Summen bei Mietverträgen (PR #258 von @lupsch)
+- Mieterhöhung mit Prozent und begrenzendem Faktor (PR #257 von @lupsch)
+- Ukrainische Hrywnja (UAH) als Währung (PR #266 von @BFenix)
+- `AI_REASONING_EFFORT` für OpenAI-kompatible Anbieter (PR #250 von @timemaster5)
+- Abrechnung: Positionen aus dem Vorjahr übernehmen, Betrag direkt in der Tabelle ändern (#290)
+- Abrechnung: Zählerstände mit Datum und Zählernummer in der Einzelabrechnung (#283)
+- Abrechnung: Spalte Mieter, Summe Mieter gegen Leerstand und Gesamtkosten, Hinweis bei abweichender Summe der
+  Festanteile, Mieternamen bei den Festanteilen (#267, #282, #286, #288, #289)
+- Abrechnung: interner Kommentar je Kostenposition, der nie beim Mieter erscheint (#267)
+- Kostenarten Allgemeinstrom (#279) und Schnee- und Eisbeseitigung (#267); Auswahl alphabetisch (#280)
+- Halbe Personen, z. B. 2,5 (#278)
+- E-Mail-Entwürfe im Postausgang bearbeiten; API/MCP: `send_email` mit `draft`, `update_email_draft` (#244)
+- Mietminderungen über REST-API und MCP (#265)
+- Einheit: Zähler filtern (aktiv, ausgebaut, alle), Datumsformat, „Akte der Einheit“ (#240)
+- Objekt: Spalte „Mieter aktuell“ (#271)
+- Briefkopf mit Name und Kontakt lässt sich abschalten (Einstellungen → Abrechnungs-Standards) (#242)
+
+### Geändert
+- „Personen“ ist wieder ein eigener Hauptmenüpunkt (#241, PR #251 von @lupsch)
+- Einzelabrechnung ohne interne Kontoverweise, Zeitanteil nur bei unterjähriger Mietzeit (PR #252 von @lupsch)
+
+### Behoben
+- Sicherheit: Sitzungen werden bei jeder Anfrage gegen die Datenbank geprüft, Anmeldung begrenzt, HTML aus der API
+  bereinigt (PR #239 von @Antiheld86)
+- Abrechnung warnt, wenn alle Mieter ausgezogen sind, der Mietvertrag aber kein Ende hat (#287)
+- Mitbewohner löschen nimmt die Personenzahl zurück (#227, PR #256 von @lupsch)
+- Brief bearbeiten: kein Begrüßungs-Kasten ohne Wirkung (#236, PR #237 von @Antiheld86)
+- API speichert Listen wie `tags` nicht mehr als JSON-Text (PR #273 von @lupsch)
+- Ausgabenregeln: „nicht umlagefähig“ an der Regel gilt immer; die Jahresrechnung zu Abschlägen übernimmt den Schlüssel
+- Gutschrift nur für eine Wohnung kommt beim Mieter an (wurde bisher nicht verteilt)
+- Ein Gebäude mit eigenen Kostenpositionen lässt sich nicht löschen, sonst trügen die übrigen Häuser dessen Kosten
+
 ## 0.5.1 – 2026-12-17
 
 ### Behoben

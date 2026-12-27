@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
+import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules } from "@/lib/scope-delete";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { pickCustom } from "@/lib/custom";
@@ -19,6 +20,7 @@ import {
   type ActionState,
 } from "@/lib/schemas";
 import { exchangeMeter } from "@/lib/meter-exchange";
+import { BUILDING_NOT_FOUND, BUILDING_ONLY_PROPERTY_METER, buildingInProperty } from "@/lib/building-scope";
 
 /** Eigentümer/Vermieter (#121) muss eine Person des Mandanten sein. */
 async function landlordValid(tenantId: string, landlordId: string | null) {
@@ -99,9 +101,10 @@ export async function updateBuilding(_p: ActionState, fd: FormData): Promise<Act
 
 export async function deleteBuilding(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.building.deleteMany({
-    where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
-  });
+  const id = String(fd.get("id") ?? "");
+  if (await buildingHasCosts(user.tenantId, id)) throw new Error(BUILDING_HAS_COSTS);
+  await pauseUnitRules(user.tenantId, { buildingId: id });
+  await prisma.building.deleteMany({ where: { id, tenantId: user.tenantId } });
   revalidatePath("/", "layout");
 }
 
@@ -149,9 +152,9 @@ export async function updateUnit(_p: ActionState, fd: FormData): Promise<ActionS
 
 export async function deleteUnit(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.unit.deleteMany({
-    where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
-  });
+  const id = String(fd.get("id") ?? "");
+  await pauseUnitRules(user.tenantId, { id });
+  await prisma.unit.deleteMany({ where: { id, tenantId: user.tenantId } });
   revalidatePath("/", "layout");
 }
 
@@ -164,6 +167,9 @@ export async function createMeter(_p: ActionState, fd: FormData): Promise<Action
     ? await prisma.unit.count({ where: { id: r.data.unitId, tenantId: user.tenantId } })
     : await prisma.property.count({ where: { id: r.data.propertyId, tenantId: user.tenantId } });
   if (!ok) return fail(r.data.unitId ? "Einheit nicht gefunden" : "Objekt nicht gefunden");
+  // Gebäude nur bei Haupt-/Allgemeinzählern am Objekt
+  if (r.data.buildingId && r.data.unitId) return fail(BUILDING_ONLY_PROPERTY_METER);
+  if (!(await buildingInProperty(user.tenantId, r.data.propertyId, r.data.buildingId))) return fail(BUILDING_NOT_FOUND);
   await prisma.meter.create({ data: { ...r.data, tenantId: user.tenantId } });
   return done();
 }
@@ -172,8 +178,12 @@ export async function updateMeter(_p: ActionState, fd: FormData): Promise<Action
   const user = await requireWriter();
   const r = meterUpdateSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  const n = await prisma.meter.updateMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId }, data: r.data });
-  if (!n.count) return fail("Zähler nicht gefunden");
+  const id = String(fd.get("id") ?? "");
+  const meter = await prisma.meter.findFirst({ where: { id, tenantId: user.tenantId }, select: { unitId: true, propertyId: true } });
+  if (!meter) return fail("Zähler nicht gefunden");
+  if (r.data.buildingId && meter.unitId) return fail(BUILDING_ONLY_PROPERTY_METER);
+  if (!(await buildingInProperty(user.tenantId, meter.propertyId, r.data.buildingId))) return fail(BUILDING_NOT_FOUND);
+  await prisma.meter.updateMany({ where: { id, tenantId: user.tenantId }, data: r.data });
   return done();
 }
 

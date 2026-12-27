@@ -28,10 +28,14 @@ import { UnitFile } from "@/components/unit-file";
 
 export default async function UnitDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ meters?: string }>;
 }) {
   const { id } = await params;
+  const { meters: meterParam } = await searchParams;
+  const meterFilter = meterParam === "all" || meterParam === "removed" ? meterParam : "active";
   const user = await requireUser();
   // Notizen (#89)
   const notes = await prisma.note.findMany({
@@ -60,6 +64,7 @@ export default async function UnitDetailPage({
   });
 
   if (!unit) notFound();
+  const meters = unit.meters.filter((m) => meterFilter === "all" || (meterFilter === "removed") === !!m.removedAt);
 
   const [persons, unitDefs, leaseDefs] = await Promise.all([
     prisma.person.findMany({
@@ -157,13 +162,20 @@ export default async function UnitDetailPage({
             <Gauge className="size-4" />
             {t("unitDetail.meters")}
           </CardTitle>
-          <MeterDialog unitId={unit.id} />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {unit.meters.some((m) => m.removedAt) && (["active", "removed", "all"] as const).map((k) => (
+              <Button key={k} size="sm" variant={k === meterFilter ? "default" : "outline"} aria-current={k === meterFilter} render={<Link href={`/units/${unit.id}${k === "active" ? "" : `?meters=${k}`}`} scroll={false} />}>
+                {t(`meters.filter.${k}`)}
+              </Button>
+            ))}
+            <MeterDialog unitId={unit.id} />
+          </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          {unit.meters.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("unitDetail.noMeters")}</p>
+          {meters.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t(unit.meters.length ? "meters.empty" : "unitDetail.noMeters")}</p>
           ) : (
-            unit.meters.map((m) => (
+            meters.map((m) => (
               <div key={m.id} className="rounded-lg border">
                 <div className="flex items-center justify-between gap-2 border-b px-4 py-2">
                   <div className="flex items-center gap-2">
@@ -210,7 +222,7 @@ export default async function UnitDetailPage({
                     <TableBody>
                       {m.readings.map((r) => (
                         <TableRow key={r.id}>
-                          <TableCell>{r.date.toISOString().slice(0, 10)}</TableCell>
+                          <TableCell>{date(r.date, df)}</TableCell>
                           <TableCell className="text-right">{String(r.value)}</TableCell>
                           <TableCell className="text-sm text-muted-foreground">
                             {[r.reason ? t(`readingReason.${r.reason}`) : "", r.note ?? ""].filter(Boolean).join(" · ")}

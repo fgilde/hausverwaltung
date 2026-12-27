@@ -30,9 +30,13 @@ export async function listProperties(tenantId: string) {
 export async function getProperty(tenantId: string, id: string) {
   const p = await prisma.property.findFirst({
     where: { id, tenantId },
-    include: { buildings: { include: { units: true } }, subcommunities: { select: { id: true, name: true, units: { select: { id: true } } } } },
+    include: {
+      buildings: { include: { units: true } }, subcommunities: { select: { id: true, name: true, units: { select: { id: true } } } },
+      landParcels: { orderBy: { createdAt: "asc" } }, landEntries: { orderBy: [{ section: "asc" }, { createdAt: "asc" }] }, acquisition: true,
+    },
   });
   if (!p) return null;
+  const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
   return {
     id: p.id,
     name: p.name,
@@ -51,6 +55,19 @@ export async function getProperty(tenantId: string, id: string) {
     })),
     // Untergemeinschaften (#134): IDs für subcommunityId an Kosten, Rücklagen, Beschlüssen
     subcommunities: p.subcommunities.map((s) => ({ id: s.id, name: s.name, unitIds: s.units.map((u) => u.id) })),
+    // Grundbuch: Flurstücke (land-parcel), Abteilung II/III (land-register-entry), Erwerb (acquisition)
+    landParcels: p.landParcels.map((x) => ({
+      id: x.id, court: x.court, district: x.district, sheet: x.sheet, entryNo: x.entryNo, gemarkung: x.gemarkung, flur: x.flur, parcel: x.parcel, use: x.use, area: num(x.area),
+      landValue: num(x.landValue), landValueDate: day(x.landValueDate), landValueZone: x.landValueZone,
+    })),
+    landEntries: p.landEntries.map((x) => ({
+      id: x.id, section: x.section, entryNo: x.entryNo, kind: x.kind, beneficiary: x.beneficiary, amount: num(x.amount), currency: x.currency,
+      registeredAt: day(x.registeredAt), deletedAt: day(x.deletedAt), note: x.note, documentId: x.documentId,
+    })),
+    acquisition: p.acquisition && {
+      id: p.acquisition.id, type: p.acquisition.type, notary: p.acquisition.notary, deedNo: p.acquisition.deedNo, deedDate: day(p.acquisition.deedDate),
+      possessionDate: day(p.acquisition.possessionDate), documentId: p.acquisition.documentId, note: p.acquisition.note,
+    },
   };
 }
 
@@ -113,6 +130,7 @@ export async function listLeases(tenantId: string) {
       unit: { include: { building: { include: { property: { select: { name: true } } } } } },
       renters: { include: { person: { select: { firstName: true, lastName: true } } } },
       components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+      reductions: { orderBy: { from: "asc" } },
     },
     orderBy: { startDate: "desc" },
   });
@@ -128,6 +146,11 @@ export async function listLeases(tenantId: string) {
     personCount: l.personCount,
     paymentReference: l.paymentReference,
     components: l.components.map((c) => ({ type: c.type, amount: num(c.amount), effectiveDate: c.effectiveDate ? day(c.effectiveDate) : null, endDate: c.endDate ? day(c.endDate) : null })),
+    // Mietminderungen (#265), ändern über Entität rent-reduction
+    reductions: l.reductions.map((r) => ({
+      id: r.id, from: day(r.from), to: r.to ? day(r.to) : null,
+      pct: r.pct == null ? null : num(r.pct), amount: r.amount == null ? null : num(r.amount), warm: r.warm, reason: r.reason,
+    })),
     startDate: l.startDate.toISOString().slice(0, 10),
     endDate: l.endDate ? l.endDate.toISOString().slice(0, 10) : null,
     custom: l.custom,
@@ -271,6 +294,7 @@ export async function listMeters(tenantId: string, f: { meterId?: string; since?
     include: {
       unit: { include: { building: { include: { property: { select: { name: true } } } } } },
       property: { select: { id: true, name: true } },
+      building: { select: { name: true } },
       readings: { where: Object.keys(date).length ? { date } : {}, orderBy: { date: "desc" }, ...(f.limit ? { take: f.limit } : {}) },
       replacedBy: { select: { id: true } },
     },
@@ -288,6 +312,9 @@ export async function listMeters(tenantId: string, f: { meterId?: string; since?
     unit: m.unit?.label ?? null,
     propertyId: m.propertyId ?? m.unit?.building.propertyId ?? null,
     property: m.property?.name ?? m.unit?.building.property.name ?? null,
+    // Gebäude: bei Zählern einer Einheit deren Gebäude, bei Zählern am Objekt das zugeordnete (sonst null)
+    buildingId: m.buildingId ?? m.unit?.buildingId ?? null,
+    building: m.building?.name ?? m.unit?.building.name ?? null,
     location: m.location,
     tags: m.tags,
     createdAt: m.createdAt.toISOString(),
@@ -324,6 +351,7 @@ export async function listCosts(tenantId: string, f: { propertyId?: string; year
     method: c.method,
     umlagefaehig: c.umlagefaehig,
     subcommunityId: c.subcommunityId,
+    buildingId: c.buildingId, // nur Einheiten dieses Gebäudes, null = ganzes Objekt
     unitTypes: c.unitTypes,
     consumptionSharePct: c.consumptionSharePct,
     co2Cost: num(c.co2Cost),

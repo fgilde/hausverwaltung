@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -19,6 +20,8 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Download, Search, X } from "lucide-rea
 import { TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { money } from "@/lib/format";
+import type { Currency } from "@/lib/currency";
 import {
   applyTableQuery,
   nextSort,
@@ -288,10 +291,19 @@ export interface DataRowProps extends TableRowData {
   children?: ReactNode;
 }
 
+/** Klick neben die Bedienelemente öffnet den Link in der ersten Spalte. */
+function openRow(e: MouseEvent<HTMLTableRowElement>) {
+  const el = e.target as Element;
+  // Klicks in Dialogen kommen über den React-Baum hier an, liegen aber nicht in der Zeile
+  if (e.defaultPrevented || !e.currentTarget.contains(el) || el.closest("a, button, input, select, textarea, label, form")) return;
+  if (window.getSelection()?.toString()) return;
+  e.currentTarget.querySelector<HTMLAnchorElement>("td:first-child a[href^='/']")?.click();
+}
+
 /** Tabellenzeile mit Sortierwerten (`sort`), Suchtext (`search`) und Filterwerten (`filter`). */
 export function DataRow({ className, children }: DataRowProps) {
   return (
-    <TableRow className={className} data-row="">
+    <TableRow className={cn("has-[td:first-child_a[href^='/']]:cursor-pointer", className)} data-row="" onClick={openRow}>
       {children}
     </TableRow>
   );
@@ -301,7 +313,16 @@ export function DataRow({ className, children }: DataRowProps) {
  * Tabellenkörper: blendet Zeilen nach Suche und Filtern aus und sortiert sie. Kinder, die keine DataRow sind
  * (z. B. Detailzeilen), bleiben unsortiert am Ende.
  */
-export function DataBody({ colSpan, children }: { colSpan: number; children: ReactNode }) {
+export function DataBody({
+  colSpan,
+  children,
+  totals,
+}: {
+  colSpan: number;
+  children: ReactNode;
+  /** Summenzeile über die sichtbaren Zeilen: `cols` sind Sortierspalten mit Beträgen, davor `lead` Spalten */
+  totals?: { label: string; lead: number; cols: string[]; locale: string; currency: Currency };
+}) {
   const t = useTranslations("table");
   const { query, server, setCounts } = useTableCtx();
   const items = Children.toArray(children).filter(isValidElement) as ReactElement<DataRowProps>[];
@@ -325,6 +346,17 @@ export function DataBody({ colSpan, children }: { colSpan: number; children: Rea
           <TableCell colSpan={colSpan} className="py-6 text-center text-sm text-muted-foreground">
             {t("noMatches")}
           </TableCell>
+        </TableRow>
+      )}
+      {totals && order.length > 1 && (
+        <TableRow className="border-t bg-muted/50 font-medium" data-testid="table-totals">
+          <TableCell colSpan={totals.lead}>{totals.label}</TableCell>
+          {totals.cols.map((c) => (
+            <TableCell key={c} className="text-right tabular-nums">
+              {money(order.reduce((s, i) => s + Number(rows[i].props.sort?.[c] ?? 0), 0), totals.locale, totals.currency)}
+            </TableCell>
+          ))}
+          <TableCell colSpan={colSpan - totals.lead - totals.cols.length} />
         </TableRow>
       )}
       {other}

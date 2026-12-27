@@ -45,7 +45,8 @@
     "deleted": "Gelöscht",
     "deleteFailed": "Löschen fehlgeschlagen",
     "actionFailed": "Aktion fehlgeschlagen. Bitte erneut versuchen.",
-    "exportCsv": "CSV-Export"
+    "exportCsv": "CSV-Export",
+    "apply": "Anzeigen"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -80,7 +81,12 @@
     "tax": "Steuer",
     "rentIncreases": "Mieterhöhung",
     "tenantChanges": "Mieterwechsel",
-    "import": "Datenübernahme"
+    "import": "Datenübernahme",
+    "contracts": "Verträge",
+    "review": "Umsätze prüfen",
+    "recurring": "Wiederkehrende Ausgaben",
+    "chart": "Kontenplan",
+    "houseFile": "Hausakte"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -111,6 +117,10 @@
     "insightExpiring": "{count, plural, one {# Vertrag läuft in 90 Tagen aus} other {# Verträge laufen in 90 Tagen aus}}",
     "insightUpcomingMaint": "{count, plural, one {# Wartung in 30 Tagen fällig} other {# Wartungen in 30 Tagen fällig}}",
     "chartCashflow": "Sollstellung & Zahlungseingang (6 Monate)",
+    "chartMode": {
+      "assigned": "Zuordnungsmonat",
+      "booked": "Buchungsmonat"
+    },
     "chartSoll": "Sollstellung",
     "chartZahlung": "Zahlungseingang",
     "chartOccupancy": "Auslastung",
@@ -127,26 +137,33 @@
       "vacant": "Leerstand",
       "monthlyRent": "Sollmiete/Monat",
       "openItemsValue": "Offene Posten",
-      "bookedTx": "Verbuchte Umsätze (Monat)",
+      "bookedTx": "Saldo verbuchter Umsätze (Monat)",
       "openTickets": "Offene Tickets",
       "dueMaintenance": "Fällige Wartung",
       "charts": "Diagramme",
       "tasks": "Aufgaben & Fristen",
       "assistant": "KI-Assistent",
-      "propertyList": "Objektliste"
-    }
+      "propertyList": "Objektliste",
+      "toReview": "Offene Umsätze",
+      "contractsNotice": "Kündigungsfristen (90 Tage)"
+    },
+    "autoSub": "{count} automatisch übernommen",
+    "insightAuto": "{count, plural, one {# automatisch übernommener Umsatz} other {# automatisch übernommene Umsätze}} bestätigen",
+    "insightNotice": "{count, plural, one {# Vertrag} other {# Verträge}} in 90 Tagen kündbar",
+    "monthSub": "{month}: {booked} von {total} verbucht"
   },
   "settings": {
     "currency": "Buchungswährung",
     "currencyHint": "Gilt für alle Objekte dieses Mandanten. Bestehende Beträge bleiben unverändert.",
     "currencyConfirmation": "Ich bestätige, dass bestehende Buchungsbeträge bereits in der gewählten Währung vorliegen.",
     "currencyConfirmationRequired": "Bitte bestehende Beträge vor dem Währungswechsel bestätigen.",
-    "currencyInvalid": "Bitte EUR, CZK oder CHF wählen.",
+    "currencyInvalid": "Bitte EUR, CZK, CHF oder UAH wählen.",
     "currencyStale": "Die gespeicherte Währung hat sich geändert. Bitte Seite neu laden.",
     "currencyOptions": {
       "EUR": "Euro (EUR)",
       "CZK": "Tschechische Krone (CZK)",
-      "CHF": "Schweizer Franken (CHF)"
+      "CHF": "Schweizer Franken (CHF)",
+      "UAH": "Ukrainische Hrywnja (UAH)"
     },
     "title": "Einstellungen",
     "subtitle": "Mandant und Benutzer",
@@ -247,7 +264,7 @@
     "tenantName": "Name der Hausverwaltung",
     "tenantNamePlaceholder": "z. B. Muster Hausverwaltung GmbH",
     "adminName": "Ihr Name",
-    "passwordHint": "Mindestens 6 Zeichen.",
+    "passwordHint": "Mindestens {min} Zeichen.",
     "brandColor": "Theme-Farbe",
     "preview": "Vorschau",
     "submit": "Einrichtung abschließen",
@@ -312,6 +329,7 @@
     "or": "oder",
     "ssoSubmit": "Mit {provider} anmelden",
     "error": "E-Mail oder Passwort falsch",
+    "rateLimited": "Zu viele fehlgeschlagene Anmeldungen. Bitte in 15 Minuten erneut versuchen.",
     "demoHint": "Demo: admin@havewa.app / admin",
     "tagline": "Miet- und WEG-Verwaltung in einem System.",
     "point1": "Betriebskostenabrechnung nach BetrKV & HeizkostenV",
@@ -345,7 +363,8 @@
     "signedDate": "Unterzeichnet am",
     "amount": "Betrag",
     "note": "Notiz",
-    "password": "Passwort"
+    "password": "Passwort",
+    "heatingArea": "Heizfläche (m²)"
   },
   "properties": {
     "landlord": "Eigentümer / Vermieter",
@@ -383,7 +402,8 @@
     "rentPerSqm": "Kaltmiete/m²",
     "assignTenant": "Mieter zuordnen",
     "excludeFromOccupancy": "Nicht von mir vermietet",
-    "excludeFromOccupancyHint": "Zählt nicht in Belegung und Leerstand, z. B. fremdes Sondereigentum in der WEG oder ein mitvermieteter Stellplatz."
+    "excludeFromOccupancyHint": "Zählt nicht in Belegung und Leerstand, z. B. fremdes Sondereigentum in der WEG oder ein mitvermieteter Stellplatz.",
+    "currentTenant": "Mieter aktuell"
   },
   "unitDetail": {
     "meters": "Zähler",
@@ -516,7 +536,9 @@
     "occupancyStart": "ab Vertragsbeginn ({date})",
     "occupancyFromDate": "ab {date}",
     "persons": "{count, plural, =1 {1 Person} other {# Personen}}",
-    "newPerson": "Neue Person anlegen"
+    "newPerson": "Neue Person anlegen",
+    "extras": "Nebenkosten u. a.",
+    "endsSoon": "In 90 Tagen"
   },
   "rentComponent": {
     "title": "Miet-Bestandteile",
@@ -868,6 +890,8 @@
     "allAccounts": "Alle Konten",
     "allDirections": "Ein- & Ausgänge",
     "dateFrom": "Datum von",
+    "tab_recurring": "Wiederkehrende Ausgaben",
+    "forMonth": "für Monat",
     "dateTo": "Datum bis",
     "amountMin": "Betrag ab",
     "amountMax": "bis",
@@ -937,7 +961,12 @@
     "assignHint": "Eine Zahlung kann mehrere Sollstellungen begleichen, z. B. Kaltmiete und Nebenkosten. Je Sollstellung entsteht eine Teilbuchung; ein nicht zugeordneter Rest bleibt als eigene Buchung ohne Sollstellung.",
     "tab_chart": "Kontenplan",
     "tab_ea": "E/A",
-    "statusUNPAID": "Unbezahlt"
+    "statusUNPAID": "Unbezahlt",
+    "byLease": "Je Mieter",
+    "byCharge": "Einzeln",
+    "monthsEach": "{count, plural, one {# Monat} other {# Monate}} je {amount}",
+    "monthsSince": "{count, plural, one {# Monat} other {# Monate}} seit {month}",
+    "tenantCount": "{count, plural, one {# Mieter} other {# Mieter}}"
   },
   "accountType": {
     "BANK": "Bankkonto",
@@ -1032,7 +1061,21 @@
     "presetHalf": "{index}. Halbjahr {year}",
     "presetQuarter": "{index}. Quartal {year}",
     "presetMonth": "{month}/{year}",
-    "taxDeductible": "Werbungskosten (Anlage V)"
+    "taxDeductible": "Werbungskosten (Anlage V)",
+    "s35aLine": "§ 35a {kind}: {amount}",
+    "building": "Gebäude",
+    "wholeProperty": "Ganzes Objekt",
+    "buildingHint": "Nur die Einheiten dieses Gebäudes tragen die Kosten, z. B. Zentralheizung oder Allgemeinstrom nur des Haupthauses.",
+    "onlyBuilding": "nur {name}",
+    "copyPrev": "Aus Vorjahr übernehmen",
+    "copyPrevHint": "Legt die umlagefähigen Positionen des Vorjahres an, die noch fehlen. Der Betrag bleibt offen, bis er eingetragen ist.",
+    "amountOpen": "Betrag noch offen",
+    "internalNote": "Intern",
+    "internalNoteField": "Interner Kommentar (nicht in der Abrechnung)",
+    "sharesDiffer": "Summe der Anteile {sum}, Betrag {amount}",
+    "sumTenants": "Summe Mieter",
+    "sumLandlord": "Leerstand bzw. nicht umgelegte Anteile (Vermieter)",
+    "letterHideSender": "Briefkopf mit Name und Kontakt weglassen (eigenes Briefpapier)"
   },
   "costType": {
     "GRUNDSTEUER": "Grundsteuer",
@@ -1053,7 +1096,9 @@
     "SONSTIGE": "Sonstige",
     "INSTANDHALTUNG": "Instandhaltung",
     "VERWALTUNG": "Verwaltung",
-    "SCHULDZINSEN": "Schuldzinsen"
+    "SCHULDZINSEN": "Schuldzinsen",
+    "ALLGEMEINSTROM": "Allgemeinstrom",
+    "WINTERDIENST": "Schnee- und Eisbeseitigung"
   },
   "allocationMethod": {
     "AREA": "Wohnfläche",
@@ -1061,7 +1106,10 @@
     "PERSONS": "Personenzahl",
     "CONSUMPTION": "Verbrauch",
     "MEA": "Miteigentumsanteile",
-    "CUSTOM": "Festanteil / Direktbetrag"
+    "CUSTOM": "Festanteil / Direktbetrag",
+    "HEATING_AREA": "Heizfläche",
+    "ROOMS": "Zimmer",
+    "KEY": "Eigener Schlüssel"
   },
   "portal": {
     "welcome": "Willkommen",
@@ -1182,7 +1230,8 @@
     "linkNote": "Notiz",
     "replaceFile": "Datei ersetzen",
     "replaceFileHint": "Neue Fassung, z. B. nach Texterkennung (OCR). Verknüpfungen bleiben erhalten, die alte Datei wird gelöscht.",
-    "assignAlso": "Zusätzlich zuordnen"
+    "assignAlso": "Zusätzlich zuordnen",
+    "linkContract": "Vertrag"
   },
   "documentCategory": {
     "VERTRAG": "Vertrag",
@@ -1670,7 +1719,10 @@
     "tags": "Schlagworte",
     "calibrationYear": "Eichjahr",
     "newPropertyMeter": "Haupt-/Allgemeinzähler",
-    "propertyLevel": "Objekt (allgemein)"
+    "propertyLevel": "Objekt (allgemein)",
+    "building": "Gebäude",
+    "wholeProperty": "Ganzes Objekt",
+    "buildingHint": "Haupt- oder Allgemeinzähler nur dieses Gebäudes."
   },
   "readingReason": {
     "JAHRESABLESUNG": "Jahresablesung",
@@ -1762,7 +1814,8 @@
       "missingType": "{type}: im Vorjahr {prev}, in diesem Jahr nicht erfasst.",
       "changedType": "{type}: {now} statt {prev} im Vorjahr ({pct} %)",
       "serviceGap": "{type}: Leistungszeiträume decken nur {days} von {total} Tagen ab.",
-      "noPrepayment": "{unit}: keine Vorauszahlung"
+      "noPrepayment": "{unit}: keine Vorauszahlung",
+      "movedOut": "{unit}: Alle Mieter sind seit {date} ausgezogen, der Mietvertrag hat aber kein Ende. Abgerechnet wird bis zum Ende des Zeitraums; Vertragsende eintragen, wenn der Vertrag beendet ist."
     },
     "checksTitle": "Prüfung vor dem Versand",
     "creditOpen": "Guthaben offen",
@@ -1815,13 +1868,16 @@
   "deadline": {
     "title": "Fristen dieses Monats",
     "empty": "Keine Fristen in diesem Monat.",
+    "PAYMENT_REVIEW": "Umsatz prüfen: {title}",
     "LEASE_END": "Vertragsende: {unit} · {property}",
     "RENT_STEP": "Staffelmiete: neue Kaltmiete {unit} · {property}",
     "RENT_INCREASE": "Mieterhöhung möglich (§ 558 BGB): {unit} · {property}",
     "STATEMENT_DUE": "Abrechnungsfrist Nebenkosten {year}: {property}",
     "INSURANCE_END": "Versicherung endet: {insurer} · {property}",
     "TASK_DUE": "Aufgabe fällig: {title}",
-    "MAINTENANCE": "Wartung: {title} · {property}"
+    "MAINTENANCE": "Wartung: {title} · {property}",
+    "CONTRACT_END": "Vertrag endet: {name} · {property}",
+    "CONTRACT_NOTICE": "Kündigungsfrist: {name} · {property}"
   },
   "calendarFeed": {
     "title": "Kalender abonnieren",
@@ -1916,7 +1972,9 @@
     "year": "Abrechnungsjahr",
     "invoiceAmount": "Kosten laut Jahresrechnung",
     "applyNow": "Auf bisherige Ausgänge anwenden",
-    "applied": "{n, plural, =0 {Keine neuen Zuordnungen} one {# Ausgabe zugeordnet} other {# Ausgaben zugeordnet}}"
+    "applied": "{n, plural, =0 {Keine neuen Zuordnungen} one {# Ausgabe zugeordnet} other {# Ausgaben zugeordnet}}",
+    "asAccount": "wie Konto",
+    "tolerancePct": "Toleranz (%)"
   },
   "rentIndex": {
     "title": "Mieterhöhung nach Mietspiegel",
@@ -1961,7 +2019,12 @@
       "GUT": "gut"
     },
     "adjust": "Zu-/Abschlag in %",
-    "features": "Ausstattung (Begründung Zu-/Abschläge)"
+    "features": "Ausstattung (Begründung Zu-/Abschläge)",
+    "limit": "Begrenzt durch",
+    "limitIndex": "Mietspiegel (Mittelwert)",
+    "limitReached": "erreicht",
+    "limitLock": "Sperrfrist bis {date}",
+    "lastStep": "letzte Stufe {date}"
   },
   "partners": {
     "title": "Gesellschafter",
@@ -2160,7 +2223,7 @@
     }
   },
   "unitFile": {
-    "title": "Wohnungsakte",
+    "title": "Akte der Einheit",
     "yes": "Ja",
     "no": "Nein",
     "features": "Ausstattung",
@@ -2256,7 +2319,7 @@
     "plans": "Grundrisse",
     "noPlans": "Kein Grundriss hinterlegt.",
     "toDocuments": "Dokumente zu finden.",
-    "documents": "Dokumente der Wohnung",
+    "documents": "Dokumente der Einheit",
     "noDocuments": "Keine Dokumente an der Einheit, ihren Mietverträgen oder Maßnahmen.",
     "opt": {
       "flooring": {
@@ -2317,7 +2380,10 @@
       }
     },
     "house": "Haus",
-    "houseTitle": "Hausakte"
+    "houseTitle": "Hausakte",
+    "addComment": "Kommentar",
+    "comment": "Kommentar",
+    "addFile": "Foto/Rechnung"
   },
   "table": {
     "search": "In Tabelle suchen …",
@@ -2326,7 +2392,8 @@
     "count": "{total} Einträge",
     "countFiltered": "{visible} von {total}",
     "noMatches": "Keine Treffer",
-    "csvHint": "Angezeigte Zeilen als CSV herunterladen"
+    "csvHint": "Angezeigte Zeilen als CSV herunterladen",
+    "sum": "Summe"
   },
   "costAccounts": {
     "account": "Konto",
@@ -2348,7 +2415,11 @@
     "select": "Auswählen",
     "bulkAssign": "Konto zuweisen",
     "umlagefaehig": "Umlagefähig",
-    "method": "Schlüssel"
+    "method": "Schlüssel",
+    "standard": "Standard",
+    "s35a": "§ 35a",
+    "editType": "Standardkonto bearbeiten",
+    "inherited": "wie Kostenart"
   },
   "ea": {
     "property": "Objekt",
@@ -2420,7 +2491,7 @@
   },
   "unitDossier": {
     "pdf": "Akte als PDF",
-    "title": "Wohnungsakte {unit}",
+    "title": "Akte der Einheit {unit}",
     "property": "Objekt",
     "unit": "Wohnung",
     "area": "Wohnfläche",
@@ -2438,42 +2509,100 @@
   },
   "review": {
     "title": "Umsätze prüfen",
-    "open": "{count} offen",
     "back": "Kontobewegungen",
-    "allDone": "Alle Umsätze sind geprüft.",
-    "onlySkipped": "{count} übersprungen",
-    "restart": "Übersprungene anzeigen",
-    "payer": "Zahler",
-    "payee": "Empfänger",
-    "reference": "Verwendungszweck",
     "note": "Notiz",
-    "contractor": "Handwerker",
-    "auto": "Zugeordnet",
     "rest": "ohne Sollstellung",
     "ruleHit": "Regel „{name}“",
     "ok": "Passt",
-    "change": "Ändern",
+    "change": "ändern",
+    "flagOnly": "Zurücklegen",
+    "flagBook": "Buchen und markieren",
+    "flagDone": "Geprüft",
+    "flagDue": "Wiedervorlage",
+    "plusDay": "+ Tag",
+    "plusWeek": "+ Woche",
+    "flagDays": "Zur Prüfung: Wiedervorlage nach Tagen",
     "skip": "Überspringen",
-    "charges": "Sollstellungen",
-    "noCharges": "Keine offenen Sollstellungen",
-    "cost": "Kosten",
-    "credit": "Gutschrift auf Kosten",
     "measure": "Maßnahme",
-    "partner": "Gesellschafter",
     "transfer": "Umbuchung",
     "toAccount": "Gegenkonto",
-    "other": "Ohne Zuordnung",
     "markDone": "Erledigt",
-    "assign": "Zuordnen",
-    "property": "Objekt",
-    "costAccount": "Kostenart / Konto",
-    "unit": "Wohnung",
-    "wholeProperty": "ganzes Objekt",
+    "costAccount": "Konto",
+    "wholeProperty": "ganzes Haus",
     "umlage": "Umlagefähig",
-    "byAccount": "Vorgabe",
-    "rule": "Regel für künftige Umsätze",
-    "fromLast": "wie zuletzt",
-    "start": "Umsätze prüfen"
+    "byAccount": "wie Konto",
+    "rule": "Künftig automatisch zuordnen",
+    "start": "Umsätze prüfen",
+    "confirmAll": "Alle bestätigen ({count})",
+    "expected": "Erwartet {amount}",
+    "acceptAmount": "Neuen Betrag übernehmen",
+    "what": "Art der Zuordnung",
+    "undo": "Rückgängig",
+    "unassign": "Zuordnung lösen",
+    "book": "Buchen",
+    "resume": "Wieder aufnehmen",
+    "type": "Art",
+    "lease": "Mietvertrag",
+    "month": "Monat",
+    "cold": "Kaltmiete",
+    "nk": "Nebenkosten",
+    "misc": "Sonstiges",
+    "new": "neu",
+    "of": "von {amount}",
+    "arrearsFirst": "Rückstände zuerst",
+    "onlyMonth": "Nur {month}",
+    "laterMonths": "Spätere Monate",
+    "split": "Aufteilen",
+    "addLine": "Zeile hinzufügen",
+    "amount": "Betrag",
+    "unit": "Wohnung",
+    "sumRest": "Zugeordnet {sum} · Rest {rest}",
+    "place": "Objekt / Wohnung",
+    "umlageYes": "umlagefähig",
+    "umlageNo": "nicht umlagefähig",
+    "onlyUnit": "nur diese Wohnung",
+    "view": {
+      "open": "Offen",
+      "auto": "Automatisch",
+      "flagged": "Zur Prüfung",
+      "skipped": "Übersprungen",
+      "done": "Erledigt"
+    },
+    "empty": {
+      "open": "Alle Umsätze sind geprüft.",
+      "auto": "Nichts zu bestätigen.",
+      "flagged": "Nichts zur Prüfung markiert.",
+      "skipped": "Nichts übersprungen.",
+      "done": "Noch keine geprüften Umsätze."
+    },
+    "state": {
+      "open": "Offen",
+      "suggested": "Vorschlag",
+      "deviation": "Abweichung",
+      "auto": "Automatisch",
+      "autoDone": "Automatisch",
+      "manual": "Von Hand",
+      "legacy": "Altbestand",
+      "flagged": "Zur Prüfung",
+      "skipped": "Übersprungen"
+    },
+    "kind": {
+      "rent": "Miete",
+      "cost": "Kosten",
+      "credit": "Gutschrift",
+      "measure": "Maßnahme",
+      "transfer": "Umbuchung",
+      "partner": "Gesellschafter",
+      "none": "Ohne Zuordnung"
+    },
+    "why": {
+      "code": "Zahlungskennung im Verwendungszweck",
+      "iban": "IBAN des Mieters",
+      "learned": "IBAN wie bei früheren Zahlungen",
+      "name": "Name des Mieters",
+      "unit": "Wohnung im Verwendungszweck",
+      "past": "Wie am {date}"
+    }
   },
   "salutation": {
     "none": "— keine Angabe —",
@@ -2626,5 +2755,167 @@
       "casavi": "Die Stammdaten-CSV (Liegenschaften, Einheiten, Kontakte), wie sie für casavi erzeugt wird, lässt sich direkt einlesen.",
       "zensus": "Der Export für die Gebäude- und Wohnungszählung 2022 (CSV ohne Kopfzeile) ist in vielen Programmen vorhanden, auch in Domus 1000 und Immoware24. Er enthält Gebäude, Wohnungen, Fläche, Zimmer, Nettokaltmiete und Namen der Bewohner, aber keine Kontaktdaten und keinen Mietbeginn."
     }
+  },
+  "keys": {
+    "method": "Umlageschlüssel",
+    "method2": "Zweiter Schlüssel",
+    "none": "–",
+    "inherit": "wie Kostenart",
+    "share1Pct": "Anteil 1. (%)",
+    "s35aKind": "§ 35a EStG",
+    "DIENSTLEISTUNG": "Haushaltsnahe Dienstleistung",
+    "HANDWERKER": "Handwerkerleistung",
+    "s35aAmount": "Arbeitskosten",
+    "s35aPct": "Arbeitskosten (%)",
+    "noS35a": "keine"
+  },
+  "propertyNav": {
+    "overview": "Übersicht",
+    "keys": "Umlageschlüssel",
+    "contracts": "Verträge",
+    "meters": "Zähler"
+  },
+  "allocKeys": {
+    "add": "Schlüssel",
+    "edit": "Schlüssel bearbeiten",
+    "name": "Bezeichnung",
+    "unitLabel": "Maßeinheit",
+    "decimals": "Nachkommastellen",
+    "validFrom": "Gültig ab",
+    "value": "Wert",
+    "note": "Bemerkung",
+    "history": "Verlauf",
+    "leaseStart": "Vertragsbeginn",
+    "reset": "Wie Kontenplan",
+    "at": "Stand",
+    "unit": "Einheit",
+    "leased": "vermietet",
+    "vacant": "Leerstand",
+    "deleteUsed": "Wird {count, plural, one {einmal} other {#-mal}} verwendet. Betroffene Kosten werden nach Wohnfläche verteilt.",
+    "perAccount": "Schlüssel je Konto",
+    "planDefault": "Kontenplan",
+    "inProperty": "In diesem Objekt",
+    "overridden": "Objekt",
+    "asPlan": "wie Kontenplan",
+    "ownBadge": "eigener",
+    "key": "Schlüssel",
+    "values": "Anteile je Einheit",
+    "total": "Summe"
+  },
+  "contracts": {
+    "contract": "Vertrag",
+    "title": "Verträge",
+    "add": "Vertrag anlegen",
+    "edit": "Vertrag bearbeiten",
+    "name": "Bezeichnung",
+    "kind": "Art",
+    "kinds": {
+      "VERSORGUNG": "Versorgung",
+      "DIENSTLEISTUNG": "Dienstleistung",
+      "WARTUNG": "Wartung",
+      "VERSICHERUNG": "Versicherung",
+      "DARLEHEN": "Darlehen",
+      "SONSTIGES": "Sonstiges"
+    },
+    "provider": "Anbieter",
+    "customerNo": "Kundennummer",
+    "contractNo": "Vertragsnummer",
+    "iban": "IBAN des Anbieters",
+    "amount": "Betrag",
+    "interval": "Turnus",
+    "every": {
+      "1": "monatlich",
+      "2": "alle 2 Monate",
+      "3": "vierteljährlich",
+      "6": "halbjährlich",
+      "12": "jährlich"
+    },
+    "everyN": "alle {n} Monate",
+    "start": "Beginn",
+    "end": "Ende",
+    "noticeMonths": "Kündigungsfrist (Monate)",
+    "noticeMonthsShort": "{n} Monate Frist",
+    "active": "Aktiv",
+    "inactive": "Inaktiv",
+    "empty": "Keine Verträge.",
+    "deadline": "Frist",
+    "noticeBy": "Kündigen bis",
+    "nextDue": "Fällig",
+    "endsOn": "Endet",
+    "data": "Vertragsdaten",
+    "payments": "Zahlungen",
+    "noPayments": "Keine Zahlungen zugeordnet.",
+    "history": "Betragsverlauf",
+    "since": "ab {date}",
+    "overdue": "Zahlung überfällig – letzte Zahlung am {date}."
+  },
+  "houseStatus": {
+    "house": "Zuletzt gemacht",
+    "unit": "Zuletzt gemacht",
+    "part": "Bauteil",
+    "place": "Wohnung",
+    "last": "Datum",
+    "measure": "Maßnahme",
+    "parts": {
+      "HEIZUNG": "Heizung",
+      "DACH": "Dach",
+      "FENSTER": "Fenster",
+      "TUEREN": "Türen",
+      "KUECHE": "Küche",
+      "BAD": "Bad",
+      "ELEKTRO": "Elektrik",
+      "WASSER": "Wasser/Abwasser",
+      "BODEN": "Boden",
+      "FASSADE": "Fassade/Balkon",
+      "MALER": "Malerarbeiten"
+    }
+  },
+  "landRegister": {
+    "title": "Grundbuch",
+    "acquisition": "Erwerb",
+    "acqType": "Art",
+    "acq": {
+      "KAUF": "Kauf",
+      "SCHENKUNG": "Schenkung",
+      "UEBERTRAGUNG": "Übertragung",
+      "ERBSCHAFT": "Erbschaft",
+      "ZWANGSVERSTEIGERUNG": "Zwangsversteigerung",
+      "SONSTIGES": "Sonstiges"
+    },
+    "notary": "Notar",
+    "deed": "Urkunde",
+    "deedNo": "UR-Nr.",
+    "deedDate": "Urkunde vom",
+    "possessionDate": "Übergang Nutzen und Lasten",
+    "document": "Beleg",
+    "note": "Notiz",
+    "parcels": "Flurstücke",
+    "parcel": "Flurstück",
+    "court": "Amtsgericht",
+    "district": "Grundbuch von",
+    "sheet": "Blatt",
+    "entryNo": "lfd. Nr.",
+    "gemarkung": "Gemarkung",
+    "flur": "Flur",
+    "parcelNo": "Flurstück",
+    "use": "Wirtschaftsart und Lage",
+    "area": "Fläche (m²)",
+    "landValue": "Bodenrichtwert (€/m²)",
+    "landValueShort": "Bodenrichtwert",
+    "landValueDate": "Stichtag",
+    "landValueZone": "Richtwertzone",
+    "landWorth": "Bodenwert",
+    "section": {
+      "ABT2": "Abteilung II",
+      "ABT3": "Abteilung III"
+    },
+    "kind": "Art",
+    "beneficiary": "Berechtigter",
+    "creditor": "Gläubiger",
+    "amount": "Betrag",
+    "currency": "Währung",
+    "registeredAt": "eingetragen",
+    "deletedAt": "gelöscht",
+    "none": "Keine Angaben."
   }
 }

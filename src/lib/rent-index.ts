@@ -53,6 +53,17 @@ export function suggestRent(current: number, compMid: number, capMax: number | n
   return target > current + 0.005 ? target : null;
 }
 
+/**
+ * Was die Höhe der neuen Miete begrenzt: Mietspiegel (Mittelwert) oder Kappungsgrenze, je nachdem, was niedriger ist.
+ * `reached`: die aktuelle Miete liegt schon dort oder darüber.
+ */
+export function rentLimit(current: number, compMid: number, capMax: number | null): { by: "MIETSPIEGEL" | "KAPPUNG"; reached: boolean } {
+  return { by: capMax != null && capMax < compMid ? "KAPPUNG" : "MIETSPIEGEL", reached: suggestRent(current, compMid, capMax) == null };
+}
+
+/** Erhöhung in Prozent, eine Nachkommastelle. */
+export const increasePct = (current: number, next: number): number | null => (current > 0 ? Math.round((next / current - 1) * 1000) / 10 : null);
+
 /** Begründungstext für das Erhöhungsverlangen (Bezug auf das Mietspiegelfeld). */
 export function rentIndexReason(o: {
   indexName: string;

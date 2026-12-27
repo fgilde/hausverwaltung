@@ -39,7 +39,7 @@ export interface LeaseSlice {
 }
 
 /** Zeitscheibe mit Personenzahl (#90): ein Mietverhältnis bzw. Leerstand (leaseId null)
- *  mit `persons` Personen für `fraction` des Abrechnungsjahres (Tage / Tage im Jahr). */
+ *  mit `persons` Personen für `fraction` des Abrechnungsjahres (Monate / 12). */
 export interface PersonSlice {
   leaseId: string | null;
   persons: number;
@@ -50,10 +50,15 @@ export interface UnitInput {
   id: string;
   label: string;
   area: number;
+  /** Heizfläche, fehlt → Wohnfläche */
+  heatingArea?: number;
+  rooms?: number;
+  /** Werte eigener Umlageschlüssel je keyId, zeitgewichtet über den Abrechnungszeitraum */
+  keys?: Record<string, number>;
   /** Personenzahl fürs ganze Jahr; ersetzt durch personSlices, wenn vorhanden. */
   persons: number;
-  /** Personenzahl je Zeitraum (#90). Gesetzt → Umlage nach Personen tagesgenau nach
-   *  Personen × Zeitanteil; jedes Mietverhältnis trägt genau seine Personen-Tage. */
+  /** Personenzahl je Zeitraum (#90). Gesetzt → Umlage nach Personen × Zeitanteil;
+   *  jedes Mietverhältnis trägt genau seine Personenmonate. Leer → trägt nichts (Stellplatz). */
   personSlices?: PersonSlice[];
   mea?: number;
   consumption?: number; // gemessener Heiz-/Warmwasserverbrauch (Einheiten)
@@ -86,6 +91,10 @@ export interface CostInput {
   unitIds?: string[];
   /** Festanteil je Einheit (CUSTOM, #120): Gewicht je unitId, z. B. Euro-Beträge einer externen Heizkostenabrechnung. */
   shares?: Record<string, number>;
+  /** eigener Schlüssel bei method KEY */
+  keyId?: string;
+  /** zweiter Schlüssel: `share` (0..1) des Betrags nach method, der Rest nach second.method */
+  second?: { method: AllocationMethod; keyId?: string; share: number };
   /** CO2-Kosten (€) und -Ausstoß (kg/Jahr) einer Heizposition (#125); der Vermieteranteil wird nicht umgelegt. */
   co2?: { cost: number; kg: number; nonResidential?: boolean };
 }
@@ -98,6 +107,8 @@ export interface StatementItem {
   part: "full" | "base" | "consumption";
   /** tatsächlich angewandter Schlüssel (CONSUMPTION ohne Zählerdaten → AREA) */
   method: AllocationMethod;
+  /** eigener Schlüssel (method KEY) */
+  keyId?: string;
   /** umzulegender Betrag dieses Teils über den ganzen Verteilerkreis */
   total: number;
   /** Summe der Schlüsselwerte im Verteilerkreis (m², Einheiten, Personen-Jahre, Verbrauch, MEA) */
@@ -129,10 +140,16 @@ export interface StatementLine {
   reduction?: number;
 }
 
-function weightOf(u: UnitInput, method: AllocationMethod): number {
+function weightOf(u: UnitInput, method: AllocationMethod, keyId?: string): number {
   switch (method) {
     case "AREA":
       return u.area;
+    case "HEATING_AREA":
+      return u.heatingArea ?? u.area;
+    case "ROOMS":
+      return u.rooms ?? 0;
+    case "KEY":
+      return keyId ? (u.keys?.[keyId] ?? 0) : 0;
     case "UNITS":
       return 1;
     case "MEA":
@@ -146,14 +163,14 @@ function weightOf(u: UnitInput, method: AllocationMethod): number {
   }
 }
 
-function participants(units: UnitInput[], shares?: Record<string, number>): AllocationParticipant[] {
+function participants(units: UnitInput[], weight: (u: UnitInput) => number): AllocationParticipant[] {
   return units.map((u) => ({
     id: u.id,
     area: u.area,
     persons: weightOf(u, "PERSONS"),
     mea: u.mea,
     consumption: u.consumption ?? 0,
-    customShare: shares?.[u.id] ?? 0,
+    customShare: weight(u),
   }));
 }
 
@@ -176,6 +193,7 @@ interface UnitPart {
   costId: string;
   part: StatementItem["part"];
   method: AllocationMethod;
+  keyId?: string;
   total: number;
   totalBasis: number;
   unitBasis: number;
@@ -209,10 +227,10 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
   let totalUmlage = 0;
   const co2: (Co2Split & { costId: string })[] = [];
 
-  const spread = (cost: CostInput, part: UnitPart["part"], method: AllocationMethod, amount: number, scope: UnitInput[], fallback = false) => {
-    const weight = (u: UnitInput) => (method === "CUSTOM" ? (cost.shares?.[u.id] ?? 0) : weightOf(u, method));
+  const spread = (cost: CostInput, part: UnitPart["part"], method: AllocationMethod, amount: number, scope: UnitInput[], fallback = false, keyId?: string) => {
+    const weight = (u: UnitInput) => (method === "CUSTOM" ? (cost.shares?.[u.id] ?? 0) : weightOf(u, method, keyId));
     const unitsBasis = scope.reduce((a, u) => a + weight(u), 0);
-    const parts = participants(scope, cost.shares);
+    const parts = participants(scope, weight);
     // Einzelne ETW (#124): Einheiten unter der Gesamt-MEA des Objekts → der Rest gehört den
     // übrigen Eigentümern und wird nicht umgelegt. Nur ohne Verteilerkreis.
     const meaRest = method === "MEA" && !cost.unitIds && opts.meaTotal ? opts.meaTotal - unitsBasis : 0;
@@ -225,7 +243,7 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
       const u = byId.get(r.id);
       if (!u) return;
       unitParts[r.id].push({
-        costId: cost.id, part, method, total: amount, totalBasis, unitBasis: weight(u), amount: r.amount, pot, group: cost.meterGroup ?? "",
+        costId: cost.id, part, method, ...(keyId ? { keyId } : {}), total: amount, totalBasis, unitBasis: weight(u), amount: r.amount, pot, group: cost.meterGroup ?? "",
         ...(fallback ? { fallback: true as const } : {}),
       });
     });
@@ -252,7 +270,7 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
       // Anteil je Position einstellbar (Default 70 %, 100 % = rein nach Verbrauch).
       const share = Math.min(1, Math.max(0, cost.consumptionShare ?? HEATING_CONSUMPTION_SHARE));
       const consAmount = amount * share;
-      spread(cost, "base", "AREA", amount - consAmount, scope);
+      spread(cost, "base", cost.method === "HEATING_AREA" ? "HEATING_AREA" : "AREA", amount - consAmount, scope);
       spread(cost, "consumption", "CONSUMPTION", consAmount, scope);
     } else {
       // Nicht-Heizung, oder Heizung ohne Verbrauchsdaten → nach gewählter Methode. Verbrauch ohne
@@ -260,7 +278,16 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
       // nach § 12 HeizkostenV um 15 % kürzen darf.
       const fallback = (cost.method === "CONSUMPTION" || (cost.heating && cost.method !== "CUSTOM")) && totalConsumption <= 0;
       const method: AllocationMethod = cost.method === "CONSUMPTION" && totalConsumption <= 0 ? "AREA" : cost.method;
-      spread(cost, "full", method, amount, scope, fallback);
+      const second = cost.second && cost.method !== "CUSTOM" && cost.second.share < 1 ? cost.second : null;
+      if (second) {
+        // zwei Schlüssel, z. B. 50 % Fläche / 50 % Personen
+        const first = Math.round(amount * Math.max(0, second.share) * 100) / 100;
+        const m2: AllocationMethod = second.method === "CONSUMPTION" && totalConsumption <= 0 ? "AREA" : second.method;
+        if (first !== 0) spread(cost, "full", method, first, scope, fallback, cost.keyId);
+        spread(cost, "full", m2, Math.round((amount - first) * 100) / 100, scope, second.method === "CONSUMPTION" && totalConsumption <= 0, second.keyId);
+      } else {
+        spread(cost, "full", method, amount, scope, fallback, cost.keyId);
+      }
     }
     totalUmlage += amount;
   }
@@ -316,6 +343,7 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
           costId: p.costId,
           part: p.part,
           method: p.method,
+          ...(p.keyId ? { keyId: p.keyId } : {}),
           total: round(p.total),
           totalBasis: p.totalBasis,
           unitBasis: p.pot === "persons" ? leasePersons : p.unitBasis,
@@ -334,8 +362,22 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
 const DAY = 86_400_000;
 const dayOf = (d: Date) => Math.floor(d.getTime() / DAY);
 
+/** Anteil der Tage [from, to) am Jahr in Monaten: ein voller Monat zählt 1/12, angefangene nach ihren Tagen (#282). */
+function monthsShare(from: number, to: number): number {
+  let months = 0;
+  for (let at = from; at < to; ) {
+    const d = new Date(at * DAY);
+    const start = dayOf(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)));
+    const next = dayOf(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)));
+    const end = Math.min(to, next);
+    months += (end - at) / (next - start);
+    at = end;
+  }
+  return months / 12;
+}
+
 /**
- * Personen-Zeitscheiben einer Einheit im Jahr (#90), tagesgenau: je Mietverhältnis die
+ * Personen-Zeitscheiben einer Einheit im Jahr (#90) nach Personenmonaten: je Mietverhältnis die
  * Personenzahl ab Vertragsbeginn bzw. ab jeder Änderung, dazu der Leerstand. Leerstand
  * zählt mit der Personenzahl des letzten Mietverhältnisses (1 ohne Vertrag), wie bisher,
  * und wird vom Vermieter getragen.
@@ -347,7 +389,6 @@ export function personSlices(
 ): PersonSlice[] {
   const y0 = dayOf(new Date(Date.UTC(year, startMonth - 1, 1)));
   const y1 = dayOf(new Date(Date.UTC(year + 1, startMonth - 1, 1))); // exklusiv
-  const yearDays = y1 - y0;
   const slices: PersonSlice[] = [];
   let leased = 0;
   for (const l of leases) {
@@ -365,15 +406,15 @@ export function personSlices(
         continue;
       }
       if (at >= to) break;
-      slices.push({ leaseId: l.id, persons, fraction: (at - cursor) / yearDays });
+      slices.push({ leaseId: l.id, persons, fraction: monthsShare(cursor, at) });
       cursor = at;
       persons = c.persons;
     }
-    slices.push({ leaseId: l.id, persons, fraction: (to - cursor) / yearDays });
-    leased += to - from;
+    slices.push({ leaseId: l.id, persons, fraction: monthsShare(cursor, to) });
+    leased += monthsShare(from, to);
   }
-  const vacant = yearDays - Math.min(yearDays, leased);
-  if (vacant > 0) slices.push({ leaseId: null, persons: leases.at(-1)?.personCount ?? 1, fraction: vacant / yearDays });
+  const vacant = 1 - leased;
+  if (vacant > 1e-9) slices.push({ leaseId: null, persons: leases.at(-1)?.personCount ?? 1, fraction: vacant });
   return slices;
 }
 
@@ -394,4 +435,22 @@ export function leaseYearShare(start: Date, end: Date | null, year: number, star
     return { fraction: m / 12, label: `${m}/12` };
   }
   return { fraction: days / (y1 - y0), label: `${days}/${y1 - y0} Tage` };
+}
+
+/**
+ * Zeitgewichteter Wert eines eigenen Schlüssels im Abrechnungszeitraum (WISO: Wert „ab“ Datum).
+ * Werte vor Beginn gelten bis zur nächsten Änderung. Der erste Wert gilt auch für die Zeit davor: sonst
+ * hinge die Verteilung daran, wann er erfasst wurde. Kam etwas später dazu, vorher 0 eintragen.
+ */
+export function keyValueInYear(values: { validFrom: Date; value: number }[], year: number, startMonth = 1): number {
+  const y0 = dayOf(new Date(Date.UTC(year, startMonth - 1, 1)));
+  const y1 = dayOf(new Date(Date.UTC(year + 1, startMonth - 1, 1)));
+  const sorted = [...values].sort((a, b) => a.validFrom.getTime() - b.validFrom.getTime());
+  let sum = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const from = i === 0 ? y0 : Math.max(y0, dayOf(sorted[i].validFrom));
+    const to = Math.min(y1, i + 1 < sorted.length ? dayOf(sorted[i + 1].validFrom) : y1);
+    if (to > from) sum += sorted[i].value * (to - from);
+  }
+  return sum / (y1 - y0);
 }

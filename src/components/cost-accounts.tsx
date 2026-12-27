@@ -8,11 +8,45 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
 import { DeleteButton } from "@/components/delete-button";
-import { COST_TYPES, DEFAULT_METHODS, noteMatches } from "@/lib/cost-account";
+import { COST_TYPES, accountDefaults, noteMatches, type KeyDefault, type TypeSetting } from "@/lib/cost-account";
 import { money } from "@/lib/format";
-import { saveCostAccount, deleteCostAccount, importCostAccounts, assignAccountByNote } from "@/server/actions/cost-accounts";
+import { saveCostAccount, saveCostTypeSetting, deleteCostAccount, importCostAccounts, assignAccountByNote } from "@/server/actions/cost-accounts";
+import { KeyInputs } from "@/components/key-inputs";
+import { loadCostTypes } from "@/server/cost-types";
 
-type Account = { id: string; number: number | null; name: string; costType: string; active: boolean; umlagefaehig: boolean | null; method: string | null };
+type Account = {
+  id: string; number: number | null; name: string; costType: string; active: boolean; umlagefaehig: boolean | null; method: string | null;
+  method2: string | null; share1Pct: number | null; s35aKind: string | null; s35aPct: number | null;
+};
+
+/** Standardkonto (Kostenart): Nummer, Umlagefähigkeit, Schlüssel und § 35a. */
+async function TypeDialog({ setting }: { setting: TypeSetting }) {
+  const t = await getTranslations();
+  return (
+    <CrudDialog
+      trigger={
+        <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")} data-testid={`type-edit-${setting.type}`}>
+          <Pencil className="size-4" />
+        </Button>
+      }
+      title={`${t("costAccounts.editType")}: ${t(`costType.${setting.type}`)}`}
+      action={saveCostTypeSetting}
+      submitLabel={t("common.save")}
+    >
+      <input type="hidden" name="type" value={setting.type} />
+      <div className="grid grid-cols-2 gap-4">
+        <TextField name="number" label={t("costAccounts.number")} type="number" required={false} defaultValue={setting.number ?? undefined} />
+        <SelectField
+          name="umlagefaehig"
+          label={t("costAccounts.umlagefaehig")}
+          options={[{ value: "true", label: t("common.yes") }, { value: "false", label: t("common.no") }]}
+          defaultValue={String(setting.umlagefaehig)}
+        />
+      </div>
+      <KeyInputs value={setting} s35a="pct" />
+    </CrudDialog>
+  );
+}
 
 async function AccountDialog({ account }: { account?: Account }) {
   const t = await getTranslations();
@@ -55,21 +89,18 @@ async function AccountDialog({ account }: { account?: Account }) {
           defaultValue={String(account?.active ?? true)}
         />
       </div>
-      {/* Vorgaben für neue Kostenpositionen (#206) */}
-      <div className="grid grid-cols-2 gap-4">
-        <SelectField
-          name="umlagefaehig"
-          label={t("costAccounts.umlagefaehig")}
-          options={[{ value: "", label: "–" }, { value: "true", label: t("common.yes") }, { value: "false", label: t("common.no") }]}
-          defaultValue={account?.umlagefaehig == null ? "" : String(account.umlagefaehig)}
-        />
-        <SelectField
-          name="method"
-          label={t("costAccounts.method")}
-          options={[{ value: "", label: "–" }, ...DEFAULT_METHODS.map((m) => ({ value: m, label: t(`allocationMethod.${m}`) }))]}
-          defaultValue={account?.method ?? ""}
-        />
-      </div>
+      {/* Vorgaben für neue Kostenpositionen (#206); leer = wie Kostenart */}
+      <SelectField
+        name="umlagefaehig"
+        label={t("costAccounts.umlagefaehig")}
+        options={[{ value: "", label: t("costAccounts.inherited") }, { value: "true", label: t("common.yes") }, { value: "false", label: t("common.no") }]}
+        defaultValue={account?.umlagefaehig == null ? "" : String(account.umlagefaehig)}
+      />
+      <KeyInputs
+        emptyMethod
+        s35a="pct-inherit"
+        value={account ? { ...account, s35aKind: account.s35aKind ?? (account.s35aPct === 0 ? "NONE" : null) } : undefined}
+      />
     </CrudDialog>
   );
 }
@@ -130,17 +161,32 @@ async function AssignDialog({ account, preview }: { account: Account; preview: R
   );
 }
 
-/** Kontenplan (#202): eigene Konten mit Zuordnung zur Kostenart. */
+/** Kontenplan (#202): Standardkonten der Kostenarten und eigene Konten, gemeinsam nach Nummer. */
 export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
   const t = await getTranslations();
-  const [accounts, usage, open] = await Promise.all([
+  const [accounts, usage, typeUsage, open, types] = await Promise.all([
     prisma.costAccount.findMany({ where: { tenantId }, orderBy: [{ number: "asc" }, { name: "asc" }] }),
     prisma.costEntry.groupBy({ by: ["accountId"], where: { tenantId, accountId: { not: null } }, _count: true }),
+    prisma.costEntry.groupBy({ by: ["type"], where: { tenantId, accountId: null }, _count: true }),
     // Positionen ohne Konto mit Kontonummer in der Notiz (Import aus Altprogramm, #203)
     prisma.costEntry.findMany({ where: { tenantId, accountId: null, note: { startsWith: "Konto " } }, select: { id: true, note: true, type: true, amount: true } }),
+    loadCostTypes(tenantId),
   ]);
   const used = new Map(usage.map((u) => [u.accountId, u._count]));
+  const typeUsed = new Map(typeUsage.map((u) => [u.type as string, u._count]));
   const openCosts = open.map((c) => ({ ...c, amount: Number(c.amount) }));
+  const defaults = accountDefaults(accounts, types);
+  const key = (m: string | null) => (m ? t(`allocationMethod.${m}`) : "–");
+  const keyText = (d: KeyDefault | undefined) =>
+    !d?.method ? "–" : d.method2 ? `${d.share1Pct ?? 50} % ${key(d.method)} / ${100 - Number(d.share1Pct ?? 50)} % ${key(d.method2)}` : key(d.method);
+  const s35aText = (d: KeyDefault | undefined) =>
+    d?.s35aKind ? `${t(`keys.${d.s35aKind}`)}${d.s35aPct && d.s35aPct !== "100" ? ` (${d.s35aPct} %)` : ""}` : "–";
+  const yesNo = (v: string | null | undefined) => (v == null ? "–" : v === "true" ? t("common.yes") : t("common.no"));
+  // eine Liste: Standardkonten und eigene Konten nach Nummer, ohne Nummer zuletzt
+  const rows = [
+    ...types.map((x) => ({ kind: "type" as const, n: x.number, name: t(`costType.${x.type}`), x })),
+    ...accounts.map((a) => ({ kind: "acc" as const, n: a.number, name: a.name, a })),
+  ].sort((p, q) => (p.n ?? Infinity) - (q.n ?? Infinity) || p.name.localeCompare(q.name));
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
@@ -151,24 +197,48 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        {accounts.length === 0 ? (
-          <p className="p-6 text-sm text-muted-foreground">{t("costAccounts.empty")}</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-24">{t("costAccounts.number")}</TableHead>
-                <TableHead>{t("costAccounts.name")}</TableHead>
-                <TableHead>{t("costAccounts.costType")}</TableHead>
-                <TableHead>{t("costAccounts.umlagefaehig")}</TableHead>
-                <TableHead>{t("costAccounts.method")}</TableHead>
-                <TableHead className="text-right">{t("costAccounts.entries")}</TableHead>
-                <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {accounts.map((a) => (
-                <TableRow key={a.id} className={a.active ? "" : "text-muted-foreground"}>
+        <Table data-testid="chart-table">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-20">{t("costAccounts.number")}</TableHead>
+              <TableHead>{t("costAccounts.name")}</TableHead>
+              <TableHead>{t("costAccounts.costType")}</TableHead>
+              <TableHead>{t("costAccounts.umlagefaehig")}</TableHead>
+              <TableHead>{t("costAccounts.method")}</TableHead>
+              <TableHead>{t("costAccounts.s35a")}</TableHead>
+              <TableHead className="text-right">{t("costAccounts.entries")}</TableHead>
+              <TableHead className="w-24 text-right">{t("common.actions")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => {
+              if (r.kind === "type") {
+                const d = defaults[`type:${r.x.type}`];
+                return (
+                  <TableRow key={`type:${r.x.type}`} data-testid={`chart-type-${r.x.type}`}>
+                    <TableCell className="tabular-nums">{r.x.number ?? "–"}</TableCell>
+                    <TableCell className="font-medium">
+                      <a href={`?tab=ea&g=${encodeURIComponent(`type:${r.x.type}`)}#ea-journal`} className="hover:underline">{r.name}</a>{" "}
+                      <Badge variant="outline">{t("costAccounts.standard")}</Badge>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{r.name}</TableCell>
+                    <TableCell>{yesNo(d?.umlagefaehig)}</TableCell>
+                    <TableCell>{keyText(d)}</TableCell>
+                    <TableCell>{s35aText(d)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{typeUsed.get(r.x.type) ?? 0}</TableCell>
+                    <TableCell>
+                      <div className="flex justify-end">
+                        <TypeDialog setting={r.x} />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              }
+              const a = r.a;
+              const d = defaults[`acc:${a.id}`];
+              const inh = "text-muted-foreground";
+              return (
+                <TableRow key={a.id} className={a.active ? "" : "text-muted-foreground"} data-testid={`chart-acc-${a.number ?? a.id}`}>
                   <TableCell className="tabular-nums">{a.number ?? "–"}</TableCell>
                   <TableCell className="font-medium">
                     <a href={`?tab=ea&g=${encodeURIComponent(`acc:${a.id}`)}#ea-journal`} className="hover:underline" data-testid={`account-detail-${a.number ?? a.id}`}>
@@ -177,8 +247,9 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
                     {!a.active && <Badge variant="outline">{t("costAccounts.inactive")}</Badge>}
                   </TableCell>
                   <TableCell>{t(`costType.${a.costType}`)}</TableCell>
-                  <TableCell>{a.umlagefaehig == null ? "–" : a.umlagefaehig ? t("common.yes") : t("common.no")}</TableCell>
-                  <TableCell>{a.method ? t(`allocationMethod.${a.method}`) : "–"}</TableCell>
+                  <TableCell className={a.umlagefaehig == null ? inh : ""}>{yesNo(d?.umlagefaehig)}</TableCell>
+                  <TableCell className={a.method == null ? inh : ""}>{keyText(d)}</TableCell>
+                  <TableCell className={a.s35aKind == null && a.s35aPct == null ? inh : ""}>{s35aText(d)}</TableCell>
                   <TableCell className="text-right tabular-nums">{used.get(a.id) ?? 0}</TableCell>
                   <TableCell>
                     <div className="flex justify-end">
@@ -191,10 +262,10 @@ export async function CostAccountsTab({ tenantId }: { tenantId: string }) {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+              );
+            })}
+          </TableBody>
+        </Table>
       </CardContent>
     </Card>
   );

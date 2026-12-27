@@ -45,7 +45,8 @@
     "deleted": "Excluído",
     "deleteFailed": "Não foi possível excluir",
     "actionFailed": "Não foi possível concluir a ação. Tente novamente.",
-    "exportCsv": "Exportar CSV"
+    "exportCsv": "Exportar CSV",
+    "apply": "Mostrar"
   },
   "nav": {
     "dashboard": "Painel",
@@ -80,7 +81,12 @@
     "tax": "Impostos",
     "rentIncreases": "Reajuste de aluguel",
     "tenantChanges": "Troca de inquilino",
-    "import": "Migração de dados"
+    "import": "Migração de dados",
+    "contracts": "Contratos",
+    "review": "Revisar transações",
+    "recurring": "Despesas recorrentes",
+    "chart": "Plano de contas",
+    "houseFile": "Dossiê do prédio"
   },
   "dashboard": {
     "title": "Painel",
@@ -111,6 +117,10 @@
     "insightExpiring": "{count, plural, one {# contrato termina em até 90 dias} other {# contratos terminam em até 90 dias}}",
     "insightUpcomingMaint": "{count, plural, one {# manutenção prevista para os próximos 30 dias} other {# manutenções previstas para os próximos 30 dias}}",
     "chartCashflow": "Cobranças e pagamentos recebidos (6 meses)",
+    "chartMode": {
+      "assigned": "Mês atribuído",
+      "booked": "Mês do lançamento"
+    },
     "chartSoll": "Cobranças",
     "chartZahlung": "Pagamentos recebidos",
     "chartOccupancy": "Ocupação",
@@ -127,26 +137,33 @@
       "vacant": "Vagas",
       "monthlyRent": "Aluguel previsto/mês",
       "openItemsValue": "Itens em aberto",
-      "bookedTx": "Transações lançadas (mês)",
+      "bookedTx": "Saldo lançado (mês)",
       "openTickets": "Chamados abertos",
       "dueMaintenance": "Manutenção vencida",
       "charts": "Gráficos",
       "tasks": "Tarefas e prazos",
       "assistant": "Assistente de IA",
-      "propertyList": "Lista de imóveis"
-    }
+      "propertyList": "Lista de imóveis",
+      "toReview": "Lançamentos em aberto",
+      "contractsNotice": "Prazos de rescisão (90 dias)"
+    },
+    "autoSub": "{count} atribuídas automaticamente",
+    "insightAuto": "Confirmar {count, plural, one {# transação atribuída automaticamente} other {# transações atribuídas automaticamente}}",
+    "insightNotice": "{count, plural, one {# contrato rescindível} other {# contratos rescindíveis}} em 90 dias",
+    "monthSub": "{month}: {booked} de {total} lançados"
   },
   "settings": {
     "currency": "Moeda contábil",
     "currencyHint": "Aplica-se a todos os imóveis deste espaço. Os valores existentes permanecem inalterados.",
     "currencyConfirmation": "Confirmo que os valores contábeis existentes já estão na moeda selecionada.",
     "currencyConfirmationRequired": "Confirme os valores existentes antes de alterar a moeda.",
-    "currencyInvalid": "Selecione EUR, CZK ou CHF.",
+    "currencyInvalid": "Selecione EUR, CZK, CHF ou UAH.",
     "currencyStale": "A moeda salva foi alterada. Recarregue a página.",
     "currencyOptions": {
       "EUR": "Euro (EUR)",
       "CZK": "Coroa tcheca (CZK)",
-      "CHF": "Franco suíço (CHF)"
+      "CHF": "Franco suíço (CHF)",
+      "UAH": "Hryvnia ucraniana (UAH)"
     },
     "title": "Configurações",
     "subtitle": "Organização e usuários",
@@ -247,7 +264,7 @@
     "tenantName": "Nome da organização",
     "tenantNamePlaceholder": "ex.: Organização Exemplo Ltda.",
     "adminName": "Seu nome",
-    "passwordHint": "Pelo menos 6 caracteres.",
+    "passwordHint": "Pelo menos {min} caracteres.",
     "brandColor": "Cor do tema",
     "preview": "Pré-visualização",
     "submit": "Concluir configuração",
@@ -312,6 +329,7 @@
     "or": "ou",
     "ssoSubmit": "Entrar com {provider}",
     "error": "E-mail ou senha inválidos",
+    "rateLimited": "Muitas tentativas de login sem sucesso. Tente novamente em 15 minutos.",
     "demoHint": "Demonstração: admin@havewa.app / admin",
     "tagline": "Gestão de locações e condomínios em um único sistema.",
     "point1": "Demonstrativos de encargos por BetrKV e HeizkostenV",
@@ -345,7 +363,8 @@
     "signedDate": "Assinado em",
     "amount": "Valor",
     "note": "Observação",
-    "password": "Senha"
+    "password": "Senha",
+    "heatingArea": "Área aquecida (m²)"
   },
   "properties": {
     "landlord": "Proprietário / locador",
@@ -383,7 +402,8 @@
     "rentPerSqm": "Aluguel líquido/m²",
     "assignTenant": "Atribuir inquilino",
     "excludeFromOccupancy": "Não alugada por mim",
-    "excludeFromOccupancyHint": "Não conta na ocupação nem na vacância, p. ex. unidade de outro proprietário no condomínio ou vaga alugada junto com o apartamento."
+    "excludeFromOccupancyHint": "Não conta na ocupação nem na vacância, p. ex. unidade de outro proprietário no condomínio ou vaga alugada junto com o apartamento.",
+    "currentTenant": "Inquilino atual"
   },
   "unitDetail": {
     "meters": "Medidores",
@@ -516,7 +536,9 @@
     "occupancyStart": "desde o início do contrato ({date})",
     "occupancyFromDate": "a partir de {date}",
     "persons": "{count, plural, =1 {1 pessoa} other {# pessoas}}",
-    "newPerson": "Criar nova pessoa"
+    "newPerson": "Criar nova pessoa",
+    "extras": "Encargos etc.",
+    "endsSoon": "Em 90 dias"
   },
   "rentComponent": {
     "title": "Componentes do aluguel",
@@ -868,6 +890,8 @@
     "allAccounts": "Todas as contas",
     "allDirections": "Entradas e saídas",
     "dateFrom": "Data de",
+    "tab_recurring": "Despesas recorrentes",
+    "forMonth": "para o mês",
     "dateTo": "Data até",
     "amountMin": "Valor de",
     "amountMax": "até",
@@ -937,7 +961,12 @@
     "assignHint": "Um pagamento pode quitar várias cobranças, p. ex. aluguel e despesas. Cada cobrança recebe um lançamento parcial; o restante não atribuído fica como lançamento separado sem cobrança.",
     "tab_chart": "Plano de contas",
     "tab_ea": "Receitas/despesas",
-    "statusUNPAID": "Não pago"
+    "statusUNPAID": "Não pago",
+    "byLease": "Por inquilino",
+    "byCharge": "Individualmente",
+    "monthsEach": "{count, plural, one {# mês} other {# meses}} de {amount}",
+    "monthsSince": "{count, plural, one {# mês} other {# meses}} desde {month}",
+    "tenantCount": "{count, plural, one {# inquilino} other {# inquilinos}}"
   },
   "accountType": {
     "BANK": "Conta bancária",
@@ -1032,7 +1061,21 @@
     "presetHalf": "{index}º semestre {year}",
     "presetQuarter": "{index}º trimestre {year}",
     "presetMonth": "{month}/{year}",
-    "taxDeductible": "Despesa dedutível (imposto)"
+    "taxDeductible": "Despesa dedutível (imposto)",
+    "s35aLine": "§ 35a {kind}: {amount}",
+    "building": "Edifício",
+    "wholeProperty": "Imóvel inteiro",
+    "buildingHint": "Somente as unidades deste edifício arcam com os custos, p. ex. aquecimento central ou energia comum apenas da casa principal.",
+    "onlyBuilding": "somente {name}",
+    "copyPrev": "Copiar do ano anterior",
+    "copyPrevHint": "Cria os itens rateáveis do ano anterior que ainda faltam. O valor fica em aberto até ser informado.",
+    "amountOpen": "Valor em aberto",
+    "internalNote": "Interno",
+    "internalNoteField": "Comentário interno (não aparece na prestação)",
+    "sharesDiffer": "Soma das cotas {sum}, valor {amount}",
+    "sumTenants": "Total inquilinos",
+    "sumLandlord": "Vacância ou cotas não rateadas (proprietário)",
+    "letterHideSender": "Omitir cabeçalho com nome e contato (papel timbrado próprio)"
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",
@@ -1053,7 +1096,9 @@
     "SONSTIGE": "Outros",
     "INSTANDHALTUNG": "Manutenção",
     "VERWALTUNG": "Administração",
-    "SCHULDZINSEN": "Juros de empréstimo"
+    "SCHULDZINSEN": "Juros de empréstimo",
+    "ALLGEMEINSTROM": "Energia das áreas comuns",
+    "WINTERDIENST": "Remoção de neve e gelo"
   },
   "allocationMethod": {
     "AREA": "Área privativa",
@@ -1061,7 +1106,10 @@
     "PERSONS": "Ocupantes",
     "CONSUMPTION": "Consumo",
     "MEA": "Frações ideais",
-    "CUSTOM": "Parte fixa / valor direto"
+    "CUSTOM": "Parte fixa / valor direto",
+    "HEATING_AREA": "Área aquecida",
+    "ROOMS": "Cômodos",
+    "KEY": "Chave própria"
   },
   "portal": {
     "welcome": "Boas-vindas",
@@ -1182,7 +1230,8 @@
     "linkNote": "Nota",
     "replaceFile": "Substituir arquivo",
     "replaceFileHint": "Nova versão, por exemplo após reconhecimento de texto (OCR). Os vínculos são mantidos, o arquivo antigo é excluído.",
-    "assignAlso": "Atribuir também"
+    "assignAlso": "Atribuir também",
+    "linkContract": "Contrato"
   },
   "documentCategory": {
     "VERTRAG": "Contrato",
@@ -1670,7 +1719,10 @@
     "tags": "Etiquetas",
     "calibrationYear": "Ano de aferição",
     "newPropertyMeter": "Medidor geral/comum",
-    "propertyLevel": "Imóvel (geral)"
+    "propertyLevel": "Imóvel (geral)",
+    "building": "Edifício",
+    "wholeProperty": "Imóvel inteiro",
+    "buildingHint": "Medidor principal ou comum apenas deste edifício."
   },
   "readingReason": {
     "JAHRESABLESUNG": "Leitura anual",
@@ -1762,7 +1814,8 @@
       "missingType": "{type}: {prev} no ano anterior, não registrado neste ano.",
       "changedType": "{type}: {now} em vez de {prev} no ano anterior ({pct} %)",
       "serviceGap": "{type}: os períodos de serviço cobrem apenas {days} de {total} dias.",
-      "noPrepayment": "{unit}: sem adiantamento"
+      "noPrepayment": "{unit}: sem adiantamento",
+      "movedOut": "{unit}: todos os inquilinos saíram até {date}, mas o contrato não tem fim. O cálculo vai até o fim do período; informe o fim do contrato se ele terminou."
     },
     "checksTitle": "Verificação antes do envio",
     "creditOpen": "Crédito em aberto",
@@ -1815,13 +1868,16 @@
   "deadline": {
     "title": "Prazos deste mês",
     "empty": "Nenhum prazo neste mês.",
+    "PAYMENT_REVIEW": "Verificar movimentação: {title}",
     "LEASE_END": "Fim do contrato: {unit} · {property}",
     "RENT_STEP": "Aluguel escalonado: novo aluguel {unit} · {property}",
     "RENT_INCREASE": "Reajuste possível (§ 558 BGB): {unit} · {property}",
     "STATEMENT_DUE": "Prazo da prestação de contas {year}: {property}",
     "INSURANCE_END": "Seguro termina: {insurer} · {property}",
     "TASK_DUE": "Tarefa vence: {title}",
-    "MAINTENANCE": "Manutenção: {title} · {property}"
+    "MAINTENANCE": "Manutenção: {title} · {property}",
+    "CONTRACT_END": "Contrato termina: {name} · {property}",
+    "CONTRACT_NOTICE": "Prazo de rescisão: {name} · {property}"
   },
   "calendarFeed": {
     "title": "Assinar calendário",
@@ -1916,7 +1972,9 @@
     "year": "Ano",
     "invoiceAmount": "Custos conforme fatura anual",
     "applyNow": "Aplicar a pagamentos anteriores",
-    "applied": "{n, plural, =0 {Nenhuma nova atribuição} one {# pagamento atribuído} other {# pagamentos atribuídos}}"
+    "applied": "{n, plural, =0 {Nenhuma nova atribuição} one {# pagamento atribuído} other {# pagamentos atribuídos}}",
+    "asAccount": "como a conta",
+    "tolerancePct": "Tolerância (%)"
   },
   "rentIndex": {
     "title": "Reajuste pelo índice de aluguéis",
@@ -1961,7 +2019,12 @@
       "GUT": "boa"
     },
     "adjust": "Acréscimo/desconto em %",
-    "features": "Equipamentos (justificativa dos acréscimos)"
+    "features": "Equipamentos (justificativa dos acréscimos)",
+    "limit": "Limitado por",
+    "limitIndex": "Índice de aluguel (média)",
+    "limitReached": "atingido",
+    "limitLock": "Bloqueado até {date}",
+    "lastStep": "último degrau {date}"
   },
   "partners": {
     "title": "Sócios",
@@ -2317,7 +2380,10 @@
       }
     },
     "house": "Prédio",
-    "houseTitle": "Arquivo do prédio"
+    "houseTitle": "Arquivo do prédio",
+    "addComment": "Comentário",
+    "comment": "Comentário",
+    "addFile": "Foto/fatura"
   },
   "table": {
     "search": "Pesquisar na tabela …",
@@ -2326,7 +2392,8 @@
     "count": "{total} registros",
     "countFiltered": "{visible} de {total}",
     "noMatches": "Nenhum resultado",
-    "csvHint": "Baixar as linhas exibidas como CSV"
+    "csvHint": "Baixar as linhas exibidas como CSV",
+    "sum": "Total"
   },
   "costAccounts": {
     "account": "Conta",
@@ -2348,7 +2415,11 @@
     "select": "Selecionar",
     "bulkAssign": "Atribuir conta",
     "umlagefaehig": "Repassável",
-    "method": "Critério de rateio"
+    "method": "Critério de rateio",
+    "standard": "Padrão",
+    "s35a": "§ 35a",
+    "editType": "Editar conta padrão",
+    "inherited": "como tipo de custo"
   },
   "ea": {
     "property": "Imóvel",
@@ -2437,43 +2508,101 @@
     "page": "Página {n} de {of}"
   },
   "review": {
-    "title": "Revisar transações",
-    "open": "{count} em aberto",
-    "back": "Transações da conta",
-    "allDone": "Todas as transações foram revisadas.",
-    "onlySkipped": "{count} puladas",
-    "restart": "Mostrar puladas",
-    "payer": "Pagador",
-    "payee": "Beneficiário",
-    "reference": "Descrição",
+    "title": "Conferir lançamentos",
+    "back": "Movimentações",
     "note": "Nota",
-    "contractor": "Prestador",
-    "auto": "Atribuído",
     "rest": "sem cobrança",
     "ruleHit": "Regra “{name}”",
-    "ok": "Está certo",
-    "change": "Alterar",
+    "ok": "Correto",
+    "change": "alterar",
+    "flagOnly": "Deixar de lado",
+    "flagBook": "Lançar e marcar",
+    "flagDone": "Verificado",
+    "flagDue": "Lembrete",
+    "plusDay": "+ Dia",
+    "plusWeek": "+ Semana",
+    "flagDays": "A verificar: lembrete após dias",
     "skip": "Pular",
-    "charges": "Cobranças",
-    "noCharges": "Nenhuma cobrança em aberto",
-    "cost": "Custos",
-    "credit": "Crédito em custos",
-    "measure": "Obra",
-    "partner": "Sócio",
+    "measure": "Medida",
     "transfer": "Transferência",
     "toAccount": "Conta de contrapartida",
-    "other": "Sem atribuição",
     "markDone": "Concluído",
-    "assign": "Atribuir",
-    "property": "Imóvel",
-    "costAccount": "Tipo de custo / conta",
+    "costAccount": "Conta",
+    "wholeProperty": "prédio inteiro",
+    "umlage": "Rateável",
+    "byAccount": "como a conta",
+    "rule": "Atribuir automaticamente no futuro",
+    "start": "Conferir lançamentos",
+    "confirmAll": "Confirmar todos ({count})",
+    "expected": "Esperado {amount}",
+    "acceptAmount": "Adotar novo valor",
+    "what": "Tipo de atribuição",
+    "undo": "Desfazer",
+    "unassign": "Remover atribuição",
+    "book": "Lançar",
+    "resume": "Retomar",
+    "type": "Tipo",
+    "lease": "Contrato",
+    "month": "Mês",
+    "cold": "Aluguel",
+    "nk": "Encargos",
+    "misc": "Outros",
+    "new": "novo",
+    "of": "de {amount}",
+    "arrearsFirst": "Atrasados primeiro",
+    "onlyMonth": "Somente {month}",
+    "laterMonths": "Meses seguintes",
+    "split": "Dividir",
+    "addLine": "Adicionar linha",
+    "amount": "Valor",
     "unit": "Unidade",
-    "wholeProperty": "imóvel inteiro",
-    "umlage": "Repassável",
-    "byAccount": "Padrão",
-    "rule": "Regra para transações futuras",
-    "fromLast": "como da última vez",
-    "start": "Revisar transações"
+    "sumRest": "Atribuído {sum} · restante {rest}",
+    "place": "Imóvel / unidade",
+    "umlageYes": "rateável",
+    "umlageNo": "não rateável",
+    "onlyUnit": "somente esta unidade",
+    "view": {
+      "open": "Em aberto",
+      "auto": "Automático",
+      "flagged": "A verificar",
+      "skipped": "Pulados",
+      "done": "Concluídos"
+    },
+    "empty": {
+      "open": "Todos os lançamentos foram conferidos.",
+      "auto": "Nada a confirmar.",
+      "flagged": "Nada marcado para verificação.",
+      "skipped": "Nada pulado.",
+      "done": "Nenhum lançamento conferido ainda."
+    },
+    "state": {
+      "open": "Em aberto",
+      "suggested": "Sugestão",
+      "deviation": "Divergência",
+      "auto": "Automático",
+      "autoDone": "Automático",
+      "manual": "Manual",
+      "legacy": "Existente",
+      "flagged": "A verificar",
+      "skipped": "Pulado"
+    },
+    "kind": {
+      "rent": "Aluguel",
+      "cost": "Custos",
+      "credit": "Crédito",
+      "measure": "Medida",
+      "transfer": "Transferência",
+      "partner": "Sócio",
+      "none": "Sem atribuição"
+    },
+    "why": {
+      "code": "Referência de pagamento no texto",
+      "iban": "IBAN do inquilino",
+      "learned": "IBAN como em pagamentos anteriores",
+      "name": "Nome do inquilino",
+      "unit": "Unidade no texto",
+      "past": "Como em {date}"
+    }
   },
   "salutation": {
     "none": "— não informado —",
@@ -2626,5 +2755,167 @@
       "casavi": "O CSV de dados mestres (imóveis, unidades, contatos) gerado para o casavi pode ser lido diretamente.",
       "zensus": "A exportação do censo alemão de 2022 de edifícios e moradias (CSV sem cabeçalho) existe em muitos programas, inclusive Domus 1000 e Immoware24. Contém edifícios, moradias, área, cômodos, aluguel base e nomes dos moradores, mas sem contatos e sem início do contrato."
     }
+  },
+  "keys": {
+    "method": "Chave de rateio",
+    "method2": "Segunda chave",
+    "none": "–",
+    "inherit": "como tipo de custo",
+    "share1Pct": "Parte 1ª (%)",
+    "s35aKind": "§ 35a EStG",
+    "DIENSTLEISTUNG": "Serviço doméstico",
+    "HANDWERKER": "Serviço de artesão",
+    "s35aAmount": "Custo de mão de obra",
+    "s35aPct": "Mão de obra (%)",
+    "noS35a": "nenhum"
+  },
+  "propertyNav": {
+    "overview": "Visão geral",
+    "keys": "Chaves de rateio",
+    "contracts": "Contratos",
+    "meters": "Medidores"
+  },
+  "allocKeys": {
+    "add": "Chave",
+    "edit": "Editar chave",
+    "name": "Nome",
+    "unitLabel": "Unidade de medida",
+    "decimals": "Casas decimais",
+    "validFrom": "Válido a partir de",
+    "value": "Valor",
+    "note": "Observação",
+    "history": "Histórico",
+    "leaseStart": "Início do contrato",
+    "reset": "Como plano de contas",
+    "at": "Data",
+    "unit": "Unidade",
+    "leased": "alugada",
+    "vacant": "Vaga",
+    "deleteUsed": "Usada {count, plural, one {uma vez} other {# vezes}}. Custos afetados serão rateados por área.",
+    "perAccount": "Chave por conta",
+    "planDefault": "Plano de contas",
+    "inProperty": "Neste imóvel",
+    "overridden": "Imóvel",
+    "asPlan": "como plano de contas",
+    "ownBadge": "próprio",
+    "key": "Chave",
+    "values": "Quotas por unidade",
+    "total": "Total"
+  },
+  "contracts": {
+    "contract": "Contrato",
+    "title": "Contratos",
+    "add": "Adicionar contrato",
+    "edit": "Editar contrato",
+    "name": "Nome",
+    "kind": "Tipo",
+    "kinds": {
+      "VERSORGUNG": "Fornecimento",
+      "DIENSTLEISTUNG": "Serviço",
+      "WARTUNG": "Manutenção",
+      "VERSICHERUNG": "Seguro",
+      "DARLEHEN": "Empréstimo",
+      "SONSTIGES": "Outros"
+    },
+    "provider": "Fornecedor",
+    "customerNo": "Número de cliente",
+    "contractNo": "Número do contrato",
+    "iban": "IBAN do fornecedor",
+    "amount": "Valor",
+    "interval": "Periodicidade",
+    "every": {
+      "1": "mensal",
+      "2": "a cada 2 meses",
+      "3": "trimestral",
+      "6": "semestral",
+      "12": "anual"
+    },
+    "everyN": "a cada {n} meses",
+    "start": "Início",
+    "end": "Fim",
+    "noticeMonths": "Aviso prévio (meses)",
+    "noticeMonthsShort": "{n} meses de aviso",
+    "active": "Ativo",
+    "inactive": "Inativo",
+    "empty": "Nenhum contrato.",
+    "deadline": "Prazo",
+    "noticeBy": "Rescindir até",
+    "nextDue": "Vencimento",
+    "endsOn": "Termina",
+    "data": "Dados do contrato",
+    "payments": "Pagamentos",
+    "noPayments": "Nenhum pagamento atribuído.",
+    "history": "Histórico de valores",
+    "since": "a partir de {date}",
+    "overdue": "Pagamento atrasado – último pagamento em {date}."
+  },
+  "houseStatus": {
+    "house": "Últimas obras",
+    "unit": "Últimas obras",
+    "part": "Componente",
+    "place": "Unidade",
+    "last": "Data",
+    "measure": "Medida",
+    "parts": {
+      "HEIZUNG": "Aquecimento",
+      "DACH": "Telhado",
+      "FENSTER": "Janelas",
+      "TUEREN": "Portas",
+      "KUECHE": "Cozinha",
+      "BAD": "Banheiro",
+      "ELEKTRO": "Elétrica",
+      "WASSER": "Água/esgoto",
+      "BODEN": "Piso",
+      "FASSADE": "Fachada/varanda",
+      "MALER": "Pintura"
+    }
+  },
+  "landRegister": {
+    "title": "Registro de imóveis",
+    "acquisition": "Aquisição",
+    "acqType": "Tipo",
+    "acq": {
+      "KAUF": "Compra",
+      "SCHENKUNG": "Doação",
+      "UEBERTRAGUNG": "Transferência",
+      "ERBSCHAFT": "Herança",
+      "ZWANGSVERSTEIGERUNG": "Leilão judicial",
+      "SONSTIGES": "Outro"
+    },
+    "notary": "Tabelião",
+    "deed": "Escritura",
+    "deedNo": "Nº da escritura",
+    "deedDate": "Escritura de",
+    "possessionDate": "Transferência da posse",
+    "document": "Documento",
+    "note": "Nota",
+    "parcels": "Lotes",
+    "parcel": "Lote",
+    "court": "Cartório/tribunal",
+    "district": "Registro de",
+    "sheet": "Folha",
+    "entryNo": "Nº",
+    "gemarkung": "Distrito cadastral",
+    "flur": "Quadra",
+    "parcelNo": "Lote",
+    "use": "Uso e localização",
+    "area": "Área (m²)",
+    "landValue": "Valor de referência do terreno (€/m²)",
+    "landValueShort": "Valor de referência",
+    "landValueDate": "Data de referência",
+    "landValueZone": "Zona de valor",
+    "landWorth": "Valor do terreno",
+    "section": {
+      "ABT2": "Seção II",
+      "ABT3": "Seção III"
+    },
+    "kind": "Tipo",
+    "beneficiary": "Beneficiário",
+    "creditor": "Credor",
+    "amount": "Valor",
+    "currency": "Moeda",
+    "registeredAt": "registrado",
+    "deletedAt": "cancelado",
+    "none": "Sem dados."
   }
 }

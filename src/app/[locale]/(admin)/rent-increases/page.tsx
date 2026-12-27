@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import { DeleteButton } from "@/components/delete-button";
 import { RentIncreaseDialog } from "@/components/lease-dialogs";
-import { reasonFor, RentIndexDialog } from "@/components/rent-index-check";
+import { LimitText, reasonFor, RentIndexDialog } from "@/components/rent-index-check";
 import { deleteRentIndex } from "@/server/actions/rent-index";
 import { rentIncreaseCandidates } from "@/server/rent-index";
 
@@ -33,7 +33,7 @@ export default async function RentIncreasesPage() {
   const now = new Date();
   const m = (x: number) => money(x, locale, currency);
 
-  const [indexes, candidates] = await Promise.all([
+  const [indexes, { candidates, blocked }] = await Promise.all([
     prisma.rentIndex.findMany({
       where: { tenantId: user.tenantId },
       include: { _count: { select: { fields: true } } },
@@ -116,7 +116,7 @@ export default async function RentIncreasesPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          {candidates.length === 0 ? (
+          {candidates.length + blocked.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">
               {t("rentIndex.emptyCandidates")}
             </p>
@@ -139,6 +139,7 @@ export default async function RentIncreasesPage() {
                   <TableHead className="text-right">
                     {t("rentIndex.suggestion")}
                   </TableHead>
+                  <TableHead>{t("rentIndex.limit")}</TableHead>
                   <TableHead className="w-40 text-right">
                     {t("common.actions")}
                   </TableHead>
@@ -200,6 +201,12 @@ export default async function RentIncreasesPage() {
                         {c.suggestion != null
                           ? `+${m(c.suggestion - c.current)}`
                           : "–"}
+                        {c.increasePct != null && (
+                          <div className="text-xs font-normal text-muted-foreground tabular-nums">+{c.increasePct.toLocaleString(locale)} %</div>
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-normal" data-testid={`limit-${l.id}`}>
+                        <LimitText check={c} df={df} now={now} />
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end">
@@ -225,6 +232,29 @@ export default async function RentIncreasesPage() {
                     </TableRow>
                   );
                 })}
+                {blocked.map((b) => (
+                  <TableRow key={b.lease.id} className="text-muted-foreground" data-testid={`blocked-${b.lease.id}`}>
+                    <TableCell>
+                      <Link href={`/leases/${b.lease.id}`} className="font-medium hover:underline">
+                        {b.lease.unit.building.property.name} · {b.lease.unit.label}
+                      </Link>
+                      <div className="text-xs">
+                        {b.lease.renters.map((r) => [r.person.firstName, r.person.lastName].filter(Boolean).join(" ")).join(", ")}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">{m(b.current)}</TableCell>
+                    <TableCell className="text-right">{Number(b.lease.unit.area) > 0 ? m(b.current / Number(b.lease.unit.area)) : "–"}</TableCell>
+                    <TableCell>–</TableCell>
+                    <TableCell className="text-right">–</TableCell>
+                    <TableCell>–</TableCell>
+                    <TableCell className="text-right">–</TableCell>
+                    <TableCell className="whitespace-normal">
+                      {t(`adjustmentType.${b.by}`)}
+                      {b.until && ` · ${t("rentIndex.lastStep", { date: date(b.until, df) })}`}
+                    </TableCell>
+                    <TableCell />
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           )}

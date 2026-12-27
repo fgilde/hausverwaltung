@@ -160,7 +160,7 @@ export function parseImportDate(v: string | undefined): Date | null {
 
 /** Betrag bzw. Zahl aus dem Export ("1.234,56 €", "1'234.50", "65,5 m²"); leer oder ungültig → null. */
 export function parseImportNumber(v: string | undefined): number | null {
-  const s = (v ?? "").trim().replace(/\s|'|’|€|EUR|CHF|m²|m2|qm|%/gi, "");
+  const s = (v ?? "").trim().replace(/\s|'|’|€|₴|грн\.?|EUR|CHF|UAH|m²|m2|qm|%/gi, "");
   if (!s) return null;
   const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
   return Number.isFinite(n) ? n : null;

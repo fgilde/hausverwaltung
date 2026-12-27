@@ -1,10 +1,11 @@
 import "server-only";
 import type { MeterType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { buildStatement, leaseYearShare, monthsActiveInYear, personSlices, type UnitInput, type CostInput, type StatementItem } from "@/lib/allocation/statement";
+import { buildStatement, keyValueInYear, leaseYearShare, monthsActiveInYear, personSlices, type UnitInput, type CostInput, type StatementItem } from "@/lib/allocation/statement";
 import type { Co2Split } from "@/lib/allocation/co2";
 import { leaseReadingShares, meterConsumption } from "@/lib/allocation/meter-split";
 import type { AllocationMethod } from "@/lib/allocation";
+import { costScopeUnitIds } from "@/lib/allocation/cost-scope";
 import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, warmReductionFraction, warmReductionShare } from "@/lib/rent-components";
 import { billingPeriod, serviceShare, type BillingPeriod } from "@/lib/billing-period";
 
@@ -33,6 +34,10 @@ export interface StatementUnit {
   timeShare: string;
   /** Betriebskostenpauschale (#110): keine Abrechnung */
   flatRate: boolean;
+  /** erster und letzter Zählerstand der Einheit im Zeitraum (#283); fehlt in alten festgeschriebenen Ständen */
+  meters?: { type: MeterType; serialNo: string; from: { date: Date; value: number }; to: { date: Date; value: number } }[];
+  /** alle Mieter ausgezogen, aber der Vertrag hat kein Ende (#287): letzter Auszug */
+  movedOut?: Date | null;
 }
 
 export interface StatementResult {
@@ -42,7 +47,8 @@ export interface StatementResult {
     landlord: { name: string; address: string | null } | null;
   } | null;
   costs: {
-    id: string; type: string; amount: number; method: string; umlagefaehig: boolean; note: string | null; subcommunityId: string | null;
+    id: string; type: string; amount: number; method: string; umlagefaehig: boolean; note: string | null; internalNote?: string | null; subcommunityId: string | null;
+    buildingId?: string | null; // nur Einheiten dieses Gebäudes; optional für ältere festgeschriebene Abrechnungen
     unitTypes: string[]; consumptionSharePct: number | null; documentCount: number;
     /** eigenes Konto aus dem Kontenplan (#202) */
     accountId: string | null; account: { number: number | null; name: string } | null;
@@ -61,6 +67,9 @@ export interface StatementResult {
     serviceShare: { days: number; totalDays: number; text: string } | null;
     /** Festanteil je Einheit (#120) */
     shares: Record<string, number>;
+    keyId: string | null; method2: string | null; key2Id: string | null; share1Pct: number | null;
+    /** § 35a EStG: Art und Arbeitskosten im Abrechnungszeitraum */
+    s35aKind: "DIENSTLEISTUNG" | "HANDWERKER" | null; s35aAmount: number | null;
   }[];
   units: StatementUnit[];
   totalUmlage: number;
@@ -68,12 +77,20 @@ export interface StatementResult {
   period: BillingPeriod;
   /** CO2-Kostenaufteilung je Heizposition (#125) */
   co2: (Co2Split & { costId: string })[];
+  /** eigene Umlageschlüssel des Objekts (Bezeichnung je keyId) */
+  keys: Record<string, { name: string; unitLabel: string | null }>;
 }
 
 const HEAT_METERS: MeterType[] = ["WAERME", "WASSER_WARM"];
 const WATER_METERS: MeterType[] = ["WASSER_KALT", "WASSER_WARM"];
 const WATER_COSTS: string[] = ["WASSER", "ENTWAESSERUNG"];
 const WATER_GROUP = "water";
+
+/** Letzter Auszug, wenn alle Mieter bis `until` ausgezogen sind, sonst null. */
+function lastMoveOut(renters: { moveOut: Date | null }[], until: Date): Date | null {
+  if (!renters.length || renters.some((r) => !r.moveOut || r.moveOut > until)) return null;
+  return new Date(Math.max(...renters.map((r) => +r.moveOut!)));
+}
 
 /**
  * Lädt Einheiten, Verträge, Zählerstände und Kosten eines Objekts/Jahres und
@@ -96,7 +113,7 @@ export async function computeStatement(
   const isFlatRate = (components: { type: string; effectiveDate: Date | null; endDate: Date | null }[]) =>
     components.some((c) => c.type === FLAT_RATE_TYPE && (!c.effectiveDate || c.effectiveDate <= yEnd) && (!c.endDate || c.endDate >= yStart));
 
-  const [property, dbUnits, costs] = await Promise.all([
+  const [property, dbUnits, costs, keys] = await Promise.all([
     prisma.property.findFirst({
       where: { id: propertyId, tenantId },
       include: {
@@ -120,6 +137,7 @@ export async function computeStatement(
           },
           orderBy: { startDate: "asc" },
         },
+        keyValues: { select: { keyId: true, validFrom: true, value: true } },
         meters: {
           where: { type: { in: [...HEAT_METERS, ...WATER_METERS] } },
           include: { readings: { where: { date: { gte: yStart, lte: yEnd } }, orderBy: { value: "asc" } } },
@@ -139,7 +157,12 @@ export async function computeStatement(
       },
       orderBy: { type: "asc" },
     }),
+    prisma.allocationKey.findMany({ where: { tenantId, propertyId }, select: { id: true, name: true, unitLabel: true } }),
   ]);
+
+  // Stellplätze und Keller zählen bei der Umlage nach Personen nicht mit (#281), außer das Objekt hat nur solche
+  const noPersons = (type: string) => type === "STELLPLATZ" || type === "KELLER";
+  const homes = dbUnits.some((u) => !noPersons(u.type));
 
   const inputs: UnitInput[] = dbUnits.map((u) => {
     const heat = u.meters.filter((m) => HEAT_METERS.includes(m.type));
@@ -158,9 +181,14 @@ export async function computeStatement(
       id: u.id,
       label: u.label,
       area: Number(u.area),
+      ...(u.heatingArea != null ? { heatingArea: Number(u.heatingArea) } : {}),
+      rooms: u.rooms == null ? 0 : Number(u.rooms),
+      keys: Object.fromEntries(
+        keys.map((k) => [k.id, keyValueInYear(u.keyValues.filter((v) => v.keyId === k.id).map((v) => ({ validFrom: v.validFrom, value: Number(v.value) })), year, sm)]),
+      ),
       persons: u.leases.at(-1)?.personCount ?? 1,
-      // Personen tagesgenau je Mietverhältnis und Änderung (#90), nicht mehr die des letzten Vertrags
-      personSlices: personSlices(u.leases, year, sm),
+      // Personenmonate je Mietverhältnis und Änderung (#90), nicht mehr die des letzten Vertrags
+      personSlices: homes && noPersons(u.type) ? [] : personSlices(u.leases, year, sm),
       mea: u.mea ?? undefined,
       consumption,
       consumptionBy: { [WATER_GROUP]: meterConsumption(water) },
@@ -198,6 +226,8 @@ export async function computeStatement(
       id: c.id,
       amount: amountOf(c),
       method: c.method as AllocationMethod,
+      ...(c.keyId ? { keyId: c.keyId } : {}),
+      ...(c.method2 ? { second: { method: c.method2 as AllocationMethod, ...(c.key2Id ? { keyId: c.key2Id } : {}), share: (c.share1Pct ?? 50) / 100 } } : {}),
       umlagefaehig: c.umlagefaehig,
       heating,
       // Wasser/Abwasser nach Verbrauch: Wasserzähler statt Heiz-/Warmwasserzähler (#145)
@@ -205,13 +235,8 @@ export async function computeStatement(
       consumptionShare: heating && pct != null ? pct / 100 : undefined,
       ...(c.method === "CUSTOM" ? { shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])) } : {}),
       ...(heating && c.co2Cost != null ? { co2: { cost: r2(Number(c.co2Cost) * factor(c.id)), kg: c.co2Kg ?? 0, nonResidential: property?.type === "GEWERBE" } } : {}),
-      // Untergemeinschaft (#42) und Einheitstypen (#105): nur diese Einheiten tragen die Position.
-      unitIds:
-        c.subcommunityId || c.unitTypes.length
-          ? dbUnits
-              .filter((u) => (!c.subcommunityId || u.subcommunityId === c.subcommunityId) && (!c.unitTypes.length || c.unitTypes.includes(u.type)))
-              .map((u) => u.id)
-          : undefined,
+      // Untergemeinschaft (#42), Gebäude und Einheitstypen (#105): nur diese Einheiten tragen die Position.
+      unitIds: costScopeUnitIds(dbUnits, c),
     };
   });
 
@@ -221,6 +246,16 @@ export async function computeStatement(
   const leaseById = new Map(dbUnits.flatMap((u) => u.leases.map((l) => [l.id, l] as const)));
   const leaseCountByUnit = new Map(dbUnits.map((u) => [u.id, u.leases.length] as const));
   const unitLabelById = new Map(dbUnits.map((u) => [u.id, u.label] as const));
+
+  // Zählerstände der Einheit im Abrechnungszeitraum (#283)
+  const meterReadings = (unitId: string) =>
+    (dbUnits.find((u) => u.id === unitId)?.meters ?? []).flatMap((m) => {
+      const rs = [...m.readings].sort((a, b) => +a.date - +b.date);
+      return rs.length < 2 ? [] : [{
+        type: m.type, serialNo: m.serialNo,
+        from: { date: rs[0].date, value: Number(rs[0].value) }, to: { date: rs[rs.length - 1].date, value: Number(rs[rs.length - 1].value) },
+      }];
+    });
 
   const units: StatementUnit[] = lines.map((line) => {
     const lease = line.leaseId ? leaseById.get(line.leaseId) : undefined;
@@ -252,6 +287,8 @@ export async function computeStatement(
       monthsActive: lease ? monthsActiveInYear(lease.startDate, lease.endDate, year, sm) : 0,
       timeShare: lease ? leaseYearShare(lease.startDate, lease.endDate, year, sm).label : "",
       flatRate: !!line.flatRate,
+      meters: meterReadings(line.unitId),
+      movedOut: lease && !lease.endDate ? lastMoveOut(lease.renters, yEnd) : null,
     };
   });
 
@@ -265,23 +302,27 @@ export async function computeStatement(
         }
       : null,
     costs: costs.map((c) => ({
-      id: c.id, type: c.type, amount: amountOf(c), method: c.method, umlagefaehig: c.umlagefaehig, note: c.note,
+      id: c.id, type: c.type, amount: amountOf(c), method: c.method, umlagefaehig: c.umlagefaehig, note: c.note, internalNote: c.internalNote,
       year: c.year, fullAmount: Number(c.amount), serviceStart: c.serviceStart, serviceEnd: c.serviceEnd,
       serviceShare: (() => {
         const s = shareOf.get(c.id);
         return s && s.fraction < 1 ? { days: s.days, totalDays: s.totalDays, text: s.text } : null;
       })(),
-      subcommunityId: c.subcommunityId, unitTypes: c.unitTypes, consumptionSharePct: c.consumptionSharePct,
+      subcommunityId: c.subcommunityId, buildingId: c.buildingId, unitTypes: c.unitTypes, consumptionSharePct: c.consumptionSharePct,
       documentCount: c._count.documents,
       accountId: c.accountId, account: c.account,
       bookings: c.bookings.map((b) => ({ id: b.id, date: b.date, amount: Number(b.amount), text: b.text })),
       taxDeductible: c.taxDeductible == null ? null : Number(c.taxDeductible),
       co2Cost: c.co2Cost == null ? null : Number(c.co2Cost), co2Kg: c.co2Kg, externalProvider: c.externalProvider, externalDate: c.externalDate,
       shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
+      keyId: c.keyId, method2: c.method2, key2Id: c.key2Id, share1Pct: c.share1Pct,
+      s35aKind: c.s35aKind,
+      s35aAmount: c.s35aKind ? r2((c.s35aAmount == null ? Number(c.amount) : Number(c.s35aAmount)) * factor(c.id)) : null,
     })),
     units,
     totalUmlage,
     co2,
     period,
+    keys: Object.fromEntries(keys.map((k) => [k.id, { name: k.name, unitLabel: k.unitLabel }])),
   };
 }

@@ -1,5 +1,5 @@
 import { getTranslations, getLocale } from "next-intl/server";
-import { Send, Mail, Paperclip, Reply, Check, CircleDot, FileText, Pause } from "lucide-react";
+import { Send, Mail, Paperclip, Reply, Check, CircleDot, FileText, Pause, Pencil } from "lucide-react";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/prisma";
@@ -437,6 +437,20 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             attachments: m.attachments.map(fromOutbound),
                           }}
                         />
+                        {canWrite && (m.status === "ENTWURF" || m.status === "FEHLER") && (
+                          <EmailCompose
+                            email={m}
+                            persons={personOpts}
+                            documents={documents}
+                            templates={templates}
+                            triggerLabel={t("common.edit")}
+                            trigger={
+                              <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+                                <Pencil className="size-4" />
+                              </Button>
+                            }
+                          />
+                        )}
                         {m.status === "GEPLANT" && holdForm(holdEmail, m.id)}
                         {m.status === "GEPLANT" ? sendNowForm(sendEmail, m.id) : m.status !== "GESENDET" && (
                           <form action={sendEmail}>

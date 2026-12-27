@@ -132,6 +132,16 @@ export function rentColdAt(rentCold: unknown, adjustments: RentAdjustmentLike[],
 
 export type RentReductionLike = { from: Date; to: Date | null; pct: unknown; amount: unknown; warm: boolean };
 
+/** Prüfung einer Mietminderung für Oberfläche und API; null = in Ordnung. */
+export function reductionError(r: { from?: Date | null; to?: Date | null; pct?: unknown; amount?: unknown }): string | null {
+  if (!r.from) return "Beginn fehlt";
+  if (r.to && r.to < r.from) return "Ende vor Beginn";
+  if ((r.pct == null) === (r.amount == null)) return "Prozent oder Betrag angeben";
+  if (r.pct != null && !(Number(r.pct) > 0 && Number(r.pct) <= 100)) return "Prozent zwischen 0 und 100";
+  if (r.amount != null && !(Number(r.amount) > 0)) return "Betrag muss größer 0 sein";
+  return null;
+}
+
 /**
  * Mietminderung im Monat: je Minderung Prozent der Warm- oder Kaltmiete bzw. fester Betrag pro Monat,
  * anteilig nach Tagen, an denen Minderung und Vertrag im Monat zusammenfallen.

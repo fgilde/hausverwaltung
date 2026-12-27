@@ -174,10 +174,10 @@ export function greetingFromForm(fd: FormData) {
 export type LetterDraft = { recipient: string[]; subject: string; body: string; place: string; date: string };
 
 export async function buildLetterPdf(tenantId: string, d: LetterDraft) {
-  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, address: true, phone: true, email: true, smtpFrom: true, letterFooter: true } });
+  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, address: true, phone: true, email: true, smtpFrom: true, letterFooter: true, letterHideSender: true } });
   const { lines } = senderLines(t?.address);
   return letterPdf({
-    sender: { name: t?.name ?? "", lines: [...lines, ...tenantContact(t)], footer: t?.letterFooter },
+    sender: { name: t?.name ?? "", lines: [...lines, ...tenantContact(t)], footer: t?.letterFooter, hideHead: t?.letterHideSender },
     recipient: d.recipient.slice(0, MAX_RECIPIENT_LINES),
     place: d.place,
     date: d.date,

@@ -33,7 +33,7 @@ export function LoginForm({
   const router = useRouter();
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<boolean | "rateLimited">(false);
   const [loading, setLoading] = useState(false);
   const [ok, setOk] = useState(false);
   const [showPw, setShowPw] = useState(false);
@@ -48,7 +48,7 @@ export function LoginForm({
     setError(false);
     const res = await signIn("credentials", { email, password, redirect: false });
     if (res?.error) {
-      setError(true);
+      setError(res.code === "rate_limited" ? "rateLimited" : true);
       setLoading(false);
     } else {
       setOk(true);
@@ -90,7 +90,7 @@ export function LoginForm({
                 </button>
               </div>
             </div>
-            {error && <p className="text-sm text-destructive">{t("error")}</p>}
+            {error && <p className="text-sm text-destructive">{t(error === "rateLimited" ? "rateLimited" : "error")}</p>}
             <Button type="submit" className="w-full" disabled={loading}>
               {loading && <Loader2 className="size-4 animate-spin" />}
               {t("submit")}

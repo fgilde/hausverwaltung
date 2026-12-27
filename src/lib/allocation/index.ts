@@ -7,7 +7,10 @@ export type AllocationMethod =
   | "MEA" // Miteigentumsanteile (WEG)
   | "PERSONS" // Personenzahl
   | "CONSUMPTION" // Verbrauch (Zähler)
-  | "CUSTOM"; // frei gesetzter Anteil
+  | "CUSTOM" // frei gesetzter Anteil
+  | "HEATING_AREA" // Heizfläche
+  | "ROOMS" // Zimmer
+  | "KEY"; // eigener Umlageschlüssel des Objekts
 
 export interface AllocationParticipant {
   id: string;
@@ -40,6 +43,9 @@ function baseWeight(p: AllocationParticipant, method: AllocationMethod): number 
       return p.persons ?? 0;
     case "CONSUMPTION":
       return p.consumption ?? 0;
+    case "HEATING_AREA":
+    case "ROOMS":
+    case "KEY":
     case "CUSTOM":
       return p.customShare ?? 0;
   }
@@ -54,7 +60,9 @@ export function allocate(
   method: AllocationMethod,
   participants: AllocationParticipant[],
 ): AllocationResult[] {
-  const weights = participants.map((p) => baseWeight(p, method) * (p.timeFactor ?? 1));
+  const raw0 = participants.map((p) => baseWeight(p, method) * (p.timeFactor ?? 1));
+  // Gutschrift mit negativen Festanteilen: es zählt nur das Verhältnis
+  const weights = raw0.reduce((a, b) => a + b, 0) < 0 ? raw0.map((w) => -w) : raw0;
   const sumW = weights.reduce((a, b) => a + b, 0);
 
   if (sumW <= 0) {

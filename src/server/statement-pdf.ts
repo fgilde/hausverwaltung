@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import type { Currency } from "@/lib/currency";
 import { money } from "@/lib/format";
 import { mergeLetterPdf } from "@/lib/pdf-merge";
-import { costTitle, statementRows, type StatementRow } from "@/lib/statement-rows";
+import { costKeyText, costTitle, s35aRows, statementRows, type S35aRow, type StatementRow } from "@/lib/statement-rows";
 import { openLetter, mm, type LetterInput } from "@/server/letter-pdf";
 import { senderLines, tenantContact, letterRecipients, paymentAccount } from "@/server/letters";
 import { statementPaymentText } from "@/lib/statement-text";
@@ -84,6 +84,10 @@ export type StatementPdfInput = Head & {
   /** Abrechnungszeitraum und Nutzungszeitraum, schon formatiert */
   periods: { billing: string; usage: string };
   rows: StatementRow[];
+  /** § 35a EStG */
+  s35a?: S35aRow[];
+  /** Zählerstände der Einheit (#283), schon formatiert: Zähler, Anfang, Ende, Differenz */
+  meters?: string[][];
   allocated: number;
   prepayment: number;
   balance: number;
@@ -117,11 +121,13 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
   }
   doc.moveDown(1);
 
+  // Zeitanteil nur, wenn das Mietverhältnis nicht den ganzen Zeitraum umfasst
+  const timed = s.rows.some((r) => r.share);
   table(
     doc,
-    [{ w: 48 }, { w: 22, align: "right" }, { w: 53 }, { w: 20, align: "right" }, { w: 22, align: "right" }],
-    ["Kostenart", "Gesamtkosten", "Schlüssel / Ihr Anteil", "Zeitanteil", "Ihre Kosten"],
-    s.rows.map((r) => [r.label, amount(r.total), `${r.key}: ${r.basis}`, r.share, amount(r.amount)]),
+    [{ w: 48 }, { w: 22, align: "right" }, { w: timed ? 53 : 73 }, ...(timed ? [{ w: 20, align: "right" as const }] : []), { w: 22, align: "right" }],
+    ["Kostenart", "Gesamtkosten", "Schlüssel / Ihr Anteil", ...(timed ? ["Zeitanteil"] : []), "Ihre Kosten"],
+    s.rows.map((r) => [r.label, amount(r.total), `${r.key}: ${r.basis}`, ...(timed ? [r.share] : []), amount(r.amount)]),
   );
   doc.moveDown(0.5);
   sums(doc, [
@@ -135,6 +141,25 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
     },
   ]);
 
+  if (s.meters?.length) {
+    doc.moveDown(1);
+    keep(doc, mm(12 + 6 * s.meters.length));
+    doc.font("B").fontSize(10).text("Zählerstände der Einheit im Abrechnungszeitraum", mm(LEFT), doc.y).moveDown(0.3);
+    table(doc, [{ w: 60 }, { w: 40, align: "right" }, { w: 40, align: "right" }, { w: 25, align: "right" }], ["Zähler", "Anfang", "Ende", "Differenz"], s.meters);
+  }
+
+  if (s.s35a?.length) {
+    doc.moveDown(1);
+    keep(doc, mm(12 + 6 * s.s35a.length));
+    doc.font("B").fontSize(10).text("Aufwendungen nach § 35a EStG", mm(LEFT), doc.y).moveDown(0.3);
+    const kind = (k: S35aRow["kind"]) => (k === "HANDWERKER" ? "Handwerkerleistung (Abs. 3)" : "Haushaltsnahe Dienstleistung (Abs. 2)");
+    table(
+      doc,
+      [{ w: 60 }, { w: 55 }, { w: 25, align: "right" }, { w: 25, align: "right" }],
+      ["Kostenart", "Art", "Arbeitskosten", "Ihr Anteil"],
+      s.s35a.map((r) => [r.label, kind(r.kind), amount(r.total), amount(r.share)]),
+    );
+  }
   if (s.paymentText) doc.moveDown(0.5).font("R").fontSize(10).text(s.paymentText, mm(LEFT), doc.y, { width: mm(165) });
   if (s.closing?.length) {
     doc.moveDown(1).font("R").fontSize(10);
@@ -216,24 +241,25 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
     where: { id: tenantId },
     select: {
       name: true, address: true, phone: true, email: true, smtpFrom: true, heatingConsumptionPct: true, currency: true,
-      statementTextDue: true, statementTextCredit: true, letterFooter: true,
+      statementTextDue: true, statementTextCredit: true, letterFooter: true, letterHideSender: true,
     },
   });
   const account = await paymentAccount(tenantId);
   const currency = t?.currency ?? "EUR";
-  const sender = { name: t?.name ?? "", lines: [...senderLines(t?.address).lines, ...tenantContact(t)], footer: t?.letterFooter };
+  const sender = { name: t?.name ?? "", lines: [...senderLines(t?.address).lines, ...tenantContact(t)], footer: t?.letterFooter, hideHead: t?.letterHideSender };
   // Verwaltung rechnet für einen anderen Eigentümer ab (#121)
   const ll = st.property.landlord;
   const landlord = ll ? `${ll.name}${ll.address ? `, ${ll.address.replace(/\s*\n\s*/g, ", ")}` : ""}, vertreten durch ${t?.name ?? ""}` : undefined;
   const money2 = (n: number) => money(n, "de", currency, true);
   const costName = (id: string) => {
     const c = st.costs.find((x) => x.id === id);
-    return c ? costTitle(c, (k) => costLabel(k)) : id;
+    return c ? costTitle(c, (k) => costLabel(k), currency) : id;
   };
   const place = senderLines(t?.address).city || st.property.city;
   const fmt = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "UTC" });
   const date = new Date().toLocaleDateString("de-DE");
   const costLabel = await getTranslations({ locale: "de", namespace: "costType" });
+  const meterLabel = await getTranslations({ locale: "de", namespace: "meterType" });
   const keyLabel = await getTranslations({ locale: "de", namespace: "allocationMethod" });
   const propertyLine = `${st.property.name}, ${st.property.street}, ${st.property.zip} ${st.property.city}`;
   const recipients = new Map(
@@ -242,18 +268,27 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const heatingPct = t?.heatingConsumptionPct ?? 70;
 
   const single = (u: (typeof units)[number]) => {
-    const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare);
+    const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare, st.keys, currency);
+    const s35a = s35aRows(u.items, st.costs, (k) => costLabel(k), currency, u.allocated ? (u.reduction ?? 0) / u.allocated : 0);
+    // nur wenn eine Position nach Verbrauch umgelegt wurde: Wasser- bzw. Wärmezähler passend zur Kostenart
+    const used = u.items.filter((i) => i.method === "CONSUMPTION").map((i) => st.costs.find((c) => c.id === i.costId)?.type ?? "");
+    const water = used.some((k) => k === "WASSER" || k === "ENTWAESSERUNG");
+    const heat = used.some((k) => k !== "WASSER" && k !== "ENTWAESSERUNG");
+    const val = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 3 });
+    const meters = (u.meters ?? [])
+      .filter((m) => (m.type === "WASSER_KALT" ? water : m.type === "WASSER_WARM" ? water || heat : heat))
+      .map((m) => [`${meterLabel(m.type)} ${m.serialNo}`, `${val(m.from.value)} (${fmt(m.from.date)})`, `${val(m.to.value)} (${fmt(m.to.date)})`, val(m.to.value - m.from.value)]);
     const first = recipients.get(u.renterPersonIds[0]) ?? [];
     const notes = [
       "Zeitanteil: Monate Ihres Nutzungszeitraums von 12 Monaten, bei Ein- oder Auszug im Laufe eines Monats Ihre Tage von den Tagen des Jahres; bei Verbrauchskosten Ihr Anteil am Verbrauch der Einheit. Kosten für Zeiten ohne Mietverhältnis (Leerstand) trägt der Vermieter.",
       ...(u.items.some((i) => i.part !== "full")
-        ? [`Heiz- und Warmwasserkosten nach Heizkostenverordnung: Verbrauchskosten nach erfasstem Verbrauch (in der Regel ${heatingPct} %), Grundkosten nach Wohnfläche.`]
+        ? [`Heiz- und Warmwasserkosten nach Heizkostenverordnung: Verbrauchskosten nach erfasstem Verbrauch (in der Regel ${heatingPct} %), Grundkosten nach Wohn- bzw. Heizfläche.`]
         : []),
       ...(u.items.some((i) => i.apportion === "reading")
         ? ["Verbrauchskosten „lt. Ablesung“: Ihr Anteil am Verbrauch der Einheit aus den Zählerständen bei Ein- bzw. Auszug (Zwischenablesung), nicht nach Zeitanteil."]
         : []),
       ...(u.items.some((i) => i.apportion === "persons")
-        ? ["Personenjahre: Personenzahl × Anteil der Tage am Abrechnungszeitraum; Änderungen der Personenzahl und Mieterwechsel werden tagesgenau berücksichtigt."]
+        ? ["Personenmonate: Personenzahl × Monate; angefangene Monate zählen bei Einzug, Auszug oder geänderter Personenzahl nach Tagen."]
         : []),
       // CO2KostAufG § 7 Abs. 3 (#125): Ausweis der Aufteilung je Heizposition
       ...st.co2
@@ -261,6 +296,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
         .map((c) =>
           `CO2-Kostenaufteilung (CO2KostAufG) ${costName(c.costId)}: CO2-Kosten ${money2(c.cost)}, Ausstoß ${c.kg.toLocaleString("de-DE")} kg CO2 = ${c.kgPerM2.toLocaleString("de-DE")} kg/m² Fläche und Jahr, ${c.stage === null ? "Nichtwohngebäude: hälftige Teilung (§ 8 CO2KostAufG)" : `Stufe ${c.stage} von 10`}. ` +
           `Anteil Vermieter ${c.landlordPct} % = ${money2(c.landlordAmount)}, Anteil Mieter ${100 - c.landlordPct} %. Die umgelegten Heizkosten sind um den Vermieteranteil gekürzt.`),
+      ...(meters.length ? ["Liegen die Ablesungen nicht genau ein Jahr auseinander, ist der Verbrauch auf den Abrechnungszeitraum hochgerechnet und kann von der Differenz der Stände abweichen."] : []),
       "Einwendungen gegen diese Abrechnung sind spätestens bis zum Ablauf des zwölften Monats nach Zugang mitzuteilen (§ 556 Abs. 3 BGB).",
     ];
     return statementPdf({
@@ -278,6 +314,8 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
         usage: u.period ? `${fmt(u.period.from)} – ${fmt(u.period.to)}` : "",
       },
       rows,
+      meters,
+      s35a,
       allocated: u.allocated,
       prepayment: u.prepayment,
       balance: u.balance,
@@ -309,7 +347,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       .flatMap((c) => {
         const co2 = st.co2.find((x) => x.costId === c.id);
         return [
-          { label: costName(c.id), key: keyLabel(c.method), amount: c.amount },
+          { label: costName(c.id), key: costKeyText(c, st.keys, (m) => keyLabel(m)), amount: c.amount },
           // Vermieteranteil CO2 (#125) wird nicht umgelegt; so geht die Summe auf
           ...(co2?.landlordAmount ? [{ label: `abzgl. CO2-Anteil Vermieter (${co2.landlordPct} %)`, key: "", amount: -co2.landlordAmount }] : []),
         ];

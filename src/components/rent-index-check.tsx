@@ -28,6 +28,19 @@ export function reasonFor(c: RentCheck, locale: string, currency: string) {
   });
 }
 
+/** Was die Erhöhung begrenzt: Mietspiegel oder Kappungsgrenze, dazu eine laufende Sperrfrist. */
+export async function LimitText({ check: c, df, now }: { check: RentCheck; df: string; now: Date }) {
+  const t = await getTranslations("rentIndex");
+  const cap = c.lease.unit.building.property.rentCapPercent;
+  return (
+    <>
+      {c.limit ? (c.limit.by === "KAPPUNG" ? t("cap", { cap }) : t("limitIndex")) : "–"}
+      {c.limit?.reached && ` · ${t("limitReached")}`}
+      {c.requestFrom > now && <div className="text-xs text-muted-foreground">{t("limitLock", { date: date(c.requestFrom, df) })}</div>}
+    </>
+  );
+}
+
 /** Vergleichsmiete laut Mietspiegel auf der Vertragsseite (Issue 04). */
 export async function RentIndexCard({
   check: c,
@@ -119,8 +132,12 @@ export async function RentIndexCard({
             </dt>
             <dd className="font-medium">
               {c.suggestion != null
-                ? `${m(c.suggestion)} (+${m(c.suggestion - c.current)})`
+                ? `${m(c.suggestion)} (+${m(c.suggestion - c.current)}${c.increasePct != null ? `, +${c.increasePct.toLocaleString(locale)} %` : ""})`
                 : t("rentIndex.noIncrease")}
+            </dd>
+            <dt className="text-muted-foreground">{t("rentIndex.limit")}</dt>
+            <dd>
+              <LimitText check={c} df={df} now={new Date()} />
             </dd>
           </dl>
         )}

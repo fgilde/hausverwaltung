@@ -46,3 +46,12 @@ export function amountDeviation(r: ExpenseRuleLike, amount: number): number | nu
   if (!exp) return null;
   return Math.round(((amount - exp) / exp) * 1000) / 10;
 }
+
+/** Standard-Toleranz in %, wenn die Regel keine eigene hat. */
+export const DEFAULT_TOLERANCE_PCT = 5;
+
+/** Weicht der Betrag über die Toleranz hinaus vom erwarteten ab? */
+export function deviates(r: ExpenseRuleLike & { tolerancePct?: number | null }, amount: number): boolean {
+  const dev = amountDeviation(r, amount);
+  return dev != null && Math.abs(dev) > (r.tolerancePct ?? DEFAULT_TOLERANCE_PCT);
+}

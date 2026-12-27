@@ -14,6 +14,7 @@ import { clampSyncInterval, clampAttachMaxMb } from "@/lib/inbound";
 import type { ActionState } from "@/lib/schemas";
 import { tenantProfileFrom } from "@/lib/tenant-profile";
 import { parseGreetingStyle } from "@/lib/greeting";
+import { FLAG_DAYS_MAX } from "@/lib/flag-due";
 
 const str = (v: FormDataEntryValue | null) => {
   const x = String(v ?? "").trim();
@@ -69,6 +70,18 @@ export async function updatePartialConfig(_p: ActionState, fd: FormData): Promis
   return { ok: true };
 }
 
+// --- Umsätze „Zur Prüfung“: Standardfrist ---
+
+export async function updateReviewConfig(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole(["ADMIN"]);
+  const flagDays = Number(str(fd.get("flagDays")) ?? "");
+  if (!Number.isInteger(flagDays) || flagDays < 1 || flagDays > FLAG_DAYS_MAX) return { error: `Wiedervorlage: 1 bis ${FLAG_DAYS_MAX} Tage` };
+  await prisma.tenant.update({ where: { id: user.tenantId }, data: { flagDays } });
+  await audit(user, "UPDATE", "Tenant", user.tenantId, `Wiedervorlage Umsätze: ${flagDays} Tage`);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 // --- E-Mail-Benachrichtigungen (#77) ---
 
 export async function updateNotifyConfig(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -111,6 +124,7 @@ export async function updateStatementDefaults(_p: ActionState, fd: FormData): Pr
       statementTextDue: str(fd.get("statementTextDue")) || null,
       statementTextCredit: str(fd.get("statementTextCredit")) || null,
       letterFooter: str(fd.get("letterFooter")) || null,
+      letterHideSender: fd.get("letterHideSender") === "on",
     },
   });
   await audit(user, "UPDATE", "Tenant", user.tenantId, "Abrechnungs-Standards");
