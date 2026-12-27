@@ -86,6 +86,8 @@ export type StatementPdfInput = Head & {
   rows: StatementRow[];
   /** § 35a EStG */
   s35a?: S35aRow[];
+  /** Zählerstände der Einheit (#283), schon formatiert: Zähler, Anfang, Ende, Differenz */
+  meters?: string[][];
   allocated: number;
   prepayment: number;
   balance: number;
@@ -138,6 +140,13 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
       bold: true,
     },
   ]);
+
+  if (s.meters?.length) {
+    doc.moveDown(1);
+    keep(doc, mm(12 + 6 * s.meters.length));
+    doc.font("B").fontSize(10).text("Zählerstände der Einheit im Abrechnungszeitraum", mm(LEFT), doc.y).moveDown(0.3);
+    table(doc, [{ w: 60 }, { w: 40, align: "right" }, { w: 40, align: "right" }, { w: 25, align: "right" }], ["Zähler", "Anfang", "Ende", "Differenz"], s.meters);
+  }
 
   if (s.s35a?.length) {
     doc.moveDown(1);
@@ -232,12 +241,12 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
     where: { id: tenantId },
     select: {
       name: true, address: true, phone: true, email: true, smtpFrom: true, heatingConsumptionPct: true, currency: true,
-      statementTextDue: true, statementTextCredit: true, letterFooter: true,
+      statementTextDue: true, statementTextCredit: true, letterFooter: true, letterHideSender: true,
     },
   });
   const account = await paymentAccount(tenantId);
   const currency = t?.currency ?? "EUR";
-  const sender = { name: t?.name ?? "", lines: [...senderLines(t?.address).lines, ...tenantContact(t)], footer: t?.letterFooter };
+  const sender = { name: t?.name ?? "", lines: [...senderLines(t?.address).lines, ...tenantContact(t)], footer: t?.letterFooter, hideHead: t?.letterHideSender };
   // Verwaltung rechnet für einen anderen Eigentümer ab (#121)
   const ll = st.property.landlord;
   const landlord = ll ? `${ll.name}${ll.address ? `, ${ll.address.replace(/\s*\n\s*/g, ", ")}` : ""}, vertreten durch ${t?.name ?? ""}` : undefined;
@@ -250,6 +259,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const fmt = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "UTC" });
   const date = new Date().toLocaleDateString("de-DE");
   const costLabel = await getTranslations({ locale: "de", namespace: "costType" });
+  const meterLabel = await getTranslations({ locale: "de", namespace: "meterType" });
   const keyLabel = await getTranslations({ locale: "de", namespace: "allocationMethod" });
   const propertyLine = `${st.property.name}, ${st.property.street}, ${st.property.zip} ${st.property.city}`;
   const recipients = new Map(
@@ -259,18 +269,26 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
 
   const single = (u: (typeof units)[number]) => {
     const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare, st.keys, currency);
-    const s35a = s35aRows(u.items, st.costs, (k) => costLabel(k));
+    const s35a = s35aRows(u.items, st.costs, (k) => costLabel(k), currency, u.allocated ? (u.reduction ?? 0) / u.allocated : 0);
+    // nur wenn eine Position nach Verbrauch umgelegt wurde: Wasser- bzw. Wärmezähler passend zur Kostenart
+    const used = u.items.filter((i) => i.method === "CONSUMPTION").map((i) => st.costs.find((c) => c.id === i.costId)?.type ?? "");
+    const water = used.some((k) => k === "WASSER" || k === "ENTWAESSERUNG");
+    const heat = used.some((k) => k !== "WASSER" && k !== "ENTWAESSERUNG");
+    const val = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 3 });
+    const meters = (u.meters ?? [])
+      .filter((m) => (m.type === "WASSER_KALT" ? water : m.type === "WASSER_WARM" ? water || heat : heat))
+      .map((m) => [`${meterLabel(m.type)} ${m.serialNo}`, `${val(m.from.value)} (${fmt(m.from.date)})`, `${val(m.to.value)} (${fmt(m.to.date)})`, val(m.to.value - m.from.value)]);
     const first = recipients.get(u.renterPersonIds[0]) ?? [];
     const notes = [
       "Zeitanteil: Monate Ihres Nutzungszeitraums von 12 Monaten, bei Ein- oder Auszug im Laufe eines Monats Ihre Tage von den Tagen des Jahres; bei Verbrauchskosten Ihr Anteil am Verbrauch der Einheit. Kosten für Zeiten ohne Mietverhältnis (Leerstand) trägt der Vermieter.",
       ...(u.items.some((i) => i.part !== "full")
-        ? [`Heiz- und Warmwasserkosten nach Heizkostenverordnung: Verbrauchskosten nach erfasstem Verbrauch (in der Regel ${heatingPct} %), Grundkosten nach Wohnfläche.`]
+        ? [`Heiz- und Warmwasserkosten nach Heizkostenverordnung: Verbrauchskosten nach erfasstem Verbrauch (in der Regel ${heatingPct} %), Grundkosten nach Wohn- bzw. Heizfläche.`]
         : []),
       ...(u.items.some((i) => i.apportion === "reading")
         ? ["Verbrauchskosten „lt. Ablesung“: Ihr Anteil am Verbrauch der Einheit aus den Zählerständen bei Ein- bzw. Auszug (Zwischenablesung), nicht nach Zeitanteil."]
         : []),
       ...(u.items.some((i) => i.apportion === "persons")
-        ? ["Personenjahre: Personenzahl × Anteil der Tage am Abrechnungszeitraum; Änderungen der Personenzahl und Mieterwechsel werden tagesgenau berücksichtigt."]
+        ? ["Personenmonate: Personenzahl × Monate; angefangene Monate zählen bei Einzug, Auszug oder geänderter Personenzahl nach Tagen."]
         : []),
       // CO2KostAufG § 7 Abs. 3 (#125): Ausweis der Aufteilung je Heizposition
       ...st.co2
@@ -278,6 +296,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
         .map((c) =>
           `CO2-Kostenaufteilung (CO2KostAufG) ${costName(c.costId)}: CO2-Kosten ${money2(c.cost)}, Ausstoß ${c.kg.toLocaleString("de-DE")} kg CO2 = ${c.kgPerM2.toLocaleString("de-DE")} kg/m² Fläche und Jahr, ${c.stage === null ? "Nichtwohngebäude: hälftige Teilung (§ 8 CO2KostAufG)" : `Stufe ${c.stage} von 10`}. ` +
           `Anteil Vermieter ${c.landlordPct} % = ${money2(c.landlordAmount)}, Anteil Mieter ${100 - c.landlordPct} %. Die umgelegten Heizkosten sind um den Vermieteranteil gekürzt.`),
+      ...(meters.length ? ["Liegen die Ablesungen nicht genau ein Jahr auseinander, ist der Verbrauch auf den Abrechnungszeitraum hochgerechnet und kann von der Differenz der Stände abweichen."] : []),
       "Einwendungen gegen diese Abrechnung sind spätestens bis zum Ablauf des zwölften Monats nach Zugang mitzuteilen (§ 556 Abs. 3 BGB).",
     ];
     return statementPdf({
@@ -295,6 +314,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
         usage: u.period ? `${fmt(u.period.from)} – ${fmt(u.period.to)}` : "",
       },
       rows,
+      meters,
       s35a,
       allocated: u.allocated,
       prepayment: u.prepayment,

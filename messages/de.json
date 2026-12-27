@@ -402,7 +402,8 @@
     "rentPerSqm": "Kaltmiete/m²",
     "assignTenant": "Mieter zuordnen",
     "excludeFromOccupancy": "Nicht von mir vermietet",
-    "excludeFromOccupancyHint": "Zählt nicht in Belegung und Leerstand, z. B. fremdes Sondereigentum in der WEG oder ein mitvermieteter Stellplatz."
+    "excludeFromOccupancyHint": "Zählt nicht in Belegung und Leerstand, z. B. fremdes Sondereigentum in der WEG oder ein mitvermieteter Stellplatz.",
+    "currentTenant": "Mieter aktuell"
   },
   "unitDetail": {
     "meters": "Zähler",
@@ -1065,7 +1066,16 @@
     "building": "Gebäude",
     "wholeProperty": "Ganzes Objekt",
     "buildingHint": "Nur die Einheiten dieses Gebäudes tragen die Kosten, z. B. Zentralheizung oder Allgemeinstrom nur des Haupthauses.",
-    "onlyBuilding": "nur {name}"
+    "onlyBuilding": "nur {name}",
+    "copyPrev": "Aus Vorjahr übernehmen",
+    "copyPrevHint": "Legt die umlagefähigen Positionen des Vorjahres an, die noch fehlen. Der Betrag bleibt offen, bis er eingetragen ist.",
+    "amountOpen": "Betrag noch offen",
+    "internalNote": "Intern",
+    "internalNoteField": "Interner Kommentar (nicht in der Abrechnung)",
+    "sharesDiffer": "Summe der Anteile {sum}, Betrag {amount}",
+    "sumTenants": "Summe Mieter",
+    "sumLandlord": "Leerstand bzw. nicht umgelegte Anteile (Vermieter)",
+    "letterHideSender": "Briefkopf mit Name und Kontakt weglassen (eigenes Briefpapier)"
   },
   "costType": {
     "GRUNDSTEUER": "Grundsteuer",
@@ -1086,7 +1096,9 @@
     "SONSTIGE": "Sonstige",
     "INSTANDHALTUNG": "Instandhaltung",
     "VERWALTUNG": "Verwaltung",
-    "SCHULDZINSEN": "Schuldzinsen"
+    "SCHULDZINSEN": "Schuldzinsen",
+    "ALLGEMEINSTROM": "Allgemeinstrom",
+    "WINTERDIENST": "Schnee- und Eisbeseitigung"
   },
   "allocationMethod": {
     "AREA": "Wohnfläche",
@@ -1802,7 +1814,8 @@
       "missingType": "{type}: im Vorjahr {prev}, in diesem Jahr nicht erfasst.",
       "changedType": "{type}: {now} statt {prev} im Vorjahr ({pct} %)",
       "serviceGap": "{type}: Leistungszeiträume decken nur {days} von {total} Tagen ab.",
-      "noPrepayment": "{unit}: keine Vorauszahlung"
+      "noPrepayment": "{unit}: keine Vorauszahlung",
+      "movedOut": "{unit}: Alle Mieter sind seit {date} ausgezogen, der Mietvertrag hat aber kein Ende. Abgerechnet wird bis zum Ende des Zeitraums; Vertragsende eintragen, wenn der Vertrag beendet ist."
     },
     "checksTitle": "Prüfung vor dem Versand",
     "creditOpen": "Guthaben offen",
@@ -2210,7 +2223,7 @@
     }
   },
   "unitFile": {
-    "title": "Wohnungsakte",
+    "title": "Akte der Einheit",
     "yes": "Ja",
     "no": "Nein",
     "features": "Ausstattung",
@@ -2306,7 +2319,7 @@
     "plans": "Grundrisse",
     "noPlans": "Kein Grundriss hinterlegt.",
     "toDocuments": "Dokumente zu finden.",
-    "documents": "Dokumente der Wohnung",
+    "documents": "Dokumente der Einheit",
     "noDocuments": "Keine Dokumente an der Einheit, ihren Mietverträgen oder Maßnahmen.",
     "opt": {
       "flooring": {
@@ -2478,7 +2491,7 @@
   },
   "unitDossier": {
     "pdf": "Akte als PDF",
-    "title": "Wohnungsakte {unit}",
+    "title": "Akte der Einheit {unit}",
     "property": "Objekt",
     "unit": "Wohnung",
     "area": "Wohnfläche",

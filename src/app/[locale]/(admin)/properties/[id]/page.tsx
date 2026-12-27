@@ -84,8 +84,13 @@ export default async function PropertyDetailPage({
       startDate: { lte: now },
       OR: [{ endDate: null }, { endDate: { gte: now } }],
     },
-    include: { components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } } },
+    include: {
+      components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+      renters: { select: { person: { select: { firstName: true, lastName: true } } } },
+    },
   });
+  const tenantOf = (unitId: string) =>
+    activeLeases.filter((l) => l.unitId === unitId).flatMap((l) => l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim())).join(", ");
   const [customDefs, unitDefs] = await Promise.all([
     prisma.customFieldDef.findMany({
       where: { tenantId: user.tenantId, entity: "PROPERTY" },
@@ -388,6 +393,7 @@ export default async function PropertyDetailPage({
                     <TableRow>
                       <TableHead>{t("fields.label")}</TableHead>
                       <TableHead>{t("fields.type")}</TableHead>
+                      <TableHead>{t("units.currentTenant")}</TableHead>
                       <TableHead className="text-right">{t("fields.area")}</TableHead>
                       <TableHead className="text-right">{t("fields.rooms")}</TableHead>
                       <TableHead className="text-right">MEA</TableHead>
@@ -403,6 +409,7 @@ export default async function PropertyDetailPage({
                           </Link>
                         </TableCell>
                         <TableCell>{t(`unitType.${u.type}`)}</TableCell>
+                        <TableCell>{tenantOf(u.id)}</TableCell>
                         <TableCell className="text-right">{String(u.area)}</TableCell>
                         <TableCell className="text-right">
                           {u.rooms ? String(u.rooms) : t("common.none")}

@@ -14,7 +14,7 @@ export async function unassignPayment(tenantId: string, id: string): Promise<{ e
   const p = await prisma.payment.findFirst({
     where: { id, tenantId, splitFromId: null },
     include: {
-      costEntry: { include: { _count: { select: { bookings: true, documents: true } } } },
+      costEntry: { include: { property: { select: { name: true } }, _count: { select: { bookings: true, documents: true } } } },
       expenseRule: { select: { id: true, name: true, createdAt: true, _count: { select: { payments: true } } } },
       splits: { select: { chargeId: true, statementCredit: { select: { id: true } } } },
       statementCredit: { select: { id: true } }, measureCosts: { select: { id: true } }, partnerEntry: { select: { id: true, costEntryId: true } },
@@ -25,7 +25,7 @@ export async function unassignPayment(tenantId: string, id: string): Promise<{ e
   if (p.statementCredit || p.splits.some((s) => s.statementCredit)) return { error: "Die Buchung gehört zu einem ausgezahlten Guthaben einer Abrechnung" };
   if (p.partnerEntry?.costEntryId) return { error: "Zur Buchung gehört eine Auslage des Gesellschafters" };
   const entries = new Map(p.costBookings.map((b) => [b.costEntry.id, b.costEntry]));
-  for (const e of entries.values())
+  for (const e of [...entries.values(), ...(p.costEntry ? [p.costEntry] : [])])
     if (await prisma.statementRun.count({ where: { tenantId, propertyId: e.propertyId, year: e.year } })) return { error: `Die Abrechnung ${e.year} (${e.property.name}) ist schon festgeschrieben` };
   // im selben Zug wie die Prüfung entstanden = vom Assistenten angelegt
   const fresh = (d: Date) => !!p.reviewedAt && Math.abs(+d - +p.reviewedAt) < MINUTE;
@@ -37,7 +37,8 @@ export async function unassignPayment(tenantId: string, id: string): Promise<{ e
   await prisma.$transaction(async (tx) => {
     const c = p.costEntry;
     if (c) {
-      const byRule = p.expenseRule && c.note?.startsWith(`${p.expenseRule.name} · ${p.date.toISOString().slice(0, 10)}`);
+      // Notiz der Regelbuchung „<Name> · <Tag>“; der Name kann inzwischen geändert, die Regel gelöscht sein
+      const byRule = (p.expenseRule || p.autoAssigned) && c.note?.includes(` · ${p.date.toISOString().slice(0, 10)}`);
       if ((fresh(c.createdAt) || byRule) && c._count.bookings === 0 && c._count.documents === 0) await tx.costEntry.delete({ where: { id: c.id } });
       else await tx.costEntry.update({ where: { id: c.id }, data: { paymentId: null } });
     }

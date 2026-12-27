@@ -4,6 +4,8 @@
 export const COST_TYPES = [
   "GRUNDSTEUER", "WASSER", "ENTWAESSERUNG", "HEIZUNG", "WARMWASSER", "AUFZUG", "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG",
   "GARTENPFLEGE", "BELEUCHTUNG", "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
+  // neue Arten nur hinten anfügen: die Reihenfolge bestimmt DEFAULT_TYPE_NUMBER
+  "ALLGEMEINSTROM", "WINTERDIENST",
 ] as const;
 export type CostTypeKey = (typeof COST_TYPES)[number];
 
@@ -38,10 +40,12 @@ export const TYPE_METHOD_DEFAULT: Record<CostTypeKey, string> = {
   GRUNDSTEUER: "AREA", WASSER: "PERSONS", ENTWAESSERUNG: "PERSONS", HEIZUNG: "CONSUMPTION", WARMWASSER: "CONSUMPTION", AUFZUG: "UNITS",
   STRASSENREINIGUNG: "AREA", MUELL: "PERSONS", GEBAEUDEREINIGUNG: "AREA", GARTENPFLEGE: "AREA", BELEUCHTUNG: "AREA", SCHORNSTEIN: "AREA",
   VERSICHERUNG: "AREA", HAUSWART: "AREA", KABEL: "UNITS", INSTANDHALTUNG: "AREA", VERWALTUNG: "UNITS", SCHULDZINSEN: "AREA", SONSTIGE: "AREA",
+  ALLGEMEINSTROM: "AREA", WINTERDIENST: "AREA",
 };
 /** § 35a EStG je Kostenart ohne eigene Vorgabe */
 export const TYPE_S35A_DEFAULT: Partial<Record<CostTypeKey, "DIENSTLEISTUNG" | "HANDWERKER">> = {
   GEBAEUDEREINIGUNG: "DIENSTLEISTUNG", GARTENPFLEGE: "DIENSTLEISTUNG", HAUSWART: "DIENSTLEISTUNG", SCHORNSTEIN: "HANDWERKER",
+  WINTERDIENST: "DIENSTLEISTUNG",
 };
 
 export type TypeSetting = {
@@ -88,8 +92,8 @@ export function typeLabelWith(types: TypeSetting[] | undefined, typeLabel: (t: s
   return (t: string) => numbered(nums.get(t), typeLabel(t));
 }
 
-/** Optionen: eigene und Standardkonten zusammen nach Nummer (ohne Nummer zuletzt), dann nach Name. */
-export function accountOptions(accounts: CostAccountLike[], typeLabel: (t: string) => string, keep?: string | null, types?: TypeSetting[]) {
+/** Optionen: eigene und Standardkonten zusammen nach Nummer (ohne Nummer zuletzt), dann nach Name; `byName` alphabetisch mit dem Namen vorn (#280). */
+export function accountOptions(accounts: CostAccountLike[], typeLabel: (t: string) => string, keep?: string | null, types?: TypeSetting[], byName = false) {
   const nums = new Map((types ?? []).map((x) => [x.type as string, x.number]));
   const rows = [
     ...accounts
@@ -101,8 +105,8 @@ export function accountOptions(accounts: CostAccountLike[], typeLabel: (t: strin
     }),
   ];
   return rows
-    .sort((a, b) => (a.n ?? Infinity) - (b.n ?? Infinity) || a.name.localeCompare(b.name))
-    .map(({ value, label }) => ({ value, label }));
+    .sort((a, b) => (byName ? 0 : (a.n ?? Infinity) - (b.n ?? Infinity)) || a.name.localeCompare(b.name))
+    .map(({ n, name, value, label }) => ({ value, label: byName && n != null ? `${name} (${n})` : label }));
 }
 
 /**

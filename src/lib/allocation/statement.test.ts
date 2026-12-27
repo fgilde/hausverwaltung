@@ -336,9 +336,27 @@ describe("personSlices (#90)", () => {
       2026,
     );
     expect(s).toEqual([
-      { leaseId: "vor", persons: 2, fraction: 181 / 365 },
-      { leaseId: "nach", persons: 1, fraction: 184 / 365 },
+      { leaseId: "vor", persons: 2, fraction: 0.5 },
+      { leaseId: "nach", persons: 1, fraction: 0.5 },
     ]);
+  });
+
+  it("2 Erwachsene + halbes Kind ab Juli ergibt glatte Personenmonate, angefangene Monate nach Tagen (#278, #282)", () => {
+    const months = (occ: { validFrom: Date; persons: number }[]) =>
+      personSlices([{ id: "l", startDate: d("2020-01-01"), endDate: null, personCount: 2, occupancies: occ }], 2025).reduce((a, x) => a + x.persons * x.fraction * 12, 0);
+    expect(months([{ validFrom: d("2025-07-01"), persons: 2.5 }])).toBeCloseTo(27, 10);
+    expect(months([{ validFrom: d("2025-07-17"), persons: 2.5 }])).toBeCloseTo(24 + 0.5 * (15 / 31 + 5), 10);
+  });
+
+  it("Einheit ohne Personenscheiben (Stellplatz) trägt bei Umlage nach Personen nichts (#281)", () => {
+    const { lines } = buildStatement(
+      [
+        { id: "w", label: "W", area: 50, persons: 2, personSlices: [{ leaseId: "lw", persons: 2, fraction: 1 }], leases: fy("lw") },
+        { id: "s", label: "S", area: 12, persons: 1, personSlices: [], leases: fy("ls") },
+      ],
+      [{ id: "c", amount: 100, method: "PERSONS", umlagefaehig: true }],
+    );
+    expect(lines.map((l) => l.allocated)).toEqual([100, 0]);
   });
 
   it("Änderung im laufenden Vertrag (Partner zieht am 01.10. ein)", () => {
@@ -347,8 +365,8 @@ describe("personSlices (#90)", () => {
       2026,
     );
     expect(s).toEqual([
-      { leaseId: "l", persons: 1, fraction: 273 / 365 },
-      { leaseId: "l", persons: 2, fraction: 92 / 365 },
+      { leaseId: "l", persons: 1, fraction: 0.75 },
+      { leaseId: "l", persons: 2, fraction: 0.25 },
     ]);
   });
 
@@ -358,8 +376,8 @@ describe("personSlices (#90)", () => {
       2026,
     );
     expect(s).toEqual([
-      { leaseId: "l", persons: 3, fraction: 90 / 365 },
-      { leaseId: null, persons: 1, fraction: 275 / 365 },
+      { leaseId: "l", persons: 3, fraction: 0.25 },
+      { leaseId: null, persons: 1, fraction: 0.75 },
     ]);
   });
 });
@@ -501,7 +519,7 @@ describe("Umlageschlüssel: Heizfläche, Zimmer, eigene Schlüssel, zwei Schlüs
     // 2025: 1 ab 01.01., 0 ab 02.07. (Tag 183 von 365)
     const v = keyValueInYear([{ validFrom: new Date(Date.UTC(2020, 0, 1)), value: 1 }, { validFrom: new Date(Date.UTC(2025, 6, 2)), value: 0 }], 2025);
     expect(v).toBeCloseTo(182 / 365, 6);
-    expect(keyValueInYear([{ validFrom: new Date(Date.UTC(2026, 0, 1)), value: 5 }], 2025)).toBe(0);
+    expect(keyValueInYear([{ validFrom: new Date(Date.UTC(2026, 0, 1)), value: 5 }], 2025)).toBe(5); // erst später erfasst: gilt auch davor
     expect(keyValueInYear([{ validFrom: new Date(Date.UTC(2025, 4, 1)), value: 2 }], 2025, 5)).toBe(2);
   });
 });

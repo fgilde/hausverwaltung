@@ -81,10 +81,10 @@ function basisText(i: StatementItem, keys?: KeyNames): string {
     case "UNITS":
       return `${num(i.unitBasis, 0)} von ${num(i.totalBasis, 0)} Einheiten`;
     case "PERSONS":
-      // mit Zeitscheiben: Personen × Anteil der Tage (#90)
+      // mit Zeitscheiben: Personen × Monate (#90, #287); gespeichert sind Personenjahre
       return i.apportion === "persons"
-        ? `${num(i.unitBasis)} von ${num(i.totalBasis)} Personenjahren`
-        : `${num(i.unitBasis, 0)} von ${num(i.totalBasis, 0)} Personen`;
+        ? `${num(i.unitBasis * 12)} von ${num(i.totalBasis * 12)} Personenmonaten`
+        : `${num(i.unitBasis, 1)} von ${num(i.totalBasis, 1)} Personen`;
     case "CONSUMPTION":
       return `${num(i.unitBasis)} von ${num(i.totalBasis)}`;
     case "MEA":
@@ -96,7 +96,7 @@ function basisText(i: StatementItem, keys?: KeyNames): string {
   }
 }
 
-/** Zeitanteil, leer wenn das Mietverhältnis die Position ganz trägt; bei Personen steckt er in den Personenjahren. */
+/** Zeitanteil, leer wenn das Mietverhältnis die Position ganz trägt; bei Personen steckt er in den Personenmonaten. */
 function shareText(i: StatementItem, timeShare: string): string {
   if (i.apportion === "persons" || i.leaseFactor >= 1 - 1e-9) return "";
   if (i.apportion === "months") return timeShare;
@@ -114,7 +114,8 @@ export function statementRows(
   currency: Currency = "EUR",
 ): StatementRow[] {
   const byId = new Map(costs.map((c) => [c.id, c]));
-  return items.map((i) => {
+  // Stellplatz ohne Personen: keine Zeile „0 von …“ (#281)
+  return items.filter((i) => i.method !== "PERSONS" || i.unitBasis || i.amount).map((i) => {
     const c = byId.get(i.costId);
     const name = c ? costTitle(c, costLabel, currency) : i.costId;
     // Externe Abrechnung (#120): „lt. Abrechnung ista vom 12.03.2026“
@@ -144,13 +145,18 @@ export function s35aRows(
   items: StatementItem[],
   costs: (CostRef & { amount: number; s35aKind?: "DIENSTLEISTUNG" | "HANDWERKER" | null; s35aAmount?: number | null })[],
   costLabel: (type: string) => string,
+  currency: Currency = "EUR",
+  /** Minderungsquote 0..1: gemindert gezahlte Kosten sind auch nur gemindert begünstigt */
+  reduction = 0,
 ): S35aRow[] {
   const out: S35aRow[] = [];
   for (const c of costs) {
     if (!c.s35aKind || !c.s35aAmount || !c.amount) continue;
     const mine = items.filter((i) => i.costId === c.id).reduce((a, i) => a + i.amount, 0);
     if (!mine) continue;
-    out.push({ label: costTitle(c, costLabel), kind: c.s35aKind, total: c.s35aAmount, share: Math.round(mine * (c.s35aAmount / c.amount) * 100) / 100 });
+    // nach einer Gutschrift können die erfassten Arbeitskosten über dem Betrag liegen
+    const labour = c.amount > 0 ? Math.min(c.s35aAmount, c.amount) : c.s35aAmount;
+    out.push({ label: costTitle(c, costLabel, currency), kind: c.s35aKind, total: labour, share: Math.round(mine * (labour / c.amount) * (1 - reduction) * 100) / 100 });
   }
   return out;
 }

@@ -51,7 +51,8 @@ export async function loadKeyOverview(tenantId: string, propertyId: string, at: 
       heatingArea: u.heatingArea == null ? null : Number(u.heatingArea),
       rooms: u.rooms == null ? null : Number(u.rooms),
       mea: u.mea,
-      persons: lease ? (occ?.persons ?? lease.personCount) : null,
+      // Stellplatz und Keller zählen in der Abrechnung nicht nach Personen (#281)
+      persons: lease && u.type !== "STELLPLATZ" && u.type !== "KELLER" ? (occ?.persons ?? lease.personCount) : null,
       lease: lease
         ? {
             id: lease.id,

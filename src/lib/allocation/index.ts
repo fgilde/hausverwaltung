@@ -60,7 +60,9 @@ export function allocate(
   method: AllocationMethod,
   participants: AllocationParticipant[],
 ): AllocationResult[] {
-  const weights = participants.map((p) => baseWeight(p, method) * (p.timeFactor ?? 1));
+  const raw0 = participants.map((p) => baseWeight(p, method) * (p.timeFactor ?? 1));
+  // Gutschrift mit negativen Festanteilen: es zählt nur das Verhältnis
+  const weights = raw0.reduce((a, b) => a + b, 0) < 0 ? raw0.map((w) => -w) : raw0;
   const sumW = weights.reduce((a, b) => a + b, 0);
 
   if (sumW <= 0) {

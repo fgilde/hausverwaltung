@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { getToken } from "next-auth/jwt";
 import { signOut, updateSession } from "@/auth";
 import { MIN_PASSWORD_LENGTH, passwordTooShort } from "@/lib/password";
+import { passwordVersion } from "@/lib/session-check";
 import { ssoLogoutUrl } from "@/lib/sso";
 import { routing } from "@/i18n/routing";
 
@@ -24,11 +25,12 @@ export async function changePassword(_p: ActionState, fd: FormData): Promise<Act
   if (!dbUser || !(await bcrypt.compare(current, dbUser.passwordHash))) {
     return { error: "Aktuelles Passwort ist falsch." };
   }
-  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 10) } });
+  const passwordHash = await bcrypt.hash(next, 10);
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
   await audit(user, "UPDATE", "User", user.id, "Passwort geändert");
   // Andere Sitzungen dieses Benutzers enden (Passwortstand im Token passt nicht mehr), die eigene
   // bekommt den neuen Stand.
-  await updateSession({});
+  await updateSession({ pwv: passwordVersion(passwordHash) } as Parameters<typeof updateSession>[0]);
   return { ok: true };
 }
 

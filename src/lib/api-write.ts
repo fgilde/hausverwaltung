@@ -10,7 +10,9 @@ import { editPayment, deletePayment } from "@/lib/payment-edit";
 import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
 import { syncCostAmount } from "@/lib/cost-booking-db";
+import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules } from "@/lib/scope-delete";
 import { sanitizeMailHtml } from "@/server/mail-sanitize";
+import { reductionError, type RentReductionLike } from "@/lib/rent-components";
 import { BUILDING_NOT_FOUND, BUILDING_ONLY_PROPERTY_METER, buildingInProperty, costBuildingError } from "@/lib/building-scope";
 
 // Generische, mandanten-gescopte Schreibschicht für REST-API + MCP.
@@ -34,7 +36,7 @@ type Def = {
   update?: z.ZodTypeAny; // fehlt → nicht aktualisierbar
   relations?: Record<string, string>; // Feld → Delegate für Tenant-Prüfung
   custom?: boolean; // Json-Feld `custom` erlaubt
-  special?: "lease" | "resolution" | "agenda" | "user" | "document" | "ticket" | "payment" | "cost" | "subcommunity" | "costAccount" | "costBooking";
+  special?: "lease" | "resolution" | "agenda" | "user" | "document" | "ticket" | "payment" | "cost" | "subcommunity" | "costAccount" | "costBooking" | "rentReduction";
   upsertBy?: string[]; // Felder für Upsert-Where (statt create)
 };
 
@@ -98,6 +100,11 @@ export const REGISTRY: Record<string, Def> = {
   occupancy: { model: "leaseOccupancy", create: S.occupancySchema, relations: { leaseId: "lease" }, upsertBy: ["leaseId", "validFrom"] },
   component: { model: "rentComponent", create: S.rentComponentSchema, relations: { leaseId: "lease" } },
   adjustment: { model: "rentAdjustment", create: S.rentAdjustmentSchema, relations: { leaseId: "lease" } },
+  // Mietminderung (#265): erzeugte Sollstellungen werden nachgezogen, der Vertrag bleibt beim Ändern
+  "rent-reduction": {
+    model: "rentReduction", create: S.rentReductionSchema, update: S.rentReductionSchema.omit({ leaseId: true }),
+    relations: { leaseId: "lease" }, special: "rentReduction",
+  },
   deposit: { model: "deposit", create: S.depositSchema, relations: { leaseId: "lease", accountId: "account" }, upsertBy: ["leaseId"] },
   account: { model: "account", create: S.accountSchema, update: S.accountSchema },
   // Zeitraum, Fälligkeit, Betrag, Text ändern (#132); Zahlungen bleiben zugeordnet
@@ -159,7 +166,8 @@ function normalize(body: Record<string, unknown>, custom: boolean) {
     if (v === null || v === undefined || k === "custom") continue;
     // Listen einfacher Werte (z. B. tags) bleiben Listen, sonst würde ["a"] zum Text '["a"]'
     if (Array.isArray(v) && v.every((x) => x === null || typeof x !== "object")) out[k] = v.filter((x) => x != null).map(String);
-    else out[k] = typeof v === "object" ? JSON.stringify(v) : String(v);
+    // 512.125 als Zahl ist eindeutig; als Text sähe es wie ein Tausenderpunkt aus
+    else out[k] = typeof v === "object" ? JSON.stringify(v) : typeof v === "number" ? String(v).replace(/(\.\d{3})$/, "$10") : String(v);
   }
   const customData = custom && body?.custom && typeof body.custom === "object" ? (body.custom as Record<string, unknown>) : undefined;
   return { out, customData };
@@ -276,6 +284,7 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   }
 
   if (def.special === "cost") {
+    if (data.method === "KEY") throw new ApiWriteError(KEY_ONLY_UI, 400);
     const pe = servicePeriodError(data.serviceStart as Date | undefined, data.serviceEnd as Date | undefined);
     if (pe) throw new ApiWriteError(pe, 400);
     const s = await costShares(tenantId, String(data.propertyId), String(data.method), sharesOf(body));
@@ -291,6 +300,16 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
     }
     const row = await db.costBooking.create({ data: { ...data, tenantId } });
     await syncCostAmount(tenantId, String(data.costEntryId));
+    return { id: row.id };
+  }
+
+  if (def.special === "rentReduction") {
+    const err = reductionError(data);
+    if (err) throw new ApiWriteError(err, 400);
+    const leaseId = String(data.leaseId);
+    const before = await reductionsOf(tenantId, leaseId);
+    const row = await db.rentReduction.create({ data: { ...data, tenantId } });
+    await syncReductions(tenantId, leaseId, before);
     return { id: row.id };
   }
 
@@ -356,6 +375,13 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
     ? await db.costEntry.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, propertyId: true, method: true } })
     : null;
   if (def.special === "cost" && !before) throw new ApiWriteError("Nicht gefunden", 404);
+  if (def.special === "cost" && data.method) {
+    if (data.method === "KEY") throw new ApiWriteError(KEY_ONLY_UI, 400);
+    // neuer Schlüssel ersetzt auch den eigenen und den zweiten
+    Object.assign(data, { keyId: null, method2: null, key2Id: null, share1Pct: null });
+  }
+  // anderes Objekt: das bisherige Gebäude gehört nicht dazu
+  if (before && data.propertyId && data.propertyId !== before.propertyId && !("buildingId" in data)) data.buildingId = null;
   if ((entity === "cost" || entity === "meter") && data.buildingId) {
     const cur = await db[def.model].findFirst({ where: { id, tenantId: p.tenantId }, select: { propertyId: true, ...(entity === "meter" ? { unitId: true } : {}) } });
     if (!cur) throw new ApiWriteError("Nicht gefunden", 404);
@@ -381,6 +407,16 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
       throw new ApiWriteError("unitShares: bei Schlüssel CUSTOM mindestens eine Einheit angeben", 400);
     }
   }
+  let reductions: { leaseId: string; before: RentReductionLike[] } | null = null;
+  if (def.special === "rentReduction") {
+    // null oder "" leert ein Feld (z. B. Wechsel von Prozent auf Betrag); geprüft wird der zusammengeführte Stand
+    for (const k of ["from", "to", "pct", "amount", "reason"]) if (body && k in body && data[k] === undefined) data[k] = null;
+    const cur = await db.rentReduction.findFirst({ where: { id, tenantId: p.tenantId } });
+    if (!cur) throw new ApiWriteError("Nicht gefunden", 404);
+    const err = reductionError({ ...cur, ...data });
+    if (err) throw new ApiWriteError(err, 400);
+    reductions = { leaseId: cur.leaseId, before: await reductionsOf(p.tenantId, cur.leaseId) };
+  }
   if (!Object.keys(data).length && !customData && !shares) throw new ApiWriteError("Keine Felder zum Ändern", 400);
   if (Object.keys(data).length || customData) {
     const res = await db[def.model].updateMany({
@@ -399,6 +435,7 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
     const b = await db.costBooking.findFirst({ where: { id, tenantId: p.tenantId }, select: { costEntryId: true } });
     if (b) await syncCostAmount(p.tenantId, b.costEntryId);
   }
+  if (reductions) await syncReductions(p.tenantId, reductions.leaseId, reductions.before);
   if (def.special === "costAccount" && data.costType) {
     await db.$transaction([
       db.costEntry.updateMany({ where: { tenantId: p.tenantId, accountId: id }, data: { type: data.costType } }),
@@ -409,6 +446,16 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   const changed = [...Object.keys(data), ...(customData ? ["custom"] : []), ...(shares ? ["unitShares"] : [])];
   await audit(actorOf(p), "UPDATE", def.model[0].toUpperCase() + def.model.slice(1), id, `API: ${changed.join(", ")}`);
   return { id, updated: 1 };
+}
+
+const KEY_ONLY_UI = "method: eigene Schlüssel (KEY) lassen sich nur in der Oberfläche zuweisen";
+
+const reductionsOf = (tenantId: string, leaseId: string): Promise<RentReductionLike[]> => db.rentReduction.findMany({ where: { tenantId, leaseId } });
+
+/** Sollstellungen nach geänderter Minderung nachziehen; erst hier geladen, weil api-ops dieses Modul importiert. */
+async function syncReductions(tenantId: string, leaseId: string, before: RentReductionLike[]) {
+  const { syncReductionCharges } = await import("@/lib/api-ops");
+  await syncReductionCharges(tenantId, leaseId, before);
 }
 
 /** Gebäude einer Kostenposition bzw. eines Zählers am Objekt: muss zum selben Objekt gehören. */
@@ -526,12 +573,24 @@ export async function apiDelete(p: ApiPrincipal, entity: string, id: string) {
     return { id, deleted: 1 };
   }
 
+  if (def.special === "rentReduction") {
+    const r = await db.rentReduction.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, leaseId: true } });
+    if (!r) throw new ApiWriteError("Nicht gefunden", 404);
+    const before = await reductionsOf(p.tenantId, r.leaseId);
+    await db.rentReduction.delete({ where: { id: r.id } });
+    await syncReductions(p.tenantId, r.leaseId, before);
+    return { id, deleted: 1 };
+  }
+
   // Teilbetrag zurück an die ursprüngliche Zahlung wie in der Oberfläche (#131)
   if (def.special === "payment") {
     if (!(await deletePayment(p.tenantId, id))) throw new ApiWriteError("Nicht gefunden", 404);
     return { id, deleted: 1 };
   }
 
+  if (def.model === "building" && (await buildingHasCosts(p.tenantId, id))) throw new ApiWriteError(BUILDING_HAS_COSTS, 409);
+  if (def.model === "building") await pauseUnitRules(p.tenantId, { buildingId: id });
+  if (def.model === "unit") await pauseUnitRules(p.tenantId, { id });
   const res = await db[def.model].deleteMany({ where: { id, tenantId: p.tenantId } });
   if (res.count === 0) throw new ApiWriteError("Nicht gefunden", 404);
   return { id, deleted: res.count };

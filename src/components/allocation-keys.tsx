@@ -107,7 +107,7 @@ export async function PersonsDialog({
       <HistoryList rows={rows} remove={deleteOccupancy} df={df} />
       <div className="grid grid-cols-2 gap-3">
         <TextField name="validFrom" label={t("allocKeys.validFrom")} type="date" defaultValue={today()} />
-        <TextField name="persons" label={t("leases.personCount")} type="number" />
+        <TextField name="persons" label={t("leases.personCount")} type="number" step="0.5" />
       </div>
       <TextField name="note" label={t("allocKeys.note")} required={false} />
     </CrudDialog>

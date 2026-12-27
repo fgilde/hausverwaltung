@@ -3,6 +3,7 @@
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { passwordVersion } from "@/lib/session-check";
 import { requireRole, assignableRoles, canDeleteUser } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { updateSession } from "@/auth";
@@ -107,10 +108,11 @@ export async function resetPassword(_p: ActionState, fd: FormData): Promise<Acti
   if (target.id !== actor.id && !assignableRoles(actor.role).includes(target.role)) {
     return { error: "Keine Berechtigung." };
   }
-  await prisma.user.update({ where: { id: target.id }, data: { passwordHash: await bcrypt.hash(password, 10) } });
+  const passwordHash = await bcrypt.hash(password, 10);
+  await prisma.user.update({ where: { id: target.id }, data: { passwordHash } });
   await audit(actor, "UPDATE", "User", target.id, `Passwort zurückgesetzt: ${target.name}`);
   // Sitzungen des Benutzers enden damit; beim eigenen Passwort bleibt die aktuelle bestehen
-  if (target.id === actor.id) await updateSession({});
+  if (target.id === actor.id) await updateSession({ pwv: passwordVersion(passwordHash) } as Parameters<typeof updateSession>[0]);
   return { ok: true };
 }
 

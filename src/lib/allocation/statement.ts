@@ -39,7 +39,7 @@ export interface LeaseSlice {
 }
 
 /** Zeitscheibe mit Personenzahl (#90): ein Mietverhältnis bzw. Leerstand (leaseId null)
- *  mit `persons` Personen für `fraction` des Abrechnungsjahres (Tage / Tage im Jahr). */
+ *  mit `persons` Personen für `fraction` des Abrechnungsjahres (Monate / 12). */
 export interface PersonSlice {
   leaseId: string | null;
   persons: number;
@@ -57,8 +57,8 @@ export interface UnitInput {
   keys?: Record<string, number>;
   /** Personenzahl fürs ganze Jahr; ersetzt durch personSlices, wenn vorhanden. */
   persons: number;
-  /** Personenzahl je Zeitraum (#90). Gesetzt → Umlage nach Personen tagesgenau nach
-   *  Personen × Zeitanteil; jedes Mietverhältnis trägt genau seine Personen-Tage. */
+  /** Personenzahl je Zeitraum (#90). Gesetzt → Umlage nach Personen × Zeitanteil;
+   *  jedes Mietverhältnis trägt genau seine Personenmonate. Leer → trägt nichts (Stellplatz). */
   personSlices?: PersonSlice[];
   mea?: number;
   consumption?: number; // gemessener Heiz-/Warmwasserverbrauch (Einheiten)
@@ -270,7 +270,7 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
       // Anteil je Position einstellbar (Default 70 %, 100 % = rein nach Verbrauch).
       const share = Math.min(1, Math.max(0, cost.consumptionShare ?? HEATING_CONSUMPTION_SHARE));
       const consAmount = amount * share;
-      spread(cost, "base", "AREA", amount - consAmount, scope);
+      spread(cost, "base", cost.method === "HEATING_AREA" ? "HEATING_AREA" : "AREA", amount - consAmount, scope);
       spread(cost, "consumption", "CONSUMPTION", consAmount, scope);
     } else {
       // Nicht-Heizung, oder Heizung ohne Verbrauchsdaten → nach gewählter Methode. Verbrauch ohne
@@ -362,8 +362,22 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
 const DAY = 86_400_000;
 const dayOf = (d: Date) => Math.floor(d.getTime() / DAY);
 
+/** Anteil der Tage [from, to) am Jahr in Monaten: ein voller Monat zählt 1/12, angefangene nach ihren Tagen (#282). */
+function monthsShare(from: number, to: number): number {
+  let months = 0;
+  for (let at = from; at < to; ) {
+    const d = new Date(at * DAY);
+    const start = dayOf(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)));
+    const next = dayOf(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)));
+    const end = Math.min(to, next);
+    months += (end - at) / (next - start);
+    at = end;
+  }
+  return months / 12;
+}
+
 /**
- * Personen-Zeitscheiben einer Einheit im Jahr (#90), tagesgenau: je Mietverhältnis die
+ * Personen-Zeitscheiben einer Einheit im Jahr (#90) nach Personenmonaten: je Mietverhältnis die
  * Personenzahl ab Vertragsbeginn bzw. ab jeder Änderung, dazu der Leerstand. Leerstand
  * zählt mit der Personenzahl des letzten Mietverhältnisses (1 ohne Vertrag), wie bisher,
  * und wird vom Vermieter getragen.
@@ -375,7 +389,6 @@ export function personSlices(
 ): PersonSlice[] {
   const y0 = dayOf(new Date(Date.UTC(year, startMonth - 1, 1)));
   const y1 = dayOf(new Date(Date.UTC(year + 1, startMonth - 1, 1))); // exklusiv
-  const yearDays = y1 - y0;
   const slices: PersonSlice[] = [];
   let leased = 0;
   for (const l of leases) {
@@ -393,15 +406,15 @@ export function personSlices(
         continue;
       }
       if (at >= to) break;
-      slices.push({ leaseId: l.id, persons, fraction: (at - cursor) / yearDays });
+      slices.push({ leaseId: l.id, persons, fraction: monthsShare(cursor, at) });
       cursor = at;
       persons = c.persons;
     }
-    slices.push({ leaseId: l.id, persons, fraction: (to - cursor) / yearDays });
-    leased += to - from;
+    slices.push({ leaseId: l.id, persons, fraction: monthsShare(cursor, to) });
+    leased += monthsShare(from, to);
   }
-  const vacant = yearDays - Math.min(yearDays, leased);
-  if (vacant > 0) slices.push({ leaseId: null, persons: leases.at(-1)?.personCount ?? 1, fraction: vacant / yearDays });
+  const vacant = 1 - leased;
+  if (vacant > 1e-9) slices.push({ leaseId: null, persons: leases.at(-1)?.personCount ?? 1, fraction: vacant });
   return slices;
 }
 
@@ -426,7 +439,8 @@ export function leaseYearShare(start: Date, end: Date | null, year: number, star
 
 /**
  * Zeitgewichteter Wert eines eigenen Schlüssels im Abrechnungszeitraum (WISO: Wert „ab“ Datum).
- * Werte vor Beginn gelten bis zur nächsten Änderung; vor dem ersten Wert zählt 0.
+ * Werte vor Beginn gelten bis zur nächsten Änderung. Der erste Wert gilt auch für die Zeit davor: sonst
+ * hinge die Verteilung daran, wann er erfasst wurde. Kam etwas später dazu, vorher 0 eintragen.
  */
 export function keyValueInYear(values: { validFrom: Date; value: number }[], year: number, startMonth = 1): number {
   const y0 = dayOf(new Date(Date.UTC(year, startMonth - 1, 1)));
@@ -434,7 +448,7 @@ export function keyValueInYear(values: { validFrom: Date; value: number }[], yea
   const sorted = [...values].sort((a, b) => a.validFrom.getTime() - b.validFrom.getTime());
   let sum = 0;
   for (let i = 0; i < sorted.length; i++) {
-    const from = Math.max(y0, dayOf(sorted[i].validFrom));
+    const from = i === 0 ? y0 : Math.max(y0, dayOf(sorted[i].validFrom));
     const to = Math.min(y1, i + 1 < sorted.length ? dayOf(sorted[i + 1].validFrom) : y1);
     if (to > from) sum += sorted[i].value * (to - from);
   }

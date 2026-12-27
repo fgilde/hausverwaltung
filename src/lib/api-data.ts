@@ -130,6 +130,7 @@ export async function listLeases(tenantId: string) {
       unit: { include: { building: { include: { property: { select: { name: true } } } } } },
       renters: { include: { person: { select: { firstName: true, lastName: true } } } },
       components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+      reductions: { orderBy: { from: "asc" } },
     },
     orderBy: { startDate: "desc" },
   });
@@ -145,6 +146,11 @@ export async function listLeases(tenantId: string) {
     personCount: l.personCount,
     paymentReference: l.paymentReference,
     components: l.components.map((c) => ({ type: c.type, amount: num(c.amount), effectiveDate: c.effectiveDate ? day(c.effectiveDate) : null, endDate: c.endDate ? day(c.endDate) : null })),
+    // Mietminderungen (#265), ändern über Entität rent-reduction
+    reductions: l.reductions.map((r) => ({
+      id: r.id, from: day(r.from), to: r.to ? day(r.to) : null,
+      pct: r.pct == null ? null : num(r.pct), amount: r.amount == null ? null : num(r.amount), warm: r.warm, reason: r.reason,
+    })),
     startDate: l.startDate.toISOString().slice(0, 10),
     endDate: l.endDate ? l.endDate.toISOString().slice(0, 10) : null,
     custom: l.custom,

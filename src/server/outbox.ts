@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import type { SessionUser } from "@/lib/rbac";
@@ -32,8 +33,38 @@ export async function outboxSchedule(tenantId: string): Promise<Date | null> {
   return min === null || min === undefined ? null : new Date(Date.now() + min * 60_000);
 }
 
+/**
+ * Entwurf oder fehlgeschlagene Mail ändern (#244), danach wieder Entwurf. documentIds ersetzt die
+ * Anhänge, ohne Angabe bleiben sie. Liefert die Fehlermeldung oder null.
+ */
+export async function updateEmailDraft(actor: SessionUser, id: string, data: Prisma.EmailMessageUpdateManyMutationInput, documentIds?: string[]): Promise<string | null> {
+  const { tenantId } = actor;
+  if (documentIds?.length) {
+    const count = await prisma.document.count({ where: { id: { in: documentIds }, tenantId } });
+    if (count !== documentIds.length) return "Dokument nicht gefunden";
+  }
+  const updated = await prisma.$transaction(async (tx) => {
+    // scheduledAt gesetzt = Versand läuft gerade (siehe deliverEmail)
+    const { count } = await tx.emailMessage.updateMany({
+      where: { id, tenantId, status: { in: ["ENTWURF", "FEHLER"] }, scheduledAt: null },
+      data: { ...data, status: "ENTWURF", error: null },
+    });
+    if (!count) return false;
+    if (documentIds) {
+      await tx.emailAttachment.deleteMany({ where: { emailId: id } });
+      await tx.emailAttachment.createMany({ data: documentIds.map((documentId) => ({ emailId: id, documentId })) });
+    }
+    return true;
+  });
+  if (!updated) return "E-Mail nicht gefunden oder nicht mehr bearbeitbar (geplant, im Versand oder gesendet)";
+  await audit(actor, "UPDATE", "EmailMessage", id, "Entwurf bearbeitet");
+  return null;
+}
+
 /** E-Mail jetzt versenden. Liefert die Fehlermeldung oder null. */
 export async function deliverEmail(tenantId: string, id: string, actor?: SessionUser): Promise<string | null> {
+  // Vor dem Lesen gegen Bearbeiten sperren (updateEmailDraft), am Ende wieder null
+  await prisma.emailMessage.updateMany({ where: { id, tenantId, status: { in: ["ENTWURF", "FEHLER"] } }, data: { scheduledAt: new Date() } });
   const msg = await prisma.emailMessage.findFirst({
     where: { id, tenantId },
     include: { attachments: { include: { document: true } } },

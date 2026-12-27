@@ -29,6 +29,7 @@ export type CostEdit = {
   unitTypes: string[];
   consumptionSharePct: number | null;
   note: string | null;
+  internalNote?: string | null;
   co2Cost: number | null;
   co2Kg: number | null;
   externalProvider: string | null;
@@ -65,14 +66,21 @@ export async function CostDialog({
   const tType = await getTranslations("costType");
   // ohne festes Objekt (aus Dokument) keine eigenen Schlüssel und keine Objekt-Vorgaben
   const ctx = await loadAccountContext((await requireUser()).tenantId, properties ? null : propertyId);
-  const accountOpts = accountOptions(ctx.accounts, (k) => tType(k), cost?.accountId, ctx.types);
+  const accountOpts = accountOptions(ctx.accounts, (k) => tType(k), cost?.accountId, ctx.types, true);
   const initial = cost ? undefined : ctx.defaults[accountOpts[0]?.value ?? ""];
   const tUnit = await getTranslations("unitType");
   // Einheiten des Objekts für Festanteil/Direktbetrag (#120); ohne festes Objekt (aus Dokument) nicht möglich.
   const units = propertyId && !properties
     ? await prisma.unit.findMany({
         where: { tenantId: (await requireUser()).tenantId, building: { propertyId } },
-        select: { id: true, label: true, building: { select: { name: true } } },
+        select: {
+          id: true, label: true, building: { select: { name: true } },
+          // Mieter im Abrechnungsjahr zur Beschriftung (#289)
+          leases: {
+            where: { startDate: { lt: new Date(Date.UTC(year + 1, 0, 1)) }, OR: [{ endDate: null }, { endDate: { gte: new Date(Date.UTC(year, 0, 1)) } }] },
+            orderBy: { startDate: "asc" }, select: { renters: { select: { person: { select: { firstName: true, lastName: true } } } } },
+          },
+        },
         orderBy: [{ building: { name: "asc" } }, { label: "asc" }],
       })
     : [];
@@ -206,7 +214,7 @@ export async function CostDialog({
               <TextField
                 key={u.id}
                 name={`share:${u.id}`}
-                label={`${u.building.name} · ${u.label}`}
+                label={[u.leases.map((l) => l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")).filter(Boolean).join(" / "), u.building.name, u.label].filter(Boolean).join(" · ")}
                 type="number"
                 step="0.01"
                 required={false}
@@ -227,6 +235,7 @@ export async function CostDialog({
       />
       <TextField name="taxDeductible" label={t("statements.taxDeductible")} type="number" step="0.01" required={false} defaultValue={cost?.taxDeductible ?? undefined} />
       <TextField name="note" label={t("rentComponent.note")} required={false} defaultValue={cost?.note ?? defaults?.note} />
+      <TextField name="internalNote" label={t("statements.internalNoteField")} required={false} defaultValue={cost?.internalNote ?? undefined} />
     </CrudDialog>
   );
 }

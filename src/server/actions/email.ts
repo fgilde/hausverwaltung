@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { deliverEmail, queueEmails } from "@/server/outbox";
+import { deliverEmail, queueEmails, updateEmailDraft } from "@/server/outbox";
 import { emailSchema, type ActionState } from "@/lib/schemas";
 import { renderTemplate, templateContext } from "@/lib/template";
 import { greeting, parseGreetingStyle } from "@/lib/greeting";
@@ -43,16 +43,23 @@ async function replyContext(tenantId: string, kind: string, id: string) {
   return { threadId, references: refs.join(" ") || null };
 }
 
-export async function createEmail(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const user = await requireWriter();
+/** Felder und Anhänge aus dem E-Mail-Formular prüfen (Anlegen und Bearbeiten). */
+function emailFields(fd: FormData) {
   // Formatierte Nachricht (#56): HTML bereinigen, Text-Variante serverseitig ableiten.
   const html = sanitizeMailHtml(String(fd.get("html") ?? ""));
   if (isEmptyHtml(html)) return { error: "Nachricht fehlt" };
   const r = emailSchema.safeParse({ ...Object.fromEntries(fd), body: htmlToText(html) });
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
+  return { data: { ...r.data, html }, docIds: fd.getAll("documentIds").map(String).filter(Boolean) };
+}
+
+export async function createEmail(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const fields = emailFields(fd);
+  if ("error" in fields) return fields;
+  const { data, docIds } = fields;
 
   // Angehängte Dokumente (documentId je Checkbox) — auf Mandant prüfen.
-  const docIds = fd.getAll("documentIds").map(String).filter(Boolean);
   if (docIds.length) {
     const count = await prisma.document.count({ where: { id: { in: docIds }, tenantId: user.tenantId } });
     if (count !== docIds.length) return { error: "Dokument nicht gefunden" };
@@ -61,17 +68,30 @@ export async function createEmail(_p: ActionState, fd: FormData): Promise<Action
   const reply = await replyContext(user.tenantId, String(fd.get("replyKind") ?? ""), String(fd.get("replyId") ?? ""));
   const msg = await prisma.emailMessage.create({
     data: {
-      ...r.data,
+      ...data,
       ...reply,
-      html,
       tenantId: user.tenantId,
       status: "ENTWURF",
       attachments: { create: docIds.map((documentId) => ({ documentId })) },
     },
   });
-  await audit(user, "CREATE", "EmailMessage", msg.id, r.data.subject);
+  await audit(user, "CREATE", "EmailMessage", msg.id, data.subject);
   // „Senden“ plant die Mail ein (#79), „Als Entwurf speichern“ lässt sie liegen
   const notice = fd.get("intent") === "draft" ? "draft" : await queueEmails(user.tenantId, [msg.id], user);
+  revalidatePath("/", "layout");
+  return { ok: true, notice };
+}
+
+/** Entwurf oder fehlgeschlagene Mail bearbeiten (#244), Speichern und Senden wie beim Anlegen. */
+export async function updateEmail(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const id = String(fd.get("id") ?? "");
+  const fields = emailFields(fd);
+  if ("error" in fields) return fields;
+  const { data, docIds } = fields;
+  const error = await updateEmailDraft(user, id, { ...data, cc: data.cc ?? null, bcc: data.bcc ?? null }, docIds);
+  if (error) return { error };
+  const notice = fd.get("intent") === "draft" ? "draft" : await queueEmails(user.tenantId, [id], user);
   revalidatePath("/", "layout");
   return { ok: true, notice };
 }

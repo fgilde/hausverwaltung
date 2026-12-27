@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { db } = vi.hoisted(() => {
-  const fns = () => ({ findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() });
+  const fns = () => ({ findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn(), count: vi.fn().mockResolvedValue(0) });
   const db = {
-    expenseRule: fns(), payment: fns(), costEntry: fns(), statementRun: fns(), property: fns(),
+    expenseRule: fns(), payment: fns(), costEntry: fns(), statementRun: fns(), property: fns(), costBooking: fns(), $queryRaw: vi.fn(),
     $transaction: vi.fn(async (f: (tx: unknown) => Promise<unknown>): Promise<unknown> => f(db)),
   };
   return { db };
@@ -64,5 +64,30 @@ describe("Regel mit Aufteilung", () => {
     db.expenseRule.findMany.mockResolvedValue([rule([])]);
     await applyExpenseRulesDetailed("t1", new Date(0));
     expect(db.payment.findMany.mock.calls[0][0].where).toMatchObject({ costEntry: null, costBookings: { none: {} }, transferAccountId: null, partnerEntry: null });
+  });
+
+  it("nicht umlagefähig an der Regel gewinnt gegen das Konto, mit und ohne Wohnung", async () => {
+    for (const parts of [[], [part("WASSER", 80, "u1")]]) {
+      db.costEntry.create.mockClear();
+      db.expenseRule.findMany.mockResolvedValue([{ ...rule(parts, null), umlagefaehig: false }]);
+      db.payment.findMany.mockResolvedValue([pay(80)]);
+      await applyExpenseRulesDetailed("t1", new Date(0));
+      expect(db.costEntry.create.mock.calls[0][0].data).toMatchObject({ umlagefaehig: false });
+    }
+  });
+
+  it("übernimmt nur wirklich von Hand erfasste Positionen, nicht den Teil einer anderen Zahlung", async () => {
+    db.expenseRule.findMany.mockResolvedValue([rule([], null)]);
+    db.payment.findMany.mockResolvedValue([pay(100)]);
+    await applyExpenseRulesDetailed("t1", new Date(0));
+    expect(db.costEntry.findFirst.mock.calls[0][0].where).toMatchObject({ paymentId: null, bookings: { none: {} }, partnerEntry: null });
+  });
+
+  it("bucht nicht, wenn ein anderer Lauf schneller war", async () => {
+    db.expenseRule.findMany.mockResolvedValue([rule([part("WASSER", 100), part("BELEUCHTUNG", 20)])]);
+    db.payment.findMany.mockResolvedValue([pay(120)]);
+    db.costBooking.count.mockResolvedValueOnce(2);
+    expect(await applyExpenseRulesDetailed("t1", new Date(0))).toEqual({ applied: 0, deviations: 0 });
+    expect(db.costEntry.create).not.toHaveBeenCalled();
   });
 });

@@ -159,7 +159,7 @@ export default async function SettingsPage() {
     <>
       {isAdmin && tenant && <StatementDefaults
             heatingConsumptionPct={tenant.heatingConsumptionPct} splitRentCharges={tenant.splitRentCharges} autoCharges={tenant.autoCharges} paidPrepayments={tenant.paidPrepayments}
-            statementTextDue={tenant.statementTextDue} statementTextCredit={tenant.statementTextCredit} letterFooter={tenant.letterFooter}
+            statementTextDue={tenant.statementTextDue} statementTextCredit={tenant.statementTextCredit} letterFooter={tenant.letterFooter} letterHideSender={tenant.letterHideSender}
           />}
       {isAdmin && tenant && (
         <OcrConfig

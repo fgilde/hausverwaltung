@@ -12,7 +12,7 @@ export async function checkContractPayments(now = new Date()) {
   const contracts = await prisma.contract.findMany({
     where: { active: true, interval: { not: null } },
     select: {
-      id: true, tenantId: true, name: true, interval: true, startDate: true, active: true,
+      id: true, tenantId: true, name: true, interval: true, startDate: true, endDate: true, active: true,
       payments: { where: { splitFromId: null }, orderBy: { date: "desc" }, take: 1, select: { date: true } },
     },
   });

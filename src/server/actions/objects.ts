@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
+import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules } from "@/lib/scope-delete";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { pickCustom } from "@/lib/custom";
@@ -100,9 +101,10 @@ export async function updateBuilding(_p: ActionState, fd: FormData): Promise<Act
 
 export async function deleteBuilding(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.building.deleteMany({
-    where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
-  });
+  const id = String(fd.get("id") ?? "");
+  if (await buildingHasCosts(user.tenantId, id)) throw new Error(BUILDING_HAS_COSTS);
+  await pauseUnitRules(user.tenantId, { buildingId: id });
+  await prisma.building.deleteMany({ where: { id, tenantId: user.tenantId } });
   revalidatePath("/", "layout");
 }
 
@@ -150,9 +152,9 @@ export async function updateUnit(_p: ActionState, fd: FormData): Promise<ActionS
 
 export async function deleteUnit(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.unit.deleteMany({
-    where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
-  });
+  const id = String(fd.get("id") ?? "");
+  await pauseUnitRules(user.tenantId, { id });
+  await prisma.unit.deleteMany({ where: { id, tenantId: user.tenantId } });
   revalidatePath("/", "layout");
 }
 

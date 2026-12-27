@@ -87,7 +87,7 @@ export default async function PropertyKeysPage({ params, searchParams }: { param
                 { label: t("allocationMethod.HEATING_AREA"), unit: "m²", total: n(ov.totals.heatingArea) },
                 { label: t("allocationMethod.ROOMS"), unit: "", total: n(ov.totals.rooms, 1) },
                 { label: t("allocationMethod.UNITS"), unit: "", total: String(ov.totals.units) },
-                { label: t("allocationMethod.PERSONS"), unit: "", total: n(ov.totals.persons, 0) },
+                { label: t("allocationMethod.PERSONS"), unit: "", total: n(ov.totals.persons, 1) },
                 { label: t("allocationMethod.MEA"), unit: "", total: ov.totals.mea > 0 ? n(ov.totals.mea) : "–" },
               ].map((k) => (
                 <TableRow key={k.label}>
@@ -165,7 +165,7 @@ export default async function PropertyKeysPage({ params, searchParams }: { param
                     {r.lease && canWrite ? (
                       <PersonsDialog lease={r.lease} current={r.persons} title={`${t("allocationMethod.PERSONS")} · ${r.label}`} df={df} />
                     ) : (
-                      n(r.persons, 0)
+                      n(r.persons, 1)
                     )}
                   </Cell>
                   <Cell v={r.mea} total={ov.totals.mea} />
@@ -191,7 +191,7 @@ export default async function PropertyKeysPage({ params, searchParams }: { param
                 <TableCell className="text-right tabular-nums">{n(ov.totals.heatingArea)}</TableCell>
                 <TableCell className="text-right tabular-nums">{n(ov.totals.rooms, 1)}</TableCell>
                 <TableCell className="text-right tabular-nums">{ov.totals.units}</TableCell>
-                <TableCell className="text-right tabular-nums">{n(ov.totals.persons, 0)}</TableCell>
+                <TableCell className="text-right tabular-nums">{n(ov.totals.persons, 1)}</TableCell>
                 <TableCell className="text-right tabular-nums">{n(ov.totals.mea)}</TableCell>
                 {ov.keys.map((k) => (
                   <TableCell key={k.id} className="text-right tabular-nums">{n(ov.totals.keys[k.id], k.decimals)}</TableCell>

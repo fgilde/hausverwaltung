@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { statementRows } from "./statement-rows";
+import { statementRows, s35aRows } from "./statement-rows";
 import type { StatementItem } from "@/lib/allocation/statement";
 
 const item = (o: Partial<StatementItem>): StatementItem => ({
@@ -29,7 +29,7 @@ describe("Zeilen der Einzelabrechnung (#94)", () => {
   });
   it("Personen mit Zeitscheiben: Personenjahre, kein eigener Zeitanteil", () => {
     const r = statementRows([item({ method: "PERSONS", apportion: "persons", unitBasis: 1.4959, totalBasis: 5.5 })], costs, label, "12/12")[0];
-    expect(r.basis).toBe("1,50 von 5,50 Personenjahren");
+    expect(r.basis).toBe("17,95 von 66,00 Personenmonaten");
     expect(r.share).toBe("");
   });
   it("externe Abrechnung (#120): Anbieter und Datum im Namen, Betrag von Gesamtbetrag", () => {
@@ -47,5 +47,11 @@ describe("Zeilen der Einzelabrechnung (#94)", () => {
   it("Fallback auf Fläche wird gekennzeichnet (#126)", () => {
     const r = statementRows([item({ costId: "h", fallback: true })], costs, label, "12/12")[0];
     expect(r.key).toBe("Wohnfläche (keine Verbrauchswerte)");
+  });
+
+  it("Mietminderung mindert den Anteil, Gutschrift begrenzt die Arbeitskosten", () => {
+    const c = [{ ...costs[0], amount: 200, s35aKind: "HANDWERKER" as const, s35aAmount: 500 }];
+    const [r] = s35aRows([item({ costId: c[0].id, amount: 100 })], c, label, "EUR", 0.2);
+    expect([r.total, r.share]).toEqual([200, 80]);
   });
 });

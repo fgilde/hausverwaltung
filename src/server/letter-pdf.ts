@@ -13,7 +13,7 @@ const FONTS = path.join(process.cwd(), "src/assets/fonts");
 export const mm = (v: number) => v * 2.834645669;
 
 export type LetterInput = {
-  sender: { name: string; lines: string[]; footer?: string | null }; // Absender (Verwaltung), Anschrift zeilenweise; Fuß mit Pflichtangaben (#122)
+  sender: { name: string; lines: string[]; footer?: string | null; hideHead?: boolean }; // Absender (Verwaltung), Anschrift zeilenweise; Fuß mit Pflichtangaben (#122)
   recipient: string[]; // Anschriftzeilen, max. 4 (Name, Straße, PLZ Ort, Land)
   place: string; // Ort für die Datumszeile
   date: string; // bereits formatiert
@@ -49,9 +49,11 @@ export function openLetter(l: Omit<LetterInput, "body">) {
   });
 
   // Briefkopf rechts (Informationsblock): Absender
-  doc.font("B").fontSize(10).text(l.sender.name, mm(125), mm(32), { width: mm(65) });
-  doc.font("R").fontSize(9);
-  for (const line of l.sender.lines) doc.text(line, { width: mm(65) });
+  if (!l.sender.hideHead) {
+    doc.font("B").fontSize(10).text(l.sender.name, mm(125), mm(32), { width: mm(65) });
+    doc.font("R").fontSize(9);
+    for (const line of l.sender.lines) doc.text(line, { width: mm(65) });
+  }
 
   // Anschriftfeld (Fensterumschlag links): nur die Anschrift, keine Leerzeilen
   doc.font("R").fontSize(9);

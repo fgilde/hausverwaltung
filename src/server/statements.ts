@@ -34,6 +34,10 @@ export interface StatementUnit {
   timeShare: string;
   /** Betriebskostenpauschale (#110): keine Abrechnung */
   flatRate: boolean;
+  /** erster und letzter Zählerstand der Einheit im Zeitraum (#283); fehlt in alten festgeschriebenen Ständen */
+  meters?: { type: MeterType; serialNo: string; from: { date: Date; value: number }; to: { date: Date; value: number } }[];
+  /** alle Mieter ausgezogen, aber der Vertrag hat kein Ende (#287): letzter Auszug */
+  movedOut?: Date | null;
 }
 
 export interface StatementResult {
@@ -43,7 +47,7 @@ export interface StatementResult {
     landlord: { name: string; address: string | null } | null;
   } | null;
   costs: {
-    id: string; type: string; amount: number; method: string; umlagefaehig: boolean; note: string | null; subcommunityId: string | null;
+    id: string; type: string; amount: number; method: string; umlagefaehig: boolean; note: string | null; internalNote?: string | null; subcommunityId: string | null;
     buildingId?: string | null; // nur Einheiten dieses Gebäudes; optional für ältere festgeschriebene Abrechnungen
     unitTypes: string[]; consumptionSharePct: number | null; documentCount: number;
     /** eigenes Konto aus dem Kontenplan (#202) */
@@ -81,6 +85,12 @@ const HEAT_METERS: MeterType[] = ["WAERME", "WASSER_WARM"];
 const WATER_METERS: MeterType[] = ["WASSER_KALT", "WASSER_WARM"];
 const WATER_COSTS: string[] = ["WASSER", "ENTWAESSERUNG"];
 const WATER_GROUP = "water";
+
+/** Letzter Auszug, wenn alle Mieter bis `until` ausgezogen sind, sonst null. */
+function lastMoveOut(renters: { moveOut: Date | null }[], until: Date): Date | null {
+  if (!renters.length || renters.some((r) => !r.moveOut || r.moveOut > until)) return null;
+  return new Date(Math.max(...renters.map((r) => +r.moveOut!)));
+}
 
 /**
  * Lädt Einheiten, Verträge, Zählerstände und Kosten eines Objekts/Jahres und
@@ -150,6 +160,10 @@ export async function computeStatement(
     prisma.allocationKey.findMany({ where: { tenantId, propertyId }, select: { id: true, name: true, unitLabel: true } }),
   ]);
 
+  // Stellplätze und Keller zählen bei der Umlage nach Personen nicht mit (#281), außer das Objekt hat nur solche
+  const noPersons = (type: string) => type === "STELLPLATZ" || type === "KELLER";
+  const homes = dbUnits.some((u) => !noPersons(u.type));
+
   const inputs: UnitInput[] = dbUnits.map((u) => {
     const heat = u.meters.filter((m) => HEAT_METERS.includes(m.type));
     const water = u.meters.filter((m) => WATER_METERS.includes(m.type));
@@ -173,8 +187,8 @@ export async function computeStatement(
         keys.map((k) => [k.id, keyValueInYear(u.keyValues.filter((v) => v.keyId === k.id).map((v) => ({ validFrom: v.validFrom, value: Number(v.value) })), year, sm)]),
       ),
       persons: u.leases.at(-1)?.personCount ?? 1,
-      // Personen tagesgenau je Mietverhältnis und Änderung (#90), nicht mehr die des letzten Vertrags
-      personSlices: personSlices(u.leases, year, sm),
+      // Personenmonate je Mietverhältnis und Änderung (#90), nicht mehr die des letzten Vertrags
+      personSlices: homes && noPersons(u.type) ? [] : personSlices(u.leases, year, sm),
       mea: u.mea ?? undefined,
       consumption,
       consumptionBy: { [WATER_GROUP]: meterConsumption(water) },
@@ -233,6 +247,16 @@ export async function computeStatement(
   const leaseCountByUnit = new Map(dbUnits.map((u) => [u.id, u.leases.length] as const));
   const unitLabelById = new Map(dbUnits.map((u) => [u.id, u.label] as const));
 
+  // Zählerstände der Einheit im Abrechnungszeitraum (#283)
+  const meterReadings = (unitId: string) =>
+    (dbUnits.find((u) => u.id === unitId)?.meters ?? []).flatMap((m) => {
+      const rs = [...m.readings].sort((a, b) => +a.date - +b.date);
+      return rs.length < 2 ? [] : [{
+        type: m.type, serialNo: m.serialNo,
+        from: { date: rs[0].date, value: Number(rs[0].value) }, to: { date: rs[rs.length - 1].date, value: Number(rs[rs.length - 1].value) },
+      }];
+    });
+
   const units: StatementUnit[] = lines.map((line) => {
     const lease = line.leaseId ? leaseById.get(line.leaseId) : undefined;
     const renters = lease?.renters ?? [];
@@ -263,6 +287,8 @@ export async function computeStatement(
       monthsActive: lease ? monthsActiveInYear(lease.startDate, lease.endDate, year, sm) : 0,
       timeShare: lease ? leaseYearShare(lease.startDate, lease.endDate, year, sm).label : "",
       flatRate: !!line.flatRate,
+      meters: meterReadings(line.unitId),
+      movedOut: lease && !lease.endDate ? lastMoveOut(lease.renters, yEnd) : null,
     };
   });
 
@@ -276,7 +302,7 @@ export async function computeStatement(
         }
       : null,
     costs: costs.map((c) => ({
-      id: c.id, type: c.type, amount: amountOf(c), method: c.method, umlagefaehig: c.umlagefaehig, note: c.note,
+      id: c.id, type: c.type, amount: amountOf(c), method: c.method, umlagefaehig: c.umlagefaehig, note: c.note, internalNote: c.internalNote,
       year: c.year, fullAmount: Number(c.amount), serviceStart: c.serviceStart, serviceEnd: c.serviceEnd,
       serviceShare: (() => {
         const s = shareOf.get(c.id);

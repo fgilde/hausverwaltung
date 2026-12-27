@@ -64,7 +64,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "list_leases",
-    description: "Alle Mietverträge mit Objekt, Einheit, Mieter (personIds, tenants, renters mit Renter-ID zum Entfernen), Kaltmiete und Laufzeit.",
+    description: "Alle Mietverträge mit Objekt, Einheit, Mieter (personIds, tenants, renters mit Renter-ID zum Entfernen), Kaltmiete, Mietminderungen (reductions, ändern über entity rent-reduction) und Laufzeit.",
     inputSchema: obj({}),
     run: (p) => data.listLeases(p.tenantId),
   },
@@ -263,13 +263,13 @@ const TOOLS: Tool[] = [
   {
     name: "create_record",
     description:
-      "Beliebigen Datensatz anlegen (Objekt, Einheit, Person, Vertrag, Buchung, Versammlung, Beschluss, WEG-Plan, Versicherung, Benutzer …). entity = Typ aus list_entities, data = Felder. Relation-IDs (z. B. propertyId) müssen zum Mandanten gehören. Mietvertrag (lease): personId oder personIds (Array) für mehrere Mieter; weiteren Mieter später mit entity renter {leaseId, personId}, entfernen mit delete_record renter + Renter-ID aus list_leases.renters. Kostenposition (cost) mit method CUSTOM: unitShares [{unitId, value}] (Festanteil bzw. Direktbetrag je Einheit des Objekts). Untergemeinschaft (subcommunity): {propertyId, name} an einem WEG-Objekt, Einheiten mit run_operation assign_subcommunity_units.",
+      "Beliebigen Datensatz anlegen (Objekt, Einheit, Person, Vertrag, Buchung, Versammlung, Beschluss, WEG-Plan, Versicherung, Benutzer …). entity = Typ aus list_entities, data = Felder. Relation-IDs (z. B. propertyId) müssen zum Mandanten gehören. Mietvertrag (lease): personId oder personIds (Array) für mehrere Mieter; weiteren Mieter später mit entity renter {leaseId, personId}, entfernen mit delete_record renter + Renter-ID aus list_leases.renters. Mietminderung (rent-reduction): {leaseId, from, to?, pct oder amount (je Monat), warm (Standard true = Bruttomiete, false = Kaltmiete), reason?}; schon erzeugte Sollstellungen werden nachgezogen. Kostenposition (cost) mit method CUSTOM: unitShares [{unitId, value}] (Festanteil bzw. Direktbetrag je Einheit des Objekts). Untergemeinschaft (subcommunity): {propertyId, name} an einem WEG-Objekt, Einheiten mit run_operation assign_subcommunity_units.",
     inputSchema: obj({ entity: entityEnum, data: rec }, ["entity", "data"]),
     run: (p, a) => apiCreate(p, String(a.entity), (a.data as Record<string, unknown>) ?? {}),
   },
   {
     name: "update_record",
-    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.updatable). Zahlung (payment): nur chargeId (null löst die Zuordnung), note, documentIds; aufteilen mit run_operation split_payment. Sollstellung (charge): period, dueDate, amount, description; zugeordnete Zahlungen bleiben. Kostenposition (cost): unitShares ersetzt die Festanteile; buildingId (Gebäude des Objekts) legt die Position nur auf dessen Einheiten um, null = ganzes Objekt; bei WEG-Objekten stattdessen subcommunityId. Zähler (meter): serialNo, type, radioId (Funk-ID), installedAt, calibratedUntil (Eichfrist), buildingId (nur Zähler am Objekt, null = ganzes Objekt); Ablesung (reading): date, value, reason, note. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Termin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
+    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.updatable). Zahlung (payment): nur chargeId (null löst die Zuordnung), note, documentIds; aufteilen mit run_operation split_payment. Sollstellung (charge): period, dueDate, amount, description; zugeordnete Zahlungen bleiben. Mietminderung (rent-reduction): from, to, pct, amount, warm, reason; null leert to, pct, amount oder reason (Wechsel auf Betrag: pct null + amount). Kostenposition (cost): unitShares ersetzt die Festanteile; buildingId (Gebäude des Objekts) legt die Position nur auf dessen Einheiten um, null = ganzes Objekt; bei WEG-Objekten stattdessen subcommunityId. Zähler (meter): serialNo, type, radioId (Funk-ID), installedAt, calibratedUntil (Eichfrist), buildingId (nur Zähler am Objekt, null = ganzes Objekt); Ablesung (reading): date, value, reason, note. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Termin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
     inputSchema: obj({ entity: entityEnum, id: str, data: rec }, ["entity", "id", "data"]),
     run: (p, a) => apiUpdate(p, String(a.entity), String(a.id), (a.data as Record<string, unknown>) ?? {}),
   },
@@ -289,7 +289,7 @@ const TOOLS: Tool[] = [
   {
     name: "run_operation",
     description:
-      "Operation ausführen. operation = Name aus list_operations, args = Parameter. Beispiele: run_charge_generation{month:'2026-02'}, run_dunning{}, apply_adjustment{id}, send_email{toAddress,subject,body}, import_camt{xml}.",
+      "Operation ausführen. operation = Name aus list_operations, args = Parameter. Beispiele: run_charge_generation{month:'2026-02'}, run_dunning{}, apply_adjustment{id}, send_email{toAddress,subject,body} (draft:true = nur Entwurf, ändern mit update_email_draft{id,…}), import_camt{xml}.",
     inputSchema: obj({ operation: { type: "string", enum: OPERATION_NAMES }, args: rec }, ["operation"]),
     run: (p, a) => runOperation(p, String(a.operation), (a.args as Record<string, unknown>) ?? {}),
   },

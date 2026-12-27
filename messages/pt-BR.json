@@ -402,7 +402,8 @@
     "rentPerSqm": "Aluguel líquido/m²",
     "assignTenant": "Atribuir inquilino",
     "excludeFromOccupancy": "Não alugada por mim",
-    "excludeFromOccupancyHint": "Não conta na ocupação nem na vacância, p. ex. unidade de outro proprietário no condomínio ou vaga alugada junto com o apartamento."
+    "excludeFromOccupancyHint": "Não conta na ocupação nem na vacância, p. ex. unidade de outro proprietário no condomínio ou vaga alugada junto com o apartamento.",
+    "currentTenant": "Inquilino atual"
   },
   "unitDetail": {
     "meters": "Medidores",
@@ -1065,7 +1066,16 @@
     "building": "Edifício",
     "wholeProperty": "Imóvel inteiro",
     "buildingHint": "Somente as unidades deste edifício arcam com os custos, p. ex. aquecimento central ou energia comum apenas da casa principal.",
-    "onlyBuilding": "somente {name}"
+    "onlyBuilding": "somente {name}",
+    "copyPrev": "Copiar do ano anterior",
+    "copyPrevHint": "Cria os itens rateáveis do ano anterior que ainda faltam. O valor fica em aberto até ser informado.",
+    "amountOpen": "Valor em aberto",
+    "internalNote": "Interno",
+    "internalNoteField": "Comentário interno (não aparece na prestação)",
+    "sharesDiffer": "Soma das cotas {sum}, valor {amount}",
+    "sumTenants": "Total inquilinos",
+    "sumLandlord": "Vacância ou cotas não rateadas (proprietário)",
+    "letterHideSender": "Omitir cabeçalho com nome e contato (papel timbrado próprio)"
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",
@@ -1086,7 +1096,9 @@
     "SONSTIGE": "Outros",
     "INSTANDHALTUNG": "Manutenção",
     "VERWALTUNG": "Administração",
-    "SCHULDZINSEN": "Juros de empréstimo"
+    "SCHULDZINSEN": "Juros de empréstimo",
+    "ALLGEMEINSTROM": "Energia das áreas comuns",
+    "WINTERDIENST": "Remoção de neve e gelo"
   },
   "allocationMethod": {
     "AREA": "Área privativa",
@@ -1802,7 +1814,8 @@
       "missingType": "{type}: {prev} no ano anterior, não registrado neste ano.",
       "changedType": "{type}: {now} em vez de {prev} no ano anterior ({pct} %)",
       "serviceGap": "{type}: os períodos de serviço cobrem apenas {days} de {total} dias.",
-      "noPrepayment": "{unit}: sem adiantamento"
+      "noPrepayment": "{unit}: sem adiantamento",
+      "movedOut": "{unit}: todos os inquilinos saíram até {date}, mas o contrato não tem fim. O cálculo vai até o fim do período; informe o fim do contrato se ele terminou."
     },
     "checksTitle": "Verificação antes do envio",
     "creditOpen": "Crédito em aberto",

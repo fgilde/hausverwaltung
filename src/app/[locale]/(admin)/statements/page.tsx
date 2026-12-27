@@ -5,7 +5,7 @@ import { AddBookingDialog, BookingList } from "@/components/cost-bookings";
 import { getDateLocale } from "@/lib/date-locale";
 import { getTranslations, getLocale } from "next-intl/server";
 import { CalendarRange, ChevronRight, CircleAlert, FileText, Lock, Printer, TriangleAlert } from "lucide-react";
-import { requireUser } from "@/lib/rbac";
+import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { computeStatement } from "@/server/statements";
@@ -15,7 +15,7 @@ import { loadLineStates } from "@/server/statement-lines";
 import { statementChecks, type StatementCheck } from "@/lib/statement-checks";
 import { statementDeadline } from "@/lib/statement-run";
 import { StatementLineDialog, StatementRunButtons, type StatementLineInfo } from "@/components/statement-workflow";
-import { date as fmtDate } from "@/lib/format";
+import { date as fmtDate, decimal } from "@/lib/format";
 import { billingPeriodLabel } from "@/lib/billing-period";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -25,9 +25,10 @@ import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { unitSortKey } from "@/lib/data-table";
 import { CostDialog } from "@/components/cost-dialog";
+import { CostAmountInput } from "@/components/cost-amount-input";
 import { LinkedDocs } from "@/components/document-dialog";
 import { DeleteButton } from "@/components/delete-button";
-import { deleteCost } from "@/server/actions/costs";
+import { copyCostsFromPreviousYear, deleteCost } from "@/server/actions/costs";
 import { StatementActions } from "@/components/statement-actions";
 import { StatementLetterDialog } from "@/components/letter-dialogs";
 import { configuredProviders } from "@/server/letters";
@@ -76,6 +77,11 @@ export default async function StatementsPage({
   const costAccounts = await prisma.costAccount.findMany({ where: { tenantId: user.tenantId }, select: { id: true, number: true, name: true, costType: true, active: true } });
   const lines = st?.units ?? [];
   const totalUmlage = live?.totalUmlage ?? 0;
+  const canWrite = roleAllows(user.role, WRITE_ROLES);
+  const sharesSum = (c: { shares: Record<string, number> }) => Math.round(Object.values(c.shares).reduce((a, x) => a + x, 0) * 100) / 100;
+  // Summe der Zeilen gegen die umlagefähigen Kosten (#282, #286): der Rest ist Leerstand und trägt der Vermieter
+  const tenantsSum = lines.reduce((a, l) => a + (l.leaseId && !l.flatRate ? l.allocated : 0), 0);
+  const resultTotal = st?.totalUmlage ?? 0;
   const checkCost = (c: { type: string; amount: number; umlagefaehig: boolean; serviceStart: Date | null; serviceEnd: Date | null }) => ({
     type: c.type, amount: c.amount, umlagefaehig: c.umlagefaehig, serviceStart: c.serviceStart, serviceEnd: c.serviceEnd,
   });
@@ -105,6 +111,8 @@ export default async function StatementsPage({
         return t("statementRun.check.serviceGap", { type: t(`costType.${c.params.type}`), days: c.params.days, total: c.params.totalDays });
       case "noPrepayment":
         return t("statementRun.check.noPrepayment", { unit: c.params.unit });
+      case "movedOut":
+        return t("statementRun.check.movedOut", { unit: c.params.unit, date: d(c.params.date) });
     }
   };
   const prevByType = new Map<string, number>();
@@ -300,7 +308,16 @@ export default async function StatementsPage({
           <CardTitle className="text-base">
             {t("statements.costs")} · {t("statements.total")}: {money(totalUmlage, locale, currency)}
           </CardTitle>
-          {propertyId && <CostDialog propertyId={propertyId} year={year} subcommunities={subOpts} />}
+          <div className="flex flex-wrap justify-end gap-2">
+            {propertyId && canWrite && prevRes?.st.costs.some((c) => c.umlagefaehig) && (
+              <form action={copyCostsFromPreviousYear}>
+                <input type="hidden" name="propertyId" value={propertyId} />
+                <input type="hidden" name="year" value={year} />
+                <Button type="submit" size="sm" variant="outline" title={t("statements.copyPrevHint")}>{t("statements.copyPrev")}</Button>
+              </form>
+            )}
+            {propertyId && <CostDialog propertyId={propertyId} year={year} subcommunities={subOpts} />}
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {costRows.length === 0 ? (
@@ -321,7 +338,7 @@ export default async function StatementsPage({
               </TableHeader>
               <DataBody colSpan={7}>
                 {costRows.map((c) => (
-                  <DataRow key={c.id} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: costRows.find((x) => x.type === c.type)?.id === c.id ? (prevByType.get(c.type) ?? null) : null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
+                  <DataRow key={c.id} className={c.fullAmount === 0 ? "opacity-60" : undefined} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: costRows.find((x) => x.type === c.type)?.id === c.id ? (prevByType.get(c.type) ?? null) : null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
                     <TableCell>
                       {/* Mehrfachauswahl für „Konto zuweisen“ (#203) */}
                       <input type="checkbox" name="ids" value={c.id} form="bulk-account" className="size-4" aria-label={t("costAccounts.select")} />
@@ -335,6 +352,8 @@ export default async function StatementsPage({
                         t(`costType.${c.type}`)
                       )}
                       {c.note ? ` · ${c.note}` : ""}
+                      {c.fullAmount === 0 && <span className="block text-xs text-muted-foreground">{t("statements.amountOpen")}</span>}
+                      {c.internalNote && <span className="block text-xs text-muted-foreground">{t("statements.internalNote")}: {c.internalNote}</span>}
                       <BookingList bookings={c.bookings} locale={locale} currency={currency} df={df} />
                       {c.serviceShare && (
                         <span className="block text-xs text-muted-foreground">
@@ -352,6 +371,12 @@ export default async function StatementsPage({
                     </TableCell>
                     <TableCell>
                       {costKeyText(c, st?.keys, (m) => t(`allocationMethod.${m}`))}
+                      {/* Vergleich der Teil- und Gesamtkosten (#288) */}
+                      {c.method === "CUSTOM" && Math.abs(sharesSum(c) - c.fullAmount) >= 0.01 && (
+                        <span className="block text-xs text-amber-700 dark:text-amber-400">
+                          {t("statements.sharesDiffer", { sum: decimal(sharesSum(c), locale), amount: money(c.fullAmount, locale, currency) })}
+                        </span>
+                      )}
                       {c.subcommunityId && <span className="text-muted-foreground"> · {subName.get(c.subcommunityId)}</span>}
                       {c.buildingId && <span className="text-muted-foreground"> · {t("statements.onlyBuilding", { name: buildingName.get(c.buildingId) ?? "?" })}</span>}
                       {c.unitTypes.length > 0 && (
@@ -359,7 +384,14 @@ export default async function StatementsPage({
                       )}
                     </TableCell>
                     <TableCell>{c.umlagefaehig ? t("common.yes") : t("common.no")}</TableCell>
-                    <TableCell className="text-right">{money(c.amount, locale, currency)}</TableCell>
+                    <TableCell className="text-right">
+                      {/* Festanteile ohne Werte brauchen den Dialog */}
+                      {canWrite && !c.bookings.length && !c.serviceShare && !(c.method === "CUSTOM" && !Object.keys(c.shares).length) ? (
+                        <CostAmountInput key={c.fullAmount} id={c.id} amount={c.fullAmount} label={t("fields.amount")} />
+                      ) : (
+                        money(c.amount, locale, currency)
+                      )}
+                    </TableCell>
                     <TableCell className="text-right text-muted-foreground">
                       {/* Vorjahr je Kostenart, einmal je Art (erste Position) */}
                       {costRows.find((x) => x.type === c.type)?.id === c.id && prevByType.has(c.type) ? money(prevByType.get(c.type)!, locale, currency) : ""}
@@ -423,6 +455,7 @@ export default async function StatementsPage({
               <TableHeader>
                 <TableRow>
                   <SortHead col="unit">{t("leases.unit")}</SortHead>
+                  <SortHead col="tenant">{t("units.tenant")}</SortHead>
                   <SortHead col="allocated" firstDir="desc" className="text-right">{t("statements.allocated")}</SortHead>
                   <SortHead col="prepay" firstDir="desc" className="text-right">{t("statements.prepayment")}</SortHead>
                   <SortHead col="balance" firstDir="desc" className="text-right">{t("statements.balance")}</SortHead>
@@ -430,10 +463,11 @@ export default async function StatementsPage({
                   <SortHead csv={false} className="w-20" />
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={run ? 6 : 5}>
+              <DataBody colSpan={run ? 7 : 6}>
                 {lines.map((l) => (
-                  <DataRow key={l.key} sort={{ unit: unitSortKey("", l.label), allocated: l.allocated, prepay: l.prepayment, balance: l.flatRate ? null : l.balance }} search={l.label}>
+                  <DataRow key={l.key} sort={{ unit: unitSortKey("", l.label), tenant: l.renterNames.join(", ") || null, allocated: l.allocated, prepay: l.prepayment, balance: l.flatRate ? null : l.balance }} search={`${l.label} ${l.renterNames.join(" ")}`}>
                     <TableCell className="font-medium">{l.label}</TableCell>
+                    <TableCell>{l.renterNames.join(", ") || <span className="text-muted-foreground">{t("units.vacant")}</span>}</TableCell>
                     <TableCell className="text-right">{money(l.allocated, locale, currency)}</TableCell>
                     <TableCell className="text-right">{money(l.prepayment, locale, currency)}</TableCell>
                     <TableCell className="text-right">
@@ -486,6 +520,16 @@ export default async function StatementsPage({
               </DataBody>
             </Table>
 </DataTable>
+          )}
+          {lines.length > 0 && resultTotal !== 0 && (
+            <dl className="ml-auto grid w-fit grid-cols-[auto_auto] gap-x-6 gap-y-1 p-4 text-sm tabular-nums" data-testid="statement-sums">
+              <dt className="text-muted-foreground">{t("statements.sumTenants")}</dt>
+              <dd className="text-right">{money(tenantsSum, locale, currency)}</dd>
+              <dt className="text-muted-foreground">{t("statements.sumLandlord")}</dt>
+              <dd className="text-right">{money(resultTotal - tenantsSum, locale, currency)}</dd>
+              <dt className="font-medium">{t("statements.total")}</dt>
+              <dd className="text-right font-medium">{money(resultTotal, locale, currency)}</dd>
+            </dl>
           )}
         </CardContent>
       </Card>

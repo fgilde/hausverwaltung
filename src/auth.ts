@@ -7,7 +7,7 @@ import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser } from "@/lib/sso";
 import { passwordVersion, sessionCheck } from "@/lib/session-check";
-import { clientIp, loginBlocked, recordLoginFailure, recordLoginSuccess } from "@/lib/login-limit";
+import { clientIp, loginBlocked, recordLoginAttempt, recordLoginSuccess } from "@/lib/login-limit";
 
 class TooManyAttempts extends CredentialsSignin {
   code = "rate_limited";
@@ -29,13 +29,11 @@ if (passwordLoginEnabled()) providers.push(
       if (!email || !password) return null;
       const ip = clientIp(request?.headers);
       if (loginBlocked(email, ip)) throw new TooManyAttempts();
+      recordLoginAttempt(email, ip);
       const user = await prisma.user.findUnique({ where: { email } });
       const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-      if (!user || !ok) {
-        recordLoginFailure(email, ip);
-        return null;
-      }
-      recordLoginSuccess(email);
+      if (!user || !ok) return null;
+      recordLoginSuccess(email, ip);
       return {
         id: user.id,
         email: user.email,
@@ -65,7 +63,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
       }
       return true;
     },
-    async jwt({ token, user, account, profile, trigger }) {
+    async jwt({ token, user, account, profile, trigger, session }) {
       // Credentials: user trägt bereits Rolle/Mandant.
       if (user && account?.provider !== "oidc") {
         token.role = user.role;
@@ -103,8 +101,9 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
             select: { role: true, tenantId: true, locale: true, superAdmin: true, passwordHash: true, sessionsRevokedAt: true },
           })
         : null;
-      // Bei Anmeldung und nach eigener Passwortänderung (updateSession) den Passwortstand übernehmen
-      if (db && (user || trigger === "update")) token.pwv = passwordVersion(db.passwordHash);
+      // Bei Anmeldung und nach eigener Passwortänderung (updateSession) den Passwortstand übernehmen. Ein Update kann
+      // jeder Client auslösen, deshalb nur mit dem neuen Stand, den allein der Server kennt.
+      if (db && (user || (trigger === "update" && session?.pwv === passwordVersion(db.passwordHash)))) token.pwv = passwordVersion(db.passwordHash);
       const check = sessionCheck(db, { loginAt: token.loginAt, pwv: token.pwv });
       if (!check) return null;
       Object.assign(token, check);

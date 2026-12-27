@@ -1,12 +1,36 @@
+import type { ExpenseRule } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { amountDeviation, deviates, findRule } from "@/lib/expense-rules";
 import { billingYearOf } from "@/lib/billing-period";
-import { accountChoice, parseKey } from "@/lib/cost-account";
+import { accountChoice, encodeKey, parseKey } from "@/lib/cost-account";
 import { splitFits } from "@/lib/cost-split";
-import { prepareCostLines } from "@/server/cost-lines";
+import { lockUnbooked, prepareCostLines } from "@/server/cost-lines";
 import { resolveAccountDefault } from "@/server/cost-types";
 
 export type RuleRun = { applied: number; deviations: number };
+
+type RuleKeys = Pick<ExpenseRule, "propertyId" | "accountId" | "costType" | "keyFromAccount" | "method" | "keyId" | "method2" | "key2Id" | "share1Pct" | "umlagefaehig">;
+
+/** Schlüssel und § 35a einer Kostenposition aus der Regel: fest an der Regel oder laut Konto bzw. Objekt. Umlagefähig ist, was die Regel sagt. */
+export async function ruleEntryData(tenantId: string, rule: RuleKeys, amount: number) {
+  const d = await resolveAccountDefault(tenantId, rule.propertyId, accountChoice({ accountId: rule.accountId, type: rule.costType }));
+  const k1 = parseKey(d?.method ?? "");
+  const k2 = parseKey(d?.method2 ?? "");
+  const pct = d?.s35aKind ? Number(d.s35aPct ?? 100) : null;
+  return {
+    umlagefaehig: rule.umlagefaehig,
+    ...(rule.keyFromAccount
+      ? {
+          method: (k1?.method ?? "AREA") as typeof rule.method, keyId: k1?.keyId ?? null,
+          method2: (k2?.method ?? null) as typeof rule.method2, key2Id: k2?.keyId ?? null, share1Pct: k2 ? Number(d?.share1Pct ?? 50) : null,
+        }
+      : { method: rule.method, keyId: rule.keyId, method2: rule.method2, key2Id: rule.key2Id, share1Pct: rule.share1Pct }),
+    ...(d?.s35aKind ? { s35aKind: d.s35aKind as "DIENSTLEISTUNG" | "HANDWERKER", s35aAmount: pct != null && pct < 100 ? Math.round(amount * pct) / 100 : null } : {}),
+  };
+}
+
+/** Kostenposition ohne Bankbuchung, auch nicht über Einzelbuchungen einer aufgeteilten Zahlung */
+const BY_HAND = { paymentId: null, bookings: { none: {} }, partnerEntry: null };
 
 /**
  * Wiederkehrende Ausgaben (Issue 03) auf Bankausgänge anwenden, die noch keiner Regel zugeordnet sind:
@@ -34,7 +58,6 @@ export async function applyExpenseRulesDetailed(tenantId: string, since?: Date):
   });
   // Über die Historie (ohne `since`): festgeschriebene Abrechnungsjahre bleiben unberührt.
   const closed = since ? new Set<string>() : new Set((await prisma.statementRun.findMany({ where: { tenantId }, select: { propertyId: true, year: true } })).map((r) => `${r.propertyId}|${r.year}`));
-  const defaults = new Map<string, Awaited<ReturnType<typeof resolveAccountDefault>>>();
   let applied = 0;
   let deviations = 0;
   for (const p of payments) {
@@ -57,35 +80,34 @@ export async function applyExpenseRulesDetailed(tenantId: string, since?: Date):
       const one = rule.parts.length === 1;
       const book = await prepareCostLines(
         tenantId, p,
-        rule.parts.map((x) => ({ propertyId: rule.propertyId, costType: x.costType, accountId: x.accountId, unitId: x.unitId, amount: one ? amount : Number(x.amount) })),
+        rule.parts.map((x) => ({ propertyId: rule.propertyId, costType: x.costType, accountId: x.accountId, unitId: x.unitId, amount: one ? amount : Number(x.amount),
+          umlagefaehig: rule.umlagefaehig, ...(rule.keyFromAccount ? {} : { method: encodeKey(rule.method, rule.keyId) }) })),
         `${rule.name} · ${day}`,
       );
-      await prisma.$transaction(async (tx) => {
+      const done = await prisma.$transaction(async (tx) => {
+        if (!(await lockUnbooked(tx, p.id))) return false;
         await tx.payment.update({
           where: { id: p.id },
           data: { expenseRuleId: rule.id, contractId: rule.contractId, ...(p.reviewedAt ? {} : { autoAssigned: true, expectedAmount: one && off ? rule.expectedAmount : null }) },
         });
-        await book(tx);
+        const [part] = rule.parts;
+        const manual = one
+          ? await tx.costEntry.findFirst({
+              where: { tenantId, propertyId: rule.propertyId, year, type: part.costType, amount, ...BY_HAND, ...(part.unitId ? { unitShares: { some: { unitId: part.unitId } } } : {}) }, select: { id: true },
+            })
+          : null;
+        if (manual) await tx.costEntry.update({ where: { id: manual.id }, data: { paymentId: p.id } });
+        else await book(tx);
+        return true;
       });
+      if (!done) continue;
       applied++;
       if (one && off && !p.reviewedAt) deviations++;
       continue;
     }
-    const choice = accountChoice({ accountId: rule.accountId, type: rule.costType });
-    const ck = `${rule.propertyId}|${choice}`;
-    if (!defaults.has(ck)) defaults.set(ck, await resolveAccountDefault(tenantId, rule.propertyId, choice));
-    const d = defaults.get(ck);
-    const k1 = rule.keyFromAccount ? parseKey(d?.method ?? "") : null;
-    const k2 = rule.keyFromAccount ? parseKey(d?.method2 ?? "") : null;
-    const keys = rule.keyFromAccount
-      ? {
-          method: (k1?.method ?? "AREA") as typeof rule.method, keyId: k1?.keyId ?? null,
-          method2: (k2?.method ?? null) as typeof rule.method2, key2Id: k2?.keyId ?? null, share1Pct: k2 ? Number(d?.share1Pct ?? 50) : null,
-          umlagefaehig: d?.umlagefaehig != null ? d.umlagefaehig === "true" : rule.umlagefaehig,
-        }
-      : { method: rule.method, keyId: rule.keyId, method2: rule.method2, key2Id: rule.key2Id, share1Pct: rule.share1Pct, umlagefaehig: rule.umlagefaehig };
-    const pct = d?.s35aKind ? Number(d.s35aPct ?? 100) : null;
-    await prisma.$transaction(async (tx) => {
+    const keys = await ruleEntryData(tenantId, rule, amount);
+    const done = await prisma.$transaction(async (tx) => {
+      if (!(await lockUnbooked(tx, p.id))) return false;
       await tx.payment.update({
         where: { id: p.id },
         data: {
@@ -95,21 +117,22 @@ export async function applyExpenseRulesDetailed(tenantId: string, since?: Date):
           ...(p.reviewedAt ? {} : { autoAssigned: true, expectedAmount: off ? rule.expectedAmount : null }),
         },
       });
-      if (rule.provisional) return;
+      if (rule.provisional) return true;
       // Von Hand erfasste Kostenposition gleicher Art und Höhe ohne Zahlung: übernehmen statt doppelt anlegen
-      const manual = await tx.costEntry.findFirst({ where: { tenantId, propertyId: rule.propertyId, year, type: rule.costType, amount, paymentId: null }, select: { id: true } });
+      const manual = await tx.costEntry.findFirst({ where: { tenantId, propertyId: rule.propertyId, year, type: rule.costType, amount, ...BY_HAND }, select: { id: true } });
       if (manual) await tx.costEntry.update({ where: { id: manual.id }, data: { paymentId: p.id } });
       else
         await tx.costEntry.create({
           data: {
             tenantId, propertyId: rule.propertyId, year, type: rule.costType, accountId: rule.accountId, amount,
             ...keys,
-            ...(d?.s35aKind ? { s35aKind: d.s35aKind as "DIENSTLEISTUNG" | "HANDWERKER", s35aAmount: pct != null && pct < 100 ? Math.round(amount * pct) / 100 : null } : {}),
             paymentId: p.id,
             note: `${rule.name} · ${day}${off && dev != null ? ` · ${dev > 0 ? "+" : ""}${dev} % ggü. erwartet` : ""}`,
           },
         });
+      return true;
     });
+    if (!done) continue;
     applied++;
     if (off && !p.reviewedAt) deviations++;
   }

@@ -16,7 +16,8 @@ export type StatementCheck =
   | { level: "warning"; code: "missingType"; params: { type: string; prev: number } }
   | { level: "warning"; code: "changedType"; params: { type: string; prev: number; now: number; pct: number } }
   | { level: "warning"; code: "serviceGap"; params: { type: string; days: number; totalDays: number } }
-  | { level: "warning"; code: "noPrepayment"; params: { unit: string } };
+  | { level: "warning"; code: "noPrepayment"; params: { unit: string } }
+  | { level: "warning"; code: "movedOut"; params: { unit: string; date: Date } };
 
 /** Summe der umlagefähigen Kosten je Kostenart. */
 export function sumByType(costs: CheckCost[]): Map<string, number> {
@@ -52,7 +53,7 @@ export function statementChecks(s: {
   prevCosts: CheckCost[] | null;
   period: { start: Date; end: Date };
   sentAt: Date | null;
-  units: { label: string; leaseId: string | null; prepayment: number; flatRate: boolean }[];
+  units: { label: string; leaseId: string | null; prepayment: number; flatRate: boolean; movedOut?: Date | null }[];
   now?: Date;
 }): StatementCheck[] {
   const now = s.now ?? new Date();
@@ -96,6 +97,9 @@ export function statementChecks(s: {
   // Mietverhältnisse ohne Vorauszahlung (und ohne Pauschale): meist fehlt die NK-Komponente am Vertrag
   for (const u of s.units)
     if (u.leaseId && !u.flatRate && u.prepayment === 0) out.push({ level: "warning", code: "noPrepayment", params: { unit: u.label } });
+
+  // Alle Mieter ausgezogen, Vertrag ohne Ende: abgerechnet würde bis zum Ende des Zeitraums (#287)
+  for (const u of s.units) if (u.movedOut) out.push({ level: "warning", code: "movedOut", params: { unit: u.label, date: u.movedOut } });
 
   return out;
 }

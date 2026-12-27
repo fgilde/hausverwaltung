@@ -124,6 +124,7 @@ export async function updateStatementDefaults(_p: ActionState, fd: FormData): Pr
       statementTextDue: str(fd.get("statementTextDue")) || null,
       statementTextCredit: str(fd.get("statementTextCredit")) || null,
       letterFooter: str(fd.get("letterFooter")) || null,
+      letterHideSender: fd.get("letterHideSender") === "on",
     },
   });
   await audit(user, "UPDATE", "Tenant", user.tenantId, "Abrechnungs-Standards");

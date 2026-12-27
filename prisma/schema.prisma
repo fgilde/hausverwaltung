@@ -210,6 +210,8 @@ model Tenant {
   statementTextCredit   String?
   // Pflichtangaben im Brieffuß (#122), z. B. Registergericht, HRB, Geschäftsführer (§ 35a GmbHG)
   letterFooter          String?
+  // Briefkopf rechts (Name und Kontakt des Mandanten) weglassen (#242), z. B. bei eigenem Briefpapier
+  letterHideSender      Boolean @default(false)
   // Begrüßung in Briefen und Mails (#170): NEUTRAL | FORMAL | PERSONAL | CUSTOM (null = NEUTRAL);
   // greetingCustom = eigene Form mit {anrede}, {vorname}, {nachname}
   greetingStyle         String?
@@ -610,7 +612,7 @@ model Lease {
   startDate        DateTime
   endDate          DateTime?
   rentCold         Decimal            @db.Decimal(10, 2)
-  personCount      Int                @default(1) // ab Vertragsbeginn; spätere Änderungen in occupancies (#90)
+  personCount      Float              @default(1) // halbe Personen möglich (#278); ab Vertragsbeginn; spätere Änderungen in occupancies (#90)
   noticePeriodM    Int? // Kündigungsfrist in Monaten
   paymentReference String? // Zahlungskennung (VS) für die Bankzuordnung
   note             String? // freie Notiz zum Vertrag
@@ -644,7 +646,7 @@ model LeaseOccupancy {
   leaseId   String
   lease     Lease    @relation(fields: [leaseId], references: [id], onDelete: Cascade)
   validFrom DateTime
-  persons   Int
+  persons   Float
   note      String?
   createdAt DateTime @default(now())
 
@@ -1039,6 +1041,8 @@ enum CostType {
   VERWALTUNG // WEG: Verwaltungskosten (nicht umlagefähig)
   SCHULDZINSEN // Steuer (#103): Darlehenszinsen (nicht umlagefähig)
   SONSTIGE
+  ALLGEMEINSTROM // #279
+  WINTERDIENST // Schnee- und Eisbeseitigung (#267)
 }
 
 enum AllocationMethodDb {
@@ -1726,6 +1730,7 @@ model CostEntry {
   accountId           String?
   account             CostAccount?       @relation(fields: [accountId], references: [id], onDelete: SetNull)
   note                String?
+  internalNote        String? // nur intern, erscheint nie in der Abrechnung (#267)
   documents           Document[] // hinterlegte Dokumente (#99)
   partnerEntry        PartnerEntry? // aus einer Auslage eines Gesellschafters entstanden
   createdAt           DateTime           @default(now())

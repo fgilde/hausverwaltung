@@ -69,7 +69,7 @@ describe("Rechnung mit Startmonat Mai", () => {
     const slices = personSlices(leases, 2025, 5);
     expect(slices.map((s) => s.leaseId)).toEqual(["a", "b"]);
     expect(slices[0].fraction + slices[1].fraction).toBeCloseTo(1, 10);
-    expect(slices[0].fraction).toBeCloseTo(184 / 365, 10); // 01.05.–31.10.2025
+    expect(slices[0].fraction).toBeCloseTo(0.5, 10); // 01.05.–31.10.2025 = 6 Monate
   });
 
   it("prepaymentForLeaseYear: NK-Erhöhung zum 01.01.2026 liegt mitten im Zeitraum", () => {

@@ -402,7 +402,8 @@
     "rentPerSqm": "Cold rent/m²",
     "assignTenant": "Assign tenant",
     "excludeFromOccupancy": "Not rented out by me",
-    "excludeFromOccupancyHint": "Not counted in occupancy and vacancy, e.g. another owner's unit in a WEG or a parking space rented with a flat."
+    "excludeFromOccupancyHint": "Not counted in occupancy and vacancy, e.g. another owner's unit in a WEG or a parking space rented with a flat.",
+    "currentTenant": "Current tenant"
   },
   "unitDetail": {
     "meters": "Meters",
@@ -1065,7 +1066,16 @@
     "building": "Building",
     "wholeProperty": "Whole property",
     "buildingHint": "Only the units of this building bear the costs, e.g. central heating or common electricity of the main house only.",
-    "onlyBuilding": "only {name}"
+    "onlyBuilding": "only {name}",
+    "copyPrev": "Copy from previous year",
+    "copyPrevHint": "Creates the missing allocable items of the previous year. The amount stays open until you enter it.",
+    "amountOpen": "Amount still open",
+    "internalNote": "Internal",
+    "internalNoteField": "Internal comment (not on the statement)",
+    "sharesDiffer": "Sum of shares {sum}, amount {amount}",
+    "sumTenants": "Total tenants",
+    "sumLandlord": "Vacancy or shares not allocated (landlord)",
+    "letterHideSender": "Omit letterhead with name and contact (own stationery)"
   },
   "costType": {
     "GRUNDSTEUER": "Property tax",
@@ -1086,7 +1096,9 @@
     "SONSTIGE": "Other",
     "INSTANDHALTUNG": "Maintenance",
     "VERWALTUNG": "Administration",
-    "SCHULDZINSEN": "Loan interest"
+    "SCHULDZINSEN": "Loan interest",
+    "ALLGEMEINSTROM": "Common electricity",
+    "WINTERDIENST": "Snow and ice removal"
   },
   "allocationMethod": {
     "AREA": "Living area",
@@ -1802,7 +1814,8 @@
       "missingType": "{type}: {prev} last year, not recorded this year.",
       "changedType": "{type}: {now} instead of {prev} last year ({pct} %)",
       "serviceGap": "{type}: service periods cover only {days} of {total} days.",
-      "noPrepayment": "{unit}: no prepayment"
+      "noPrepayment": "{unit}: no prepayment",
+      "movedOut": "{unit}: all tenants moved out by {date}, but the lease has no end date. The statement runs to the end of the period; enter the lease end if the lease has ended."
     },
     "checksTitle": "Checks before sending",
     "creditOpen": "Credit open",

@@ -46,10 +46,10 @@ export function EmailViewDialog({
         <Eye className="size-4" />
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="truncate pr-8">{message.subject}</DialogTitle>
+        <DialogHeader className="min-w-0">
+          <DialogTitle className="pr-8 leading-snug break-words">{message.subject}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3 text-sm">
+        <div className="min-w-0 space-y-3 text-sm break-words">
           <div className="text-muted-foreground">
             {message.from ? (
               <div>

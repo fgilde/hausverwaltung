@@ -12,7 +12,8 @@ import { unassignPayment } from "@/server/payment-unassign";
 import { accountChoice, parseAccountChoice, parseKey } from "@/lib/cost-account";
 import { splitFits } from "@/lib/cost-split";
 import { parseDue } from "@/lib/flag-due";
-import { prepareCostLines, type CostLine } from "@/server/cost-lines";
+import { KEY_METHODS } from "@/server/key-fields";
+import { lockUnbooked, prepareCostLines, type CostLine } from "@/server/cost-lines";
 import { resolveAccountDefault } from "@/server/cost-types";
 import { assignPaymentToPartner } from "@/server/actions/partners";
 
@@ -44,6 +45,7 @@ export async function reviewDone(fd: FormData): Promise<ReviewResult> {
   const user = await requireWriter();
   const p = await paymentOf(user.tenantId, fd);
   if (!p) return back(fd, "Buchung nicht gefunden");
+  if (p.reviewedAt) return back(fd); // schon erledigt: Zeitpunkt und Markierung bleiben (Enter in „Erledigt“)
   const note = str(fd.get("note"));
   await prisma.payment.update({ where: { id: p.id }, data: { reviewedAt: new Date(), skippedAt: null, ...flagData(fd), ...(note ? { note } : {}) } });
   return back(fd);
@@ -166,7 +168,7 @@ function parseLines(raw: string): LineInput[] | null {
   try {
     const rows = JSON.parse(raw) as Record<string, unknown>[];
     if (!Array.isArray(rows) || !rows.length || rows.length > 50) return null;
-    return rows.map((r) => ({ account: String(r.account ?? ""), place: String(r.place ?? ""), amount: Number(r.amount), measureId: String(r.measureId ?? "") }));
+    return rows.map((r) => ({ account: String(r.account ?? ""), place: String(r.place ?? ""), amount: Math.round(Number(r.amount) * 100) / 100, measureId: String(r.measureId ?? "") }));
   } catch {
     return null;
   }
@@ -196,6 +198,7 @@ export async function reviewCost(fd: FormData): Promise<ReviewResult> {
   const single = input.length === 1;
   const u = str(fd.get("umlagefaehig"));
   const method = str(fd.get("keyMethod"));
+  if (method && (method === "KEY" || !(KEY_METHODS as readonly string[]).includes(method))) return back(fd, "Unbekannter Schlüssel");
 
   const lines: (CostLine & { measureId: string | null })[] = [];
   for (const l of input) {
@@ -224,7 +227,8 @@ export async function reviewCost(fd: FormData): Promise<ReviewResult> {
 
   const note = str(fd.get("note")) || [p.counterparty, p.reference].filter(Boolean).join(" · ").slice(0, 300) || null;
   const book = await prepareCostLines(tenantId, p, lines, note);
-  await prisma.$transaction(async (tx) => {
+  const booked = await prisma.$transaction(async (tx) => {
+    if (!(await lockUnbooked(tx, p.id))) return false;
     await book(tx);
     // schon an einer Maßnahme (aus der Akte): durch die gewählten Zeilen ersetzen
     await tx.measureCost.deleteMany({ where: { tenantId, paymentId: p.id } });
@@ -238,8 +242,9 @@ export async function reviewCost(fd: FormData): Promise<ReviewResult> {
       where: { id: p.id },
       data: { reviewedAt: new Date(), skippedAt: null, ...flagData(fd), expectedAmount: null, ...(contractId ? { contractId } : {}), ...(ruleId ? { expenseRuleId: ruleId } : {}) },
     });
+    return true;
   });
-  return back(fd);
+  return back(fd, booked ? undefined : "Die Buchung hat schon eine Kostenposition");
 }
 
 /** Regel für künftige gleiche Umsätze; gibt es für dieselbe Erkennung schon eine, wird sie angepasst. */
@@ -250,7 +255,7 @@ async function saveRule(tx: Prisma.TransactionClient, tenantId: string, p: Payme
   const match = { matchIban: p.counterpartyIban, matchName: p.counterpartyIban ? null : p.counterparty, matchText };
   const data = {
     propertyId: first.propertyId, costType: first.costType, accountId: first.accountId,
-    keyFromAccount: !key && first.umlagefaehig == null, ...(key ? { method: key.method as AllocationMethodDb, keyId: key.keyId } : {}),
+    keyFromAccount: !key, ...(key ? { method: key.method as AllocationMethodDb, keyId: key.keyId } : {}), method2: null, key2Id: null, share1Pct: null,
     umlagefaehig: first.umlagefaehig ?? (await resolveAccountDefault(tenantId, first.propertyId, accountChoice({ accountId: first.accountId, type: first.costType })))?.umlagefaehig !== "false",
     expectedAmount: Number(p.amount), contractId, provisional: false, active: true,
   };

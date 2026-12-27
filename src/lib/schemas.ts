@@ -200,6 +200,9 @@ export const readingSchema = z.object({
   note: nullableStr,
 });
 
+// Personenzahl in halben Schritten, z. B. ein Kleinkind als 0,5 (#278)
+export const personsNum = z.coerce.number().min(0).multipleOf(0.5, "Personenzahl in Schritten von 0,5");
+
 export const leaseCreateSchema = z.object({
   unitId: z.string().min(1),
   // Einzelperson für die REST-API (api-write); das Web-Formular nutzt personIds
@@ -208,7 +211,7 @@ export const leaseCreateSchema = z.object({
   startDate: z.coerce.date(),
   endDate: optionalDate,
   rentCold: z.coerce.number().nonnegative(),
-  personCount: z.coerce.number().int().min(0),
+  personCount: personsNum,
   noticePeriodM: optionalNum,
   paymentReference: clearableStr,
   note: clearableStr,
@@ -219,7 +222,7 @@ export const leaseUpdateSchema = z.object({
   startDate: z.coerce.date(),
   endDate: optionalDate,
   rentCold: z.coerce.number().nonnegative(),
-  personCount: z.coerce.number().int().min(0),
+  personCount: personsNum,
   noticePeriodM: optionalNum,
   paymentReference: clearableStr,
   note: clearableStr,
@@ -248,6 +251,17 @@ export const rentAdjustmentSchema = z.object({
   indexBase: optionalNum,
   indexNew: optionalNum,
   note: optionalStr,
+});
+
+// Mietminderung über REST/MCP (#265); Zeitraum und Höhe prüft reductionError
+export const rentReductionSchema = z.object({
+  leaseId: z.string("leaseId: erforderlich").min(1, "leaseId: erforderlich"),
+  from: z.coerce.date("from: Beginn fehlt oder ist ungültig"),
+  to: optionalDate.refine((v) => !v || !Number.isNaN(v.getTime()), "to: ungültiges Datum"),
+  pct: optionalNum,
+  amount: optionalNum,
+  warm: z.enum(["true", "false"], "warm: true oder false erwartet").optional().transform((v) => v !== "false"),
+  reason: optionalStr,
 });
 
 // Mieterhöhung mit Zustimmung (#155): Begründung Pflicht, Bezugsmiete für die Kappungsgrenze optional
@@ -312,7 +326,7 @@ export const noteSchema = z.object({
 export const occupancySchema = z.object({
   leaseId: z.string().min(1),
   validFrom: z.coerce.date(),
-  persons: z.coerce.number().int().min(0),
+  persons: personsNum,
 });
 
 export const accountSchema = z.object({
@@ -363,6 +377,7 @@ export const costEntrySchema = z.object({
     "GRUNDSTEUER", "WASSER", "ENTWAESSERUNG", "HEIZUNG", "WARMWASSER", "AUFZUG",
     "STRASSENREINIGUNG", "MUELL", "GEBAEUDEREINIGUNG", "GARTENPFLEGE", "BELEUCHTUNG",
     "SCHORNSTEIN", "VERSICHERUNG", "HAUSWART", "KABEL", "INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN", "SONSTIGE",
+    "ALLGEMEINSTROM", "WINTERDIENST",
   ]),
   // negativ = Gutschrift/Erstattung (#123)
   amount: z.coerce.number().refine(Number.isFinite, "Ungültige Zahl"),
@@ -386,6 +401,7 @@ export const costEntrySchema = z.object({
     .optional()
     .transform((v) => (v ? Math.min(100, Math.max(0, parseInt(v, 10))) : undefined)),
   note: optionalStr,
+  internalNote: optionalStr, // nur intern, nicht in der Abrechnung (#267)
   accountId: optionalStr, // Konto aus dem Kontenplan (#202, #203); die Kostenart folgt dem Konto
   taxDeductible: optionalNum, // Werbungskosten Anlage V, z. B. Zinsanteil einer Kaufpreisrente (#205)
 });

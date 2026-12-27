@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { applyExpenseRules } from "@/server/expense-rules";
+import { applyExpenseRules, ruleEntryData } from "@/server/expense-rules";
 import type { ActionState } from "@/lib/schemas";
 import { COST_TYPES, parseAccountChoice, type CostTypeKey } from "@/lib/cost-account";
 import { parseAmount } from "@/lib/transactions";
@@ -52,7 +52,7 @@ async function parseParts(tenantId: string, propertyId: string, raw: string) {
     if ("accountId" in choice && !a) return { error: "Konto nicht gefunden" };
     const unitId = String(x.unitId ?? "") || null;
     if (unitId && !(await prisma.unit.count({ where: { id: unitId, tenantId, building: { propertyId } } }))) return { error: "Die Wohnung gehört nicht zum Objekt" };
-    const amount = parseAmount(String(x.amount ?? "")) ?? 0;
+    const amount = Math.round((parseAmount(String(x.amount ?? "")) ?? 0) * 100) / 100;
     if (input.length > 1 && !amount) return { error: "Betrag fehlt" };
     rows.push({ tenantId, position, costType: a?.costType ?? (choice as { type: CostTypeKey }).type, accountId: a?.id ?? null, unitId, amount });
   }
@@ -132,7 +132,7 @@ export async function bookAnnualInvoice(_p: ActionState, fd: FormData): Promise<
   await prisma.costEntry.create({
     data: {
       tenantId: user.tenantId, propertyId: rule.propertyId, year: r.data.year, type: rule.costType, accountId: rule.accountId, amount: r.data.amount,
-      method: rule.method, umlagefaehig: rule.umlagefaehig, note: r.data.note ?? `${rule.name} · Jahresrechnung ${r.data.year}`,
+      ...(await ruleEntryData(user.tenantId, rule, r.data.amount)), note: r.data.note ?? `${rule.name} · Jahresrechnung ${r.data.year}`,
     },
   });
   await audit(user, "CREATE", "CostEntry", null, `${rule.name} Jahresrechnung ${r.data.year}`);

@@ -33,10 +33,12 @@ export function noticeDeadline(endDate: Date | null, noticeMonths: number | null
  * Fehlt eine Zahlung? Bei bekanntem Intervall: letzte Zahlung + Intervall + 10 Tage Puffer liegt vor `now`.
  * Ohne Zahlungen zählt der Vertragsbeginn.
  */
-export function paymentOverdue(c: { interval: number | null; startDate: Date | null; active: boolean }, lastPayment: Date | null, now: Date): boolean {
+export function paymentOverdue(c: { interval: number | null; startDate: Date | null; endDate?: Date | null; active: boolean }, lastPayment: Date | null, now: Date): boolean {
   if (!c.active || !c.interval) return false;
   const base = lastPayment ?? c.startDate;
   if (!base) return false;
   const due = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + c.interval, base.getUTCDate() + 10));
+  // Buchung nach Vertragsende (ohne Puffer) steht nicht mehr aus
+  if (c.endDate && new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + c.interval, base.getUTCDate())) > c.endDate) return false;
   return due < now;
 }

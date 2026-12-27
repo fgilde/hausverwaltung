@@ -133,6 +133,7 @@ export async function LeaseDialog({
           name="personCount"
           label={t("leases.personCount")}
           type="number"
+          step="0.5"
           defaultValue={lease?.personCount ?? 1}
         />
         <TextField
@@ -366,7 +367,7 @@ export async function OccupancyDialog({ leaseId }: { leaseId: string }) {
     >
       <input type="hidden" name="leaseId" value={leaseId} />
       <TextField name="validFrom" label={t("leases.occupancyFrom")} type="date" />
-      <TextField name="persons" label={t("leases.personCount")} type="number" />
+      <TextField name="persons" label={t("leases.personCount")} type="number" step="0.5" />
       <p className="text-xs text-muted-foreground">{t("leases.occupancyHint")}</p>
     </CrudDialog>
   );
