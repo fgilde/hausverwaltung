@@ -262,6 +262,7 @@ type UnitData = {
   type: string;
   area: string;
   rooms?: string;
+  heatingArea?: string;
   mea?: string;
   excludeFromOccupancy?: boolean;
   wohnlage?: string | null;
@@ -306,8 +307,9 @@ export async function UnitDialog({
         defaultValue={unit?.type ?? "WOHNUNG"}
         options={await opts("unitType", ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"])}
       />
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-3 gap-4">
         <TextField name="area" label={t("fields.area")} type="number" step="0.01" defaultValue={unit?.area} />
+        <TextField name="heatingArea" label={t("fields.heatingArea")} type="number" step="0.01" required={false} defaultValue={unit?.heatingArea} />
         <TextField
           name="rooms"
           label={t("fields.rooms")}

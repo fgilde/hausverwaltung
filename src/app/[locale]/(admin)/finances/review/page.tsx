@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { ArrowLeft, Check, SkipForward } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ListChecks, SkipForward } from "lucide-react";
 import { requireRole, WRITE_ROLES } from "@/lib/rbac";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { isAssigned, reviewOptions, reviewQueue } from "@/server/payment-review";
-import { reviewCharges, reviewCost, reviewDone, reviewMeasure, reviewPartner, reviewSkip, reviewTransfer } from "@/server/actions/payment-review";
+import { acceptNewAmount, reviewCharges, reviewCost, reviewDone, reviewMeasure, reviewPartner, reviewSkip, reviewTransfer } from "@/server/actions/payment-review";
 
 const SEL = "flex h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30";
 const INP = "flex h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30";
@@ -25,13 +25,19 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
   const currency = await getTenantCurrency(user.tenantId);
   const m = (x: number) => money(x, locale, currency);
   const skip = (sp.skip ?? "").split(",").filter(Boolean);
-  const { total, next: p } = await reviewQueue(user.tenantId, skip);
+  const { total, auto, next: p } = await reviewQueue(user.tenantId, skip);
 
   const header = (
     <div className="flex items-center justify-between gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">{t("review.title")}</h1>
       <div className="flex items-center gap-2">
         <Badge variant="secondary" data-testid="review-count">{t("review.open", { count: total })}</Badge>
+        {auto > 0 && (
+          <Button variant="outline" size="sm" render={<Link href="/finances/review/auto" />} data-testid="review-auto-link">
+            <ListChecks className="size-4" />
+            {t("review.autoCount", { count: auto })}
+          </Button>
+        )}
         <Button variant="ghost" size="sm" render={<Link href="/finances?tab=payments" />}>
           <ArrowLeft className="size-4" />
           {t("review.back")}
@@ -66,7 +72,8 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
       <input type="hidden" name="skip" value={skip.join(",")} />
     </>
   );
-  const accOpts = accountOptions(o.accounts, (k) => t(`costType.${k}`));
+  const accOpts = accountOptions(o.accounts, (k) => t(`costType.${k}`), null, o.types);
+  const expected = p.expectedAmount != null ? Number(p.expectedAmount) : null;
   const assigned = isAssigned(p);
   const chargeLabel = (c: { type: string; period: Date; lease: { unit: { label: string } } | null }) =>
     `${t(`chargeType.${c.type}`)} ${date(c.period, df).slice(3)}${c.lease ? ` · ${c.lease.unit.label}` : ""}`;
@@ -106,6 +113,22 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
           <option value="">{t("review.byAccount")}</option>
           <option value="1">{t("common.yes")}</option>
           <option value="0">{t("common.no")}</option>
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm">
+        {t("keys.method")}
+        <select name="keyMethod" defaultValue="" className={SEL}>
+          <option value="">{t("expenseRule.asAccount")}</option>
+          {["AREA", "HEATING_AREA", "ROOMS", "UNITS", "PERSONS", "CONSUMPTION", "MEA"].map((k) => (
+            <option key={k} value={k}>{t(`allocationMethod.${k}`)}</option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm">
+        {t("contracts.contract")}
+        <select name="contractId" defaultValue={o.suggest.contractId} className={SEL}>
+          <option value="">{t("keys.none")}</option>
+          {o.contracts.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
       </label>
       <label className="grid gap-1 text-sm sm:col-span-2">
@@ -161,6 +184,25 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
               </>
             )}
           </div>
+          {expected != null && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2" data-testid="review-deviation">
+              <AlertTriangle className="size-4 text-amber-600" />
+              <span>
+                {t("review.expected", { amount: m(expected) })}
+                {expected !== 0 && ` (${Number(p.amount) > expected ? "+" : ""}${Math.round(((Number(p.amount) - expected) / expected) * 1000) / 10} %)`}
+              </span>
+              <form action={acceptNewAmount}>
+                {hidden}
+                <Button type="submit" size="sm" variant="outline" data-testid="review-accept-amount">{t("review.acceptAmount")}</Button>
+              </form>
+            </div>
+          )}
+          {p.contract && (
+            <div className="grid grid-cols-[9rem_1fr] gap-2">
+              <span className="text-muted-foreground">{t("contracts.contract")}</span>
+              <Link href={`/contracts/${p.contract.id}`} className="hover:underline">{p.contract.name}</Link>
+            </div>
+          )}
           {sp.err && sp.at === p.id && <p className="text-destructive" role="alert">{sp.err}</p>}
         </CardContent>
       </Card>

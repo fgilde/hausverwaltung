@@ -1,7 +1,7 @@
 import "server-only";
 import type { MeterType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { buildStatement, leaseYearShare, monthsActiveInYear, personSlices, type UnitInput, type CostInput, type StatementItem } from "@/lib/allocation/statement";
+import { buildStatement, keyValueInYear, leaseYearShare, monthsActiveInYear, personSlices, type UnitInput, type CostInput, type StatementItem } from "@/lib/allocation/statement";
 import type { Co2Split } from "@/lib/allocation/co2";
 import { leaseReadingShares, meterConsumption } from "@/lib/allocation/meter-split";
 import type { AllocationMethod } from "@/lib/allocation";
@@ -61,6 +61,9 @@ export interface StatementResult {
     serviceShare: { days: number; totalDays: number; text: string } | null;
     /** Festanteil je Einheit (#120) */
     shares: Record<string, number>;
+    keyId: string | null; method2: string | null; key2Id: string | null; share1Pct: number | null;
+    /** § 35a EStG: Art und Arbeitskosten im Abrechnungszeitraum */
+    s35aKind: "DIENSTLEISTUNG" | "HANDWERKER" | null; s35aAmount: number | null;
   }[];
   units: StatementUnit[];
   totalUmlage: number;
@@ -68,6 +71,8 @@ export interface StatementResult {
   period: BillingPeriod;
   /** CO2-Kostenaufteilung je Heizposition (#125) */
   co2: (Co2Split & { costId: string })[];
+  /** eigene Umlageschlüssel des Objekts (Bezeichnung je keyId) */
+  keys: Record<string, { name: string; unitLabel: string | null }>;
 }
 
 const HEAT_METERS: MeterType[] = ["WAERME", "WASSER_WARM"];
@@ -96,7 +101,7 @@ export async function computeStatement(
   const isFlatRate = (components: { type: string; effectiveDate: Date | null; endDate: Date | null }[]) =>
     components.some((c) => c.type === FLAT_RATE_TYPE && (!c.effectiveDate || c.effectiveDate <= yEnd) && (!c.endDate || c.endDate >= yStart));
 
-  const [property, dbUnits, costs] = await Promise.all([
+  const [property, dbUnits, costs, keys] = await Promise.all([
     prisma.property.findFirst({
       where: { id: propertyId, tenantId },
       include: {
@@ -120,6 +125,7 @@ export async function computeStatement(
           },
           orderBy: { startDate: "asc" },
         },
+        keyValues: { select: { keyId: true, validFrom: true, value: true } },
         meters: {
           where: { type: { in: [...HEAT_METERS, ...WATER_METERS] } },
           include: { readings: { where: { date: { gte: yStart, lte: yEnd } }, orderBy: { value: "asc" } } },
@@ -139,6 +145,7 @@ export async function computeStatement(
       },
       orderBy: { type: "asc" },
     }),
+    prisma.allocationKey.findMany({ where: { tenantId, propertyId }, select: { id: true, name: true, unitLabel: true } }),
   ]);
 
   const inputs: UnitInput[] = dbUnits.map((u) => {
@@ -158,6 +165,11 @@ export async function computeStatement(
       id: u.id,
       label: u.label,
       area: Number(u.area),
+      ...(u.heatingArea != null ? { heatingArea: Number(u.heatingArea) } : {}),
+      rooms: u.rooms == null ? 0 : Number(u.rooms),
+      keys: Object.fromEntries(
+        keys.map((k) => [k.id, keyValueInYear(u.keyValues.filter((v) => v.keyId === k.id).map((v) => ({ validFrom: v.validFrom, value: Number(v.value) })), year, sm)]),
+      ),
       persons: u.leases.at(-1)?.personCount ?? 1,
       // Personen tagesgenau je Mietverhältnis und Änderung (#90), nicht mehr die des letzten Vertrags
       personSlices: personSlices(u.leases, year, sm),
@@ -198,6 +210,8 @@ export async function computeStatement(
       id: c.id,
       amount: amountOf(c),
       method: c.method as AllocationMethod,
+      ...(c.keyId ? { keyId: c.keyId } : {}),
+      ...(c.method2 ? { second: { method: c.method2 as AllocationMethod, ...(c.key2Id ? { keyId: c.key2Id } : {}), share: (c.share1Pct ?? 50) / 100 } } : {}),
       umlagefaehig: c.umlagefaehig,
       heating,
       // Wasser/Abwasser nach Verbrauch: Wasserzähler statt Heiz-/Warmwasserzähler (#145)
@@ -278,10 +292,14 @@ export async function computeStatement(
       taxDeductible: c.taxDeductible == null ? null : Number(c.taxDeductible),
       co2Cost: c.co2Cost == null ? null : Number(c.co2Cost), co2Kg: c.co2Kg, externalProvider: c.externalProvider, externalDate: c.externalDate,
       shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
+      keyId: c.keyId, method2: c.method2, key2Id: c.key2Id, share1Pct: c.share1Pct,
+      s35aKind: c.s35aKind,
+      s35aAmount: c.s35aKind ? r2((c.s35aAmount == null ? Number(c.amount) : Number(c.s35aAmount)) * factor(c.id)) : null,
     })),
     units,
     totalUmlage,
     co2,
     period,
+    keys: Object.fromEntries(keys.map((k) => [k.id, { name: k.name, unitLabel: k.unitLabel }])),
   };
 }

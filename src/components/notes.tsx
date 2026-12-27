@@ -24,6 +24,7 @@ export type NoteData = {
   propertyId: string | null;
   unitId: string | null;
   personId: string | null;
+  contractId?: string | null;
   author: string | null;
   updatedAt: Date;
   /** Anzeige der Zuordnung, z. B. „Lindenstraße · EG links“ */
@@ -43,7 +44,7 @@ export async function NoteDialog({
   units?: Opt[];
   persons?: Opt[];
   /** von Objekt/Einheit/Person aus: Zuordnung fest */
-  preset?: { propertyId?: string | null; unitId?: string | null; personId?: string | null };
+  preset?: { propertyId?: string | null; unitId?: string | null; personId?: string | null; contractId?: string | null };
 }) {
   const t = await getTranslations();
   const edit = !!note;
@@ -77,6 +78,7 @@ export async function NoteDialog({
           <input type="hidden" name="propertyId" value={fixed.propertyId ?? ""} />
           <input type="hidden" name="unitId" value={fixed.unitId ?? ""} />
           <input type="hidden" name="personId" value={fixed.personId ?? ""} />
+          {fixed.contractId && <input type="hidden" name="contractId" value={fixed.contractId} />}
         </>
       ) : (
         <>

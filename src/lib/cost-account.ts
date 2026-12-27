@@ -7,7 +7,10 @@ export const COST_TYPES = [
 ] as const;
 export type CostTypeKey = (typeof COST_TYPES)[number];
 
-export type CostAccountLike = { id: string; number: number | null; name: string; costType: string; active?: boolean; method?: string | null; umlagefaehig?: boolean | null };
+export type CostAccountLike = {
+  id: string; number: number | null; name: string; costType: string; active?: boolean; method?: string | null; umlagefaehig?: boolean | null;
+  method2?: string | null; share1Pct?: number | null; s35aKind?: string | null; s35aPct?: number | null;
+};
 
 /** Anzeige eines Kontos: „4080 Allgemeinstrom“ bzw. nur der Name. */
 export const accountLabel = (a: { number: number | null; name: string }) => (a.number != null ? `${a.number} ${a.name}` : a.name);
@@ -23,13 +26,83 @@ export function parseAccountChoice(v: string): { accountId: string } | { type: C
   return null;
 }
 
-/** Optionen: Standardkonten der Kostenarten, danach die eigenen aktiven Konten nach Nummer bzw. Name. */
-export function accountOptions(accounts: CostAccountLike[], typeLabel: (t: string) => string, keep?: string | null) {
-  const own = accounts
-    .filter((a) => a.active !== false || a.id === keep)
-    .sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.name.localeCompare(b.name))
-    .map((a) => ({ value: `acc:${a.id}`, label: `${accountLabel(a)} (${typeLabel(a.costType)})` }));
-  return [...own, ...COST_TYPES.map((t) => ({ value: `type:${t}`, label: typeLabel(t) }))];
+/** Vorbelegte vierstellige Nummern der Standardkonten (Kostenarten): 4010, 4020, … in der Reihenfolge von COST_TYPES. */
+export const DEFAULT_TYPE_NUMBER = Object.fromEntries(COST_TYPES.map((t, i) => [t, 4010 + i * 10])) as Record<CostTypeKey, number>;
+/** Umlagefähig ohne eigene Vorgabe: alles außer Instandhaltung, Verwaltung und Schuldzinsen. */
+export const typeUmlageDefault = (t: string) => !["INSTANDHALTUNG", "VERWALTUNG", "SCHULDZINSEN"].includes(t);
+/** Kontonummern sind vierstellig. */
+export const isAccountNumber = (n: number) => Number.isInteger(n) && n >= 1000 && n <= 9999;
+
+/** Standardschlüssel je Kostenart (wie WISO): Verbrauchsnahes nach Personen, Heizung nach Verbrauch, sonst Fläche. */
+export const TYPE_METHOD_DEFAULT: Record<CostTypeKey, string> = {
+  GRUNDSTEUER: "AREA", WASSER: "PERSONS", ENTWAESSERUNG: "PERSONS", HEIZUNG: "CONSUMPTION", WARMWASSER: "CONSUMPTION", AUFZUG: "UNITS",
+  STRASSENREINIGUNG: "AREA", MUELL: "PERSONS", GEBAEUDEREINIGUNG: "AREA", GARTENPFLEGE: "AREA", BELEUCHTUNG: "AREA", SCHORNSTEIN: "AREA",
+  VERSICHERUNG: "AREA", HAUSWART: "AREA", KABEL: "UNITS", INSTANDHALTUNG: "AREA", VERWALTUNG: "UNITS", SCHULDZINSEN: "AREA", SONSTIGE: "AREA",
+};
+/** § 35a EStG je Kostenart ohne eigene Vorgabe */
+export const TYPE_S35A_DEFAULT: Partial<Record<CostTypeKey, "DIENSTLEISTUNG" | "HANDWERKER">> = {
+  GEBAEUDEREINIGUNG: "DIENSTLEISTUNG", GARTENPFLEGE: "DIENSTLEISTUNG", HAUSWART: "DIENSTLEISTUNG", SCHORNSTEIN: "HANDWERKER",
+};
+
+export type TypeSetting = {
+  type: CostTypeKey; number: number | null; umlagefaehig: boolean; method: string; method2: string | null; share1Pct: number | null;
+  s35aKind: string | null; s35aPct: number | null; custom: boolean;
+};
+
+type SettingRow = {
+  type: string; number: number | null; umlagefaehig: boolean | null; method: string | null;
+  method2?: string | null; share1Pct?: number | null; s35aKind?: string | null; s35aPct?: number | null;
+};
+
+/**
+ * Wirksame Vorgaben je Kostenart: gespeicherte Einstellung, sonst Standard. Die vorbelegte Nummer entfällt,
+ * wenn ein eigenes Konto oder eine andere Kostenart sie schon trägt.
+ */
+export function effectiveTypes(settings: SettingRow[], accounts: { number: number | null }[]): TypeSetting[] {
+  const byType = new Map(settings.map((x) => [x.type, x]));
+  const taken = new Set<number>([...accounts.map((a) => a.number), ...settings.map((x) => x.number)].filter((n): n is number => n != null));
+  return COST_TYPES.map((t) => {
+    const x = byType.get(t);
+    const def = DEFAULT_TYPE_NUMBER[t];
+    return {
+      type: t,
+      number: x?.number ?? (taken.has(def) ? null : def),
+      umlagefaehig: x?.umlagefaehig ?? typeUmlageDefault(t),
+      method: x?.method ?? TYPE_METHOD_DEFAULT[t],
+      method2: x?.method2 ?? null,
+      share1Pct: x?.share1Pct ?? null,
+      // § 35a: gespeichert gilt auch „keine“ (Kind null bei gespeicherter Einstellung mit s35aPct 0)
+      s35aKind: x && (x.s35aKind != null || x.s35aPct === 0) ? (x.s35aKind ?? null) : (TYPE_S35A_DEFAULT[t] ?? null),
+      s35aPct: x?.s35aPct ?? null,
+      custom: !!x,
+    };
+  });
+}
+
+/** „4210 Gebäudereinigung“ bzw. nur der Name ohne Nummer. */
+export const numbered = (number: number | null | undefined, name: string) => (number != null ? `${number} ${name}` : name);
+
+/** Bezeichnung einer Kostenart mit Nummer laut Kontenplan. */
+export function typeLabelWith(types: TypeSetting[] | undefined, typeLabel: (t: string) => string) {
+  const nums = new Map((types ?? []).map((x) => [x.type as string, x.number]));
+  return (t: string) => numbered(nums.get(t), typeLabel(t));
+}
+
+/** Optionen: eigene und Standardkonten zusammen nach Nummer (ohne Nummer zuletzt), dann nach Name. */
+export function accountOptions(accounts: CostAccountLike[], typeLabel: (t: string) => string, keep?: string | null, types?: TypeSetting[]) {
+  const nums = new Map((types ?? []).map((x) => [x.type as string, x.number]));
+  const rows = [
+    ...accounts
+      .filter((a) => a.active !== false || a.id === keep)
+      .map((a) => ({ n: a.number, name: a.name, value: `acc:${a.id}`, label: `${accountLabel(a)} (${typeLabel(a.costType)})` })),
+    ...COST_TYPES.map((t) => {
+      const n = nums.get(t) ?? null;
+      return { n, name: typeLabel(t), value: `type:${t}`, label: numbered(n, typeLabel(t)) };
+    }),
+  ];
+  return rows
+    .sort((a, b) => (a.n ?? Infinity) - (b.n ?? Infinity) || a.name.localeCompare(b.name))
+    .map(({ value, label }) => ({ value, label }));
 }
 
 /**
@@ -77,9 +150,11 @@ export function parseAccountsCsv(text: string, typeLabel: (t: string) => string,
 }
 
 /** Verteilerschlüssel, die ein Konto vorgeben kann (#206); Festanteile brauchen Werte je Einheit und bleiben außen vor. */
-export const DEFAULT_METHODS = ["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA"] as const;
+export const DEFAULT_METHODS = ["AREA", "HEATING_AREA", "ROOMS", "UNITS", "PERSONS", "CONSUMPTION", "MEA"] as const;
 export type DefaultMethod = (typeof DEFAULT_METHODS)[number];
-const METHOD_WORDS: Record<string, DefaultMethod> = { "fläche": "AREA", "flaeche": "AREA", "einheiten": "UNITS", "personen": "PERSONS", "verbrauch": "CONSUMPTION" };
+const METHOD_WORDS: Record<string, DefaultMethod> = {
+  "fläche": "AREA", "flaeche": "AREA", "einheiten": "UNITS", "personen": "PERSONS", "verbrauch": "CONSUMPTION", "heizfläche": "HEATING_AREA", "zimmer": "ROOMS",
+};
 
 /** ja/nein → boolean, leer → null, sonst undefined (ungültig). */
 function parseYesNo(v: string): boolean | null | undefined {
@@ -99,13 +174,62 @@ function parseMethod(v: string, label: (m: string) => string): DefaultMethod | n
   return DEFAULT_METHODS.find((m) => label(m).toLowerCase() === l) ?? METHOD_WORDS[l];
 }
 
-/** Vorgaben je Auswahlwert („acc:<id>“) für Kostendialog und Regeln (#206). */
-export function accountDefaults(accounts: { id: string; method?: string | null; umlagefaehig?: boolean | null }[]) {
-  return Object.fromEntries(
-    accounts
-      .filter((a) => a.method != null || a.umlagefaehig != null)
-      .map((a) => [`acc:${a.id}`, { method: a.method ?? null, umlagefaehig: a.umlagefaehig == null ? null : String(a.umlagefaehig) }]),
-  );
+/** Schlüssel im Formular: Standardschlüssel („AREA“) oder eigener Schlüssel des Objekts („KEY:<id>“). */
+export const encodeKey = (method: string | null | undefined, keyId?: string | null) => (method === "KEY" && keyId ? `KEY:${keyId}` : (method ?? ""));
+export function parseKey(v: string): { method: string; keyId: string | null } | null {
+  if (!v) return null;
+  if (v.startsWith("KEY:") && v.length > 4) return { method: "KEY", keyId: v.slice(4) };
+  return v === "KEY" ? null : { method: v, keyId: null };
+}
+
+/** Vorgabe als Formularwerte (method/keyId getrennt), z. B. für die erste Kontenauswahl. */
+export function defaultValues(d: KeyDefault | undefined) {
+  if (!d) return undefined;
+  const a = parseKey(d.method ?? ""), b = parseKey(d.method2 ?? "");
+  return {
+    method: a?.method ?? null, keyId: a?.keyId ?? null, method2: b?.method ?? null, key2Id: b?.keyId ?? null,
+    share1Pct: d.share1Pct ? Number(d.share1Pct) : null, s35aKind: d.s35aKind || null, s35aPct: d.s35aPct ? Number(d.s35aPct) : null,
+  };
+}
+
+/** Vorgabe eines Kontos: Schlüssel (kodiert), zweiter Schlüssel mit Anteil, Umlagefähigkeit, § 35a. */
+export type KeyDefault = {
+  method: string | null; method2: string | null; share1Pct: string | null; umlagefaehig: string | null; s35aKind: string | null; s35aPct: string | null;
+};
+export type PropertyOverride = { choice: string; method: string; keyId: string | null; method2: string | null; key2Id: string | null; share1Pct: number | null };
+
+const str = (v: number | boolean | null | undefined) => (v == null ? null : String(v));
+
+/**
+ * Vorgaben je Auswahlwert („acc:<id>“, „type:<TYP>“) für Kostendialog, Assistent und Regeln (#206).
+ * Ein eigenes Konto ohne Schlüssel erbt den der Kostenart; ein Objekt kann den Schlüssel übersteuern.
+ */
+export function accountDefaults(accounts: CostAccountLike[], types?: TypeSetting[], overrides?: PropertyOverride[]): Record<string, KeyDefault> {
+  const byType = new Map((types ?? []).map((x) => [x.type as string, x]));
+  const out: Record<string, KeyDefault> = {};
+  for (const x of types ?? []) {
+    out[`type:${x.type}`] = {
+      method: x.method, method2: x.method2, share1Pct: str(x.share1Pct), umlagefaehig: String(x.umlagefaehig), s35aKind: x.s35aKind ?? "", s35aPct: str(x.s35aPct),
+    };
+  }
+  for (const a of accounts) {
+    const t = byType.get(a.costType);
+    const own = a.method != null;
+    out[`acc:${a.id}`] = {
+      method: a.method ?? t?.method ?? null,
+      method2: own ? (a.method2 ?? null) : (t?.method2 ?? null),
+      share1Pct: own ? str(a.share1Pct) : str(t?.share1Pct),
+      umlagefaehig: a.umlagefaehig != null ? String(a.umlagefaehig) : t ? String(t.umlagefaehig) : null,
+      s35aKind: a.s35aKind != null || a.s35aPct === 0 ? (a.s35aKind ?? "") : (t?.s35aKind ?? ""),
+      s35aPct: a.s35aKind != null ? str(a.s35aPct) : str(t?.s35aPct),
+    };
+  }
+  for (const o of overrides ?? []) {
+    const d = out[o.choice];
+    if (!d) continue;
+    out[o.choice] = { ...d, method: encodeKey(o.method, o.keyId), method2: o.method2 ? encodeKey(o.method2, o.key2Id) : null, share1Pct: str(o.share1Pct) };
+  }
+  return out;
 }
 
 /** Kontonummer aus einer Import-Notiz „Konto 4080 Allgemeinstrom; …“ (#203), sonst null. */

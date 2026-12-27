@@ -179,6 +179,7 @@ export default async function UnitsPage() {
                             type: u.type,
                             area: String(u.area),
                             rooms: u.rooms ? String(u.rooms) : undefined,
+                            heatingArea: u.heatingArea != null ? String(u.heatingArea) : undefined,
                             mea: u.mea != null ? String(u.mea) : undefined,
                             excludeFromOccupancy: u.excludeFromOccupancy,
                             wohnlage: u.wohnlage,

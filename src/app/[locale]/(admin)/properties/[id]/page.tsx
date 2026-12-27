@@ -1,5 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
-import { ArrowLeft, Gauge, Percent } from "lucide-react";
+import { ArrowLeft, Percent } from "lucide-react";
+import { PropertyNav } from "@/components/property-nav";
 import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { notFound } from "next/navigation";
@@ -187,11 +188,6 @@ export default async function PropertyDetailPage({
           </div>
         </div>
         <div className="flex gap-1">
-          {/* Zählerübersicht (#145) */}
-          <Button variant="outline" size="sm" render={<Link href={`/properties/${property.id}/meters`} />}>
-            <Gauge className="size-4" />
-            {t("meters.title")}
-          </Button>
           <PropertyDialog
             customDefs={customDefs}
             property={{
@@ -217,6 +213,7 @@ export default async function PropertyDetailPage({
           <DeleteButton action={deleteProperty} id={property.id} />
         </div>
       </div>
+      <PropertyNav propertyId={property.id} active="overview" />
 
       {/* Verwalterhonorar; ausgeblendet bei „Kein Honorar“ */}
       {property.feeType !== "KEINE" && (
@@ -422,6 +419,7 @@ export default async function PropertyDetailPage({
                                 type: u.type,
                                 area: String(u.area),
                                 rooms: u.rooms ? String(u.rooms) : undefined,
+                                heatingArea: u.heatingArea != null ? String(u.heatingArea) : undefined,
                                 mea: u.mea != null ? String(u.mea) : undefined,
                                 excludeFromOccupancy: u.excludeFromOccupancy,
                                 wohnlage: u.wohnlage,

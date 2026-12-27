@@ -26,6 +26,9 @@ import {
   Percent,
   TrendingUp,
   ArrowLeftRight,
+  FileStack,
+  ListChecks,
+  ListTree,
   type LucideIcon,
 } from "lucide-react";
 
@@ -46,6 +49,7 @@ export const navGroups: NavGroup[] = [
         icon: Building2,
         children: [
           { key: "nav.units", href: "/units", icon: DoorOpen },
+          { key: "nav.contracts", href: "/contracts", icon: FileStack },
           { key: "nav.insurance", href: "/insurance", icon: ShieldCheck },
           { key: "nav.zensus", href: "/zensus", icon: ClipboardList },
         ],
@@ -70,7 +74,11 @@ export const navGroups: NavGroup[] = [
         key: "nav.finances",
         href: "/finances",
         icon: Banknote,
-        children: [{ key: "nav.dunning", href: "/dunning", icon: AlertTriangle }],
+        children: [
+          { key: "nav.review", href: "/finances/review", icon: ListChecks },
+          { key: "nav.chart", href: "/finances?tab=chart", icon: ListTree },
+          { key: "nav.dunning", href: "/dunning", icon: AlertTriangle },
+        ],
       },
       { key: "nav.statements", href: "/statements", icon: Calculator },
       { key: "nav.tax", href: "/tax", icon: Percent },
@@ -104,8 +112,8 @@ export const navGroups: NavGroup[] = [
 export const flatNav = (groups: NavGroup[] = navGroups): NavItem[] => groups.flatMap((g) => g.items.flatMap((i) => [i, ...(i.children ?? [])]));
 
 /**
- * Aktiver Eintrag: der längste passende Pfad; Einträge mit Query (z. B. ?tab=…) nur bei gleichem Parameter.
- * So ist auf /dunning nur „Mahnwesen“ aktiv und bei Unterseiten nicht zusätzlich der Hauptpunkt.
+ * Aktiver Eintrag: der längste passende Pfad; Einträge mit Query (z. B. ?tab=chart) nur bei gleichem Parameter.
+ * So ist auf /finances/review nur „Umsätze prüfen“ aktiv, nicht zusätzlich „Finanzen“.
  */
 export function activeNavHref(items: NavItem[], pathname: string, search: URLSearchParams): string | null {
   let best: { href: string; score: number } | null = null;

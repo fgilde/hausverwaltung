@@ -312,6 +312,7 @@ export default async function WegPage({
                           cost={{
                             ...c, amount: Number(c.amount), co2Cost: c.co2Cost == null ? null : Number(c.co2Cost),
                             taxDeductible: c.taxDeductible == null ? null : Number(c.taxDeductible),
+                            s35aAmount: c.s35aAmount == null ? null : Number(c.s35aAmount),
                             shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
                           }}
                         />

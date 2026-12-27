@@ -2,14 +2,19 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { openCharges, payerMatches } from "@/lib/bank-booking";
 import { bankTerms, matchesTerms } from "@/lib/contractor";
+import { loadCostTypes } from "@/server/cost-types";
 
 // Umsatz-Assistent: Bankumsätze nacheinander prüfen und zuordnen.
 
+/** Automatisch übernommen und ohne Abweichung: nicht im Assistenten, sondern in der Liste zum Bestätigen. */
+const AUTO_OK = { autoAssigned: true, expectedAmount: null };
+
 /** Noch nicht geprüfte Umsätze (ohne Teilbeträge), älteste zuerst; `skip` = in dieser Runde übersprungen. */
 export async function reviewQueue(tenantId: string, skip: string[]) {
-  const where = { tenantId, reviewedAt: null, splitFromId: null };
-  const [total, next] = await Promise.all([
+  const where = { tenantId, reviewedAt: null, splitFromId: null, NOT: AUTO_OK };
+  const [total, auto, next] = await Promise.all([
     prisma.payment.count({ where }),
+    prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null, ...AUTO_OK } }),
     prisma.payment.findFirst({
       where: { ...where, id: { notIn: skip } },
       orderBy: [{ date: "asc" }, { createdAt: "asc" }],
@@ -20,12 +25,30 @@ export async function reviewQueue(tenantId: string, skip: string[]) {
         costEntry: { select: { type: true, amount: true, account: { select: { number: true, name: true } }, property: { select: { name: true } } } },
         measureCost: { select: { measure: { select: { title: true } } } },
         partnerEntry: { select: { type: true, partner: { select: { person: { select: { firstName: true, lastName: true } } } } } },
-        expenseRule: { select: { name: true } },
+        expenseRule: { select: { id: true, name: true, expectedAmount: true } },
         transferAccount: { select: { name: true } },
+        contract: { select: { id: true, name: true } },
       },
     }),
   ]);
-  return { total, next };
+  return { total, auto, next };
+}
+
+/** Automatisch übernommene Umsätze ohne Abweichung, die noch bestätigt werden können. */
+export async function autoAssignedList(tenantId: string) {
+  return prisma.payment.findMany({
+    where: { tenantId, reviewedAt: null, splitFromId: null, ...AUTO_OK },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    take: 500,
+    include: {
+      account: { select: { name: true } },
+      charge: { select: { type: true, period: true, lease: { select: { unit: { select: { label: true } } } } } },
+      splits: { select: { amount: true, charge: { select: { type: true, period: true } } } },
+      costEntry: { select: { type: true, account: { select: { number: true, name: true } }, property: { select: { name: true } } } },
+      expenseRule: { select: { name: true } },
+      contract: { select: { name: true } },
+    },
+  });
 }
 
 export type ReviewPayment = NonNullable<Awaited<ReturnType<typeof reviewQueue>>["next"]>;
@@ -37,7 +60,7 @@ export const isAssigned = (p: ReviewPayment) =>
 /** Auswahllisten und Vorschläge für einen Umsatz. */
 export async function reviewOptions(tenantId: string, p: ReviewPayment) {
   const amount = Number(p.amount);
-  const [open, charges, properties, units, accounts, measures, partners, contractors, ownAccounts, last] = await Promise.all([
+  const [open, charges, properties, units, accounts, measures, partners, contractors, ownAccounts, last, types, contracts] = await Promise.all([
     p.direction === "EINGANG" ? openCharges(tenantId) : Promise.resolve([]),
     p.direction === "EINGANG"
       ? prisma.charge.findMany({
@@ -87,6 +110,12 @@ export async function reviewOptions(tenantId: string, p: ReviewPayment) {
           },
         })
       : null,
+    loadCostTypes(tenantId),
+    prisma.contract.findMany({
+      where: { tenantId, active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, iban: true, property: { select: { name: true } } },
+    }),
   ]);
 
   const name = (x: { firstName: string | null; lastName: string }) => [x.firstName, x.lastName].filter(Boolean).join(" ");
@@ -128,7 +157,13 @@ export async function reviewOptions(tenantId: string, p: ReviewPayment) {
     partners: partners.map((x) => ({ id: x.id, label: `${name(x.person)} · ${x.property.name}` })),
     ownAccounts,
     contractor,
+    types,
+    contracts: contracts.map((c) => ({ id: c.id, label: c.property ? `${c.name} · ${c.property.name}` : c.name })),
     suggest: {
+      contractId:
+        p.contract?.id ??
+        (p.counterpartyIban ? contracts.find((c) => c.iban && c.iban.replace(/\s/g, "").toUpperCase() === p.counterpartyIban!.replace(/\s/g, "").toUpperCase())?.id : undefined) ??
+        "",
       propertyId: lastCost?.propertyId ?? (unitHit ? unitHit.building.propertyId : properties.length === 1 ? properties[0].id : ""),
       account: lastCost ? (lastCost.accountId ? `acc:${lastCost.accountId}` : `type:${lastCost.type}`) : "",
       unitId: lastCost?.method === "CUSTOM" && lastCost.unitShares.length === 1 ? lastCost.unitShares[0].unitId : (unitHit?.id ?? ""),

@@ -8,6 +8,7 @@ export const DOCUMENT_LINKS = {
   insurance: { column: "insuranceId", model: "insurance" },
   cost: { column: "costEntryId", model: "costEntry" },
   note: { column: "noteId", model: "note" },
+  contract: { column: "contractId", model: "contract" },
 } as const;
 
 export type DocumentLinkKind = keyof typeof DOCUMENT_LINKS;

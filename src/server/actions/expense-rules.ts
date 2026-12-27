@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { applyExpenseRules } from "@/server/expense-rules";
 import type { ActionState } from "@/lib/schemas";
 import { COST_TYPES, parseAccountChoice } from "@/lib/cost-account";
+import { parseKeyFields, type KeyFields } from "@/server/key-fields";
 
 const fail = (msg?: string): ActionState => ({ error: msg ?? "Ungültige Eingabe" });
 const opt = z.string().trim().optional().transform((v) => v || null);
@@ -20,13 +21,14 @@ const ruleSchema = z
     name: z.string().trim().min(1),
     propertyId: z.string().min(1),
     costType: z.enum(COST_TYPES),
-    method: z.enum(["AREA", "UNITS", "PERSONS", "CONSUMPTION", "MEA"]),
     umlagefaehig: bool,
     provisional: bool,
     matchIban: opt.transform((v) => (v ? v.replace(/\s/g, "").toUpperCase() : null)),
     matchName: opt,
     matchText: opt,
     expectedAmount: opt.transform((v) => (v ? Number(v.replace(",", ".")) : null)).refine((v) => v === null || Number.isFinite(v), "Ungültiger Betrag"),
+    tolerancePct: opt.transform((v) => (v ? Number(v) : null)).refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 100), "Toleranz 0–100 %"),
+    contractId: opt,
     active: z.string().optional().transform((v) => v !== "false"),
   })
   .refine((r) => r.matchIban || r.matchName || r.matchText, "Mindestens ein Erkennungsmerkmal angeben (IBAN, Empfänger oder Verwendungszweck)");
@@ -45,8 +47,17 @@ export async function saveExpenseRule(_p: ActionState, fd: FormData): Promise<Ac
   const r = ruleSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
   const { id, ...rest } = r.data;
-  const data = { ...rest, accountId };
-  if (!(await prisma.property.findFirst({ where: { id: data.propertyId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Objekt nicht gefunden");
+  if (!(await prisma.property.findFirst({ where: { id: rest.propertyId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Objekt nicht gefunden");
+  // Schlüssel: leer = beim Buchen laut Konto/Objekt, sonst fest an der Regel
+  const fromAccount = !String(fd.get("method") ?? "");
+  let keys: KeyFields = { method: "AREA", keyId: null, method2: null, key2Id: null, share1Pct: null };
+  if (!fromAccount) {
+    const k = await parseKeyFields(fd, user.tenantId, rest.propertyId);
+    if ("error" in k) return fail(k.error);
+    keys = k.data;
+  }
+  if (rest.contractId && !(await prisma.contract.findFirst({ where: { id: rest.contractId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Vertrag nicht gefunden");
+  const data = { ...rest, ...keys, method: keys.method === "CUSTOM" ? "AREA" as const : keys.method, keyFromAccount: fromAccount, accountId };
   if (id) {
     const n = await prisma.expenseRule.updateMany({ where: { id, tenantId: user.tenantId }, data });
     if (!n.count) return fail("Regel nicht gefunden");

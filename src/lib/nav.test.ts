@@ -5,15 +5,19 @@ import { activeNavHref, flatNav, navGroups } from "./nav";
 const at = (path: string, q = "") => activeNavHref(flatNav(), path, new URLSearchParams(q));
 
 describe("activeNavHref", () => {
-  it("Hauptpunkte und Unterpunkte", () => {
-    expect(at("/properties")).toBe("/properties");
-    expect(at("/units")).toBe("/units");
-    expect(at("/dunning")).toBe("/dunning");
+  it("Unterseite gewinnt vor Hauptpunkt", () => {
+    expect(at("/finances/review")).toBe("/finances/review");
+    expect(at("/finances/review/auto")).toBe("/finances/review");
     expect(at("/finances")).toBe("/finances");
   });
+  it("Query-Einträge nur bei passendem Parameter", () => {
+    expect(at("/finances", "tab=chart")).toBe("/finances?tab=chart");
+    expect(at("/finances", "tab=payments")).toBe("/finances");
+  });
   it("Detailseiten und keine Präfix-Verwechslung", () => {
-    expect(at("/properties/x/meters")).toBe("/properties");
-    expect(at("/leases/abc")).toBe("/leases");
+    expect(at("/contracts/abc")).toBe("/contracts");
+    expect(at("/properties/x/keys")).toBe("/properties");
+    expect(at("/persons")).toBe("/persons");
     expect(at("/unknown")).toBeNull();
   });
   it("längster Pfad und Query-Einträge", () => {

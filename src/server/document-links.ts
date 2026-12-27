@@ -24,7 +24,7 @@ export async function resolveDocumentLink(tenantId: string, raw: FormDataEntryVa
 /** Alle Vorgänge als Auswahl, beschriftet nach Art („Mietvertrag: …“, „Ticket: …“ …). */
 export async function documentLinkOptions(tenantId: string, locale: string, currency: Currency) {
   const t = await getTranslations("documents");
-  const [leases, tickets, maintenance, insurances, costs, notes, costType, insType] = await Promise.all([
+  const [leases, tickets, maintenance, insurances, costs, notes, costType, insType, contracts] = await Promise.all([
     prisma.lease.findMany({
       where: { tenantId },
       select: { id: true, startDate: true, unit: { select: { label: true, building: { select: { property: { select: { name: true } } } } } }, renters: { select: { person: { select: { lastName: true } } } } },
@@ -37,6 +37,7 @@ export async function documentLinkOptions(tenantId: string, locale: string, curr
     prisma.note.findMany({ where: { tenantId }, select: { id: true, title: true }, orderBy: { updatedAt: "desc" } }),
     getTranslations("costType"),
     getTranslations("insuranceType"),
+    prisma.contract.findMany({ where: { tenantId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   return [
     ...leases.map((l) => ({
@@ -51,5 +52,6 @@ export async function documentLinkOptions(tenantId: string, locale: string, curr
       label: `${t("linkCost")} ${c.year}: ${c.property.name} · ${costType(c.type)} ${money(Number(c.amount), locale, currency)}`,
     })),
     ...notes.map((n) => ({ value: `note:${n.id}`, label: `${t("linkNote")}: ${n.title}` })),
+    ...contracts.map((c) => ({ value: `contract:${c.id}`, label: `${t("linkContract")}: ${c.name}` })),
   ];
 }

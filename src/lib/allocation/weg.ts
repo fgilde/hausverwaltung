@@ -16,6 +16,9 @@ export interface WegUnit {
   consumption?: number;
   subcommunityId: string | null;
   type?: string; // Einheitstyp für Positionen nur bestimmter Typen (#105)
+  heatingArea?: number;
+  rooms?: number;
+  keys?: Record<string, number>; // eigene Umlageschlüssel je keyId
 }
 
 export interface WegOwner {
@@ -33,6 +36,8 @@ export interface WegCost {
   subcommunityId: string | null;
   unitTypes?: string[]; // nur Einheiten dieser Typen, leer = alle (#105)
   shares?: Record<string, number>; // Festanteil je Einheit (#120)
+  keyId?: string;
+  second?: { method: AllocationMethod; keyId?: string; share: number };
 }
 
 export interface WegPlan {

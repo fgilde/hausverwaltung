@@ -2,6 +2,7 @@
 // Mieterhöhungsverlangen, Abrechnungsfrist, Versicherungsende, Aufgaben, Wartungen).
 // Reine Funktion, damit Kalenderseite und ICS-Abo dieselben Fristen zeigen.
 
+import { noticeDeadline } from "@/lib/contracts";
 import { lastRentChange, type RentStep } from "@/lib/rent-increase";
 import { billingPeriod } from "@/lib/billing-period";
 
@@ -12,7 +13,9 @@ export type DeadlineKind =
   | "STATEMENT_DUE"
   | "INSURANCE_END"
   | "TASK_DUE"
-  | "MAINTENANCE";
+  | "MAINTENANCE"
+  | "CONTRACT_END"
+  | "CONTRACT_NOTICE";
 
 export type Deadline = {
   kind: DeadlineKind;
@@ -38,6 +41,8 @@ export type DeadlineInput = {
   insurances: { id: string; insurer: string; property: string; endDate: Date | null }[];
   tasks: { id: string; title: string; dueDate: Date | null; done: boolean }[];
   maintenance: { id: string; title: string; property: string; nextDue: Date }[];
+  /** Verträge mit Ende und Kündigungsfrist in Monaten */
+  contracts?: { id: string; name: string; property: string; endDate: Date | null; noticeMonths: number | null }[];
 };
 
 const day = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -95,6 +100,14 @@ export function collectDeadlines(input: DeadlineInput, from: Date, to: Date): De
     if (t.dueDate && !t.done) add({ kind: "TASK_DUE", date: day(t.dueDate), params: { title: t.title }, href: `/dashboard`, id: `task-${t.id}` });
   for (const m of input.maintenance)
     add({ kind: "MAINTENANCE", date: day(m.nextDue), params: { title: m.title, property: m.property }, href: `/tickets`, id: `maintenance-${m.id}` });
+
+  for (const c of input.contracts ?? []) {
+    if (!c.endDate) continue;
+    const params = { name: c.name, property: c.property };
+    add({ kind: "CONTRACT_END", date: day(c.endDate), params, href: `/contracts/${c.id}`, id: `contract-end-${c.id}` });
+    // letzter Tag, an dem die Kündigung zugehen muss
+    if (c.noticeMonths) add({ kind: "CONTRACT_NOTICE", date: noticeDeadline(day(c.endDate), c.noticeMonths)!, params, href: `/contracts/${c.id}`, id: `contract-notice-${c.id}` });
+  }
 
   return out.sort((a, b) => +a.date - +b.date || a.kind.localeCompare(b.kind));
 }

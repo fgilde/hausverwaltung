@@ -8,8 +8,10 @@ export const STAT_TILES = [
   "monthlyRent",
   "openItemsValue",
   "bookedTx",
+  "toReview",
   "openTickets",
   "dueMaintenance",
+  "contractsNotice",
 ] as const;
 export const SECTION_TILES = ["charts", "tasks", "assistant", "propertyList"] as const;
 export const ALL_TILES = [...STAT_TILES, ...SECTION_TILES] as const;
@@ -23,6 +25,7 @@ export const DEFAULT_TILES: TileKey[] = [
   "monthlyRent",
   "openItemsValue",
   "bookedTx",
+  "toReview",
   "openTickets",
   "dueMaintenance",
   "charts",

@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { accountLabel } from "@/lib/cost-account";
+import { accountLabel, numbered } from "@/lib/cost-account";
+import { loadCostTypes } from "@/server/cost-types";
 import { buildEa, type EaCost, type EaPayment } from "@/lib/ea";
 
 /** Einnahmen-Ausgaben-Übersicht (#202) eines Objekts für ein Kalenderjahr. */
@@ -13,7 +14,7 @@ export async function loadEa(
   const from = new Date(Date.UTC(year, 0, 1));
   const to = new Date(Date.UTC(year + 1, 0, 1));
   const ofProperty = { OR: [{ lease: { unit: { building: { propertyId } } } }, { areaAllocation: { propertyId } }] };
-  const [payments, costs] = await Promise.all([
+  const [payments, costs, types] = await Promise.all([
     prisma.payment.findMany({
       where: { tenantId, date: { gte: from, lt: to }, charge: ofProperty },
       select: {
@@ -38,7 +39,10 @@ export async function loadEa(
         bookings: { select: { id: true, date: true, amount: true, text: true }, orderBy: { date: "asc" } },
       },
     }),
+    loadCostTypes(tenantId),
   ]);
+  const typeNo = new Map(types.map((x) => [x.type as string, x.number]));
+  const sortNo = (n: number | null | undefined) => String(n ?? 999999999).padStart(9, "0");
 
   const pay: EaPayment[] = payments.map((p) => {
     const l = p.charge?.lease;
@@ -53,9 +57,9 @@ export async function loadEa(
   const cost: EaCost[] = costs.map((c) => ({
     id: c.id, year: c.year, amount: Number(c.amount), paymentDate: c.payment?.date ?? null, serviceStart: c.serviceStart,
     account: c.account ? `acc:${c.account.id}` : `type:${c.type}`,
-    accountLabel: c.account ? accountLabel(c.account) : labels.type(c.type),
-    // eigene Konten nach Nummer zuerst, dann die Standardkonten nach Name
-    sortKey: c.account ? `0${String(c.account.number ?? 999999999).padStart(9, "0")}${c.account.name}` : `1${labels.type(c.type)}`,
+    accountLabel: c.account ? accountLabel(c.account) : numbered(typeNo.get(c.type), labels.type(c.type)),
+    // Standard- und eigene Konten gemeinsam nach Nummer, ohne Nummer zuletzt
+    sortKey: c.account ? `${sortNo(c.account.number)}${c.account.name}` : `${sortNo(typeNo.get(c.type))}${labels.type(c.type)}`,
     text: c.note ?? "",
     bookings: c.bookings.map((b) => ({ id: b.id, date: b.date, amount: Number(b.amount), text: b.text })),
   }));

@@ -1,4 +1,5 @@
-import { ArrowLeft, Gauge } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { PropertyNav } from "@/components/property-nav";
 import { getTranslations, getLocale } from "next-intl/server";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -67,15 +68,11 @@ export default async function PropertyMetersPage({
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <Button variant="ghost" size="sm" render={<Link href={`/properties/${id}`} />}>
+          <Button variant="ghost" size="sm" render={<Link href="/properties" />}>
             <ArrowLeft className="size-4" />
-            {property.name}
+            {t("properties.title")}
           </Button>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            <Gauge className="size-5" />
-            {t("meters.title")}
-          </h1>
-          <p className="text-sm text-muted-foreground">{t("meters.subtitle")}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{property.name}</h1>
         </div>
         {canWrite && (
           <div className="flex items-center gap-2">
@@ -85,6 +82,7 @@ export default async function PropertyMetersPage({
         )}
       </div>
 
+      <PropertyNav propertyId={id} active="meters" />
       <div className="flex gap-1 border-b">
         {FILTERS.map((f) => (
           <Link
