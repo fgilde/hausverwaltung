@@ -5,8 +5,7 @@
 //   - UBL  (OASIS Universal Business Language) — XRechnung
 // Namespaces werden gestrippt (removeNSPrefix), danach wird per Pfad gemappt.
 //
-// ponytail: liest die XML direkt. Die XML aus einem ZUGFeRD-PDF/A-3 zu extrahieren
-// (eingebettete factur-x.xml) braucht einen PDF-Parser — Ceiling, Interface bleibt.
+// ZUGFeRD/Factur-X als PDF/A-3: die eingebettete XML liest invoice-pdf.ts heraus.
 
 import { XMLParser } from "fast-xml-parser";
 
@@ -17,6 +16,19 @@ export interface ParsedInvoice {
   currency?: string;
   sellerName?: string;
   syntax?: "CII" | "UBL";
+  /** zu zahlen (nach Anzahlungen); fehlt er, gilt total */
+  payable?: number;
+  iban?: string;
+  bic?: string;
+  /** Verwendungszweck laut Rechnung */
+  paymentRef?: string;
+  /** fällig am, ISO */
+  dueDate?: string;
+  /** Leistungszeitraum, ISO */
+  periodStart?: string;
+  periodEnd?: string;
+  /** Zahlungsart Lastschrift (UNTDID 4461: 59) */
+  directDebit?: boolean;
 }
 
 /** ISO-4217-Code der Rechnung, sonst null (Anzeige fällt dann auf die Mandantenwährung zurück). */
@@ -100,7 +112,21 @@ function parseCII(doc: Record<string, unknown>): ParsedInvoice {
         "Name",
       ]),
     ),
+    payable: num(pick(summation, ["DuePayableAmount"])),
+    iban: clean(text(pick(settlement, ["SpecifiedTradeSettlementPaymentMeans", "PayeePartyCreditorFinancialAccount", "IBANID"]))),
+    bic: clean(text(pick(settlement, ["SpecifiedTradeSettlementPaymentMeans", "PayeeSpecifiedCreditorFinancialInstitution", "BICID"]))),
+    paymentRef: text(pick(settlement, ["PaymentReference"]))?.trim() || undefined,
+    dueDate: isoDate(pick(settlement, ["SpecifiedTradePaymentTerms", "DueDateDateTime", "DateTimeString"])),
+    periodStart: isoDate(pick(settlement, ["BillingSpecifiedPeriod", "StartDateTime", "DateTimeString"])),
+    periodEnd: isoDate(pick(settlement, ["BillingSpecifiedPeriod", "EndDateTime", "DateTimeString"])),
+    directDebit: text(pick(settlement, ["SpecifiedTradeSettlementPaymentMeans", "TypeCode"]))?.trim() === "59",
   };
+}
+
+/** IBAN/BIC ohne Leerzeichen, groß. */
+function clean(v: string | undefined): string | undefined {
+  const s = v?.replace(/\s+/g, "").toUpperCase();
+  return s || undefined;
 }
 
 function parseUBL(doc: Record<string, unknown>): ParsedInvoice {
@@ -113,7 +139,15 @@ function parseUBL(doc: Record<string, unknown>): ParsedInvoice {
     total: num(pick(root, ["LegalMonetaryTotal", "PayableAmount"])),
     sellerName: text(
       pick(root, ["AccountingSupplierParty", "Party", "PartyName", "Name"]),
-    ),
+    ) ?? text(pick(root, ["AccountingSupplierParty", "Party", "PartyLegalEntity", "RegistrationName"])),
+    payable: num(pick(root, ["LegalMonetaryTotal", "PayableAmount"])),
+    iban: clean(text(pick(root, ["PaymentMeans", "PayeeFinancialAccount", "ID"]))),
+    bic: clean(text(pick(root, ["PaymentMeans", "PayeeFinancialAccount", "FinancialInstitutionBranch", "ID"]))),
+    paymentRef: text(pick(root, ["PaymentMeans", "PaymentID"]))?.trim() || undefined,
+    dueDate: isoDate(root.DueDate) ?? isoDate(pick(root, ["PaymentMeans", "PaymentDueDate"])),
+    periodStart: isoDate(pick(root, ["InvoicePeriod", "StartDate"])),
+    periodEnd: isoDate(pick(root, ["InvoicePeriod", "EndDate"])),
+    directDebit: text(pick(root, ["PaymentMeans", "PaymentMeansCode"]))?.trim() === "59",
   };
 }
 

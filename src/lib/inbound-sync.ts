@@ -1,3 +1,4 @@
+import { applyInboundRules } from "@/lib/inbound-import";
 import { prisma } from "@/lib/prisma";
 import { fetchInbox, isImapConfigured, type FetchedMail } from "@/lib/adapters/imap";
 import { dedupKey, matchPersonId, clampAttachMaxMb, isReplySubject, normalizeSubject, threadKey } from "@/lib/inbound";
@@ -118,6 +119,8 @@ export async function syncTenantInbox(tenantId: string): Promise<InboundSyncResu
         data: { inboundEmailId: mail.id, name: a.filename, mime: a.contentType, size: a.size, storageKey },
       });
     }
+    // Belege per Mail: Regel für den Absender übernimmt die Anhänge gleich als Dokument
+    if (m.attachments.length) await applyInboundRules(tenantId, mail.id).catch((e) => console.warn("[inbound] Regel:", e));
     imported++;
   }
 

@@ -86,7 +86,8 @@
     "review": "Review transactions",
     "recurring": "Recurring expenses",
     "chart": "Chart of accounts",
-    "houseFile": "House file"
+    "houseFile": "House file",
+    "invoices": "Invoices"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -966,7 +967,8 @@
     "byCharge": "Individually",
     "monthsEach": "{count, plural, one {# month} other {# months}} at {amount} each",
     "monthsSince": "{count, plural, one {# month} other {# months}} since {month}",
-    "tenantCount": "{count, plural, one {# tenant} other {# tenants}}"
+    "tenantCount": "{count, plural, one {# tenant} other {# tenants}}",
+    "tab_invoices": "Invoices"
   },
   "accountType": {
     "BANK": "Bank account",
@@ -2917,5 +2919,76 @@
     "registeredAt": "registered",
     "deletedAt": "deleted",
     "none": "No entries."
+  },
+  "invoices": {
+    "title": "Invoices",
+    "status": "Status",
+    "invoice": "Invoice",
+    "due": "Due",
+    "select": "Select for the transfer file",
+    "filter": {
+      "open": "Open",
+      "paid": "Paid",
+      "all": "All"
+    },
+    "empty": {
+      "open": "No open invoices.",
+      "paid": "No paid invoices yet.",
+      "all": "No invoices with an amount yet."
+    },
+    "openSum": "{count} open · {amount}",
+    "fromAccount": "Debit account",
+    "noIban": "No account with IBAN",
+    "transferFile": "Transfer file",
+    "paidOn": "Paid on {date}",
+    "done": "Done",
+    "debit": "Direct debit",
+    "fitsPayment": "Matches transaction of {date}",
+    "open": "Open",
+    "overdue": "Overdue",
+    "transferAt": "Transfer file on {date}",
+    "qrHint": "Scan with your banking app",
+    "reopen": "Reopen",
+    "why": {
+      "ref": "No. in reference",
+      "amount": "Amount and payee"
+    },
+    "attach": "Attach as receipt",
+    "attachOnBook": "Attach “{name}” as receipt",
+    "byRule": "Account and property from rule for {sender}",
+    "paid": "Paid …",
+    "save": "Save",
+    "paidMode": {
+      "payment": "Link to bank transaction",
+      "account": "Cash or from another account",
+      "partner": "Paid privately (partner)",
+      "done": "Settled without payment"
+    },
+    "paidPayment": "Bank transaction",
+    "paidDate": "Paid on",
+    "paidAmount": "Amount",
+    "paidFrom": "Account",
+    "paidBy": "Paid by",
+    "paidAccount": "Account / cost type",
+    "paidUmlage": "allocable",
+    "advancedBy": "Paid by {name} on {date}",
+    "doneNoPayment": "Settled without payment",
+    "slip": "Transfer",
+    "payee": "Payee",
+    "reference": "Reference",
+    "copy": "Copy",
+    "service": "Service period"
+  },
+  "inboundRule": {
+    "title": "Receipts by email",
+    "new": "New rule",
+    "edit": "Edit rule",
+    "sender": "Sender (address or @domain)",
+    "category": "Category",
+    "property": "Property",
+    "account": "Account (booking suggestion)",
+    "autoImport": "Import attachments automatically",
+    "empty": "No rules yet.",
+    "off": "off"
   }
 }

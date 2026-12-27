@@ -1,7 +1,7 @@
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { deleteFile, readFile, saveFile } from "@/lib/storage";
-import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
+import { readInvoice } from "@/lib/adapters/invoice-pdf";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 
 export class DocumentFileError extends Error {}
@@ -36,13 +36,12 @@ export async function replaceDocumentFile(tenantId: string, id: string, data: Bu
   const name = o.name?.trim() || d.name;
   const mime = o.mime?.trim() || d.mime;
   const storageKey = await saveFile(data, path.extname(name) ? name : d.storageKey);
-  const eInvoice = isEInvoice(mime, name) || d.category === "ERECHNUNG";
-  const parsed = eInvoice ? parseEInvoice(data, mime) : null;
+  const invoice = await readInvoice(data, mime, name, d.category);
   const doc = await prisma.document.update({
     where: { id },
     data: {
-      name, mime, size: data.length, storageKey, eInvoice, ocrAt: null, content: null, contentAt: null, // neu lesen (#157)
-      invoiceNo: parsed?.invoiceNumber ?? null, invoiceTotal: parsed?.total ?? null, invoiceCurrency: invoiceCurrency(parsed),
+      name, mime, size: data.length, storageKey, ocrAt: null, content: null, contentAt: null, // neu lesen (#157)
+      ...invoice,
     },
     select: { id: true, name: true, mime: true, size: true },
   });

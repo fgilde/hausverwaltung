@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, Check, CheckCheck, Circle, Flag, History, Pause, Plus, Sparkles, Undo2, UserCheck, X, Zap, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Check, CheckCheck, Circle, FileText, Flag, History, Paperclip, Pause, Plus, Sparkles, Undo2, UserCheck, X, Zap, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ReviewDetail, ReviewView, Target } from "@/server/payment-review";
 import type { PaymentState } from "@/lib/payment-suggest";
 import {
-  acceptNewAmount, confirmAutoAssigned, reviewCost, reviewDone, reviewFlag, reviewPartner, reviewRent, reviewSkip, reviewTransfer, reviewUndo, type ReviewResult,
+  acceptNewAmount, confirmAutoAssigned, reviewCost, reviewAttachInvoice, reviewDone, reviewFlag, reviewPartner, reviewRent, reviewSkip, reviewTransfer, reviewUndo, type ReviewResult,
 } from "@/server/actions/payment-review";
 
 type State = PaymentState | "suggested" | "flagged";
@@ -28,6 +28,8 @@ type Selected = {
   id: string; inbound: boolean; amount: number; day: string; account: string; iban: string; counterparty: string; reference: string; note: string;
   /** zur Prüfung markiert am */ flag: string | null; flagNote: string; /** Wiedervorlage JJJJ-MM-TT, ohne Markierung der Vorschlag */ flagDue: string; today: string; booked: boolean;
   contractor: string; contract: { id: string; name: string } | null; assigned: boolean; lines: string[];
+  /** Belege per Mail: passende offene Rechnungen und schon verknüpfte Belege */
+  invoices: { id: string; name: string; why: "ref" | "amount"; text: string }[]; receipts: { id: string; name: string }[];
   deviation: { expected: string; pct: number | null } | null;
   suggestion: { kind: "rent"; leaseId: string; text: string } | { kind: Target["kind"]; target: Target; text: string } | null;
   options: Options;
@@ -400,6 +402,32 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
           </div>
         )}
 
+        {(s.invoices.length > 0 || s.receipts.length > 0) && (
+          <div className="space-y-1.5 rounded-lg border border-dashed p-3 text-sm" data-testid="review-invoices">
+            {s.receipts.map((d) => (
+              <a key={d.id} href={`/api/documents/${d.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline">
+                <Paperclip className="size-4 shrink-0 text-muted-foreground" />
+                {d.name}
+              </a>
+            ))}
+            {s.invoices.map((d) => (
+              <div key={d.id} className="flex flex-wrap items-center gap-2">
+                <FileText className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <a href={`/api/documents/${d.id}`} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">{d.name}</a>
+                <span className="text-xs text-muted-foreground">{d.text} · {t(`invoices.why.${d.why}`)}</span>
+                {(s.assigned || done) && (
+                  <Button
+                    size="sm" variant="outline" className="ml-auto" disabled={pending} data-testid="review-attach-invoice"
+                    onClick={() => { const fd = new FormData(); fd.set("paymentId", s.id); fd.set("documentId", d.id); run(reviewAttachInvoice, fd, { stay: true }); }}
+                  >
+                    <Paperclip className="size-4" />
+                    {t("invoices.attach")}
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         {s.assigned || done ? (
           <form ref={formRef} onSubmit={submit(reviewDone, false)} className="space-y-4" data-testid="review-assigned">
             <ul className="divide-y rounded-lg border text-sm">
@@ -447,6 +475,12 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
             {kind === "cost" && (
               <form ref={formRef} onSubmit={submit(reviewCost)} className="space-y-4" data-testid="review-cost">
                 <CostFields s={s} locale={locale} currency={currency} />
+                {s.invoices[0] && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="invoiceId" value={s.invoices[0].id} defaultChecked className="size-4 accent-primary" />
+                    {t("invoices.attachOnBook", { name: s.invoices[0].name })}
+                  </label>
+                )}
                 {foot}
               </form>
             )}
