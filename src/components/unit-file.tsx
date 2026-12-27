@@ -31,6 +31,7 @@ import {
   TextAreaField,
 } from "@/components/form-fields";
 import { HouseStatusCard } from "@/components/house-status";
+import { LandRegisterCard } from "@/components/land-register";
 import { DeleteButton } from "@/components/delete-button";
 import {
   addMeasureComment,
@@ -217,6 +218,7 @@ async function AssetFile({ scope, tenantId, canWrite, fmt }: FileProps & { scope
           df={fmt.df}
         />
       )}
+      {!isUnit && <LandRegisterCard propertyId={scope.propertyId} tenantId={tenantId} canWrite={canWrite} fmt={fmt} />}
       {dossier && <EconomicsCard e={dossier.economics} m={m} />}
       {dossier && listing && (
         <ListingCard unitId={dossier.unit.id} text={listing.text} edited={dossier.listingText != null} />
