@@ -40,10 +40,14 @@ export function isAiConfigured(cfg?: AiConfig): boolean {
   return !!resolveKey(cfg);
 }
 
-const SYSTEM = `Du bist der Assistent einer deutschen Hausverwaltungssoftware (HaVeWa).
-Beantworte Fragen zum verwalteten Immobilienbestand knapp, sachlich und auf Deutsch.
-Stütze dich ausschließlich auf die im Kontext gelieferten Daten; erfinde keine Zahlen.
-Wenn die Daten für eine Antwort nicht ausreichen, sage das offen.`;
+const SYSTEM = `You are the assistant in HaVeWa, a German property management application.
+Answer questions about the managed properties briefly and factually, in plain text without Markdown.
+Use only the data given in the context and never invent figures. If the data is not enough for an answer, say so openly.`;
+
+/** Englischer Name der Oberflächensprache für die Sprachvorgabe im Prompt. */
+function languageName(locale: string): string {
+  return new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? "German";
+}
 
 async function anthropicChat(cfg: AiConfig, apiKey: string, user: string, maxTokens: number): Promise<string> {
   const client = new Anthropic({ apiKey });
@@ -75,11 +79,23 @@ async function openaiChat(cfg: AiConfig, apiKey: string, user: string, maxTokens
   return res.choices[0]?.message?.content?.trim() ?? "";
 }
 
-/** Frage an die KI, angereichert mit einem Bestands-Kontext. */
-export async function askAssistant(context: string, question: string, cfg?: AiConfig): Promise<string> {
+/**
+ * Frage an die KI, angereichert mit einem Bestands-Kontext. Geantwortet wird in der Sprache der Frage;
+ * mit `fixedLanguage` (vorgegebene Frage) in der Sprache der Oberfläche.
+ */
+export async function askAssistant(
+  context: string,
+  question: string,
+  cfg?: AiConfig,
+  { locale = "de", fixedLanguage = false }: { locale?: string; fixedLanguage?: boolean } = {},
+): Promise<string> {
   const apiKey = resolveKey(cfg);
   if (!apiKey) throw new Error("Kein API-Schlüssel konfiguriert");
-  const user = `Bestands-Kontext (JSON):\n${context}\n\nFrage: ${question}`;
+  const language = languageName(locale);
+  const rule = fixedLanguage
+    ? `Answer in ${language}.`
+    : `Answer in the language of the question above; if that is unclear, in ${language}.`;
+  const user = `Context (JSON):\n${context}\n\nQuestion: ${question}\n\n${rule}`;
   return resolveProvider(cfg) === "openai"
     ? openaiChat(cfg!, apiKey, user, 1024)
     : anthropicChat(cfg ?? {}, apiKey, user, 1024);
