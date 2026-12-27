@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparativeRent, findRentIndexField, parseRentIndexCsv, rentIndexReason, suggestRent, type RentIndexFieldLike } from "./rent-index";
+import { comparativeRent, findRentIndexField, increasePct, parseRentIndexCsv, rentIndexReason, rentLimit, suggestRent, type RentIndexFieldLike } from "./rent-index";
 
 const f = (o: Partial<RentIndexFieldLike>): RentIndexFieldLike => ({ yearFrom: null, yearTo: null, areaFrom: null, areaTo: null, location: null, low: 6, mid: 7, high: 8, ...o });
 
@@ -30,6 +30,10 @@ describe("comparativeRent / suggestRent", () => {
     expect(suggestRent(450, 514.5, null)).toBe(514.5);
     expect(suggestRent(450, 514.5, 500)).toBe(500);
     expect(suggestRent(520, 514.5, 600)).toBeNull();
+    expect(rentLimit(450, 514.5, null)).toEqual({ by: "MIETSPIEGEL", reached: false });
+    expect(rentLimit(450, 514.5, 500)).toEqual({ by: "KAPPUNG", reached: false });
+    expect(rentLimit(520, 514.5, 600)).toEqual({ by: "MIETSPIEGEL", reached: true });
+    expect(increasePct(450, 500)).toBe(11.1);
   });
 });
 

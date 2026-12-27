@@ -5,6 +5,8 @@ import { capBaseFor, initialRent } from "@/lib/rent-increase-db";
 import {
   comparativeRent,
   findRentIndexField,
+  increasePct,
+  rentLimit,
   suggestRent,
 } from "@/lib/rent-index";
 
@@ -125,6 +127,7 @@ function evaluate(
   const adjust =
     l.unit.rentIndexAdjust != null ? Number(l.unit.rentIndexAdjust) : null;
   const comp = field ? comparativeRent(field, area, adjust) : null;
+  const suggestion = comp ? suggestRent(current, comp.monthly.mid, capMax) : null;
   return {
     lease: l,
     area,
@@ -141,7 +144,9 @@ function evaluate(
     adjust,
     traits,
     comp,
-    suggestion: comp ? suggestRent(current, comp.monthly.mid, capMax) : null,
+    suggestion,
+    increasePct: suggestion != null ? increasePct(current, suggestion) : null,
+    limit: comp ? rentLimit(current, comp.monthly.mid, capMax) : null,
   };
 }
 
@@ -166,11 +171,13 @@ export async function rentCheckForLease(
   );
 }
 
-/** Alle laufenden Wohnraum-Mietverträge mit Prüfung, sortiert nach möglichem Mehrbetrag. */
+export type RentBlocked = { lease: LeaseRow; current: number; by: "INDEX" | "STAFFEL"; until: Date | null };
+
+/** Alle laufenden Wohnraum-Mietverträge mit Prüfung, sortiert nach möglichem Mehrbetrag; dazu die mit Staffel- oder Indexmiete. */
 export async function rentIncreaseCandidates(
   tenantId: string,
   now = new Date(),
-): Promise<RentCheck[]> {
+): Promise<{ candidates: RentCheck[]; blocked: RentBlocked[] }> {
   const leases = await prisma.lease.findMany({
     where: {
       tenantId,
@@ -185,17 +192,23 @@ export async function rentIncreaseCandidates(
   });
   const indexes = new Map<string, Awaited<ReturnType<typeof rentIndexFor>>>();
   const out: RentCheck[] = [];
+  const blocked: RentBlocked[] = [];
   for (const l of leases) {
     const city = l.unit.building.property.city.trim().toLowerCase();
     if (!indexes.has(city))
       indexes.set(city, await rentIndexFor(tenantId, city, now));
     const r = evaluate(l, indexes.get(city)!, now);
     if (r) out.push(r);
+    else {
+      const steps = l.adjustments.filter((a) => a.type === "STAFFEL" && a.effectiveDate > now).map((a) => +a.effectiveDate);
+      const index = l.adjustments.some((a) => a.type === "INDEX");
+      blocked.push({ lease: l, current: rentColdAt(l.rentCold, l.adjustments, now), by: index ? "INDEX" : "STAFFEL", until: !index && steps.length ? new Date(Math.max(...steps)) : null });
+    }
   }
   const gain = (r: RentCheck) => (r.suggestion ?? r.current) - r.current;
-  return out.sort(
-    (a, b) => gain(b) - gain(a) || +a.requestFrom - +b.requestFrom,
-  );
+  out.sort((a, b) => gain(b) - gain(a) || +a.requestFrom - +b.requestFrom);
+  blocked.sort((a, b) => a.lease.unit.label.localeCompare(b.lease.unit.label, "de", { numeric: true }));
+  return { candidates: out, blocked };
 }
 
 /**
