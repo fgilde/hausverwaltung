@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Pencil, Plus, Users } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/prisma";
 import { money, date } from "@/lib/format";
 import { activeAt, partnerBalance, PARTNER_ENTRY_TYPES } from "@/lib/partners";
@@ -92,6 +93,8 @@ export async function PropertyPartnersCard({
   const activeTotal = partners
     .filter((p) => activeAt(p, now))
     .reduce((s, p) => s + Number(p.share), 0);
+  // Stichtag je Kapitalabruf, für „zu Kapitalabruf vom …“ an der Einlage (#311)
+  const callDates = new Map(partners.flatMap((p) => p.entries.filter((e) => e.type === "FORDERUNG" && e.callId).map((e) => [e.callId!, e.date] as const)));
   const recent = partners
     .flatMap((p) => p.entries.map((e) => ({ ...e, name: fullName(p.person) })))
     .sort((a, b) => +b.date - +a.date || +b.createdAt - +a.createdAt)
@@ -297,13 +300,14 @@ export async function PropertyPartnersCard({
                       </TableCell>
                       <TableCell
                         className={`text-right ${b.openContribution > 0 ? "font-medium text-destructive" : ""}`}
+                        data-testid="partner-open-contribution"
                       >
-                        {m(b.openContribution)}
+                        <OpenAmount open={b.openContribution} owed={b.forderungen} m={m} over={t("partners.overCall", { amount: m(-b.openContribution) })} />
                       </TableCell>
                       <TableCell
                         className={`text-right ${b.openRefund > 0 ? "font-medium text-amber-600" : ""}`}
                       >
-                        {m(b.openRefund)}
+                        <OpenAmount open={b.openRefund} owed={b.auslagen} m={m} over={t("partners.overRefund", { amount: m(-b.openRefund) })} />
                       </TableCell>
                       {canWrite && (
                         <TableCell>
@@ -355,10 +359,18 @@ export async function PropertyPartnersCard({
                             · {e.note}
                           </span>
                         )}
+                        {e.type === "EINLAGE" && e.callId && callDates.has(e.callId) && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {t("partners.forCall", { date: date(callDates.get(e.callId)!, df) })}
+                          </span>
+                        )}
                         {e.payment && (
-                          <Badge variant="outline" className="ml-2">
-                            {t("partners.bank")}
-                          </Badge>
+                          <Link href={`/finances/review?id=${e.payment.id}`} className="ml-2" data-testid="partner-entry-bank">
+                            <Badge variant="outline" className="hover:bg-muted">
+                              {t("partners.bank")}
+                            </Badge>
+                          </Link>
                         )}
                         {e.costEntry && (
                           <Badge variant="outline" className="ml-2">
@@ -528,4 +540,19 @@ export async function partnerOptions(tenantId: string) {
     value: p.id,
     label: `${p.property.name} · ${fullName(p.person)} (${pct(Number(p.share))})`,
   }));
+}
+
+/**
+ * Offener Betrag ohne negatives Vorzeichen (#311): ohne Forderung „—“, bei mehr gezahlt als gefordert 0
+ * und darunter der Überschuss.
+ */
+function OpenAmount({ open, owed, m, over }: { open: number; owed: number; m: (x: number) => string; over: string }) {
+  if (!owed && open <= 0) return <span className="text-muted-foreground">—</span>;
+  if (open >= 0) return <>{m(open)}</>;
+  return (
+    <div className="leading-tight">
+      {m(0)}
+      <div className="text-xs font-normal text-muted-foreground">{over}</div>
+    </div>
+  );
 }
