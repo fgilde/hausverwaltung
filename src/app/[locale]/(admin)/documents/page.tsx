@@ -1,3 +1,4 @@
+import { sortOptions } from "@/lib/data-table";
 import { matchesLedgerCurrency } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { Download, FileText } from "lucide-react";
@@ -80,9 +81,9 @@ export default async function DocumentsPage({
     }),
     prisma.person.findMany({ where: { tenantId }, orderBy: { lastName: "asc" }, select: { id: true, firstName: true, lastName: true } }),
   ]);
-  const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));
-  const unitOpts = units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` }));
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}`.trim() }));
+  const propertyOpts = sortOptions(properties.map((p) => ({ value: p.id, label: p.name })));
+  const unitOpts = sortOptions(units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` })));
+  const personOpts = sortOptions(persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` })));
   const linkOpts = await documentLinkOptions(tenantId, locale, currency);
   const linkLabel = new Map(linkOpts.map((o) => [o.value, o.label]));
 
@@ -119,8 +120,8 @@ export default async function DocumentsPage({
           <label className="text-xs text-muted-foreground">{t("documents.category")}</label>
           <select name="cat" defaultValue={cat} className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
             <option value="">{t("common.all")}</option>
-            {CATS.map((c) => (
-              <option key={c} value={c}>{t(`documentCategory.${c}`)}</option>
+            {sortOptions(CATS.map((c) => ({ value: c, label: t(`documentCategory.${c}`) }))).map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
         </div>

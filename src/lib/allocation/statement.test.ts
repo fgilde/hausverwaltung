@@ -523,3 +523,22 @@ describe("Umlageschlüssel: Heizfläche, Zimmer, eigene Schlüssel, zwei Schlüs
     expect(keyValueInYear([{ validFrom: new Date(Date.UTC(2025, 4, 1)), value: 2 }], 2025, 5)).toBe(2);
   });
 });
+
+describe("Festanteil je Mietverhältnis bei Mieterwechsel (#326)", () => {
+  const units: UnitInput[] = [
+    { id: "a", label: "A", area: 50, persons: 1, leases: [{ id: "a1", monthsActive: 6, prepayment: 0 }, { id: "a2", monthsActive: 5, prepayment: 0 }] },
+    { id: "b", label: "B", area: 50, persons: 1, leases: fy("b1") },
+  ];
+  it("jeder Mieter trägt genau seinen Betrag, ohne Zeitanteil und ohne Leerstand", () => {
+    const { lines } = buildStatement(units, [
+      { id: "h", amount: 1000, method: "CUSTOM", umlagefaehig: true, shares: { b: 400 }, leaseShares: { a1: 312, a2: 288 } },
+    ]);
+    const by = Object.fromEntries(lines.map((l) => [l.leaseId, l.allocated]));
+    expect(by).toEqual({ a1: 312, a2: 288, b1: 400 });
+  });
+  it("ohne Beträge je Vertrag wie bisher nach Zeitanteil der Einheit", () => {
+    const { lines } = buildStatement(units, [{ id: "h", amount: 1200, method: "CUSTOM", umlagefaehig: true, shares: { a: 600, b: 600 } }]);
+    const by = Object.fromEntries(lines.map((l) => [l.leaseId, l.allocated]));
+    expect(by).toEqual({ a1: 300, a2: 250, b1: 600 });
+  });
+});

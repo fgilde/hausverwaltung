@@ -15,7 +15,8 @@ import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { unitSortKey } from "@/lib/data-table";
 import { MeterDialog, MeterExchangeDialog, ReadingDialog } from "@/components/entity-dialogs";
-import { CalibrationBadge } from "@/components/meter-badges";
+import { CalibrationBadge, ConsumptionCell, MeterTypeBadge } from "@/components/meter-badges";
+import { consumptions } from "@/lib/meter-consumption";
 import { ImportDialog } from "@/components/import-dialog";
 
 const FILTERS = ["active", "removed", "all"] as const;
@@ -37,7 +38,8 @@ export default async function PropertyMetersPage({
   const user = await requireUser();
   const t = await getTranslations();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
-  const df = await getDateLocale(await getLocale());
+  const locale = await getLocale();
+  const df = await getDateLocale(locale);
 
   const property = await prisma.property.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true, name: true } });
   if (!property) notFound();
@@ -51,7 +53,7 @@ export default async function PropertyMetersPage({
     include: {
       unit: { select: { id: true, label: true, building: { select: { name: true } } } },
       building: { select: { name: true } }, // Haupt-/Allgemeinzähler eines Gebäudes
-      readings: { orderBy: { date: "desc" }, take: 1 },
+      readings: { orderBy: { date: "desc" }, take: 3 }, // letzte drei: Verbrauch + Vorjahresvergleich (#320)
       _count: { select: { readings: true } },
     },
     orderBy: [{ type: "asc" }, { createdAt: "asc" }],
@@ -119,6 +121,7 @@ export default async function PropertyMetersPage({
               <DataBody colSpan={6}>
                 {meters.map((m) => {
                   const last = m.readings[0];
+                  const cons = last ? consumptions(m.readings.map((r) => ({ id: r.id, date: r.date, value: Number(r.value) }))).get(last.id) : undefined;
                   return (
                     <DataRow key={m.id} sort={{ unit: m.unit ? unitSortKey(m.unit.building.name, m.unit.label) : "", type: t(`meterType.${m.type}`), serial: m.serialNo, calib: m.calibratedUntil?.getTime() ?? null, last: last ? last.date.getTime() : null }} search={`${m.unit?.label ?? t("meters.propertyLevel")} ${m.unit?.building.name ?? m.building?.name ?? ""} ${m.location ?? ""} ${t(`meterType.${m.type}`)} ${m.serialNo} ${m.tags.join(" ")} ${m.radioId ?? ""}`} filter={{ type: m.type }}>
                       <TableCell>
@@ -138,7 +141,7 @@ export default async function PropertyMetersPage({
                         {m.location && <div className="text-xs text-muted-foreground">{m.location}</div>}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{t(`meterType.${m.type}`)}</Badge>
+                        <MeterTypeBadge type={m.type} />
                       </TableCell>
                       <TableCell>
                         <div>{m.serialNo}</div>
@@ -160,8 +163,13 @@ export default async function PropertyMetersPage({
                         {last ? (
                           <>
                             <div>
-                              {day(last.date)} · {String(last.value)}
+                              {day(last.date)} · {Number(last.value).toLocaleString(locale, { maximumFractionDigits: 4 })}
                             </div>
+                            {cons?.amount != null && (
+                              <div className="text-xs">
+                                {t("meters.consumption")}: <ConsumptionCell c={cons} locale={locale} />
+                              </div>
+                            )}
                             <div className="text-xs text-muted-foreground">
                               {last.reason ? t(`readingReason.${last.reason}`) : ""}
                               {last.reason ? " · " : ""}
@@ -176,8 +184,9 @@ export default async function PropertyMetersPage({
                         <TableCell>
                           <div className="flex justify-end gap-1">
                             {!m.removedAt && <ReadingDialog meterId={m.id} meter={m} />}
-                            {!m.removedAt && <MeterExchangeDialog meterId={m.id} />}
                             <MeterDialog meter={m} />
+                            {/* #324: Tauschen abgesetzt */}
+                            {!m.removedAt && <span className="ml-2 border-l pl-2"><MeterExchangeDialog meterId={m.id} /></span>}
                           </div>
                         </TableCell>
                       )}

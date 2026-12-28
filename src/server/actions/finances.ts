@@ -40,11 +40,19 @@ function done(): ActionState {
 }
 
 // --- Account ---
+/** Objekte des Kontos (#322), nur eigene des Mandanten */
+async function ownPropertyIds(tenantId: string, fd: FormData) {
+  const ids = fd.getAll("propertyIds").map(String).filter(Boolean);
+  if (!ids.length) return [];
+  return (await prisma.property.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true } })).map((p) => p.id);
+}
+
 export async function createAccount(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   const r = accountSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  await prisma.account.create({ data: { ...r.data, tenantId: user.tenantId } });
+  const propertyIds = await ownPropertyIds(user.tenantId, fd);
+  await prisma.account.create({ data: { ...r.data, tenantId: user.tenantId, properties: { connect: propertyIds.map((id) => ({ id })) } } });
   return done();
 }
 export async function updateAccount(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -54,7 +62,11 @@ export async function updateAccount(_p: ActionState, fd: FormData): Promise<Acti
   if (!r.success) return fail(r.error.issues[0]?.message);
   const acc = await prisma.account.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true } });
   if (!acc) return fail("Konto nicht gefunden");
-  await prisma.account.update({ where: { id: acc.id }, data: { name: r.data.name, type: r.data.type, iban: r.data.iban ?? null } });
+  const propertyIds = await ownPropertyIds(user.tenantId, fd);
+  await prisma.account.update({
+    where: { id: acc.id },
+    data: { name: r.data.name, type: r.data.type, iban: r.data.iban ?? null, holder: r.data.holder ?? null, properties: { set: propertyIds.map((id) => ({ id })) } },
+  });
   return done();
 }
 export async function deleteAccount(fd: FormData): Promise<void> {

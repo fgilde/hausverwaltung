@@ -56,7 +56,7 @@ export async function NoteDialog({
     <CrudDialog
       trigger={
         edit ? (
-          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")} data-row-edit="">
             <Pencil className="size-4" />
           </Button>
         ) : (

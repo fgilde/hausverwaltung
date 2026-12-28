@@ -151,7 +151,7 @@ export async function computeStatement(
         OR: [{ serviceStart: null, year }, { serviceStart: { lte: yEnd }, serviceEnd: { gte: yStart } }],
       },
       include: {
-        _count: { select: { documents: true } }, unitShares: { select: { unitId: true, value: true } },
+        _count: { select: { documents: true } }, unitShares: { select: { unitId: true, leaseId: true, value: true } },
         account: { select: { number: true, name: true } },
         bookings: { select: { id: true, date: true, amount: true, text: true }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
       },
@@ -233,7 +233,13 @@ export async function computeStatement(
       // Wasser/Abwasser nach Verbrauch: Wasserzähler statt Heiz-/Warmwasserzähler (#145)
       ...(WATER_COSTS.includes(c.type) ? { meterGroup: WATER_GROUP } : {}),
       consumptionShare: heating && pct != null ? pct / 100 : undefined,
-      ...(c.method === "CUSTOM" ? { shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])) } : {}),
+      ...(c.method === "CUSTOM"
+        ? {
+            shares: Object.fromEntries(c.unitShares.filter((s) => !s.leaseId).map((s) => [s.unitId, Number(s.value)])),
+            // je Mietverhältnis bei Mieterwechsel (#326)
+            leaseShares: Object.fromEntries(c.unitShares.filter((s) => s.leaseId).map((s) => [s.leaseId!, Number(s.value)])),
+          }
+        : {}),
       ...(heating && c.co2Cost != null ? { co2: { cost: r2(Number(c.co2Cost) * factor(c.id)), kg: c.co2Kg ?? 0, nonResidential: property?.type === "GEWERBE" } } : {}),
       // Untergemeinschaft (#42), Gebäude und Einheitstypen (#105): nur diese Einheiten tragen die Position.
       unitIds: costScopeUnitIds(dbUnits, c),
@@ -314,7 +320,8 @@ export async function computeStatement(
       bookings: c.bookings.map((b) => ({ id: b.id, date: b.date, amount: Number(b.amount), text: b.text })),
       taxDeductible: c.taxDeductible == null ? null : Number(c.taxDeductible),
       co2Cost: c.co2Cost == null ? null : Number(c.co2Cost), co2Kg: c.co2Kg, externalProvider: c.externalProvider, externalDate: c.externalDate,
-      shares: Object.fromEntries(c.unitShares.map((s) => [s.unitId, Number(s.value)])),
+      // Schlüssel unitId bzw. unitId:leaseId (#326)
+      shares: Object.fromEntries(c.unitShares.map((s) => [s.leaseId ? `${s.unitId}:${s.leaseId}` : s.unitId, Number(s.value)])),
       keyId: c.keyId, method2: c.method2, key2Id: c.key2Id, share1Pct: c.share1Pct,
       s35aKind: c.s35aKind,
       s35aAmount: c.s35aKind ? r2((c.s35aAmount == null ? Number(c.amount) : Number(c.s35aAmount)) * factor(c.id)) : null,

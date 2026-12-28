@@ -1,3 +1,4 @@
+import { prevYearByCost } from "@/lib/cost-copy";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { accountLabel, accountOptions } from "@/lib/cost-account";
 import { assignCostAccount } from "@/server/actions/cost-accounts";
@@ -25,6 +26,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { unitSortKey } from "@/lib/data-table";
 import { CostDialog } from "@/components/cost-dialog";
+import { RowSelection, SelectAllBox } from "@/components/row-selection";
 import { CostAmountInput } from "@/components/cost-amount-input";
 import { LinkedDocs } from "@/components/document-dialog";
 import { DeleteButton } from "@/components/delete-button";
@@ -115,8 +117,8 @@ export default async function StatementsPage({
         return t("statementRun.check.movedOut", { unit: c.params.unit, date: d(c.params.date) });
     }
   };
-  const prevByType = new Map<string, number>();
-  for (const c of prevRes?.st.costs ?? []) prevByType.set(c.type, (prevByType.get(c.type) ?? 0) + c.amount);
+  // Vorjahr je Position (#325), nicht nur je Kostenart
+  const prevByCost = prevYearByCost(costRows, prevRes?.st.costs ?? []);
 
   // Abschluss je Zeile (nur festgeschrieben): Versand, Nachzahlung, Guthaben, neue Vorauszahlung
   const states = run && st ? await loadLineStates(tenantId, st, run) : new Map();
@@ -324,10 +326,11 @@ export default async function StatementsPage({
             <p className="p-6 text-sm text-muted-foreground">{t("statements.noCosts")}</p>
           ) : (
             <DataTable id="costs" csvName={t("statements.costs")} defaultSort="type:asc" filters={[{ col: "umlage", label: t("statements.umlagefaehig"), options: [{ value: "yes", label: t("common.yes") }, { value: "no", label: t("common.no") }] }]}>
+            <RowSelection name="ids" deleteAction={canWrite ? deleteCost : undefined}>
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead csv={false} className="w-8" />
+                  <SortHead csv={false} className="w-8"><SelectAllBox /></SortHead>
                   <SortHead col="type">{t("fields.type")}</SortHead>
                   <SortHead col="method">{t("statements.method")}</SortHead>
                   <SortHead col="umlage">{t("statements.umlagefaehig")}</SortHead>
@@ -338,7 +341,7 @@ export default async function StatementsPage({
               </TableHeader>
               <DataBody colSpan={7}>
                 {costRows.map((c) => (
-                  <DataRow key={c.id} className={c.fullAmount === 0 ? "opacity-60" : undefined} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: costRows.find((x) => x.type === c.type)?.id === c.id ? (prevByType.get(c.type) ?? null) : null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
+                  <DataRow key={c.id} className={c.fullAmount === 0 ? "opacity-60" : undefined} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: prevByCost.get(c.id) ?? null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
                     <TableCell>
                       {/* Mehrfachauswahl für „Konto zuweisen“ (#203) */}
                       <input type="checkbox" name="ids" value={c.id} form="bulk-account" className="size-4" aria-label={t("costAccounts.select")} />
@@ -393,8 +396,7 @@ export default async function StatementsPage({
                       )}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {/* Vorjahr je Kostenart, einmal je Art (erste Position) */}
-                      {costRows.find((x) => x.type === c.type)?.id === c.id && prevByType.has(c.type) ? money(prevByType.get(c.type)!, locale, currency) : ""}
+                      {prevByCost.get(c.id) != null ? money(prevByCost.get(c.id)!, locale, currency) : ""}
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end">
@@ -409,6 +411,7 @@ export default async function StatementsPage({
                 ))}
               </DataBody>
             </Table>
+            </RowSelection>
 </DataTable>
           )}
           {costRows.length > 0 && (

@@ -32,7 +32,7 @@ export async function InsuranceDialog({ properties, insurance: i }: { properties
     <CrudDialog
       trigger={
         i ? (
-          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")} data-row-edit="">
             <Pencil className="size-4" />
           </Button>
         ) : (
@@ -82,7 +82,7 @@ export async function PropertyTaxDialog({
   return (
     <CrudDialog
       trigger={
-        <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+        <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")} data-row-edit="">
           <Pencil className="size-4" />
         </Button>
       }

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { FileDrop } from "@/components/file-drop";
 import "../globals.css";
 
 const sans = Inter({ variable: "--font-sans", subsets: ["latin"], display: "swap" });
@@ -46,6 +47,7 @@ export default async function LocaleLayout({
           <NextIntlClientProvider>
             {children}
             <Toaster />
+            <FileDrop />
           </NextIntlClientProvider>
         </ThemeProvider>
       </body>

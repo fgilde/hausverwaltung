@@ -332,7 +332,11 @@ export const occupancySchema = z.object({
 export const accountSchema = z.object({
   name: z.string().trim().min(1),
   type: z.enum(["BANK", "KAUTION", "RUECKLAGE", "SACHKONTO"]),
-  iban: optionalStr,
+  // Prüfziffer gegen Tippfehler (#322)
+  iban: optionalStr
+    .transform((v) => (v ? v.replace(/\s/g, "").toUpperCase() : undefined))
+    .refine((v) => v === undefined || isValidIban(v), "Ungültige IBAN"),
+  holder: optionalStr,
 });
 
 export const chargeSchema = z.object({
@@ -360,7 +364,7 @@ export const paymentSchema = z.object({
 
 export const mandateSchema = z.object({
   personId: z.string().min(1),
-  iban: z.string().trim().min(1),
+  iban: z.string().trim().min(1).transform((v) => v.replace(/\s/g, "").toUpperCase()).refine(isValidIban, "Ungültige IBAN"),
   mandateRef: z.string().trim().min(1),
   signedDate: z.coerce.date(),
 });

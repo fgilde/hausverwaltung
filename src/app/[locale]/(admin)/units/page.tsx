@@ -71,7 +71,7 @@ export default async function UnitsPage() {
     await prisma.importPreset.findMany({ where: { tenantId: user.tenantId, entity: "unit" }, orderBy: { createdAt: "asc" } })
   ).map((p) => ({ id: p.id, name: p.name, mapping: p.mapping as Record<string, number> }));
 
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}`.trim() }));
+  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
   const now = new Date();
   type LeaseRow = {
     startDate: Date;

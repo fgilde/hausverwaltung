@@ -66,7 +66,7 @@ export async function TicketDialog({
     <CrudDialog
       trigger={
         edit ? (
-          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")} data-row-edit="">
             <Pencil className="size-4" />
           </Button>
         ) : (
@@ -85,10 +85,10 @@ export async function TicketDialog({
       <TextAreaField name="description" label={t("rentComponent.note")} defaultValue={ticket?.description ?? undefined} />
       <div className="grid grid-cols-2 gap-4">
         <SelectField name="category" label={t("tickets.category")} defaultValue={ticket?.category ?? "SONSTIGES"} options={catOpts} />
-        <SelectField name="priority" label={t("tickets.priority")} defaultValue={ticket?.priority ?? "MITTEL"} options={prioOpts} />
+        <SelectField ordered name="priority" label={t("tickets.priority")} defaultValue={ticket?.priority ?? "MITTEL"} options={prioOpts} />
       </div>
       {edit && (
-        <SelectField name="status" label={t("tickets.status")} defaultValue={ticket!.status} options={statusOpts} />
+        <SelectField ordered name="status" label={t("tickets.status")} defaultValue={ticket!.status} options={statusOpts} />
       )}
       <div className="grid grid-cols-2 gap-4">
         <TextField name="dueDate" label={t("tickets.dueDate")} type="date" required={false} defaultValue={iso(ticket?.dueDate)} />

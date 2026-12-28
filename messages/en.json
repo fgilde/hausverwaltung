@@ -966,7 +966,9 @@
     "byCharge": "Individually",
     "monthsEach": "{count, plural, one {# month} other {# months}} at {amount} each",
     "monthsSince": "{count, plural, one {# month} other {# months}} since {month}",
-    "tenantCount": "{count, plural, one {# tenant} other {# tenants}}"
+    "tenantCount": "{count, plural, one {# tenant} other {# tenants}}",
+    "accountHolder": "Account holder",
+    "accountProperties": "Applies to properties"
   },
   "accountType": {
     "BANK": "Bank account",
@@ -1722,7 +1724,12 @@
     "propertyLevel": "Property (common)",
     "building": "Building",
     "wholeProperty": "Whole property",
-    "buildingHint": "Main or common meter of this building only."
+    "buildingHint": "Main or common meter of this building only.",
+    "consumption": "Consumption",
+    "plausNone": "No consumption since the previous reading",
+    "plausNegative": "Reading lower than the previous one",
+    "plausDeviation": "More than 30 % off the previous year ({pct} %)",
+    "plausDelta": "{pct} % vs. previous year"
   },
   "readingReason": {
     "JAHRESABLESUNG": "Annual reading",
@@ -2393,7 +2400,10 @@
     "countFiltered": "{visible} of {total}",
     "noMatches": "No matches",
     "csvHint": "Download the shown rows as CSV",
-    "sum": "Total"
+    "sum": "Total",
+    "selected": "{count} selected",
+    "deleteSelected": "Delete {count, plural, one {# entry} other {# entries}}?",
+    "selectAll": "Select all"
   },
   "costAccounts": {
     "account": "Account",

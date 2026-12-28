@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 
-type Share = { unitId: string; value: number };
+type Share = { unitId: string; leaseId?: string | null; value: number };
 
 /**
  * Festanteile je Einheit für Schlüssel CUSTOM (#120, #133), geteilt von Oberfläche und REST/MCP.
@@ -14,6 +14,13 @@ export async function costShares(tenantId: string, propertyId: string, method: s
   );
   const foreign = raw.find((x) => !valid.has(x.unitId));
   if (foreign) return { error: `Festanteil: Einheit ${foreign.unitId} gehört nicht zum Objekt` };
+  // je Mietverhältnis (#326): der Vertrag muss zur Einheit gehören
+  const leaseIds = raw.flatMap((x) => (x.leaseId ? [x.leaseId] : []));
+  if (leaseIds.length) {
+    const leases = new Map((await prisma.lease.findMany({ where: { id: { in: leaseIds }, tenantId }, select: { id: true, unitId: true } })).map((l) => [l.id, l.unitId]));
+    const bad = raw.find((x) => x.leaseId && leases.get(x.leaseId) !== x.unitId);
+    if (bad) return { error: "Festanteil: Mietverhältnis gehört nicht zur Einheit" };
+  }
   if (raw.length === 0) return { error: "Festanteil: mindestens eine Einheit angeben" };
   return { shares: raw };
 }

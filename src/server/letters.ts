@@ -60,14 +60,19 @@ export function tenantContact(t: { phone?: string | null; email?: string | null;
   return [t?.phone ? `Tel. ${t.phone}` : "", t?.email || t?.smtpFrom || ""].filter(Boolean);
 }
 
-/** Bankverbindung für Zahlungsaufforderungen (Mahnung #128, Abrechnung #122): erstes Bankkonto mit IBAN.
- *  ponytail: ein Konto je Mandant; Konto je Objekt bei Bedarf am Objekt hinterlegen. */
-export async function paymentAccount(tenantId: string) {
-  return prisma.account.findFirst({
+/** Bankverbindung für Zahlungsaufforderungen (Mahnung #128, Abrechnung #122): Bankkonto mit IBAN,
+ *  bevorzugt das dem Objekt zugeordnete (#322), sonst eines ohne Objektzuordnung, sonst das erste. */
+export async function paymentAccount(tenantId: string, propertyId?: string | null) {
+  const accounts = await prisma.account.findMany({
     where: { tenantId, type: "BANK", iban: { not: null } },
     orderBy: { createdAt: "asc" },
-    select: { name: true, iban: true },
+    select: { name: true, iban: true, holder: true, properties: { select: { id: true } } },
   });
+  const pick =
+    (propertyId ? accounts.find((a) => a.properties.some((p) => p.id === propertyId)) : undefined) ??
+    accounts.find((a) => a.properties.length === 0) ??
+    accounts[0];
+  return pick ? { name: pick.name, iban: pick.iban, holder: pick.holder } : null;
 }
 
 /**

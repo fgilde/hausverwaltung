@@ -43,7 +43,7 @@ export async function MeetingDialog({
     <CrudDialog
       trigger={
         edit ? (
-          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")} data-row-edit="">
             <Pencil className="size-4" />
           </Button>
         ) : (
@@ -65,7 +65,7 @@ export async function MeetingDialog({
       <TextField name="title" label={t("fields.name")} defaultValue={meeting?.title} />
       <div className="grid grid-cols-2 gap-4">
         <TextField name="date" label={t("fields.date")} type="date" defaultValue={iso(meeting?.date) ?? today()} />
-        <SelectField name="status" label={t("leases.status")} defaultValue={meeting?.status ?? "GEPLANT"} options={statusOpts} />
+        <SelectField ordered name="status" label={t("leases.status")} defaultValue={meeting?.status ?? "GEPLANT"} options={statusOpts} />
       </div>
       <TextField name="location" label={t("meetings.location")} required={false} defaultValue={meeting?.location ?? undefined} />
       {edit && (
@@ -128,7 +128,7 @@ export async function ResolutionDialog({
       )}
       <div className="grid grid-cols-2 gap-4">
         <TextField name="date" label={t("fields.date")} type="date" defaultValue={today()} />
-        <SelectField name="result" label={t("meetings.result")} defaultValue="ANGENOMMEN" options={resultOpts} />
+        <SelectField ordered name="result" label={t("meetings.result")} defaultValue="ANGENOMMEN" options={resultOpts} />
       </div>
       <div className="grid grid-cols-3 gap-4">
         <TextField name="votesYes" label={t("meetings.yes")} type="number" defaultValue={0} />

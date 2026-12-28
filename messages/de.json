@@ -966,7 +966,9 @@
     "byCharge": "Einzeln",
     "monthsEach": "{count, plural, one {# Monat} other {# Monate}} je {amount}",
     "monthsSince": "{count, plural, one {# Monat} other {# Monate}} seit {month}",
-    "tenantCount": "{count, plural, one {# Mieter} other {# Mieter}}"
+    "tenantCount": "{count, plural, one {# Mieter} other {# Mieter}}",
+    "accountHolder": "Kontoinhaber",
+    "accountProperties": "Gilt für Objekte"
   },
   "accountType": {
     "BANK": "Bankkonto",
@@ -1722,7 +1724,12 @@
     "propertyLevel": "Objekt (allgemein)",
     "building": "Gebäude",
     "wholeProperty": "Ganzes Objekt",
-    "buildingHint": "Haupt- oder Allgemeinzähler nur dieses Gebäudes."
+    "buildingHint": "Haupt- oder Allgemeinzähler nur dieses Gebäudes.",
+    "consumption": "Verbrauch",
+    "plausNone": "Kein Verbrauch seit der vorigen Ablesung",
+    "plausNegative": "Stand niedriger als bei der vorigen Ablesung",
+    "plausDeviation": "Mehr als 30 % Abweichung zum Vorjahr ({pct} %)",
+    "plausDelta": "{pct} % zum Vorjahr"
   },
   "readingReason": {
     "JAHRESABLESUNG": "Jahresablesung",
@@ -2393,7 +2400,10 @@
     "countFiltered": "{visible} von {total}",
     "noMatches": "Keine Treffer",
     "csvHint": "Angezeigte Zeilen als CSV herunterladen",
-    "sum": "Summe"
+    "sum": "Summe",
+    "selected": "{count} ausgewählt",
+    "deleteSelected": "{count, plural, one {# Eintrag} other {# Einträge}} löschen?",
+    "selectAll": "Alle auswählen"
   },
   "costAccounts": {
     "account": "Konto",

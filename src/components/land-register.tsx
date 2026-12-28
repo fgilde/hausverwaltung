@@ -95,7 +95,7 @@ export async function LandRegisterCard({ propertyId, tenantId, canWrite, fmt }: 
       <TextField name="beneficiary" label={L(section === "ABT3" ? "creditor" : "beneficiary")} defaultValue={e?.beneficiary ?? undefined} required={false} />
       <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
         <TextField name="amount" label={L("amount")} defaultValue={e?.amount != null ? String(e.amount).replace(".", ",") : undefined} required={false} />
-        <SelectField name="currency" label={L("currency")} options={[{ value: "EUR", label: "EUR" }, { value: "DM", label: "DM" }]} defaultValue={e?.currency ?? "EUR"} />
+        <SelectField ordered name="currency" label={L("currency")} options={[{ value: "EUR", label: "EUR" }, { value: "DM", label: "DM" }]} defaultValue={e?.currency ?? "EUR"} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField name="registeredAt" type="date" label={L("registeredAt")} defaultValue={iso(e?.registeredAt)} required={false} />

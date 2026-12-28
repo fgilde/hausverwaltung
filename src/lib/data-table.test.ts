@@ -7,6 +7,8 @@ import {
   parseSort,
   readTableQuery,
   floorRank,
+  compareLabels,
+  sortOptions,
   toCsv,
   unitSortKey,
   writeTableQuery,
@@ -141,5 +143,18 @@ describe("Filter mit Standardwert", () => {
     expect(filterParam("", "active")).toBe(FILTER_ALL);
     expect(filterParam("ended", "active")).toBe("ended");
     expect(filterParam("", undefined)).toBe("");
+  });
+});
+
+describe("compareLabels / sortOptions (#336)", () => {
+  it("sortiert alphabetisch, Zahlen natürlich, Etagen in Hausreihenfolge", () => {
+    const l = ["DG", "2. OG links", "EG rechts", "Keller 2", "10. OG", "1. OG", "Stellplatz 4", "Stellplatz 12"];
+    expect([...l].sort(compareLabels)).toEqual(["Keller 2", "EG rechts", "1. OG", "2. OG links", "10. OG", "DG", "Stellplatz 4", "Stellplatz 12"]);
+    expect(["Haus B · EG", "Haus A · 1. OG", "Haus A · EG"].sort(compareLabels)).toEqual(["Haus A · EG", "Haus A · 1. OG", "Haus B · EG"]);
+    expect(["Zahnarzt", "Ärger", "apfel"].sort(compareLabels)).toEqual(["apfel", "Ärger", "Zahnarzt"]);
+  });
+  it("Leer-Option bleibt vorn", () => {
+    const o = sortOptions([{ value: "", label: "— keine —" }, { value: "b", label: "Vertrag" }, { value: "a", label: "Rechnung" }]);
+    expect(o.map((x) => x.value)).toEqual(["", "a", "b"]);
   });
 });

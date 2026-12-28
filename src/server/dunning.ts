@@ -31,7 +31,7 @@ export async function dunningFor(tenantId: string, chargeId: string) {
   const fee = dun ? Number(dun.fee) : 0;
   const property = lease.unit.building.property;
   const renter = lease.renters[0]?.person ?? null;
-  const account = await paymentAccount(tenantId);
+  const account = await paymentAccount(tenantId, property.id);
   const input = {
     level: dun?.level ?? 1,
     propertyName: property.name,
@@ -48,7 +48,7 @@ export async function dunningFor(tenantId: string, chargeId: string) {
     open,
     fee,
     iban: account?.iban,
-    holder: account ? property.tenant.name : null,
+    holder: account ? (account.holder || property.tenant.name) : null,
   };
   const doc = dunningDocument(input);
   // DIN-5008-Brief (#128): Briefkopf, Anschrift des Mieters, Ort/Datum, Bankverbindung im Text
