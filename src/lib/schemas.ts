@@ -365,9 +365,10 @@ export const mandateSchema = z.object({
   signedDate: z.coerce.date(),
 });
 
-// month als "YYYY-MM"
+// Monat als "YYYY-MM" mit Monat 01–12 (sonst rechnet Date.UTC 2026-13 still in den Januar 2027 um)
+export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const generateSchema = z.object({
-  month: z.string().regex(/^\d{4}-\d{2}$/),
+  month: z.string().regex(MONTH_RE, "Monat als JJJJ-MM (01–12)"),
 });
 
 export const costEntrySchema = z.object({

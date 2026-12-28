@@ -16,7 +16,7 @@ import { exchangeMeter } from "@/lib/meter-exchange";
 import { recordReading, type ReadingInput } from "@/lib/meter-readings";
 import { fetchUrl, UrlFetchError } from "@/lib/url-fetch";
 import { ocrDocument, OcrError, queueOcr } from "@/lib/ocr";
-import { DOCUMENT_CATEGORIES, emailSchema, rentIncreaseSchema } from "@/lib/schemas";
+import { DOCUMENT_CATEGORIES, MONTH_RE, emailSchema, rentIncreaseSchema } from "@/lib/schemas";
 import { DocumentFileError, replaceDocumentFile } from "@/lib/document-file";
 import { audit } from "@/lib/audit";
 
@@ -162,7 +162,7 @@ export const OPERATIONS: Record<string, Op> = {
     required: ["month"],
     run: async (p, a) => {
       const month = String(need(a, "month"));
-      if (!/^\d{4}-\d{2}$/.test(month)) throw new ApiWriteError("month muss YYYY-MM sein", 400);
+      if (!MONTH_RE.test(month)) throw new ApiWriteError("month muss YYYY-MM sein (Monat 01–12)", 400);
       const [y, m] = month.split("-").map(Number);
       return { created: await chargeMonth(p.tenantId, y, m) };
     },

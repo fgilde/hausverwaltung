@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
+import { chargeMonthOptions } from "@/lib/charge-month";
 import {
   createAccount,
   updateAccount,
@@ -16,7 +17,6 @@ import {
 
 type Opt = { value: string; label: string };
 const today = () => new Date().toISOString().slice(0, 10);
-const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 async function opts(ns: string, keys: string[]): Promise<Opt[]> {
   const t = await getTranslations(ns);
@@ -61,7 +61,7 @@ export async function AccountDialog({
   );
 }
 
-export async function GenerateDialog() {
+export async function GenerateDialog({ month, locale }: { month: string; locale: string }) {
   const t = await getTranslations();
   return (
     <CrudDialog
@@ -75,7 +75,7 @@ export async function GenerateDialog() {
       action={generateCharges}
       submitLabel={t("finances.generate")}
     >
-      <TextField name="month" label={t("finances.month")} type="month" defaultValue={thisMonth()} />
+      <SelectField name="month" label={t("finances.month")} options={chargeMonthOptions(month, locale)} defaultValue={month} />
     </CrudDialog>
   );
 }
