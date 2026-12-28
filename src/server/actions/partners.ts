@@ -11,6 +11,7 @@ import {
   activeAt,
   bankDirectionFor,
   distributeByShare,
+  openCallId,
   shareOverflow,
   type PartnerEntryType,
 } from "@/lib/partners";
@@ -158,10 +159,21 @@ export async function addPartnerEntry(
         amount,
         note,
         costEntryId: cost?.id ?? null,
+        callId: await callForContribution(tx, partner.id, type),
       },
     });
   });
   return done();
+}
+
+/** Einlage dem ältesten offenen Kapitalabruf des Gesellschafters zuordnen (#311), sonst ohne Abruf. */
+async function callForContribution(db: Pick<typeof prisma, "partnerEntry">, partnerId: string, type: PartnerEntryType) {
+  if (type !== "EINLAGE") return null;
+  const entries = await db.partnerEntry.findMany({
+    where: { partnerId, callId: { not: null } },
+    select: { type: true, amount: true, callId: true, date: true },
+  });
+  return openCallId(entries);
 }
 
 /** Buchung löschen; eine daraus entstandene Kostenposition wird mit gelöscht. */
@@ -264,6 +276,7 @@ export async function assignPaymentToPartner(
       amount: payment.amount,
       note: str(fd.get("note")) || payment.reference || null,
       paymentId: payment.id,
+      callId: await callForContribution(prisma, partner.id, type),
     },
   });
   return done();

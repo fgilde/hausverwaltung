@@ -3,6 +3,7 @@ import {
   activeAt,
   bankDirectionFor,
   distributeByShare,
+  openCallId,
   partnerBalance,
   shareOverflow,
 } from "./partners";
@@ -96,5 +97,17 @@ describe("Anteile und Zeiträume", () => {
     expect(bankDirectionFor("EINLAGE")).toBe("EINGANG");
     expect(bankDirectionFor("ENTNAHME")).toBe("AUSGANG");
     expect(bankDirectionFor("AUSLAGE")).toBeNull();
+  });
+  it("openCallId: ältester nicht voll eingezahlter Kapitalabruf (#311)", () => {
+    const d = (m: number) => new Date(Date.UTC(2026, m, 1));
+    const e = (type: string, amount: number, callId: string | null, m: number) => ({ type, amount, callId, date: d(m) });
+    expect(openCallId([])).toBeNull();
+    // Einlage ohne Abruf: nichts offen
+    expect(openCallId([e("EINLAGE", 8000, null, 2)])).toBeNull();
+    const calls = [e("FORDERUNG", 3000, "b", 5), e("FORDERUNG", 2000, "a", 1)];
+    expect(openCallId(calls)).toBe("a");
+    expect(openCallId([...calls, e("EINLAGE", 2000, "a", 3)])).toBe("b");
+    expect(openCallId([...calls, e("EINLAGE", 1500, "a", 3)])).toBe("a");
+    expect(openCallId([...calls, e("EINLAGE", 2000, "a", 3), e("EINLAGE", 3000, "b", 6)])).toBeNull();
   });
 });

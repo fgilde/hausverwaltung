@@ -93,6 +93,25 @@ export function partnerBalance(
 }
 
 /**
+ * Ältester Kapitalabruf, den der Gesellschafter noch nicht voll eingezahlt hat (#311): Einlageforderungen
+ * und Einlagen mit derselben callId gegeneinander, ältester Stichtag zuerst. null = kein offener Abruf.
+ */
+export function openCallId(
+  entries: { type: string; amount: unknown; callId: string | null; date: Date }[],
+): string | null {
+  const calls = new Map<string, { date: Date; open: number }>();
+  for (const e of entries) {
+    if (!e.callId || (e.type !== "FORDERUNG" && e.type !== "EINLAGE")) continue;
+    const c = calls.get(e.callId) ?? { date: e.date, open: 0 };
+    if (e.type === "FORDERUNG") c.date = e.date;
+    c.open += (e.type === "FORDERUNG" ? 1 : -1) * cents(Number(e.amount));
+    calls.set(e.callId, c);
+  }
+  const open = [...calls.entries()].filter(([, c]) => c.open > 0).sort((a, b) => +a[1].date - +b[1].date);
+  return open[0]?.[0] ?? null;
+}
+
+/**
  * Prüft Anteile, die sich zeitlich überschneiden: Summe darf 100 % nicht übersteigen.
  * Liefert den Tag der ersten Überschreitung oder null. Geprüft wird an jedem Beginn einer Beteiligung.
  */
