@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { money } from "@/lib/format";
 import { statementPdfFor } from "@/server/statement-pdf";
 import { saveFile } from "@/lib/storage";
-import { ensureStatementRun, markStatementSent } from "@/server/statement-runs";
+import { ensureStatementRun, markStatementSent, reopenStatementRun, resendBlocked } from "@/server/statement-runs";
 import { queueEmails } from "@/server/outbox";
 import { parseDecimal, type ActionState } from "@/lib/schemas";
 import { componentActive } from "@/lib/rent-components";
@@ -38,17 +38,21 @@ export async function finalizeStatement(_p: ActionState, fd: FormData): Promise<
   return { ok: true };
 }
 
-/** Festschreibung aufheben (z. B. nach Korrektur einer Kostenposition). Gebuchte Sollstellungen und Zahlungen bleiben. */
+/**
+ * Festschreibung aufheben (z. B. nach Korrektur einer Kostenposition). Gebuchte Sollstellungen und Zahlungen bleiben.
+ * Schon versendet: die Fassung bleibt als „überholt“ erhalten (#272), sonst wird sie verworfen.
+ */
 export async function unfinalizeStatement(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   const { propertyId, year } = parse(fd);
-  const run = await prisma.statementRun.findFirst({ where: { tenantId: user.tenantId, propertyId, year }, select: { id: true } });
+  const run = await prisma.statementRun.findFirst({ where: { tenantId: user.tenantId, propertyId, year, active: true }, select: { id: true } });
   if (!run) return { error: "Nicht festgeschrieben" };
   // Verrechnete bzw. ausgezahlte Guthaben haben schon Buchungen: nach erneutem Festschreiben stünden sie wieder offen
   if (await prisma.statementRunLine.count({ where: { runId: run.id, creditStatus: { in: ["VERRECHNET", "AUSGEZAHLT"] } } }))
     return { error: "Erst die Guthaben zurücksetzen (verrechnet bzw. ausgezahlt), dann die Festschreibung aufheben" };
-  await prisma.statementRun.delete({ where: { id: run.id } });
-  await audit(user, "DELETE", "StatementRun", run.id, `Abrechnung ${year} Festschreibung aufgehoben`);
+  if ((await reopenStatementRun(run.id)) === "superseded")
+    await audit(user, "UPDATE", "StatementRun", run.id, `Abrechnung ${year} Festschreibung aufgehoben, Fassung als überholt behalten`);
+  else await audit(user, "DELETE", "StatementRun", run.id, `Abrechnung ${year} Festschreibung aufgehoben`);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -99,6 +103,8 @@ export async function emailStatementToTenants(_p: ActionState, fd: FormData): Pr
   const user = await requireWriter();
   const { propertyId, year } = parse(fd);
   if (!propertyId) return { error: "Kein Objekt" };
+  const blocked = await resendBlocked(user.tenantId, propertyId, year, fd);
+  if (blocked) return { error: blocked };
 
   const { st, run } = await ensureStatementRun(user.tenantId, propertyId, year, user.email);
   const currency = await getTenantCurrency(user.tenantId);

@@ -8,16 +8,58 @@ export type StatementRunWithLines = Prisma.StatementRunGetPayload<{ include: { l
 
 /**
  * Abrechnung eines Objekts/Jahres: festgeschrieben (Stand beim Festschreiben bzw. Versand) oder,
- * solange nicht festgeschrieben, live berechnet.
+ * solange nicht festgeschrieben, live berechnet. Mit `runId` eine bestimmte, auch überholte Fassung.
  */
 export async function statementFor(
   tenantId: string,
   propertyId: string,
   year: number,
+  runId?: string,
 ): Promise<{ st: StatementResult; run: StatementRunWithLines | null }> {
-  const run = await prisma.statementRun.findFirst({ where: { tenantId, propertyId, year }, include: { lines: true } });
+  const run = await prisma.statementRun.findFirst({
+    where: runId ? { id: runId, tenantId, propertyId, year } : { tenantId, propertyId, year, active: true },
+    include: { lines: true },
+  });
   if (run) return { st: reviveStatement<StatementResult>(run.snapshot), run };
+  if (runId) throw new Error("Fassung nicht gefunden");
   return { st: await computeStatement(tenantId, propertyId, year), run: null };
+}
+
+export type StatementSending = { date: Date; labels: string[]; superseded: boolean };
+
+/**
+ * Bisheriger Versand einer Abrechnung (gültige und überholte Fassungen), je Tag zusammengefasst:
+ * Grundlage der Warnung vor erneutem Versand (#272).
+ */
+export async function statementSendings(tenantId: string, propertyId: string, year: number): Promise<StatementSending[]> {
+  const lines = await prisma.statementRunLine.findMany({
+    where: { run: { tenantId, propertyId, year }, sentAt: { not: null } },
+    select: { label: true, sentAt: true, run: { select: { active: true } } },
+    orderBy: [{ sentAt: "asc" }, { label: "asc" }],
+  });
+  const byDay = new Map<string, StatementSending>();
+  for (const l of lines) {
+    const superseded = !l.run.active;
+    const k = `${l.sentAt!.toISOString().slice(0, 10)}|${superseded}`;
+    const e = byDay.get(k) ?? { date: l.sentAt!, labels: [], superseded };
+    if (!e.labels.includes(l.label)) e.labels.push(l.label);
+    byDay.set(k, e);
+  }
+  return [...byDay.values()];
+}
+
+/** Text für die Rückfrage beim erneuten Versand: „03.02.2026: WE 1, WE 2 (überholte Fassung)“. */
+export function sendingsText(list: StatementSending[]): string {
+  return list
+    .map((s) => `${s.date.toLocaleDateString("de-DE", { timeZone: "UTC" })}: ${s.labels.join(", ")}${s.superseded ? " (überholte Fassung)" : ""}`)
+    .join("; ");
+}
+
+/** Schon versendet und nicht ausdrücklich bestätigt: Fehlertext mit Datum und Empfängern, sonst null (#272). */
+export async function resendBlocked(tenantId: string, propertyId: string, year: number, fd: FormData): Promise<string | null> {
+  if (fd.get("resend") === "1") return null;
+  const sendings = await statementSendings(tenantId, propertyId, year);
+  return sendings.length ? `Abrechnung ${year} wurde schon versendet (${sendingsText(sendings)}). Erneuten Versand bitte bestätigen.` : null;
 }
 
 /** Schreibt die Abrechnung fest (falls noch nicht geschehen) und liefert den festgeschriebenen Stand. */
@@ -56,6 +98,24 @@ export async function ensureStatementRun(
     }
     throw e;
   }
+}
+
+/**
+ * Festschreibung aufheben (#272): eine schon versendete Fassung bleibt als „überholt“ erhalten, sonst wird sie
+ * verworfen. Die Sollstellung der Nachzahlung wird gelöst; die neue Fassung übernimmt sie beim Buchen wieder.
+ */
+export async function reopenStatementRun(runId: string): Promise<"superseded" | "deleted"> {
+  const run = await prisma.statementRun.findUniqueOrThrow({ where: { id: runId }, select: { sentAt: true } });
+  const sent = !!run.sentAt || (await prisma.statementRunLine.count({ where: { runId, OR: [{ sentAt: { not: null } }, { deliveredAt: { not: null } }] } })) > 0;
+  if (!sent) {
+    await prisma.statementRun.delete({ where: { id: runId } });
+    return "deleted";
+  }
+  await prisma.$transaction([
+    prisma.statementRunLine.updateMany({ where: { runId }, data: { chargeId: null, creditPaymentId: null } }),
+    prisma.statementRun.update({ where: { id: runId }, data: { active: null, supersededAt: new Date() } }),
+  ]);
+  return "superseded";
 }
 
 /** Versand vermerken: je versendeter Zeile und am Lauf (erster Versand zählt für die Frist). */

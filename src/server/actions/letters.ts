@@ -23,7 +23,7 @@ import { dunningLetterBody } from "@/lib/dunning";
 import { dunningFor } from "@/server/dunning";
 import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
 import { deliverLetter, queueLetter, type QueueResult } from "@/server/outbox";
-import { ensureStatementRun, markStatementSent } from "@/server/statement-runs";
+import { ensureStatementRun, markStatementSent, resendBlocked } from "@/server/statement-runs";
 import { statementPdfFor } from "@/server/statement-pdf";
 import { money } from "@/lib/format";
 import { getTenantCurrency } from "@/lib/tenant-currency";
@@ -281,6 +281,8 @@ export async function letterStatementToTenants(_p: ActionState, fd: FormData): P
   const user = await requireWriter();
   const propertyId = str(fd.get("propertyId"));
   const year = Number(fd.get("year")) || new Date().getFullYear();
+  const blocked = await resendBlocked(user.tenantId, propertyId, year, fd);
+  if (blocked) return { error: blocked };
   // Versand schreibt die Abrechnung fest: PDF, Buchung und Übersicht beziehen sich auf diesen Stand
   const { st, run } = await ensureStatementRun(user.tenantId, propertyId, year, user.email);
   if (!st.property) return { error: "Objekt nicht gefunden" };

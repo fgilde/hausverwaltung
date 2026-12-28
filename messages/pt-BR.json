@@ -986,6 +986,9 @@
     "AUSGANG": "Saída"
   },
   "statements": {
+    "resendWarning": "Já enviado: {list}",
+    "resendSuperseded": "versão substituída",
+    "resendConfirm": "Enviar novamente mesmo assim",
     "title": "Demonstrativo de encargos",
     "subtitle": "Registre custos e distribua-os pela chave de rateio",
     "selectProperty": "Imóvel",
@@ -1779,6 +1782,10 @@
     }
   },
   "statementRun": {
+    "unfinalizeHintSent": "A versão já enviada é mantida como “substituída”; cobranças e pagamentos permanecem.",
+    "supersededTitle": "Versões anteriores",
+    "supersededRow": "Versão de {finalized}, reaberta em {superseded}",
+    "supersededSent": "enviada em {date}",
     "finalize": "Finalizar",
     "finalized": "Acerto finalizado",
     "unfinalize": "Desbloquear",

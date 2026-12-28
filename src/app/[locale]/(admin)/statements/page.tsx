@@ -9,7 +9,7 @@ import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { computeStatement } from "@/server/statements";
-import { statementDiffers, statementFor } from "@/server/statement-runs";
+import { statementDiffers, statementFor, statementSendings } from "@/server/statement-runs";
 import { costKeyText } from "@/lib/statement-rows";
 import { loadLineStates } from "@/server/statement-lines";
 import { statementChecks, type StatementCheck } from "@/lib/statement-checks";
@@ -66,10 +66,26 @@ export default async function StatementsPage({
     : [null, [], null, []];
   const st = shown?.st ?? null;
   const run = shown?.run ?? null;
+  // Überholte Fassungen und bisheriger Versand (#272)
+  const [superseded, sendings] = propertyId
+    ? await Promise.all([
+        prisma.statementRun.findMany({
+          where: { tenantId, propertyId, year, active: null },
+          orderBy: { finalizedAt: "desc" },
+          select: { id: true, finalizedAt: true, supersededAt: true, sentAt: true },
+        }),
+        statementSendings(tenantId, propertyId, year),
+      ])
+    : [[], []];
   const live = run && propertyId ? await computeStatement(tenantId, propertyId, year) : st;
   const differs = !!(run && st && live && statementDiffers(st, live));
   const df = await getDateLocale(locale);
   const d = (x: Date | null | undefined) => (x ? fmtDate(x, df) : "");
+  const sentBefore = sendings
+    .map((x) => `${d(x.date)}: ${x.labels.join(", ")}${x.superseded ? ` (${t("statements.resendSuperseded")})` : ""}`)
+    .join("; ");
+  // Frist § 556 Abs. 3 BGB: der erste Versand zählt, auch der einer überholten Fassung
+  const firstSent = sendings[0]?.date ?? run?.sentAt ?? null;
   const subOpts = subcommunities.map((s) => ({ value: s.id, label: s.name }));
   const subName = new Map(subcommunities.map((s) => [s.id, s.name]));
   const buildingName = new Map(buildings.map((b) => [b.id, b.name]));
@@ -91,7 +107,7 @@ export default async function StatementsPage({
         costs: live.costs.map(checkCost),
         prevCosts: prevRes?.st.costs.length ? prevRes.st.costs.map(checkCost) : null,
         period: live.period,
-        sentAt: run?.sentAt ?? null,
+        sentAt: firstSent,
         units: live.units,
       })
     : [];
@@ -271,7 +287,30 @@ export default async function StatementsPage({
               </p>
             )}
           </div>
-          <StatementRunButtons propertyId={propertyId} year={year} finalized={!!run} />
+          <StatementRunButtons propertyId={propertyId} year={year} finalized={!!run} sent={!!run && sendings.some((x) => !x.superseded)} />
+          {superseded.length > 0 && (
+            <div className="w-full space-y-1 border-t pt-2">
+              <p className="text-xs font-medium text-muted-foreground">{t("statementRun.supersededTitle")}</p>
+              <ul className="space-y-0.5 text-xs">
+                {superseded.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-x-2">
+                    <span>
+                      {t("statementRun.supersededRow", { finalized: d(r.finalizedAt), superseded: d(r.supersededAt) })}
+                      {r.sentAt && ` · ${t("statementRun.supersededSent", { date: d(r.sentAt) })}`}
+                    </span>
+                    <a
+                      className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+                      href={`/api/statements/pdf?propertyId=${propertyId}&year=${year}&run=${r.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <FileText className="size-3.5" /> PDF
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 
@@ -441,8 +480,8 @@ export default async function StatementsPage({
           {propertyId && lines.length > 0 && (
             <div className="flex flex-wrap gap-2">
               <ExplainStatement propertyId={propertyId} year={year} />
-              <StatementActions propertyId={propertyId} year={year} />
-              <StatementLetterDialog propertyId={propertyId} year={year} providers={await configuredProviders(tenantId)} />
+              <StatementActions propertyId={propertyId} year={year} sentBefore={sentBefore || undefined} />
+              <StatementLetterDialog propertyId={propertyId} year={year} providers={await configuredProviders(tenantId)} sentBefore={sentBefore || undefined} />
             </div>
           )}
         </CardHeader>

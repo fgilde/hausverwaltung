@@ -450,7 +450,7 @@ export function LetterRefreshButton() {
 }
 
 /** Betriebskostenabrechnung per Post an die Mieter: Versandweg wählen oder nur als Brief-Entwurf anlegen. */
-export function StatementLetterDialog({ propertyId, year, providers }: { propertyId: string; year: number; providers: ProviderInfo[] }) {
+export function StatementLetterDialog({ propertyId, year, providers, sentBefore }: { propertyId: string; year: number; providers: ProviderInfo[]; sentBefore?: string }) {
   const t = useTranslations("letters");
   const ts = useTranslations("statements");
   const tc = useTranslations("common");
@@ -478,6 +478,18 @@ export function StatementLetterDialog({ propertyId, year, providers }: { propert
           <input type="hidden" name="propertyId" value={propertyId} />
           <input type="hidden" name="year" value={year} />
           <p className="text-sm text-muted-foreground">{ts("letterTenantsHint")}</p>
+          {sentBefore && (
+            // schon versendet (#272): erneuter Versand nur mit Haken
+            <div className="space-y-1 rounded-lg border border-amber-300 p-2 text-sm dark:border-amber-700">
+              <p className="flex items-start gap-1 text-amber-700 dark:text-amber-400">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" /> {ts("resendWarning", { list: sentBefore })}
+              </p>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="resend" value="1" required />
+                {ts("resendConfirm")}
+              </label>
+            </div>
+          )}
           <ShippingFields providers={providers} allowNone onProvider={setProvider} />
           {state.error && (
             <p className="flex items-center gap-1 text-sm text-destructive">

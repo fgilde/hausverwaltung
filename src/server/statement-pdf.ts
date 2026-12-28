@@ -228,11 +228,12 @@ export function statementOverviewPdf(s: StatementOverviewInput): Promise<Buffer>
  * Einzelabrechnungen in einer Datei (statt der Druckansicht, #102), mit `key` nur die
  * Einzelabrechnung dieses Mietverhältnisses (#94). null, wenn es Objekt/Zeile nicht gibt.
  */
-export async function statementPdfFor(tenantId: string, propertyId: string, year: number, key?: string) {
-  const { st } = await statementFor(tenantId, propertyId, year);
-  if (!st.property) return null;
-  // Label "2025" bzw. "2025/26" (abweichender Abrechnungszeitraum); im Dateinamen ohne "/"
-  const label = st.period.label;
+export async function statementPdfFor(tenantId: string, propertyId: string, year: number, key?: string, runId?: string) {
+  const { st, run } = await statementFor(tenantId, propertyId, year, runId).catch(() => ({ st: null, run: null }));
+  if (!st?.property) return null;
+  // Label "2025" bzw. "2025/26" (abweichender Abrechnungszeitraum); im Dateinamen ohne "/".
+  // Überholte Fassung (#272): im Betreff kenntlich, damit sie nicht mit der gültigen verwechselt wird
+  const label = run && !run.active ? `${st.period.label} (überholte Fassung vom ${run.finalizedAt.toLocaleDateString("de-DE")})` : st.period.label;
   const fileLabel = label.replace("/", "-");
   const units = st.units.filter((u) => u.leaseId && !u.flatRate && (!key || u.key === key));
   if (key && units.length === 0) return null;

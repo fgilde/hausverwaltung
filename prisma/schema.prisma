@@ -1953,19 +1953,23 @@ model PropertyAcquisition {
 // Festgeschriebene Betriebskostenabrechnung je Objekt und Abrechnungsjahr: Stand beim Festschreiben/Versand,
 // damit PDF, Buchung und Übersicht zu dem passen, was die Mieter bekommen haben.
 model StatementRun {
-  id          String             @id @default(cuid())
-  tenantId    String
-  propertyId  String
-  property    Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  year        Int
-  finalizedAt DateTime           @default(now())
-  finalizedBy String?
-  sentAt      DateTime? // erster Versand (Frist § 556 Abs. 3 BGB)
-  totalUmlage Decimal            @db.Decimal(12, 2)
-  snapshot    Json // StatementResult zum Zeitpunkt des Festschreibens
-  lines       StatementRunLine[]
+  id           String             @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  property     Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  year         Int
+  finalizedAt  DateTime           @default(now())
+  finalizedBy  String?
+  sentAt       DateTime? // erster Versand (Frist § 556 Abs. 3 BGB)
+  totalUmlage  Decimal            @db.Decimal(12, 2)
+  snapshot     Json // StatementResult zum Zeitpunkt des Festschreibens
+  // true = gültige Fassung; null = überholt (nach Aufheben einer schon versendeten Festschreibung, #272).
+  // NULL zählt im Unique-Index nicht: je Objekt/Jahr eine gültige und beliebig viele überholte Fassungen.
+  active       Boolean?           @default(true)
+  supersededAt DateTime?
+  lines        StatementRunLine[]
 
-  @@unique([propertyId, year])
+  @@unique([propertyId, year, active])
   @@index([tenantId])
 }
 
