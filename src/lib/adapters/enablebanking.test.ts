@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { generateKeyPairSync, createVerify } from "node:crypto";
-import { buildJwt, consentValidUntilFor, mapTransaction, pickBalance } from "./enablebanking";
+import { buildJwt, consentUntil, consentValidUntilFor, mapTransaction, pickBalance } from "./enablebanking";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -118,5 +118,13 @@ describe("Freigabe-Dauer nach Höchstwert der Bank", () => {
   });
   it("höchstens zwei Jahre", () => {
     expect(consentValidUntilFor(10 * 365 * 86_400, now).toISOString()).toBe("2028-12-28T11:00:00.000Z");
+  });
+});
+
+describe("Freigabe-Ende aus der Session", () => {
+  it("liest valid_until, sonst null", () => {
+    expect(consentUntil({ access: { valid_until: "2027-06-27T11:00:00.000000+00:00" } })?.toISOString()).toBe("2027-06-27T11:00:00.000Z");
+    expect(consentUntil({})).toBeNull();
+    expect(consentUntil({ access: { valid_until: "kaputt" } })).toBeNull();
   });
 });

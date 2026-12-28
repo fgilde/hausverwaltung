@@ -120,8 +120,17 @@ export function startAuth(
   });
 }
 
+export type SessionAccess = { access?: { valid_until?: string } };
+
+/** Ablaufdatum der Freigabe aus einer Session-Antwort. */
+export function consentUntil(s: SessionAccess | null | undefined): Date | null {
+  const v = s?.access?.valid_until;
+  const d = v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+}
+
 export function createSession(conn: Connector, code: string) {
-  return api<{ session_id: string; accounts: { uid: string; account_id?: unknown; name?: string }[] }>(
+  return api<{ session_id: string; accounts: { uid: string; account_id?: unknown; name?: string }[] } & SessionAccess>(
     conn,
     "POST",
     "/sessions",
