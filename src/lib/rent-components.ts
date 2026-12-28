@@ -9,6 +9,16 @@ export const PREPAYMENT_COMPONENT_TYPES = ["NEBENKOSTEN", "HEIZKOSTEN"];
 export const FLAT_RATE_TYPE = "PAUSCHALE";
 /** Beschreibung der getrennten NK-Sollstellung (#109); daran erkennt der Lauf sie wieder. */
 export const NK_PREPAYMENT_DESC = "Nebenkosten-Vorauszahlung";
+/** Eigene Sollstellung der Heizkosten-Vorauszahlung (#304), nur wenn der Vertrag eine hat (> 0). */
+export const HK_PREPAYMENT_DESC = "Heizkosten-Vorauszahlung";
+
+/** Art einer Miet-Sollstellung des Laufs: Miete, NK- bzw. Heizkosten-Vorauszahlung, sonst null. */
+export function prepaymentKind(c: { type: string; description?: string | null }): "rent" | "nk" | "hk" | null {
+  if (c.type === "MIETE") return "rent";
+  if (c.type !== "NEBENKOSTEN") return null;
+  const d = c.description ?? "";
+  return d.startsWith(HK_PREPAYMENT_DESC) ? "hk" : d.startsWith(NK_PREPAYMENT_DESC) ? "nk" : null;
+}
 
 export type RentComponentLike = {
   type: string;
@@ -99,7 +109,7 @@ export function paidPrepaymentForLeaseYear(
   for (let month = startMonth - 1; month < startMonth + 11; month++) {
     const at = new Date(Date.UTC(year, month, 1)); // normalisiert: Monat 12 = Januar Folgejahr
     const inMonth = charges.filter((c) => c.dueDate.getUTCFullYear() === at.getUTCFullYear() && c.dueDate.getUTCMonth() === at.getUTCMonth());
-    const nk = inMonth.filter((c) => c.type === "NEBENKOSTEN" && (c.description ?? "").startsWith(NK_PREPAYMENT_DESC));
+    const nk = inMonth.filter((c) => { const k = prepaymentKind(c); return k === "nk" || k === "hk"; });
     if (nk.length) {
       total += nk.reduce((s, c) => s + c.paid, 0);
       continue;
@@ -204,7 +214,8 @@ export type MonthCharge = { type: "MIETE" | "NEBENKOSTEN"; amount: number; descr
 
 /**
  * Sollstellungen eines Vertrags für einen Monat: bei Ein-/Auszug im Monat anteilig nach Tagen (#108),
- * auf Wunsch Kaltmiete und Nebenkosten (Vorauszahlungen + Pauschale) getrennt (#109).
+ * auf Wunsch Kaltmiete und Nebenkosten (Vorauszahlungen + Pauschale) getrennt (#109). Hat der Vertrag
+ * eine Heizkosten-Vorauszahlung über 0, bekommt sie einen eigenen Posten (#304).
  */
 export function monthCharges(
   lease: { rentCold: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[]; adjustments?: RentAdjustmentLike[]; reductions?: RentReductionLike[] },
@@ -228,8 +239,15 @@ export function monthCharges(
   if (!split) return [{ type: "MIETE", amount: minus(cents(warm)), ...desc("Miete") }];
   // Minderung der Bruttomiete trifft Kaltmiete und Vorauszahlung im Verhältnis, Minderung der Kaltmiete nur diese
   const cutNk = warm > 0 ? Math.round(cut.warmAmount * (nk / warm) * 100) / 100 : 0;
+  const hk = recurringComponentAmountAt(comps.filter((c) => c.type === "HEIZKOSTEN"), at);
+  const cutHk = nk > 0 ? Math.round(cutNk * (hk / nk) * 100) / 100 : 0;
+  const prepay = (base: string, amount: number, by: number) => ({
+    type: "NEBENKOSTEN" as const, amount: minus(cents(amount), by), description: `${base}${part}${by > 0 ? cutText : ""}`,
+  });
   return [
     { type: "MIETE" as const, amount: minus(cents(warm - nk), cut.amount - cutNk), ...desc("Kaltmiete") },
-    { type: "NEBENKOSTEN" as const, amount: minus(cents(nk), cutNk), description: `${NK_PREPAYMENT_DESC}${part}${cutNk > 0 ? cutText : ""}` },
+    ...(hk > 0
+      ? [prepay(NK_PREPAYMENT_DESC, nk - hk, cutNk - cutHk), prepay(HK_PREPAYMENT_DESC, hk, cutHk)]
+      : [prepay(NK_PREPAYMENT_DESC, nk, cutNk)]),
   ].filter((c) => c.amount > 0);
 }

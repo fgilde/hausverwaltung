@@ -195,7 +195,7 @@ model Tenant {
   // null → 70 %. Je Kostenposition überschreibbar (CostEntry.consumptionSharePct).
   heatingConsumptionPct Int?
   // Sollstellungslauf: Kaltmiete und Nebenkosten als getrennte Posten (#109)
-  splitRentCharges      Boolean @default(false)
+  splitRentCharges      Boolean @default(true) // #304: neue Installationen getrennt
   // Sollstellungen monatlich automatisch anlegen (#150); autoChargesMonth = zuletzt angelegter Monat (YYYY-MM)
   autoCharges           Boolean @default(false)
   autoChargesMonth      String?

@@ -70,6 +70,32 @@ describe("pro-rata months and split charges (#108, #109)", () => {
     expect(a + b).toBeCloseTo(530, 1);
   });
 
+  it("heating prepayment above 0 gets its own charge when split (#304)", () => {
+    const withHeating = { ...lease("2026-01-01"), components: [c("NEBENKOSTEN", 100, "2026-01-01"), c("HEIZKOSTEN", 60, "2026-01-01")] };
+    expect(monthCharges(withHeating, 2026, 8, true)).toEqual([
+      { type: "MIETE", amount: 400 },
+      { type: "NEBENKOSTEN", amount: 100, description: "Nebenkosten-Vorauszahlung" },
+      { type: "NEBENKOSTEN", amount: 60, description: "Heizkosten-Vorauszahlung" },
+    ]);
+    // ohne Trennung alles in einer Miete
+    expect(monthCharges(withHeating, 2026, 8, false)).toEqual([{ type: "MIETE", amount: 560 }]);
+    // Heizkosten 0 (Mieter rechnet direkt mit dem Versorger ab): kein dritter Posten
+    const zero = { ...lease("2026-01-01"), components: [c("NEBENKOSTEN", 100, "2026-01-01"), c("HEIZKOSTEN", 0, "2026-01-01")] };
+    expect(monthCharges(zero, 2026, 8, true).map((x) => x.description ?? x.type)).toEqual(["MIETE", "Nebenkosten-Vorauszahlung"]);
+  });
+
+  it("warm rent reduction splits across rent, service and heating charges", () => {
+    const withHeating = {
+      ...lease("2026-01-01"),
+      components: [c("NEBENKOSTEN", 100, "2026-01-01"), c("HEIZKOSTEN", 100, "2026-01-01")],
+      reductions: [{ from: d("2026-09-01"), to: d("2026-09-30"), pct: 10, amount: null, warm: true }],
+    };
+    const r = monthCharges(withHeating, 2026, 8, true);
+    // 600 warm, 10 % = 60: Kaltmiete 40, NK 10, HK 10
+    expect(r.map((x) => x.amount)).toEqual([360, 90, 90]);
+    expect(r.reduce((s, x) => s + x.amount, 0)).toBe(540);
+  });
+
   it("full month unchanged, split into cold rent and service charges", () => {
     expect(monthCharges(lease("2026-01-01"), 2026, 8, false)).toEqual([{ type: "MIETE", amount: 530 }]);
     expect(monthCharges(lease("2026-01-01"), 2026, 8, true)).toEqual([

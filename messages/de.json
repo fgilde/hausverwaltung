@@ -1040,7 +1040,7 @@
     "singlePdf": "Einzelabrechnung (PDF)",
     "flatRate": "Pauschale, keine Abrechnung",
     "splitCharges": "Sollstellung: Kaltmiete und Nebenkosten getrennt",
-    "splitChargesHint": "Der Sollstellungslauf legt je Vertrag zwei Posten an (Miete und Nebenkosten-Vorauszahlung bzw. Pauschale), z. B. wenn beide auf verschiedene Konten gehen.",
+    "splitChargesHint": "Der Sollstellungslauf legt je Vertrag zwei Posten an (Miete und Nebenkosten-Vorauszahlung bzw. Pauschale), mit Heizkosten-Vorauszahlung drei, z. B. wenn beide auf verschiedene Konten gehen.",
     "paidPrepayments": "Abrechnung: tatsächlich gezahlte Vorauszahlungen",
     "paidPrepaymentsHint": "Die Abrechnung rechnet mit den Zahlungen, die den Sollstellungen des Jahres zugeordnet sind, statt mit den vereinbarten Vorauszahlungen. Steckt die Vorauszahlung in der Miete, zählt sie im Verhältnis zur gezahlten Miete.",
     "letterTenants": "Per Post an Mieter",

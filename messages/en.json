@@ -1040,7 +1040,7 @@
     "singlePdf": "Individual statement (PDF)",
     "flatRate": "Flat rate, no statement",
     "splitCharges": "Charges: cold rent and service charges separately",
-    "splitChargesHint": "The charge run creates two items per lease (rent and service charge prepayment or flat rate), e.g. if both go to different accounts.",
+    "splitChargesHint": "The charge run creates two items per lease (rent and service charge prepayment or flat rate), three with a heating prepayment, e.g. if both go to different accounts.",
     "paidPrepayments": "Statement: prepayments actually paid",
     "paidPrepaymentsHint": "The statement uses the payments assigned to the year's charges instead of the agreed prepayments. If the prepayment is part of the rent, it counts in proportion to the rent paid.",
     "letterTenants": "Send to renters by post",
