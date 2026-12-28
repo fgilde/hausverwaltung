@@ -33,6 +33,7 @@ export default async function UnitsPage() {
             startDate: true,
             endDate: true,
             rentCold: true,
+            rentColdStart: true,
             adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
             renters: { include: { person: { select: { firstName: true, lastName: true } } } },
           },
@@ -77,6 +78,7 @@ export default async function UnitsPage() {
     startDate: Date;
     endDate: Date | null;
     rentCold: unknown;
+    rentColdStart: unknown;
     adjustments: Parameters<typeof rentColdAt>[1];
     renters: { person: { firstName: string; lastName: string } }[];
   };
@@ -90,7 +92,7 @@ export default async function UnitsPage() {
   // Aktuelle Kaltmiete inkl. fälliger Staffel-/Index-/Zustimmungsanpassungen, und je m² Wohnfläche.
   const currentRent = (leases: LeaseRow[]) => {
     const l = activeLease(leases);
-    return l ? rentColdAt(l.rentCold, l.adjustments, now) : null;
+    return l ? rentColdAt(l.rentCold, l.adjustments, now, l.rentColdStart) : null;
   };
   const perSqm = (rent: number | null, area: unknown) => (rent != null && Number(area) > 0 ? rent / Number(area) : null);
 

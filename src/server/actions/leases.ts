@@ -3,6 +3,7 @@
 import type { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { keepStartRent } from "@/lib/rent-history";
 import { requireWriter } from "@/lib/rbac";
 import { pickCustom } from "@/lib/custom";
 import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
@@ -221,12 +222,12 @@ export async function applyAdjustment(fd: FormData): Promise<void> {
   const id = String(fd.get("id") ?? "");
   const adj = await prisma.rentAdjustment.findFirst({
     where: { id, tenantId: user.tenantId },
-    include: { lease: { select: { id: true, tenantId: true } } },
+    include: { lease: { select: { id: true, tenantId: true, rentCold: true, rentColdStart: true } } },
   });
   // Mieterhöhung mit Zustimmung erst nach Zustimmung (#155)
   if (adj && adj.lease.tenantId === user.tenantId && (adj.type !== "ZUSTIMMUNG" || adj.status === "ZUGESTIMMT")) {
     await prisma.$transaction([
-      prisma.lease.update({ where: { id: adj.leaseId }, data: { rentCold: adj.newRentCold } }),
+      prisma.lease.update({ where: { id: adj.leaseId }, data: { rentCold: adj.newRentCold, rentColdStart: keepStartRent(adj.lease) } }),
       prisma.rentAdjustment.update({ where: { id: adj.id }, data: { applied: true } }),
     ]);
   }

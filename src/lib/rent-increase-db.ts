@@ -12,21 +12,23 @@ async function leaseRent(tenantId: string, leaseId: string, exceptId?: string) {
   const lease = await prisma.lease.findFirst({
     where: { id: leaseId, tenantId },
     select: {
-      startDate: true, rentCold: true,
+      startDate: true, rentCold: true, rentColdStart: true,
       unit: { select: { building: { select: { property: { select: { rentCapPercent: true } } } } } },
       adjustments: {
-        where: { ...(exceptId ? { id: { not: exceptId } } : {}), OR: [{ applied: true }, { type: "STAFFEL" }, { type: "INDEX" }, { type: "ZUSTIMMUNG", status: "ZUGESTIMMT" }] },
+        where: { ...(exceptId ? { id: { not: exceptId } } : {}), OR: [{ applied: true }, { type: "STAFFEL" }, { type: "FREI" }, { type: "INDEX" }, { type: "ZUSTIMMUNG", status: "ZUGESTIMMT" }] },
         select: { type: true, effectiveDate: true, newRentCold: true, applied: true },
       },
     },
   });
   if (!lease) return null;
   const steps: RentStep[] = lease.adjustments.filter((a) => a.type !== "INDEX" || a.applied).map((a) => ({ effectiveDate: a.effectiveDate, newRentCold: Number(a.newRentCold) }));
-  return { lease, steps, initialRent: initialRent(Number(lease.rentCold), lease.adjustments), capPercent: lease.unit.building.property.rentCapPercent };
+  return { lease, steps, initialRent: initialRent(Number(lease.rentCold), lease.adjustments, lease.rentColdStart), capPercent: lease.unit.building.property.rentCapPercent };
 }
 
 /** Anfangsmiete: solange keine Anpassung angewandt ist, steht sie noch am Vertrag; danach unbekannt. */
-export function initialRent(rentCold: number, adjustments: { applied: boolean }[]): number | null {
+export function initialRent(rentCold: number, adjustments: { applied: boolean }[], rentColdStart?: unknown): number | null {
+  // erfasste Anfangsmiete (#305), sonst die aktuelle, solange keine Anpassung angewandt ist
+  if (rentColdStart != null) return Number(rentColdStart);
   return adjustments.some((a) => a.applied) ? null : rentCold;
 }
 

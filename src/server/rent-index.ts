@@ -32,6 +32,7 @@ const leaseSelect = {
   startDate: true,
   endDate: true,
   rentCold: true,
+  rentColdStart: true,
   renters: {
     select: { person: { select: { firstName: true, lastName: true } } },
   },
@@ -90,7 +91,7 @@ function evaluate(
     return null;
   const p = l.unit.building.property;
   const area = Number(l.unit.area);
-  const current = rentColdAt(l.rentCold, l.adjustments, now);
+  const current = rentColdAt(l.rentCold, l.adjustments, now, l.rentColdStart);
   const steps: RentStep[] = l.adjustments
     .filter(
       (a) =>
@@ -111,7 +112,7 @@ function evaluate(
   const capBase = capBaseFor(
     effectiveFrom,
     steps,
-    initialRent(Number(l.rentCold), l.adjustments),
+    initialRent(Number(l.rentCold), l.adjustments, l.rentColdStart),
   );
   const capMax =
     capBase != null
@@ -202,7 +203,7 @@ export async function rentIncreaseCandidates(
     else {
       const steps = l.adjustments.filter((a) => a.type === "STAFFEL" && a.effectiveDate > now).map((a) => +a.effectiveDate);
       const index = l.adjustments.some((a) => a.type === "INDEX");
-      blocked.push({ lease: l, current: rentColdAt(l.rentCold, l.adjustments, now), by: index ? "INDEX" : "STAFFEL", until: !index && steps.length ? new Date(Math.max(...steps)) : null });
+      blocked.push({ lease: l, current: rentColdAt(l.rentCold, l.adjustments, now, l.rentColdStart), by: index ? "INDEX" : "STAFFEL", until: !index && steps.length ? new Date(Math.max(...steps)) : null });
     }
   }
   const gain = (r: RentCheck) => (r.suggestion ?? r.current) - r.current;

@@ -488,6 +488,7 @@
     "WAERME": "Aquecimento"
   },
   "leases": {
+    "coldRentStart": "Aluguel inicial",
     "title": "Contratos de locação",
     "subtitle": "Contratos, aluguel, reajustes e caução",
     "new": "Novo contrato",
@@ -555,6 +556,9 @@
     "dateHint": "Vazio = desde o início do contrato ou sem prazo."
   },
   "adjustment": {
+    "freeResidential": "Para imóveis residenciais, um aumento livre sem escalonamento, índice ou consentimento do inquilino (§§ 557 ss. BGB) geralmente não é permitido. Use somente se tiver sido acordado.",
+    "start": "Início do contrato",
+    "startUnknown": "não registrado",
     "title": "Reajustes de aluguel",
     "new": "Adicionar reajuste",
     "empty": "Nenhum reajuste planejado.",
@@ -611,6 +615,7 @@
     "SONSTIGES": "Outros"
   },
   "adjustmentType": {
+    "FREI": "Ajuste livre",
     "STAFFEL": "Aluguel escalonado",
     "INDEX": "Aluguel indexado",
     "ZUSTIMMUNG": "Aumento de aluguel (consentimento)"

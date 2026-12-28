@@ -80,7 +80,7 @@ export default async function TenantChangePage({
   });
   // Neue Miete: Vormiete beim Auszug, Vergleichsmiete der Einheit, Entscheidung aus dem Assistenten
   const prevRent = c.oldLease
-    ? rentColdAt(c.oldLease.rentCold, c.oldLease.adjustments, c.moveOut ?? now)
+    ? rentColdAt(c.oldLease.rentCold, c.oldLease.adjustments, c.moveOut ?? now, c.oldLease.rentColdStart)
     : null;
   const cmp = await unitComparative(user.tenantId, c.unitId, c.moveIn ?? now);
   const perM2 = cmp?.comp?.perM2 ?? null;

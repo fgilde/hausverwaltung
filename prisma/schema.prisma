@@ -612,6 +612,7 @@ model Lease {
   startDate        DateTime
   endDate          DateTime?
   rentCold         Decimal            @db.Decimal(10, 2)
+  rentColdStart    Decimal?           @db.Decimal(10, 2) // Kaltmiete vor der ersten Anpassung (#305); leer = rentCold
   personCount      Float              @default(1) // halbe Personen möglich (#278); ab Vertragsbeginn; spätere Änderungen in occupancies (#90)
   noticePeriodM    Int? // Kündigungsfrist in Monaten
   paymentReference String? // Zahlungskennung (VS) für die Bankzuordnung
@@ -754,6 +755,7 @@ enum AdjustmentType {
   STAFFEL
   INDEX
   ZUSTIMMUNG // Mieterhöhung bis zur ortsüblichen Vergleichsmiete, § 558 BGB (#155)
+  FREI // freie Anpassung ab Datum, nur Einheiten ohne Wohnraum (#306)
 }
 
 // Ablauf einer Mieterhöhung mit Zustimmung (#155); „keine Antwort“ ergibt sich aus der Frist

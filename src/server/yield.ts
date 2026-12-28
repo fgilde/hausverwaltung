@@ -17,7 +17,7 @@ export async function computePropertyYield(tenantId: string, propertyId: string,
     select: {
       purchasePrice: true, purchaseCosts: true, purchaseDate: true,
       loans: { orderBy: { startDate: "asc" } },
-      buildings: { select: { units: { select: { leases: { select: { rentCold: true, startDate: true, endDate: true, adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } } } } } } } },
+      buildings: { select: { units: { select: { leases: { select: { rentCold: true, rentColdStart: true, startDate: true, endDate: true, adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } } } } } } } },
     },
   });
   if (!property) return null;
@@ -27,7 +27,7 @@ export async function computePropertyYield(tenantId: string, propertyId: string,
     Math.round(
       leases
         .filter((l) => l.startDate <= now && (!l.endDate || l.endDate >= now))
-        .reduce((s, l) => s + rentColdAt(l.rentCold, l.adjustments, now) * 12, 0) * 100,
+        .reduce((s, l) => s + rentColdAt(l.rentCold, l.adjustments, now, l.rentColdStart) * 12, 0) * 100,
     ) / 100;
 
   const current = now.getUTCFullYear();

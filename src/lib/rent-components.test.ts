@@ -175,3 +175,21 @@ describe("Mietminderung", () => {
     expect(reductionInMonth(l.reductions, { warm: 600, cold: 500 }, l.startDate, null, 2026, 0).amount).toBe(75);
   });
 });
+
+describe("rent history (#305, #306)", () => {
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+  const applied = { type: "INDEX", effectiveDate: d("2025-01-01"), newRentCold: 550, applied: true };
+  it("before the first adjustment the start rent applies, if recorded", () => {
+    expect(rentColdAt(550, [applied], d("2024-06-01"), 500)).toBe(500);
+    expect(rentColdAt(550, [applied], d("2025-03-01"), 500)).toBe(550);
+    // nicht erfasst: wie bisher die aktuelle
+    expect(rentColdAt(550, [applied], d("2024-06-01"))).toBe(550);
+    expect(rentColdAt(550, [applied], d("2024-06-01"), null)).toBe(550);
+  });
+  it("a free adjustment applies from its date like a graduated rent", () => {
+    const free = { type: "FREI", effectiveDate: d("2026-04-01"), newRentCold: 80, applied: false };
+    expect(rentColdAt(60, [free], d("2026-03-01"))).toBe(60);
+    expect(rentColdAt(60, [free], d("2026-04-01"))).toBe(80);
+  });
+});
+
