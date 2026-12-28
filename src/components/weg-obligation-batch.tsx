@@ -55,8 +55,8 @@ function BatchFields({ months, owners, dateLocale, currency }: { months: Option[
         options={[{ value: "", label: t("selectOwner") }, ...owners]}
         defaultValue={owners.length === 1 ? owners[0].value : ""} />
       <div className="grid grid-cols-2 gap-3">
-        <SelectField name="firstMonth" label={t("firstMonth")} options={months} />
-        <SelectField name="lastMonth" label={t("lastMonth")} options={months} defaultValue={months.at(-1)?.value} />
+        <SelectField ordered name="firstMonth" label={t("firstMonth")} options={months} />
+        <SelectField ordered name="lastMonth" label={t("lastMonth")} options={months} defaultValue={months.at(-1)?.value} />
       </div>
       <p className="text-xs text-muted-foreground">{t("batchHint")}</p>
       {obligationTypes.map((type) => (

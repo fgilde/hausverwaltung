@@ -297,13 +297,14 @@ function openRow(e: MouseEvent<HTMLTableRowElement>) {
   // Klicks in Dialogen kommen über den React-Baum hier an, liegen aber nicht in der Zeile
   if (e.defaultPrevented || !e.currentTarget.contains(el) || el.closest("a, button, input, select, textarea, label, form")) return;
   if (window.getSelection()?.toString()) return;
-  e.currentTarget.querySelector<HTMLAnchorElement>("td:first-child a[href^='/']")?.click();
+  // sonst Bearbeiten-Knopf der Zeile (#328), z. B. Kostenposition: am Handy nicht erst nach rechts scrollen
+  (e.currentTarget.querySelector<HTMLAnchorElement>("td:first-child a[href^='/']") ?? e.currentTarget.querySelector<HTMLElement>("[data-row-edit]"))?.click();
 }
 
 /** Tabellenzeile mit Sortierwerten (`sort`), Suchtext (`search`) und Filterwerten (`filter`). */
 export function DataRow({ className, children }: DataRowProps) {
   return (
-    <TableRow className={cn("has-[td:first-child_a[href^='/']]:cursor-pointer", className)} data-row="" onClick={openRow}>
+    <TableRow className={cn("has-[td:first-child_a[href^='/']]:cursor-pointer has-[[data-row-edit]]:cursor-pointer", className)} data-row="" onClick={openRow}>
       {children}
     </TableRow>
   );

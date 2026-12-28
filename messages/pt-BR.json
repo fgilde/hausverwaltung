@@ -966,7 +966,9 @@
     "byCharge": "Individualmente",
     "monthsEach": "{count, plural, one {# mês} other {# meses}} de {amount}",
     "monthsSince": "{count, plural, one {# mês} other {# meses}} desde {month}",
-    "tenantCount": "{count, plural, one {# inquilino} other {# inquilinos}}"
+    "tenantCount": "{count, plural, one {# inquilino} other {# inquilinos}}",
+    "accountHolder": "Titular da conta",
+    "accountProperties": "Vale para imóveis"
   },
   "accountType": {
     "BANK": "Conta bancária",
@@ -1722,7 +1724,12 @@
     "propertyLevel": "Imóvel (geral)",
     "building": "Edifício",
     "wholeProperty": "Imóvel inteiro",
-    "buildingHint": "Medidor principal ou comum apenas deste edifício."
+    "buildingHint": "Medidor principal ou comum apenas deste edifício.",
+    "consumption": "Consumo",
+    "plausNone": "Sem consumo desde a leitura anterior",
+    "plausNegative": "Leitura menor que a anterior",
+    "plausDeviation": "Desvio acima de 30 % em relação ao ano anterior ({pct} %)",
+    "plausDelta": "{pct} % em relação ao ano anterior"
   },
   "readingReason": {
     "JAHRESABLESUNG": "Leitura anual",
@@ -2393,7 +2400,10 @@
     "countFiltered": "{visible} de {total}",
     "noMatches": "Nenhum resultado",
     "csvHint": "Baixar as linhas exibidas como CSV",
-    "sum": "Total"
+    "sum": "Total",
+    "selected": "{count} selecionados",
+    "deleteSelected": "Excluir {count, plural, one {# registro} other {# registros}}?",
+    "selectAll": "Selecionar todos"
   },
   "costAccounts": {
     "account": "Conta",

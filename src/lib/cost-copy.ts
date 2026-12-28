@@ -26,7 +26,8 @@ export function missingFromPrevYear(prev: (CostEntry & { unitShares: CostUnitSha
     }
     // Euro-Beträge je Einheit gehören zur alten Rechnung, echte Anteile bleiben
     const sum = c.unitShares.reduce((a, s) => a + Number(s.value), 0);
-    const euros = !!c.externalProvider || Math.abs(sum - Number(c.amount)) < 0.05;
+    // Beträge je Mietverhältnis (#326) gehören immer zur alten Rechnung
+    const euros = !!c.externalProvider || Math.abs(sum - Number(c.amount)) < 0.05 || c.unitShares.some((s) => s.leaseId);
     // Notiz einer Bankregel („… · 2025-03-05“) gehört zur alten Zahlung
     const note = c.note && /\d{4}-\d{2}-\d{2}/.test(c.note) ? null : c.note;
     return [{
@@ -39,3 +40,31 @@ export function missingFromPrevYear(prev: (CostEntry & { unitShares: CostUnitSha
     }];
   });
 }
+
+type CostRef = { id: string; type: string; accountId: string | null; subcommunityId: string | null; buildingId?: string | null; unitTypes: string[]; note: string | null; amount: number };
+// Notiz ohne Datum einer Bankregel („… · 2025-03-05“), damit Abschläge über die Jahre zueinander passen
+const noteOf = (n: string | null) => (n ?? "").replace(/\s*·?\s*\d{4}-\d{2}-\d{2}/g, "").trim().toLowerCase();
+
+/**
+ * Vorjahreswert je Position (#325): gleiche Kostenart, gleiches Konto, Untergemeinschaft, Gebäude und Einheitstypen,
+ * zuerst mit gleicher Notiz, dann ohne; mehrere gleiche Positionen der Reihe nach. Ohne Gegenstück null.
+ */
+export function prevYearByCost(cur: CostRef[], prev: CostRef[]): Map<string, number | null> {
+  const base = (c: CostRef) => [c.type, c.accountId, c.subcommunityId, c.buildingId ?? null, [...c.unitTypes].sort().join()].join("|");
+  const out = new Map<string, number | null>(cur.map((c) => [c.id, null]));
+  const used = new Set<string>();
+  for (const withNote of [true, false]) {
+    const key = (c: CostRef) => base(c) + (withNote ? `|${noteOf(c.note)}` : "");
+    const pool = new Map<string, CostRef[]>();
+    for (const p of prev) if (!used.has(p.id)) pool.set(key(p), [...(pool.get(key(p)) ?? []), p]);
+    for (const c of cur) {
+      if (out.get(c.id) != null) continue;
+      const p = pool.get(key(c))?.shift();
+      if (!p) continue;
+      used.add(p.id);
+      out.set(c.id, p.amount);
+    }
+  }
+  return out;
+}
+

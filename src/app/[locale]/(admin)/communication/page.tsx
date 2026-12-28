@@ -445,7 +445,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             templates={templates}
                             triggerLabel={t("common.edit")}
                             trigger={
-                              <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+                              <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")} data-row-edit="">
                                 <Pencil className="size-4" />
                               </Button>
                             }

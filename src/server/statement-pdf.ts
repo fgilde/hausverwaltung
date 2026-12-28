@@ -244,7 +244,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       statementTextDue: true, statementTextCredit: true, letterFooter: true, letterHideSender: true,
     },
   });
-  const account = await paymentAccount(tenantId);
+  const account = await paymentAccount(tenantId, st.property?.id);
   const currency = t?.currency ?? "EUR";
   const sender = { name: t?.name ?? "", lines: [...senderLines(t?.address).lines, ...tenantContact(t)], footer: t?.letterFooter, hideHead: t?.letterHideSender };
   // Verwaltung rechnet für einen anderen Eigentümer ab (#121)
@@ -324,7 +324,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       landlord,
       paymentText: statementPaymentText({
         balance: u.balance, allocated: u.allocated, monthsActive: u.monthsActive, date: new Date(), currency,
-        iban: account?.iban, holder: account ? t?.name : null,
+        iban: account?.iban, holder: account ? (account.holder || t?.name) : null,
         purpose: `Betriebskosten ${label} ${u.label}`,
         textDue: t?.statementTextDue, textCredit: t?.statementTextCredit,
       }),

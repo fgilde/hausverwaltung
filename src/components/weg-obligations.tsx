@@ -66,7 +66,7 @@ async function ObligationDialog({ propertyId, months, owners, entry }: {
       )}
       <SelectField name="type" label={t("fields.type")} defaultValue={entry?.type}
         options={obligationTypes.map((type) => ({ value: type, label: t(`weg.obligations.${type}`) }))} />
-      <SelectField name="period" label={t("weg.obligations.month")} options={months}
+      <SelectField ordered name="period" label={t("weg.obligations.month")} options={months}
         defaultValue={entry ? iso(entry.period).slice(0, 7) : undefined} />
       <TextField name="dueDate" label={t("weg.obligations.dueDate")} type="date"
         defaultValue={entry ? iso(entry.dueDate) : undefined} />
@@ -159,7 +159,7 @@ export async function WegObligations({ tenantId, propertyId, year, owners, canWr
           <input type="hidden" name="year" value={year} />
           <TextField name="obligationQuery" label={t("weg.obligations.searchOwnerUnit")} type="search"
             defaultValue={query} required={false} />
-          <SelectField name="obligationMonth" label={t("weg.obligations.month")} defaultValue={month}
+          <SelectField ordered name="obligationMonth" label={t("weg.obligations.month")} defaultValue={month}
             options={[{ value: "", label: t("weg.obligations.allMonths") }, ...months]} />
           <SelectField name="obligationType" label={t("fields.type")} defaultValue={type ?? ""}
             options={[{ value: "", label: t("finances.allTypes") },

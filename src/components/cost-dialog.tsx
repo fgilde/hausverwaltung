@@ -15,6 +15,12 @@ import { loadAccountContext } from "@/server/cost-types";
 const UNIT_TYPES = ["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"];
 
 /** Vorhandene Position zum Bearbeiten (#97). */
+/** Zeitraum eines Mietverhältnisses für die Beschriftung, z. B. „01.01.–30.06.“ */
+const leaseSpan = (l: { startDate: Date; endDate: Date | null }) => {
+  const f = (d: Date) => `${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.`;
+  return `${f(l.startDate)}–${l.endDate ? f(l.endDate) : "…"}`;
+};
+
 export type CostEdit = {
   id: string;
   type: string;
@@ -78,7 +84,7 @@ export async function CostDialog({
           // Mieter im Abrechnungsjahr zur Beschriftung (#289)
           leases: {
             where: { startDate: { lt: new Date(Date.UTC(year + 1, 0, 1)) }, OR: [{ endDate: null }, { endDate: { gte: new Date(Date.UTC(year, 0, 1)) } }] },
-            orderBy: { startDate: "asc" }, select: { renters: { select: { person: { select: { firstName: true, lastName: true } } } } },
+            orderBy: { startDate: "asc" }, select: { id: true, startDate: true, endDate: true, renters: { select: { person: { select: { firstName: true, lastName: true } } } } },
           },
         },
         orderBy: [{ building: { name: "asc" } }, { label: "asc" }],
@@ -108,7 +114,7 @@ export async function CostDialog({
     <CrudDialog
       trigger={
         cost ? (
-          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")} data-row-edit="">
             <Pencil className="size-4" />
           </Button>
         ) : properties ? (
@@ -125,8 +131,12 @@ export async function CostDialog({
       title={cost ? t("statements.editCost") : t("statements.addCost")}
       action={cost ? updateCost : createCost}
       submitLabel={cost ? t("common.save") : t("common.create")}
+      wide
     >
       {cost && <input type="hidden" name="id" value={cost.id} />}
+      {/* #327: am PC zwei Spalten, am Handy untereinander */}
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-x-8 [&>*]:min-w-0">
+      <div className="space-y-4">
       {properties ? (
         <>
           <SelectField name="propertyId" label={t("units.property")} options={properties} defaultValue={propertyId ?? undefined} />
@@ -174,6 +184,8 @@ export async function CostDialog({
         </div>
         <p className="text-xs text-muted-foreground">{t("statements.unitTypesHint")}</p>
       </fieldset>
+      </div>
+      <div className="space-y-4">
       <TextField
         name="consumptionSharePct"
         label={t("statements.consumptionShare")}
@@ -205,26 +217,8 @@ export async function CostDialog({
         defaultStart={cost?.serviceStart ? cost.serviceStart.toISOString().slice(0, 10) : undefined}
         defaultEnd={cost?.serviceEnd ? cost.serviceEnd.toISOString().slice(0, 10) : undefined}
       />
-      {units.length > 0 && (
-        <details className="rounded-lg border p-2" open={cost?.method === "CUSTOM"}>
-          <summary className="cursor-pointer text-sm font-medium">{t("statements.shares")}</summary>
-          <p className="my-1.5 text-xs text-muted-foreground">{t("statements.sharesHint")}</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {units.map((u) => (
-              <TextField
-                key={u.id}
-                name={`share:${u.id}`}
-                label={[u.leases.map((l) => l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")).filter(Boolean).join(" / "), u.building.name, u.label].filter(Boolean).join(" · ")}
-                type="number"
-                step="0.01"
-                required={false}
-                defaultValue={cost?.shares?.[u.id]}
-              />
-            ))}
-          </div>
-        </details>
-      )}
       <SelectField
+        ordered
         name="umlagefaehig"
         label={t("statements.umlagefaehig")}
         defaultValue={cost ? String(cost.umlagefaehig) : (initial?.umlagefaehig ?? "true")}
@@ -236,6 +230,42 @@ export async function CostDialog({
       <TextField name="taxDeductible" label={t("statements.taxDeductible")} type="number" step="0.01" required={false} defaultValue={cost?.taxDeductible ?? undefined} />
       <TextField name="note" label={t("rentComponent.note")} required={false} defaultValue={cost?.note ?? defaults?.note} />
       <TextField name="internalNote" label={t("statements.internalNoteField")} required={false} defaultValue={cost?.internalNote ?? undefined} />
+      </div>
+      </div>
+      {units.length > 0 && (
+        <details className="rounded-lg border p-2" open={cost?.method === "CUSTOM"}>
+          <summary className="cursor-pointer text-sm font-medium">{t("statements.shares")}</summary>
+          <p className="my-1.5 text-xs text-muted-foreground">{t("statements.sharesHint")}</p>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {units.flatMap((u) =>
+              // Mieterwechsel im Jahr (#326): je Mietverhältnis ein eigener Betrag, z. B. aus der Heizkostenabrechnung
+              u.leases.length > 1
+                ? u.leases.map((l) => (
+                    <TextField
+                      key={`${u.id}:${l.id}`}
+                      name={`share:${u.id}:${l.id}`}
+                      label={[l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", "), u.label, leaseSpan(l)].filter(Boolean).join(" · ")}
+                      type="number"
+                      step="0.01"
+                      required={false}
+                      defaultValue={cost?.shares?.[`${u.id}:${l.id}`] ?? undefined}
+                    />
+                  ))
+                : [
+                    <TextField
+                      key={u.id}
+                      name={`share:${u.id}`}
+                      label={[u.leases.map((l) => l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")).filter(Boolean).join(" / "), u.building.name, u.label].filter(Boolean).join(" · ")}
+                      type="number"
+                      step="0.01"
+                      required={false}
+                      defaultValue={cost?.shares?.[u.id]}
+                    />,
+                  ],
+            )}
+          </div>
+        </details>
+      )}
     </CrudDialog>
   );
 }

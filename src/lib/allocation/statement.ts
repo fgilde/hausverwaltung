@@ -91,6 +91,8 @@ export interface CostInput {
   unitIds?: string[];
   /** Festanteil je Einheit (CUSTOM, #120): Gewicht je unitId, z. B. Euro-Beträge einer externen Heizkostenabrechnung. */
   shares?: Record<string, number>;
+  /** Festanteil je Mietverhältnis (#326): leaseId → Betrag; ersetzt den Anteil der Einheit, ohne Zeitanteil */
+  leaseShares?: Record<string, number>;
   /** eigener Schlüssel bei method KEY */
   keyId?: string;
   /** zweiter Schlüssel: `share` (0..1) des Betrags nach method, der Rest nach second.method */
@@ -201,7 +203,9 @@ interface UnitPart {
   fallback?: true;
   /** time = nach aktiven Monaten gekürzt, cons = Verbrauch auf die Leases verteilt,
    *  persons = nach Personen-Tagen der Leases (#90) */
-  pot: "time" | "cons" | "persons";
+  pot: "time" | "cons" | "persons" | "lease";
+  /** pot lease (#326): Anteil je Mietverhältnis */
+  byLease?: Record<string, number>;
   /** Zählergruppe der Verbrauchsteile (für readingShares) */
   group: string;
 }
@@ -228,7 +232,10 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
   const co2: (Co2Split & { costId: string })[] = [];
 
   const spread = (cost: CostInput, part: UnitPart["part"], method: AllocationMethod, amount: number, scope: UnitInput[], fallback = false, keyId?: string) => {
-    const weight = (u: UnitInput) => (method === "CUSTOM" ? (cost.shares?.[u.id] ?? 0) : weightOf(u, method, keyId));
+    // je Mietverhältnis (#326): Summe der Beträge der Verträge in der Einheit
+    const leaseWeight = (u: UnitInput) => (method === "CUSTOM" && cost.leaseShares ? u.leases.reduce((a, l) => a + (cost.leaseShares![l.id] ?? 0), 0) : 0);
+    const byLease = (u: UnitInput) => (leaseWeight(u) ? Object.fromEntries(u.leases.map((l) => [l.id, (cost.leaseShares![l.id] ?? 0) / leaseWeight(u)])) : undefined);
+    const weight = (u: UnitInput) => (method === "CUSTOM" ? (leaseWeight(u) || (cost.shares?.[u.id] ?? 0)) : weightOf(u, method, keyId));
     const unitsBasis = scope.reduce((a, u) => a + weight(u), 0);
     const parts = participants(scope, weight);
     // Einzelne ETW (#124): Einheiten unter der Gesamt-MEA des Objekts → der Rest gehört den
@@ -243,7 +250,8 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
       const u = byId.get(r.id);
       if (!u) return;
       unitParts[r.id].push({
-        costId: cost.id, part, method, ...(keyId ? { keyId } : {}), total: amount, totalBasis, unitBasis: weight(u), amount: r.amount, pot, group: cost.meterGroup ?? "",
+        costId: cost.id, part, method, ...(keyId ? { keyId } : {}), total: amount, totalBasis, unitBasis: weight(u), amount: r.amount,
+        ...(byLease(u) ? { pot: "lease" as const, byLease: byLease(u) } : { pot }), group: cost.meterGroup ?? "",
         ...(fallback ? { fallback: true as const } : {}),
       });
     });
@@ -318,7 +326,9 @@ export function buildStatement(units: UnitInput[], costs: CostInput[], opts: { m
       const raw = unitParts[u.id].map((p) => {
         const read = p.pot === "cons" ? u.readingShares?.[p.group] : undefined;
         const factor =
-          p.pot === "time"
+          p.pot === "lease"
+            ? p.byLease?.[lease.id] ?? 0
+            : p.pot === "time"
             ? share
             : read
               ? read[lease.id] ?? 0

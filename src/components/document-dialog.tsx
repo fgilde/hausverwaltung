@@ -26,6 +26,7 @@ export async function DocumentDialog({
   doc,
   links = [],
   preset,
+  dropTarget,
 }: {
   properties: Opt[];
   units: Opt[];
@@ -35,6 +36,8 @@ export async function DocumentDialog({
   links?: Opt[];
   /** Hochladen direkt am Vorgang (#99): Zuordnung fest, nur Datei/Name/Kategorie */
   preset?: { link: string; propertyId?: string | null; unitId?: string | null; personId?: string | null; category?: string };
+  /** auf die Seite gezogene Dateien öffnen diesen Dialog (#337) */
+  dropTarget?: boolean;
 }) {
   const t = await getTranslations();
   const catOpts = await getTranslations("documentCategory").then((tt) =>
@@ -45,15 +48,15 @@ export async function DocumentDialog({
     <CrudDialog
       trigger={
         preset ? (
-          <Button variant="ghost" size="icon" aria-label={t("documents.uploadHere")} title={t("documents.uploadHere")}>
+          <Button variant="ghost" size="icon" aria-label={t("documents.uploadHere")} title={t("documents.uploadHere")} {...(dropTarget ? { "data-drop-open": "" } : {})}>
             <Paperclip className="size-4" />
           </Button>
         ) : edit ? (
-          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")}>
+          <Button variant="ghost" size="icon" aria-label={t("common.edit")} title={t("common.edit")} data-row-edit="">
             <Pencil className="size-4" />
           </Button>
         ) : (
-          <Button size="sm">
+          <Button size="sm" data-drop-open="">
             <Upload className="size-4" />
             {t("documents.upload")}
           </Button>

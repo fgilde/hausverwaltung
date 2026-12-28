@@ -50,10 +50,13 @@ async function parseCost(fd: FormData, tenantId: string) {
   }
   const buildingError = await costBuildingError(tenantId, r.data.propertyId, r.data.buildingId);
   if (buildingError) return { error: buildingError };
-  // Festanteil/Direktbetrag je Einheit (#120): Felder share:<unitId>, nur Einheiten des Objekts.
+  // Festanteil/Direktbetrag je Einheit (#120): Felder share:<unitId>, bei Mieterwechsel share:<unitId>:<leaseId> (#326)
   const raw = [...fd.entries()]
     .filter(([k, v]) => k.startsWith("share:") && String(v).trim())
-    .map(([k, v]) => ({ unitId: k.slice(6), value: parseDecimal(String(v)) }));
+    .map(([k, v]) => {
+      const [unitId, leaseId] = k.slice(6).split(":");
+      return { unitId, leaseId: leaseId || null, value: parseDecimal(String(v)) };
+    });
   const s = await costShares(tenantId, r.data.propertyId, r.data.method, raw);
   if ("error" in s) return { error: s.error };
   return { data: { ...r.data, ...keys.data, ...s35a, unitTypes: unitTypesOf(fd), accountId }, shares: s.shares };
@@ -122,6 +125,7 @@ export async function copyCostsFromPreviousYear(fd: FormData): Promise<void> {
 
 export async function deleteCost(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.costEntry.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  // mehrere IDs aus der Mehrfachauswahl (#330)
+  await prisma.costEntry.deleteMany({ where: { id: { in: fd.getAll("id").map(String) }, tenantId: user.tenantId } });
   revalidatePath("/", "layout");
 }

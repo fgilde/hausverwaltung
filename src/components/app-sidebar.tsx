@@ -22,6 +22,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { APP_VERSION_LABEL, APP_VERSION_FULL } from "@/lib/version";
@@ -45,6 +46,9 @@ function SidebarWithSearch(props: SidebarProps) {
 function SidebarInner({ logoUrl, superAdmin = false, hasWeg = true, search }: SidebarProps & { search: string }) {
   const t = useTranslations();
   const pathname = usePathname();
+  // Handy (#329): nach Klick auf einen Eintrag der untersten Ebene schließt sich das Menü
+  const { isMobile, setOpenMobile } = useSidebar();
+  const leaf = () => isMobile && setOpenMobile(false);
   const visible = (i: NavItem) => (!i.superAdmin || superAdmin) && (!i.weg || hasWeg);
   const groups = navGroups.map((g) => ({ ...g, items: g.items.filter(visible).map((i) => ({ ...i, children: i.children?.filter(visible) })) }));
   const active = activeNavHref(flatNav(groups), pathname, new URLSearchParams(search));
@@ -75,7 +79,7 @@ function SidebarInner({ logoUrl, superAdmin = false, hasWeg = true, search }: Si
                   const open = toggled[item.href] ?? inside;
                   return (
                     <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton render={<Link href={item.href} />} isActive={active === item.href} tooltip={t(item.key)} data-testid={`nav-${item.href.slice(1)}`}>
+                      <SidebarMenuButton render={<Link href={item.href} onClick={leaf} />} isActive={active === item.href} tooltip={t(item.key)} data-testid={`nav-${item.href.slice(1)}`}>
                         <item.icon />
                         <span>{t(item.key)}</span>
                         <LinkPending />
@@ -94,7 +98,7 @@ function SidebarInner({ logoUrl, superAdmin = false, hasWeg = true, search }: Si
                             <SidebarMenuSub>
                               {kids.map((k) => (
                                 <SidebarMenuSubItem key={k.href}>
-                                  <SidebarMenuSubButton render={<Link href={k.href} />} isActive={active === k.href} data-testid={`nav-${k.href.slice(1).replace(/[/?=]/g, "-")}`}>
+                                  <SidebarMenuSubButton render={<Link href={k.href} onClick={leaf} />} isActive={active === k.href} data-testid={`nav-${k.href.slice(1).replace(/[/?=]/g, "-")}`}>
                                     <k.icon />
                                     <span>{t(k.key)}</span>
                                   </SidebarMenuSubButton>

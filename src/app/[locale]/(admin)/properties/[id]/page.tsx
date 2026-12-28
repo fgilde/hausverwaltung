@@ -167,7 +167,7 @@ export default async function PropertyDetailPage({
           value: l.id,
           label: `${l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ") || l.id}`,
         }));
-        const personOpts = persons.map((pp) => ({ value: pp.id, label: `${pp.firstName} ${pp.lastName}`.trim() }));
+        const personOpts = persons.map((pp) => ({ value: pp.id, label: `${pp.lastName}${pp.firstName ? `, ${pp.firstName}` : ""}` }));
         const nameById = new Map(allocations.map((a) => [a.id, name(a)]));
         return { allocations, total, stmt, w, activePool, leaseOpts, personOpts, nameById };
       })()

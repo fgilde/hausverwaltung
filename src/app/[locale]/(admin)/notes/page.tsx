@@ -1,3 +1,4 @@
+import { sortOptions } from "@/lib/data-table";
 import { getTranslations } from "next-intl/server";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
@@ -48,9 +49,9 @@ export default async function NotesPage({
     prisma.person.findMany({ where: { tenantId }, orderBy: { lastName: "asc" }, select: { id: true, firstName: true, lastName: true } }),
   ]);
   const options = {
-    properties: properties.map((p) => ({ value: p.id, label: p.name })),
-    units: units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` })),
-    persons: persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` })),
+    properties: sortOptions(properties.map((p) => ({ value: p.id, label: p.name }))),
+    units: sortOptions(units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` }))),
+    persons: sortOptions(persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }))),
   };
   const filterCls = "flex h-9 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30";
 

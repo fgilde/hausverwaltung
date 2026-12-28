@@ -1,3 +1,4 @@
+import { sortOptions } from "@/lib/data-table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -107,7 +108,7 @@ export function MultiSelectField({
         {options.length === 0 ? (
           <p className="px-1 text-sm text-muted-foreground">—</p>
         ) : (
-          options.map((o) => (
+          sortOptions(options).map((o) => (
             <label key={o.value} className="flex items-center gap-2 px-1 py-0.5 text-sm">
               <input
                 type="checkbox"
@@ -130,11 +131,14 @@ export function SelectField({
   label,
   options,
   defaultValue,
+  ordered,
 }: {
   name: string;
   label: string;
   options: { value: string; label: string }[];
   defaultValue?: string;
+  /** feste Reihenfolge (Monate, Ja/Nein, Stufen …) statt alphabetisch */
+  ordered?: boolean;
 }) {
   return (
     <div className="space-y-2">
@@ -149,7 +153,7 @@ export function SelectField({
           "dark:bg-input/30",
         )}
       >
-        {options.map((o) => (
+        {(ordered ? options : sortOptions(options)).map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>

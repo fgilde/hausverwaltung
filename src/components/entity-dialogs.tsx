@@ -194,7 +194,7 @@ export async function PropertyDialog({
           defaultValue={property?.totalArea}
         />
       </div>
-      <SelectField
+      <SelectField ordered
         name="billingStartMonth"
         label={t("properties.billingStartMonth")}
         defaultValue={String(property?.billingStartMonth ?? 1)}
@@ -336,7 +336,7 @@ export async function UnitDialog({
       </label>
       {/* Wohnwertmerkmale für den Mietspiegel (Issue 04) */}
       <div className="grid grid-cols-2 gap-4">
-        <SelectField
+        <SelectField ordered
           name="wohnlage"
           label={t("rentIndex.location")}
           defaultValue={unit?.wohnlage ?? ""}
@@ -531,7 +531,7 @@ export async function MeterExchangeDialog({ meterId }: { meterId: string }) {
   return (
     <CrudDialog
       trigger={
-        <Button variant="outline" size="sm">
+        <Button variant="ghost" size="sm" className="text-muted-foreground">
           <Repeat className="size-4" />
           {t("unitDetail.exchangeMeter")}
         </Button>
@@ -542,9 +542,9 @@ export async function MeterExchangeDialog({ meterId }: { meterId: string }) {
     >
       <input type="hidden" name="meterId" value={meterId} />
       <TextField name="date" label={t("unitDetail.exchangeDate")} type="date" />
-      <TextField name="finalValue" label={t("unitDetail.finalValue")} type="number" step="0.001" />
+      <TextField name="finalValue" label={t("unitDetail.finalValue")} type="number" step="0.0001" />
       <TextField name="serialNo" label={t("unitDetail.newSerialNo")} />
-      <TextField name="initialValue" label={t("unitDetail.initialValue")} type="number" step="0.001" defaultValue="0" />
+      <TextField name="initialValue" label={t("unitDetail.initialValue")} type="number" step="0.0001" defaultValue="0" />
     </CrudDialog>
   );
 }
@@ -567,7 +567,7 @@ export async function ReadingDialog({ meterId, meter }: { meterId: string; meter
     >
       <input type="hidden" name="meterId" value={meterId} />
       <TextField name="date" label={t("fields.date")} type="date" />
-      <TextField name="value" label={t("fields.value")} type="number" step="0.001" />
+      <TextField name="value" label={t("fields.value")} type="number" step="0.0001" />
       {/* Ablesegrund (#145): Mieterwechsel teilt den Verbrauch in der Abrechnung */}
       <SelectField
         name="reason"

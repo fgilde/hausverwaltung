@@ -79,7 +79,7 @@ export async function ContractDialog({ tenantId, contract, propertyId }: { tenan
       <TextField name="iban" label={t("contracts.iban")} required={false} defaultValue={contract?.iban ?? undefined} />
       <div className="grid grid-cols-2 gap-3">
         <TextField name="amount" label={t("contracts.amount")} type="number" step="0.01" required={false} defaultValue={contract?.amount != null ? String(contract.amount) : undefined} />
-        <SelectField
+        <SelectField ordered
           name="interval"
           label={t("contracts.interval")}
           options={[none, ...[1, 2, 3, 6, 12].map((n) => ({ value: String(n), label: t(`contracts.every.${n}`) }))]}
@@ -98,7 +98,7 @@ export async function ContractDialog({ tenantId, contract, propertyId }: { tenan
           options={[none, ...accountOptions(accounts, (k) => t(`costType.${k}`), null, types)]}
           defaultValue={contract?.accountChoice ?? ""}
         />
-        <SelectField
+        <SelectField ordered
           name="active"
           label={t("contracts.active")}
           options={[{ value: "true", label: t("common.yes") }, { value: "false", label: t("common.no") }]}

@@ -176,6 +176,20 @@ export function unitSortKey(property: string, label: string): string {
   return [property, rank, label].join(" | ");
 }
 
+const FLOOR_TOKEN = /\b(?:kg|ug|keller|souterrain|tiefgarage|tg|eg|erdgeschoss|hochparterre|hp|dg|dachgeschoss|ds|spitzboden)\b|\d+\s*\.?\s*(?:og|obergeschoss|etage|stock)\b/i;
+
+/** Beschriftungen vergleichen: alphabetisch, Zahlen natürlich, Etagen in Hausreihenfolge (Keller, EG, 1. OG …, DG). */
+export function compareLabels(a: string, b: string): number {
+  const key = (s: string) => s.replace(FLOOR_TOKEN, (m) => `#${String((floorRank(m) ?? 0) + 10).padStart(3, "0")}`);
+  return collator.compare(key(a), key(b)) || collator.compare(a, b);
+}
+
+/** Auswahl-Optionen alphabetisch; Leer-Optionen („keine“, „alle“) bleiben vorn. */
+export function sortOptions<T extends { value: string; label: string }>(options: T[]): T[] {
+  const empty = options.filter((o) => o.value === "");
+  return [...empty, ...options.filter((o) => o.value !== "").sort((x, y) => compareLabels(x.label, y.label))];
+}
+
 /** Sichtbare Zeilen als CSV (Semikolon, für Excel mit deutscher Einstellung). */
 export function toCsv(header: string[], rows: string[][]): string {
   const cell = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
