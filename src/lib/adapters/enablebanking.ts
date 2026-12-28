@@ -100,7 +100,7 @@ async function api<T>(conn: Connector, method: string, path: string, body?: unkn
 }
 
 export function listAspsps(conn: Connector, country?: string) {
-  return api<{ aspsps: { name: string; country: string }[] }>(
+  return api<{ aspsps: { name: string; country: string; maximum_consent_validity?: number }[] }>(
     conn,
     "GET",
     "/aspsps" + (country ? `?country=${country}` : ""),
@@ -127,6 +127,18 @@ export function createSession(conn: Connector, code: string) {
     "/sessions",
     { code },
   );
+}
+
+/** Ohne Angabe der Bank: 90 Tage (PSD2-Mindestmaß, das jede Bank erlaubt). */
+export const DEFAULT_CONSENT_DAYS = 90;
+
+/**
+ * Freigabe so lang wie die Bank erlaubt (maximum_consent_validity in Sekunden, z. B. 180 Tage),
+ * eine Stunde Abstand zur Höchstgrenze; ohne Angabe 90 Tage.
+ */
+export function consentValidUntilFor(maxSeconds: number | undefined, nowMs: number = Date.now()): Date {
+  const ms = maxSeconds && maxSeconds > 86_400 ? Math.min(maxSeconds, 730 * 86_400) * 1000 : DEFAULT_CONSENT_DAYS * 86_400_000;
+  return new Date(nowMs + ms - 3_600_000);
 }
 
 export async function getTransactions(conn: Connector, accountUid: string, dateFrom?: string) {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { generateKeyPairSync, createVerify } from "node:crypto";
-import { buildJwt, mapTransaction, pickBalance } from "./enablebanking";
+import { buildJwt, consentValidUntilFor, mapTransaction, pickBalance } from "./enablebanking";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -104,5 +104,19 @@ describe("pickBalance (#57)", () => {
     const m = mapTransaction({ transaction_amount: { amount: "5" }, credit_debit_indicator: "CRDT", booking_date: "2026-01-01" });
     expect(m.externalId).toMatch(/^eb:/);
     expect(m.legacyId).toBeNull();
+  });
+});
+
+describe("Freigabe-Dauer nach Höchstwert der Bank", () => {
+  const now = Date.parse("2026-12-29T12:00:00Z");
+  it("nimmt den Höchstwert der Bank, eine Stunde Abstand", () => {
+    expect(consentValidUntilFor(180 * 86_400, now).toISOString()).toBe("2027-06-27T11:00:00.000Z");
+  });
+  it("ohne Angabe 90 Tage", () => {
+    expect(consentValidUntilFor(undefined, now).toISOString()).toBe("2027-03-29T11:00:00.000Z");
+    expect(consentValidUntilFor(0, now).toISOString()).toBe("2027-03-29T11:00:00.000Z");
+  });
+  it("höchstens zwei Jahre", () => {
+    expect(consentValidUntilFor(10 * 365 * 86_400, now).toISOString()).toBe("2028-12-28T11:00:00.000Z");
   });
 });
