@@ -1040,7 +1040,7 @@
     "singlePdf": "Acerto individual (PDF)",
     "flatRate": "Taxa fixa, sem prestação de contas",
     "splitCharges": "Cobranças: aluguel e despesas separados",
-    "splitChargesHint": "A geração de cobranças cria dois itens por contrato (aluguel e adiantamento de despesas ou taxa fixa), três com adiantamento de aquecimento, por exemplo quando vão para contas diferentes.",
+    "splitChargesHint": "A geração de cobranças cria por contrato itens separados para o aluguel líquido, o adiantamento de encargos e cada componente adicional existente (adiantamento de aquecimento, vaga, adicional de modernização, taxa fixa …), p. ex. quando vão para contas diferentes.",
     "paidPrepayments": "Prestação de contas: adiantamentos efetivamente pagos",
     "paidPrepaymentsHint": "A prestação de contas usa os pagamentos atribuídos às cobranças do ano em vez dos adiantamentos combinados. Se o adiantamento faz parte do aluguel, conta na proporção do aluguel pago.",
     "letterTenants": "Enviar aos inquilinos por correio",

@@ -7,10 +7,13 @@ import { deliverEmail, updateEmailDraft } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
-import { HK_PREPAYMENT_DESC, monthCharges, NK_PREPAYMENT_DESC, prepaymentKind, type RentReductionLike } from "@/lib/rent-components";
+import { COMPONENT_CHARGES, HK_PREPAYMENT_DESC, monthCharges, NK_PREPAYMENT_DESC, prepaymentKind, type RentReductionLike } from "@/lib/rent-components";
 
 // Miet-Sollstellungen des Laufs: Miete, NK- und Heizkosten-Vorauszahlung (#109, #304)
-const RUN_CHARGES = [{ type: "MIETE" as const }, { type: "NEBENKOSTEN" as const, description: { startsWith: NK_PREPAYMENT_DESC } }, { type: "NEBENKOSTEN" as const, description: { startsWith: HK_PREPAYMENT_DESC } }];
+const RUN_CHARGES = [
+  { type: "MIETE" as const },
+  ...[NK_PREPAYMENT_DESC, HK_PREPAYMENT_DESC, COMPONENT_CHARGES.PAUSCHALE.desc].map((d) => ({ type: "NEBENKOSTEN" as const, description: { startsWith: d } })),
+];
 import { DUNNING_FEE } from "@/lib/dunning";
 import { assignPayment, editPayment } from "@/lib/payment-edit";
 import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
@@ -161,7 +164,7 @@ export async function chargeMonth(tenantId: string, y: number, m: number): Promi
 
 export const OPERATIONS: Record<string, Op> = {
   run_charge_generation: {
-    description: "Sollstellungslauf: erzeugt für alle aktiven Mietverträge die Miet-Sollstellung des Monats, bei Ein-/Auszug im Monat anteilig nach Tagen; mit der Einstellung \"Kaltmiete und Nebenkosten getrennt\" zwei Posten (MIETE, NEBENKOSTEN), mit Heizkosten-Vorauszahlung über 0 drei (dazu NEBENKOSTEN \"Heizkosten-Vorauszahlung\"). Bereits vorhandene bleiben. month = YYYY-MM.",
+    description: "Sollstellungslauf: erzeugt für alle aktiven Mietverträge die Miet-Sollstellung des Monats, bei Ein-/Auszug im Monat anteilig nach Tagen; mit der Einstellung \"Kaltmiete und Nebenkosten getrennt\" je ein Posten für Kaltmiete (MIETE) und Nebenkosten-Vorauszahlung (NEBENKOSTEN), dazu je vorhandenem Bestandteil (> 0) ein eigener: NEBENKOSTEN \"Heizkosten-Vorauszahlung\" bzw. \"Betriebskostenpauschale\", MIETE \"Stellplatz\", \"Modernisierungszuschlag\", \"Sonstiger Mietbestandteil\". Bereits vorhandene bleiben. month = YYYY-MM.",
     params: { month: "Abrechnungsmonat YYYY-MM" },
     required: ["month"],
     run: async (p, a) => {

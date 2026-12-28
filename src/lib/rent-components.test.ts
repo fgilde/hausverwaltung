@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, recurringComponentAmountAt, reductionInMonth, rentColdAt, warmReductionFraction, warmReductionShare } from "./rent-components";
+import { componentActive, monthCharges, monthShare, monthlyPrepaymentAt, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, prepaymentKind, recurringComponentAmountAt, reductionInMonth, rentColdAt, warmReductionFraction, warmReductionShare } from "./rent-components";
 
 const d = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const c = (type: string, amount: number, effectiveDate: string | null = null, endDate: string | null = null) => ({
@@ -99,14 +99,16 @@ describe("pro-rata months and split charges (#108, #109)", () => {
   it("full month unchanged, split into cold rent and service charges", () => {
     expect(monthCharges(lease("2026-01-01"), 2026, 8, false)).toEqual([{ type: "MIETE", amount: 530 }]);
     expect(monthCharges(lease("2026-01-01"), 2026, 8, true)).toEqual([
-      { type: "MIETE", amount: 430 },
+      { type: "MIETE", amount: 400 },
+      { type: "MIETE", amount: 30, description: "Stellplatz" },
       { type: "NEBENKOSTEN", amount: 100, description: "Nebenkosten-Vorauszahlung" },
     ]);
   });
 
-  it("flat rate goes into the service charge item but is no prepayment", () => {
+  it("flat rate gets its own service charge item but is no prepayment", () => {
     const l = { rentCold: 400, startDate: d("2026-01-01"), endDate: null, components: [c("PAUSCHALE", 80)] };
-    expect(monthCharges(l, 2026, 0, true)[1]).toEqual({ type: "NEBENKOSTEN", amount: 80, description: "Nebenkosten-Vorauszahlung" });
+    expect(monthCharges(l, 2026, 0, true)[1]).toEqual({ type: "NEBENKOSTEN", amount: 80, description: "Betriebskostenpauschale" });
+    expect(prepaymentKind(monthCharges(l, 2026, 0, true)[1])).toBe("PAUSCHALE");
     expect(prepaymentForLeaseYear(l.components, l.startDate, null, 2026)).toBe(0);
   });
 

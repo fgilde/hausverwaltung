@@ -12,11 +12,26 @@ export const NK_PREPAYMENT_DESC = "Nebenkosten-Vorauszahlung";
 /** Eigene Sollstellung der Heizkosten-Vorauszahlung (#304), nur wenn der Vertrag eine hat (> 0). */
 export const HK_PREPAYMENT_DESC = "Heizkosten-Vorauszahlung";
 
-/** Art einer Miet-Sollstellung des Laufs: Miete, NK- bzw. Heizkosten-Vorauszahlung, sonst null. */
-export function prepaymentKind(c: { type: string; description?: string | null }): "rent" | "nk" | "hk" | null {
+/**
+ * Weitere Bestandteile mit eigener Sollstellung, wenn getrennt (#304): Bezeichnung und Art der Sollstellung.
+ * Mehrere gleicher Art (zwei Stellplätze) ergeben eine Sollstellung.
+ */
+export const COMPONENT_CHARGES = {
+  STELLPLATZ: { desc: "Stellplatz", type: "MIETE" },
+  MODERNISIERUNG: { desc: "Modernisierungszuschlag", type: "MIETE" },
+  SONSTIGES: { desc: "Sonstiger Mietbestandteil", type: "MIETE" },
+  PAUSCHALE: { desc: "Betriebskostenpauschale", type: "NEBENKOSTEN" },
+} as const;
+type ComponentChargeKey = keyof typeof COMPONENT_CHARGES;
+const COMPONENT_KEYS = Object.keys(COMPONENT_CHARGES) as ComponentChargeKey[];
+
+/** Art einer Miet-Sollstellung des Laufs: Kaltmiete, NK- bzw. Heizkosten-Vorauszahlung, ein weiterer Bestandteil, sonst null. */
+export function prepaymentKind(c: { type: string; description?: string | null }): "rent" | "nk" | "hk" | ComponentChargeKey | null {
+  const d = c.description ?? "";
+  const other = COMPONENT_KEYS.find((k) => COMPONENT_CHARGES[k].type === c.type && d.startsWith(COMPONENT_CHARGES[k].desc));
+  if (other) return other;
   if (c.type === "MIETE") return "rent";
   if (c.type !== "NEBENKOSTEN") return null;
-  const d = c.description ?? "";
   return d.startsWith(HK_PREPAYMENT_DESC) ? "hk" : d.startsWith(NK_PREPAYMENT_DESC) ? "nk" : null;
 }
 
@@ -237,17 +252,24 @@ export function monthCharges(
   const desc = (base: string) => (part || cutText ? { description: `${base}${part}${cutText}` } : {});
   const minus = (n: number, by = cut.amount) => Math.max(0, Math.round((n - by) * 100) / 100);
   if (!split) return [{ type: "MIETE", amount: minus(cents(warm)), ...desc("Miete") }];
-  // Minderung der Bruttomiete trifft Kaltmiete und Vorauszahlung im Verhältnis, Minderung der Kaltmiete nur diese
-  const cutNk = warm > 0 ? Math.round(cut.warmAmount * (nk / warm) * 100) / 100 : 0;
-  const hk = recurringComponentAmountAt(comps.filter((c) => c.type === "HEIZKOSTEN"), at);
-  const cutHk = nk > 0 ? Math.round(cutNk * (hk / nk) * 100) / 100 : 0;
-  const prepay = (base: string, amount: number, by: number) => ({
-    type: "NEBENKOSTEN" as const, amount: minus(cents(amount), by), description: `${base}${part}${by > 0 ? cutText : ""}`,
+  // Getrennt (#109, #304): Kaltmiete, jeder weitere Bestandteil, NK- und Heizkosten-Vorauszahlung je eine
+  // Sollstellung, nur wenn vorhanden (> 0). Minderung der Bruttomiete trifft alle im Verhältnis, Minderung der
+  // Kaltmiete nur diese.
+  const sum = (type: string) => recurringComponentAmountAt(comps.filter((c) => c.type === type), at);
+  const parts: { type: "MIETE" | "NEBENKOSTEN"; base: string; amount: number }[] = [
+    ...COMPONENT_KEYS.filter((k) => COMPONENT_CHARGES[k].type === "MIETE").map((k) => ({ type: "MIETE" as const, base: COMPONENT_CHARGES[k].desc, amount: sum(k) })),
+    { type: "NEBENKOSTEN" as const, base: NK_PREPAYMENT_DESC, amount: sum("NEBENKOSTEN") },
+    { type: "NEBENKOSTEN" as const, base: HK_PREPAYMENT_DESC, amount: sum("HEIZKOSTEN") },
+    { type: "NEBENKOSTEN" as const, base: COMPONENT_CHARGES.PAUSCHALE.desc, amount: sum("PAUSCHALE") },
+  ].filter((x) => x.amount > 0);
+  const share$ = (amount: number) => (warm > 0 ? Math.round(cut.warmAmount * (amount / warm) * 100) / 100 : 0);
+  const others = parts.map((x) => {
+    const by = share$(x.amount);
+    return { type: x.type, amount: minus(cents(x.amount), by), description: `${x.base}${part}${by > 0 ? cutText : ""}`, by };
   });
+  const rest = warm - parts.reduce((s, x) => s + x.amount, 0);
   return [
-    { type: "MIETE" as const, amount: minus(cents(warm - nk), cut.amount - cutNk), ...desc("Kaltmiete") },
-    ...(hk > 0
-      ? [prepay(NK_PREPAYMENT_DESC, nk - hk, cutNk - cutHk), prepay(HK_PREPAYMENT_DESC, hk, cutHk)]
-      : [prepay(NK_PREPAYMENT_DESC, nk, cutNk)]),
+    { type: "MIETE" as const, amount: minus(cents(rest), cut.amount - others.reduce((s, x) => s + x.by, 0)), ...desc("Kaltmiete") },
+    ...others.map((c) => ({ type: c.type, amount: c.amount, description: c.description })),
   ].filter((c) => c.amount > 0);
 }

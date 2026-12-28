@@ -235,7 +235,7 @@ describe.skipIf(!on)("Sollstellungslauf getrennt mit Heizkosten (#304)", () => {
     if (tenantId) await prisma.tenant.delete({ where: { id: tenantId } });
   });
 
-  it("neuer Mandant: Kaltmiete, NK und Heizkosten getrennt, zweiter Lauf ohne Doppel", async () => {
+  it("neuer Mandant: Kaltmiete, Stellplatz, NK und Heizkosten getrennt, zweiter Lauf ohne Doppel", async () => {
     const tenant = await prisma.tenant.create({ data: { name: "ZZ Szenario-Test HK" } });
     tenantId = tenant.id;
     expect(tenant.splitRentCharges).toBe(true);
@@ -247,6 +247,7 @@ describe.skipIf(!on)("Sollstellungslauf getrennt mit Heizkosten (#304)", () => {
       data: [
         { tenantId, leaseId: lease.id, type: "NEBENKOSTEN", amount: 90 },
         { tenantId, leaseId: lease.id, type: "HEIZKOSTEN", amount: 70 },
+        { tenantId, leaseId: lease.id, type: "STELLPLATZ", amount: 40 },
       ],
     });
     await chargeMonth(tenantId, 2026, 3);
@@ -256,6 +257,7 @@ describe.skipIf(!on)("Sollstellungslauf getrennt mit Heizkosten (#304)", () => {
       ["MIETE", 500, null],
       ["NEBENKOSTEN", 90, "Nebenkosten-Vorauszahlung"],
       ["NEBENKOSTEN", 70, "Heizkosten-Vorauszahlung"],
+      ["MIETE", 40, "Stellplatz"],
     ]);
   });
 });
