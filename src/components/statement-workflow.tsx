@@ -39,7 +39,7 @@ function useSubmit(action: Action, okText: string) {
   return { onSubmit, pending };
 }
 
-export function StatementRunButtons({ propertyId, year, finalized }: { propertyId: string; year: number; finalized: boolean }) {
+export function StatementRunButtons({ propertyId, year, finalized, sent }: { propertyId: string; year: number; finalized: boolean; sent?: boolean }) {
   const t = useTranslations("statementRun");
   const fin = useSubmit(finalizeStatement, t("finalized"));
   const unfin = useSubmit(unfinalizeStatement, t("unfinalized"));
@@ -63,7 +63,7 @@ export function StatementRunButtons({ propertyId, year, finalized }: { propertyI
   return (
     <form onSubmit={(e) => (confirm ? unfin.onSubmit(e) : (e.preventDefault(), setConfirm(true)))} className="flex items-center gap-2">
       {hidden}
-      {confirm && <span className="text-xs text-muted-foreground">{t("unfinalizeHint")}</span>}
+      {confirm && <span className="text-xs text-muted-foreground">{t(sent ? "unfinalizeHintSent" : "unfinalizeHint")}</span>}
       <Button type="submit" size="sm" variant={confirm ? "destructive" : "ghost"} disabled={unfin.pending}>
         <LockOpen className="size-4" />
         {confirm ? t("unfinalizeConfirm") : t("unfinalize")}

@@ -986,6 +986,9 @@
     "AUSGANG": "Ausgang"
   },
   "statements": {
+    "resendWarning": "Schon versendet: {list}",
+    "resendSuperseded": "überholte Fassung",
+    "resendConfirm": "Trotzdem erneut versenden",
     "title": "Betriebskostenabrechnung",
     "subtitle": "Kosten erfassen und nach Verteilerschlüssel umlegen",
     "selectProperty": "Objekt",
@@ -1779,6 +1782,10 @@
     }
   },
   "statementRun": {
+    "unfinalizeHintSent": "Die versendete Fassung bleibt als „überholt“ erhalten; Sollstellungen und Zahlungen bleiben.",
+    "supersededTitle": "Frühere Fassungen",
+    "supersededRow": "Fassung vom {finalized}, aufgehoben am {superseded}",
+    "supersededSent": "versendet am {date}",
     "finalize": "Festschreiben",
     "finalized": "Abrechnung festgeschrieben",
     "unfinalize": "Festschreibung aufheben",

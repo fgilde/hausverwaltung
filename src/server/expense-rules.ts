@@ -57,7 +57,7 @@ export async function applyExpenseRulesDetailed(tenantId: string, since?: Date):
     select: { id: true, date: true, amount: true, direction: true, reference: true, counterparty: true, counterpartyIban: true, reviewedAt: true },
   });
   // Über die Historie (ohne `since`): festgeschriebene Abrechnungsjahre bleiben unberührt.
-  const closed = since ? new Set<string>() : new Set((await prisma.statementRun.findMany({ where: { tenantId }, select: { propertyId: true, year: true } })).map((r) => `${r.propertyId}|${r.year}`));
+  const closed = since ? new Set<string>() : new Set((await prisma.statementRun.findMany({ where: { tenantId, active: true }, select: { propertyId: true, year: true } })).map((r) => `${r.propertyId}|${r.year}`));
   let applied = 0;
   let deviations = 0;
   for (const p of payments) {

@@ -85,7 +85,7 @@ export async function computeAnlageV(tenantId: string, propertyId: string, year:
   // Eine Auszahlung, die schon einer Sollstellung zugeordnet ist, zählt unten als AUSGANG und hier nicht noch einmal.
   const credits = await prisma.statementRunLine.findMany({
     where: {
-      run: { tenantId, propertyId }, creditStatus: { in: ["VERRECHNET", "AUSGEZAHLT"] }, creditSettledAt: { gte: from, lt: to },
+      run: { tenantId, propertyId, active: true }, creditStatus: { in: ["VERRECHNET", "AUSGEZAHLT"] }, creditSettledAt: { gte: from, lt: to },
       OR: [{ creditPaymentId: null }, { creditPayment: { chargeId: null } }],
     },
     select: { balance: true },

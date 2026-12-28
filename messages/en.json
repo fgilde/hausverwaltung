@@ -986,6 +986,9 @@
     "AUSGANG": "Outgoing"
   },
   "statements": {
+    "resendWarning": "Already sent: {list}",
+    "resendSuperseded": "superseded version",
+    "resendConfirm": "Send again anyway",
     "title": "Service charge statement",
     "subtitle": "Record costs and allocate by distribution key",
     "selectProperty": "Property",
@@ -1779,6 +1782,10 @@
     }
   },
   "statementRun": {
+    "unfinalizeHintSent": "The version already sent is kept as “superseded”; charges and payments remain.",
+    "supersededTitle": "Earlier versions",
+    "supersededRow": "Version of {finalized}, reopened on {superseded}",
+    "supersededSent": "sent on {date}",
     "finalize": "Finalize",
     "finalized": "Statement finalized",
     "unfinalize": "Unlock",

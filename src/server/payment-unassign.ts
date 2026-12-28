@@ -26,7 +26,7 @@ export async function unassignPayment(tenantId: string, id: string): Promise<{ e
   if (p.partnerEntry?.costEntryId) return { error: "Zur Buchung gehört eine Auslage des Gesellschafters" };
   const entries = new Map(p.costBookings.map((b) => [b.costEntry.id, b.costEntry]));
   for (const e of [...entries.values(), ...(p.costEntry ? [p.costEntry] : [])])
-    if (await prisma.statementRun.count({ where: { tenantId, propertyId: e.propertyId, year: e.year } })) return { error: `Die Abrechnung ${e.year} (${e.property.name}) ist schon festgeschrieben` };
+    if (await prisma.statementRun.count({ where: { tenantId, propertyId: e.propertyId, year: e.year, active: true } })) return { error: `Die Abrechnung ${e.year} (${e.property.name}) ist schon festgeschrieben` };
   // im selben Zug wie die Prüfung entstanden = vom Assistenten angelegt
   const fresh = (d: Date) => !!p.reviewedAt && Math.abs(+d - +p.reviewedAt) < MINUTE;
   const chargeIds = [p.chargeId, ...p.splits.map((s) => s.chargeId)].filter((x): x is string => !!x);

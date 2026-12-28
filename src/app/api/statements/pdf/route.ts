@@ -4,7 +4,7 @@ import { roleAllows } from "@/lib/rbac";
 import { statementPdfFor } from "@/server/statement-pdf";
 
 // Betriebskostenabrechnung als PDF (#94, #102): ohne `key` Übersicht + alle Einzelabrechnungen,
-// mit `key` (Mietverhältnis) nur dessen Einzelabrechnung. Ersetzt die HTML-Druckansicht.
+// mit `key` (Mietverhältnis) nur dessen Einzelabrechnung, mit `run` eine bestimmte (auch überholte) Fassung.
 export async function GET(req: Request) {
   const session = await auth();
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   const propertyId = q.get("propertyId") ?? "";
   const year = Number(q.get("year")) || new Date().getFullYear();
   const tenantId = await actingTenantId(session.user);
-  const res = await statementPdfFor(tenantId, propertyId, year, q.get("key") ?? undefined);
+  const res = await statementPdfFor(tenantId, propertyId, year, q.get("key") ?? undefined, q.get("run") ?? undefined);
   if (!res) return new Response("Not found", { status: 404 });
   return new Response(new Uint8Array(res.pdf), {
     headers: {

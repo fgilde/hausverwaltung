@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { chargeMonth, syncReductionCharges } from "@/lib/api-ops";
 import { computeStatement } from "@/server/statements";
-import { ensureStatementRun } from "@/server/statement-runs";
+import { ensureStatementRun, markStatementSent, reopenStatementRun, statementFor, statementSendings } from "@/server/statement-runs";
 import { computeAnlageV } from "@/server/tax";
 import { computePropertyYield } from "@/server/yield";
 
@@ -119,6 +119,28 @@ describe.skipIf(!on)("Szenario gegen die Datenbank", () => {
     await prisma.costEntry.create({ data: { tenantId, propertyId, year: 2025, type: "WASSER", amount: 999 } });
     const again = await ensureStatementRun(tenantId, propertyId, 2025, "test");
     expect(Number(again.run.lines.find((l) => l.leaseId === leaseA)!.balance)).toBe(240);
+  });
+
+  it("Aufheben nach Versand behält die Fassung als überholt (#272)", async () => {
+    // eigenes Jahr, damit die Fälle oben unberührt bleiben
+    const first = (await ensureStatementRun(tenantId, propertyId, 2024, "test")).run;
+    // nie versendet: wird verworfen
+    expect(await reopenStatementRun(first.id)).toBe("deleted");
+    const v1 = (await ensureStatementRun(tenantId, propertyId, 2024, "test")).run;
+    await markStatementSent(v1.id, [v1.lines[0].key], d("2025-03-10"));
+    expect(await reopenStatementRun(v1.id)).toBe("superseded");
+    expect((await statementFor(tenantId, propertyId, 2024)).run).toBeNull();
+    // neue Fassung neben der überholten (Unique-Index lässt das zu)
+    const v2 = (await ensureStatementRun(tenantId, propertyId, 2024, "test")).run;
+    expect(v2.id).not.toBe(v1.id);
+    expect((await statementFor(tenantId, propertyId, 2024)).run?.id).toBe(v2.id);
+    expect((await statementFor(tenantId, propertyId, 2024, v1.id)).run?.active).toBeNull();
+    // doppelt festschreiben bleibt ausgeschlossen
+    await expect(prisma.statementRun.create({ data: { tenantId, propertyId, year: 2024, totalUmlage: 0, snapshot: {} } })).rejects.toThrow();
+    // Versand der überholten Fassung zählt für die Warnung
+    const s = await statementSendings(tenantId, propertyId, 2024);
+    expect(s.map((x) => [x.date.toISOString().slice(0, 10), x.labels.length, x.superseded])).toEqual([["2025-03-10", 1, true]]);
+    await prisma.statementRun.deleteMany({ where: { tenantId, year: 2024 } });
   });
 
   it("Mietminderung zieht vorhandene Sollstellungen nach, von Hand geänderte bleiben", async () => {
