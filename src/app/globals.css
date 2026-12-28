@@ -140,6 +140,10 @@
     color: var(--popover-foreground);
   }
 }
+/* Space Grotesk hat keine kyrillischen Zeichen: Überschriften dann in Inter statt in der Ersatzschrift. */
+html:lang(uk) {
+  --font-heading: var(--font-sans);
+}
 @layer base {
   h1, h2, h3, h4 {
     font-family: var(--font-heading), ui-sans-serif, sans-serif;

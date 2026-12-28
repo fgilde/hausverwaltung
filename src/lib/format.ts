@@ -1,5 +1,5 @@
 // UI-Sprache → BCP-47-Locale für Intl. "de"/"en" sind historisch kurz,
-// alle weiteren Sprachen (z. B. "pt-BR") sind bereits vollständige Tags.
+// alle weiteren Sprachen (z. B. "pt-BR", "uk") sind bereits gültige Tags.
 export function intlLocale(locale: string): string {
   return locale === "de" ? "de-DE" : locale === "en" ? "en-US" : locale;
 }
@@ -18,6 +18,8 @@ export function money(value: number | string, locale = "de", currency = "EUR", p
   return new Intl.NumberFormat(CURRENCY_LOCALE[currency] ?? intlLocale(locale), {
     style: "currency",
     currency,
+    // Ukrainische Locale-Daten schreiben Euro sonst als "EUR" statt "€".
+    ...(locale === "uk" ? { currencyDisplay: "narrowSymbol" as const } : {}),
     // The WinAnsi PDF generator cannot encode non-ASCII symbols/separators,
     // so non-EUR ledgers print the ISO code instead of the symbol.
     ...(pdf && currency !== "EUR" ? { currencyDisplay: "code" as const } : {}),
@@ -30,7 +32,7 @@ export function decimal(value: number | null | undefined, locale = "de") {
   return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 4 }).format(value);
 }
 
-// Datumsformat. `fmt` akzeptiert die UI-Sprache ("de"/"en"/"pt-BR"), eine
+// Datumsformat. `fmt` akzeptiert die UI-Sprache ("de"/"en"/"pt-BR"/"uk"), eine
 // BCP-47-Locale ("de-DE", "en-GB", "en-US") oder "iso" (YYYY-MM-DD). Das erlaubt
 // ein vom UI unabhängiges Datumsformat (Mandanten-Einstellung, siehe getDateLocale).
 export function date(value: Date | string | null | undefined, fmt = "de") {
@@ -63,4 +65,10 @@ export function wallTime(value: Date | string | null | undefined, fmt = "de") {
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat(intlLocale(fmt === "iso" ? "de" : fmt), { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(d);
+}
+
+/** Kurze Wochentagsnamen in der UI-Sprache, Montag zuerst (Kalenderkopf). */
+export function weekdayNames(locale = "de"): string[] {
+  const f = new Intl.DateTimeFormat(intlLocale(locale), { weekday: "short", timeZone: "UTC" });
+  return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2024, 0, 1 + i)))); // 1.1.2024 = Montag
 }

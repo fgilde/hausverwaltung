@@ -406,6 +406,7 @@
     "currentTenant": "Mieter aktuell"
   },
   "unitDetail": {
+    "roomCount": "{count} Zimmer",
     "meters": "Zähler",
     "newMeter": "Neuer Zähler",
     "noMeters": "Keine Zähler erfasst.",

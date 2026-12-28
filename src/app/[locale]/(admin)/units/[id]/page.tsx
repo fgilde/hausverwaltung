@@ -101,7 +101,7 @@ export default async function UnitDetailPage({
           <Badge variant="outline">{t(`unitType.${unit.type}`)}</Badge>
           <span>
             {String(unit.area)} m²
-            {unit.rooms ? ` · ${String(unit.rooms)} ${t("fields.rooms")}` : ""}
+            {unit.rooms ? ` · ${t("unitDetail.roomCount", { count: Number(unit.rooms) })}` : ""}
             {unit.mea != null ? ` · MEA ${decimal(unit.mea, locale)}` : ""}
           </span>
         </div>

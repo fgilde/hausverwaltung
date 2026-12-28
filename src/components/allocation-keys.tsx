@@ -7,11 +7,11 @@ import { DeleteButton } from "@/components/delete-button";
 import { KeyInputs, type KeyInputValues } from "@/components/key-inputs";
 import { addKeyValue, deleteKeyValue, saveAllocationKey, saveKeySetting } from "@/server/actions/allocation-keys";
 import { addOccupancy, deleteOccupancy } from "@/server/actions/leases";
-import { date } from "@/lib/format";
+import { date, intlLocale } from "@/lib/format";
 
 /** Zahl mit fester Nachkommazahl, z. B. Schlüsselwerte. */
 export const fixed = (v: number, locale: string, digits: number) =>
-  new Intl.NumberFormat(locale === "pt-BR" ? "pt-BR" : locale === "en" ? "en-GB" : "de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+  new Intl.NumberFormat(intlLocale(locale), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
 
 const today = () => new Date().toISOString().slice(0, 10);
 

@@ -5,6 +5,7 @@ describe("resolveDefaultLocale", () => {
   it("nimmt eine unterstützte Sprache", () => {
     expect(resolveDefaultLocale("en")).toBe("en");
     expect(resolveDefaultLocale(" pt-BR ")).toBe("pt-BR");
+    expect(resolveDefaultLocale("uk")).toBe("uk");
   });
 
   it("fällt bei leer oder unbekannt auf Deutsch zurück", () => {
