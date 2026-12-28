@@ -80,7 +80,9 @@ export async function startBankAuth(fd: FormData): Promise<void> {
 
   const state = randomUUID();
   await prisma.bankAuthState.create({ data: { state, tenantId: user.tenantId, aspspName, aspspCountry } });
-  const validUntil = new Date(Date.now() + 90 * 86_400_000).toISOString().replace("Z", "000+00:00");
+  // So lange freigeben, wie die Bank erlaubt (oft 180 Tage); Bankliste nicht erreichbar → 90 Tage
+  const bank = (await eb.listAspsps(conn, aspspCountry).catch(() => null))?.aspsps?.find((a) => a.name === aspspName);
+  const validUntil = eb.consentValidUntilFor(bank?.maximum_consent_validity).toISOString().replace("Z", "000+00:00");
   const res = await eb.startAuth(conn, {
     aspspName,
     country: aspspCountry,
