@@ -488,6 +488,7 @@
     "WAERME": "Wärme"
   },
   "leases": {
+    "coldRentStart": "Kaltmiete bei Vertragsbeginn",
     "title": "Mietverträge",
     "subtitle": "Verträge, Miete, Anpassungen und Kaution",
     "new": "Neuer Vertrag",
@@ -555,6 +556,9 @@
     "dateHint": "Leer = seit Vertragsbeginn bzw. unbefristet."
   },
   "adjustment": {
+    "freeResidential": "Bei Wohnraum ist eine freie Mieterhöhung ohne Staffel, Index oder Zustimmung des Mieters (§§ 557 ff. BGB) in der Regel unzulässig. Nur verwenden, wenn sie vereinbart ist.",
+    "start": "Vertragsbeginn",
+    "startUnknown": "nicht erfasst",
     "title": "Mietanpassungen",
     "new": "Anpassung hinzufügen",
     "empty": "Keine Anpassungen geplant.",
@@ -611,6 +615,7 @@
     "SONSTIGES": "Sonstiges"
   },
   "adjustmentType": {
+    "FREI": "Freie Anpassung",
     "STAFFEL": "Staffelmiete",
     "INDEX": "Indexmiete",
     "ZUSTIMMUNG": "Mieterhöhung (Zustimmung)"

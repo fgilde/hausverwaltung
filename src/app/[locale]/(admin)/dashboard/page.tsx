@@ -115,7 +115,7 @@ export default async function DashboardPage() {
   const rate = totalUnits ? Math.round((occupied / totalUnits) * 100) : 0;
 
   const monthlyRent = leases.reduce(
-    (a, l) => a + rentColdAt(l.rentCold, l.adjustments, now) + recurringComponentAmountAt(l.components, now),
+    (a, l) => a + rentColdAt(l.rentCold, l.adjustments, now, l.rentColdStart) + recurringComponentAmountAt(l.components, now),
     0,
   );
   let totalOpen = 0;

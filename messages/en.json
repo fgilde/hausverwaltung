@@ -488,6 +488,7 @@
     "WAERME": "Heat"
   },
   "leases": {
+    "coldRentStart": "Cold rent at lease start",
     "title": "Leases",
     "subtitle": "Contracts, rent, adjustments and deposit",
     "new": "New lease",
@@ -555,6 +556,9 @@
     "dateHint": "Empty = since lease start or open-ended."
   },
   "adjustment": {
+    "freeResidential": "For residential space a free rent increase without graduated rent, index or the tenant's consent (§§ 557 ff. BGB) is usually not permitted. Only use it if it was agreed.",
+    "start": "Lease start",
+    "startUnknown": "not recorded",
     "title": "Rent adjustments",
     "new": "Add adjustment",
     "empty": "No adjustments planned.",
@@ -611,6 +615,7 @@
     "SONSTIGES": "Other"
   },
   "adjustmentType": {
+    "FREI": "Free adjustment",
     "STAFFEL": "Stepped rent",
     "INDEX": "Index rent",
     "ZUSTIMMUNG": "Rent increase (consent)"

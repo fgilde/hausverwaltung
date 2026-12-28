@@ -7,6 +7,7 @@ import { deliverEmail, updateEmailDraft } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
+import { keepStartRent } from "@/lib/rent-history";
 import { monthCharges, NK_PREPAYMENT_DESC, type RentReductionLike } from "@/lib/rent-components";
 import { DUNNING_FEE } from "@/lib/dunning";
 import { assignPayment, editPayment } from "@/lib/payment-edit";
@@ -196,16 +197,16 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   apply_adjustment: {
-    description: "Mietanpassung (Staffel/Index) anwenden: setzt die Kaltmiete des Vertrags auf den neuen Wert und markiert die Anpassung als angewandt. id = RentAdjustment-ID. Mieterhöhung mit Zustimmung (ZUSTIMMUNG) erst nach Zustimmung.",
+    description: "Mietanpassung (Staffel/Index/frei) anwenden: setzt die Kaltmiete des Vertrags auf den neuen Wert und markiert die Anpassung als angewandt. id = RentAdjustment-ID. Mieterhöhung mit Zustimmung (ZUSTIMMUNG) erst nach Zustimmung.",
     params: { id: "RentAdjustment-ID" },
     required: ["id"],
     run: async (p, a) => {
       const id = String(need(a, "id"));
-      const adj = await prisma.rentAdjustment.findFirst({ where: { id, tenantId: p.tenantId } });
+      const adj = await prisma.rentAdjustment.findFirst({ where: { id, tenantId: p.tenantId }, include: { lease: { select: { rentCold: true, rentColdStart: true } } } });
       if (!adj) throw new ApiWriteError("Anpassung nicht gefunden", 404);
       if (adj.type === "ZUSTIMMUNG" && adj.status !== "ZUGESTIMMT") throw new ApiWriteError("Mieterhöhung erst nach Zustimmung anwenden (answer_rent_increase)", 400);
       await prisma.$transaction([
-        prisma.lease.update({ where: { id: adj.leaseId }, data: { rentCold: adj.newRentCold } }),
+        prisma.lease.update({ where: { id: adj.leaseId }, data: { rentCold: adj.newRentCold, rentColdStart: keepStartRent(adj.lease) } }),
         prisma.rentAdjustment.update({ where: { id: adj.id }, data: { applied: true } }),
       ]);
       return { id, applied: true, newRentCold: Number(adj.newRentCold) };

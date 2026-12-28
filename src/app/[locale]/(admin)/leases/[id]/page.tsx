@@ -1,4 +1,5 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
+import { residentialUnit } from "@/lib/rent-history";
 import { ArrowLeft, X, Check, FileText } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -126,7 +127,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
   const rentSteps = lease.adjustments
     .filter((a) => a.applied || (a.type === "ZUSTIMMUNG" && a.status === "ZUGESTIMMT"))
     .map((a) => ({ effectiveDate: a.effectiveDate, newRentCold: Number(a.newRentCold) }));
-  const capBaseGuess = capBaseFor(effectiveGuess, rentSteps, initialRent(Number(lease.rentCold), lease.adjustments));
+  const startRent = initialRent(Number(lease.rentCold), lease.adjustments, lease.rentColdStart);
+  const capBaseGuess = capBaseFor(effectiveGuess, rentSteps, initialRent(Number(lease.rentCold), lease.adjustments, lease.rentColdStart));
   // Vergleichsmiete laut Mietspiegel (Issue 04); null bei Gewerbe, Staffel- oder Indexmiete
   const rentCheck = await rentCheckForLease(user.tenantId, lease.id);
 
@@ -168,6 +170,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
               startDate: lease.startDate,
               endDate: lease.endDate,
               rentCold: String(lease.rentCold),
+              rentColdStart: lease.rentColdStart != null ? String(lease.rentColdStart) : "",
               personCount: lease.personCount,
               noticePeriodM: lease.noticePeriodM,
               paymentReference: lease.paymentReference,
@@ -310,7 +313,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                   dep.receivedDate,
                   dep.returnedDate,
                 );
-                const cap = depositCap(initialRent(Number(lease.rentCold), lease.adjustments) ?? Number(lease.rentCold));
+                const cap = depositCap(initialRent(Number(lease.rentCold), lease.adjustments, lease.rentColdStart) ?? Number(lease.rentCold));
                 const overCap = ["WOHNUNG", "ZIMMER"].includes(lease.unit.type) && Number(dep.amount) > cap + 0.005;
                 const due = lease.charges.reduce((s, c) => s + Number(c.amount), 0);
                 const paid = lease.charges.reduce((s, c) => s + c.payments.reduce((x, p) => x + Number(p.amount), 0), 0);
@@ -453,7 +456,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
               capBase={capBaseGuess}
               capPercent={lease.unit.building.property.rentCapPercent}
             />
-            <AdjustmentDialog leaseId={lease.id} />
+            <AdjustmentDialog leaseId={lease.id} residential={residentialUnit(lease.unit.type)} />
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -471,6 +474,16 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {/* Mietverlauf ab Vertragsbeginn (#305): Anfangsmiete vor der ersten Anpassung */}
+                <TableRow>
+                  <TableCell className="text-muted-foreground">{t("adjustment.start")}</TableCell>
+                  <TableCell>{date(lease.startDate, df)}</TableCell>
+                  <TableCell className="text-right">
+                    {startRent != null ? money(startRent, locale, currency) : <span className="text-muted-foreground">{t("adjustment.startUnknown")}</span>}
+                  </TableCell>
+                  <TableCell />
+                  <TableCell />
+                </TableRow>
                 {lease.adjustments.map((a) => {
                   const inc = a.type === "ZUSTIMMUNG" ? increases.get(a.id) : undefined;
                   return (

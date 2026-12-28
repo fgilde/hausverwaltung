@@ -43,11 +43,11 @@ export async function loadUnitDossier(tenantId: string, unitId: string, now = ne
 
   const current = unit.leases.find((l) => l.startDate <= now && (!l.endDate || l.endDate >= now)) ?? null;
   const last = current ?? unit.leases.find((l) => l.startDate <= now) ?? null;
-  const rentNow = current ? rentColdAt(current.rentCold, current.adjustments, now) : 0;
+  const rentNow = current ? rentColdAt(current.rentCold, current.adjustments, now, current.rentColdStart) : 0;
   const change = unit.tenantChanges[0] ?? null;
   // Inserat: neue Miete aus dem Mieterwechsel, sonst die zuletzt vereinbarte
   const listingRent =
-    change?.newRentCold != null ? Number(change.newRentCold) : last ? rentColdAt(last.rentCold, last.adjustments, now) : null;
+    change?.newRentCold != null ? Number(change.newRentCold) : last ? rentColdAt(last.rentCold, last.adjustments, now, last.rentColdStart) : null;
   const listingPrepay = last ? monthlyPrepaymentAt(last.components, now) || null : null;
 
   const py = await computePropertyYield(tenantId, property.id, now);

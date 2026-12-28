@@ -63,7 +63,7 @@ export default async function LeasesPage() {
     if (l.endDate && l.endDate < now) return { key: "ended", variant: "outline" as const };
     return { key: "active", variant: "secondary" as const };
   };
-  const cold = (l: (typeof leases)[number]) => rentColdAt(l.rentCold, l.adjustments, now);
+  const cold = (l: (typeof leases)[number]) => rentColdAt(l.rentCold, l.adjustments, now, l.rentColdStart);
   const extra = (l: (typeof leases)[number]) => recurringComponentAmountAt(l.components, now);
   const warm = (l: (typeof leases)[number]) => cold(l) + extra(l);
   const in90 = new Date(now.getTime() + 90 * 86_400_000);

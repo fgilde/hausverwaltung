@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, TextAreaField, SelectField, MultiSelectField, CustomFields } from "@/components/form-fields";
 import { NewPersonRows } from "@/components/new-person-rows";
+import { AdjustmentFields } from "@/components/adjustment-fields";
 import {
   createLease,
   updateLease,
@@ -45,6 +46,7 @@ type LeaseData = {
   startDate: Date;
   endDate: Date | null;
   rentCold: string;
+  rentColdStart?: string;
   personCount: number;
   noticePeriodM: number | null;
   paymentReference: string | null;
@@ -128,6 +130,16 @@ export async function LeaseDialog({
         step="0.01"
         defaultValue={lease?.rentCold}
       />
+      {lease && (
+        <TextField
+          name="rentColdStart"
+          label={t("leases.coldRentStart")}
+          type="number"
+          step="0.01"
+          required={false}
+          defaultValue={lease.rentColdStart}
+        />
+      )}
       <div className="grid grid-cols-2 gap-4">
         <TextField
           name="personCount"
@@ -209,7 +221,7 @@ export async function ComponentAdjustDialog({ id, amount }: { id: string; amount
   );
 }
 
-export async function AdjustmentDialog({ leaseId }: { leaseId: string }) {
+export async function AdjustmentDialog({ leaseId, residential }: { leaseId: string; residential: boolean }) {
   const t = await getTranslations();
   return (
     <CrudDialog
@@ -219,17 +231,14 @@ export async function AdjustmentDialog({ leaseId }: { leaseId: string }) {
       submitLabel={t("common.create")}
     >
       <input type="hidden" name="leaseId" value={leaseId} />
-      <SelectField
-        name="type"
-        label={t("fields.type")}
-        options={await opts("adjustmentType", ["STAFFEL", "INDEX"])}
+      <AdjustmentFields
+        types={await opts("adjustmentType", residential ? ["STAFFEL", "INDEX", "FREI"] : ["FREI", "STAFFEL", "INDEX"])}
+        residential={residential}
+        labels={{
+          type: t("fields.type"), effectiveDate: t("adjustment.effectiveDate"), newRent: t("adjustment.newRent"),
+          indexBase: t("adjustment.indexBase"), indexNew: t("adjustment.indexNew"), freeResidential: t("adjustment.freeResidential"),
+        }}
       />
-      <TextField name="effectiveDate" label={t("adjustment.effectiveDate")} type="date" />
-      <TextField name="newRentCold" label={t("adjustment.newRent")} type="number" step="0.01" />
-      <div className="grid grid-cols-2 gap-4">
-        <TextField name="indexBase" label={t("adjustment.indexBase")} type="number" step="0.01" required={false} />
-        <TextField name="indexNew" label={t("adjustment.indexNew")} type="number" step="0.01" required={false} />
-      </div>
     </CrudDialog>
   );
 }

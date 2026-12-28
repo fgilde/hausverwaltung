@@ -119,15 +119,15 @@ export type RentAdjustmentLike = { type: string; effectiveDate: Date; newRentCol
  * Kaltmiete im Monat von `at` (#151): eine Staffel gilt ab ihrem Datum automatisch (wie ein
  * Bestandteil: zählt, wenn sie am Monatsersten gilt), ebenso eine zugestimmte Mieterhöhung (#155);
  * eine Indexanpassung erst, wenn sie angewandt ist.
- * ponytail: vor der ersten angewandten Anpassung ist die alte Kaltmiete nicht gespeichert; rückwirkende
- * Sollstellungen davor nutzen die aktuelle. Alte Miete an der Anpassung merken, falls das stört.
+ * Eine freie Anpassung (#306) gilt wie eine Staffel ab ihrem Datum. Vor der ersten Anpassung gilt die
+ * Anfangsmiete (`rentColdStart`, #305); ist sie nicht erfasst, die aktuelle (wie vor #305).
  */
-export function rentColdAt(rentCold: unknown, adjustments: RentAdjustmentLike[], at: Date): number {
+export function rentColdAt(rentCold: unknown, adjustments: RentAdjustmentLike[], at: Date, rentColdStart?: unknown): number {
   const m = monthStart(at);
   const due = adjustments
-    .filter((a) => (a.type === "STAFFEL" || (a.type === "ZUSTIMMUNG" && a.status === "ZUGESTIMMT") || a.applied) && a.effectiveDate <= m)
+    .filter((a) => (a.type === "STAFFEL" || a.type === "FREI" || (a.type === "ZUSTIMMUNG" && a.status === "ZUGESTIMMT") || a.applied) && a.effectiveDate <= m)
     .sort((a, b) => b.effectiveDate.getTime() - a.effectiveDate.getTime())[0];
-  return Number(due ? due.newRentCold : rentCold);
+  return Number(due ? due.newRentCold : (rentColdStart ?? rentCold));
 }
 
 export type RentReductionLike = { from: Date; to: Date | null; pct: unknown; amount: unknown; warm: boolean };
@@ -174,7 +174,7 @@ export function reductionInMonth(
   return { amount: Math.round(amount * 100) / 100, label: labels.join(" + "), warmAmount: Math.round(warmAmount * 100) / 100 };
 }
 
-type ReducibleLease = { rentCold: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[]; adjustments?: RentAdjustmentLike[]; reductions?: RentReductionLike[] };
+type ReducibleLease = { rentCold: unknown; rentColdStart?: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[]; adjustments?: RentAdjustmentLike[]; reductions?: RentReductionLike[] };
 
 /**
  * Minderung der Bruttomiete als Anteil eines vollen Monats (BGH VIII ZR 223/10: gemindert wird die Miete
@@ -183,7 +183,7 @@ type ReducibleLease = { rentCold: unknown; startDate: Date; endDate: Date | null
 export function warmReductionFraction(lease: ReducibleLease, year: number, month: number): number {
   if (!lease.reductions?.length) return 0;
   const at = new Date(Date.UTC(year, month, 1));
-  const warm = rentColdAt(lease.rentCold, lease.adjustments ?? [], at) + recurringComponentAmountAt(fromLeaseStart(lease.components, lease.startDate), at);
+  const warm = rentColdAt(lease.rentCold, lease.adjustments ?? [], at, lease.rentColdStart) + recurringComponentAmountAt(fromLeaseStart(lease.components, lease.startDate), at);
   if (!(warm > 0)) return 0;
   return Math.min(1, reductionInMonth(lease.reductions, { warm, cold: warm }, lease.startDate, lease.endDate, year, month).warmAmount / warm);
 }
@@ -207,7 +207,7 @@ export type MonthCharge = { type: "MIETE" | "NEBENKOSTEN"; amount: number; descr
  * auf Wunsch Kaltmiete und Nebenkosten (Vorauszahlungen + Pauschale) getrennt (#109).
  */
 export function monthCharges(
-  lease: { rentCold: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[]; adjustments?: RentAdjustmentLike[]; reductions?: RentReductionLike[] },
+  lease: { rentCold: unknown; rentColdStart?: unknown; startDate: Date; endDate: Date | null; components: RentComponentLike[]; adjustments?: RentAdjustmentLike[]; reductions?: RentReductionLike[] },
   year: number,
   month: number,
   split: boolean,
@@ -216,7 +216,7 @@ export function monthCharges(
   if (share <= 0) return [];
   const at = new Date(Date.UTC(year, month, 1));
   const comps = fromLeaseStart(lease.components, lease.startDate);
-  const warm = rentColdAt(lease.rentCold, lease.adjustments ?? [], at) + recurringComponentAmountAt(comps, at);
+  const warm = rentColdAt(lease.rentCold, lease.adjustments ?? [], at, lease.rentColdStart) + recurringComponentAmountAt(comps, at);
   const nk = recurringComponentAmountAt(comps.filter((c) => PREPAYMENT_COMPONENT_TYPES.includes(c.type) || c.type === FLAT_RATE_TYPE), at);
   const cents = (n: number) => Math.round(n * share * 100) / 100;
   const monthDays = dayOf(Date.UTC(year, month + 1, 1)) - dayOf(at);
