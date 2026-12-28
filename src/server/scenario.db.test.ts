@@ -25,7 +25,8 @@ describe.skipIf(!on)("Szenario gegen die Datenbank", () => {
   let leaseB = "";
 
   beforeAll(async () => {
-    const tenant = await prisma.tenant.create({ data: { name: "ZZ Szenario-Test" } });
+    // gemeinsame Miet-Sollstellung (die Fälle unten rechnen damit); neue Mandanten sind sonst getrennt (#304)
+    const tenant = await prisma.tenant.create({ data: { name: "ZZ Szenario-Test", splitRentCharges: false } });
     tenantId = tenant.id;
     const property = await prisma.property.create({ data: { tenantId, name: "Szenariohaus", street: "Testweg 1", zip: "12345", city: "Teststadt" } });
     propertyId = property.id;
@@ -225,5 +226,38 @@ describe.skipIf(!on)("Szenario: abweichender Zeitraum, Mieterwechsel im Monat, g
     // 730 über 365 Tage: C 01.05.–15.10. = 168 Tage = 336; D 16.10.–30.04. = 197 Tage = 394
     expect([c.allocated, c.prepayment, c.balance]).toEqual([336, 350, 14]);
     expect([dd.allocated, dd.prepayment, dd.balance]).toEqual([394, 0, -394]);
+  });
+});
+
+describe.skipIf(!on)("Sollstellungslauf getrennt mit Heizkosten (#304)", () => {
+  let tenantId = "";
+  afterAll(async () => {
+    if (tenantId) await prisma.tenant.delete({ where: { id: tenantId } });
+  });
+
+  it("neuer Mandant: Kaltmiete, Stellplatz, NK und Heizkosten getrennt, zweiter Lauf ohne Doppel", async () => {
+    const tenant = await prisma.tenant.create({ data: { name: "ZZ Szenario-Test HK" } });
+    tenantId = tenant.id;
+    expect(tenant.splitRentCharges).toBe(true);
+    const property = await prisma.property.create({ data: { tenantId, name: "Testhaus", street: "Testweg 2", zip: "12345", city: "Teststadt" } });
+    const building = await prisma.building.create({ data: { tenantId, propertyId: property.id, name: "Haus" } });
+    const unit = await prisma.unit.create({ data: { tenantId, buildingId: building.id, label: "A", area: 50 } });
+    const lease = await prisma.lease.create({ data: { tenantId, unitId: unit.id, startDate: d("2026-01-01"), rentCold: 500 } });
+    await prisma.rentComponent.createMany({
+      data: [
+        { tenantId, leaseId: lease.id, type: "NEBENKOSTEN", amount: 90 },
+        { tenantId, leaseId: lease.id, type: "HEIZKOSTEN", amount: 70 },
+        { tenantId, leaseId: lease.id, type: "STELLPLATZ", amount: 40 },
+      ],
+    });
+    await chargeMonth(tenantId, 2026, 3);
+    await chargeMonth(tenantId, 2026, 3);
+    const charges = await prisma.charge.findMany({ where: { tenantId, leaseId: lease.id }, orderBy: { amount: "desc" }, select: { type: true, amount: true, description: true } });
+    expect(charges.map((c) => [c.type, Number(c.amount), c.description])).toEqual([
+      ["MIETE", 500, null],
+      ["NEBENKOSTEN", 90, "Nebenkosten-Vorauszahlung"],
+      ["NEBENKOSTEN", 70, "Heizkosten-Vorauszahlung"],
+      ["MIETE", 40, "Stellplatz"],
+    ]);
   });
 });

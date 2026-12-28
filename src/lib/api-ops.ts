@@ -7,7 +7,13 @@ import { deliverEmail, updateEmailDraft } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
-import { monthCharges, NK_PREPAYMENT_DESC, type RentReductionLike } from "@/lib/rent-components";
+import { COMPONENT_CHARGES, HK_PREPAYMENT_DESC, monthCharges, NK_PREPAYMENT_DESC, prepaymentKind, type RentReductionLike } from "@/lib/rent-components";
+
+// Miet-Sollstellungen des Laufs: Miete, NK- und Heizkosten-Vorauszahlung (#109, #304)
+const RUN_CHARGES = [
+  { type: "MIETE" as const },
+  ...[NK_PREPAYMENT_DESC, HK_PREPAYMENT_DESC, COMPONENT_CHARGES.PAUSCHALE.desc].map((d) => ({ type: "NEBENKOSTEN" as const, description: { startsWith: d } })),
+];
 import { DUNNING_FEE } from "@/lib/dunning";
 import { assignPayment, editPayment } from "@/lib/payment-edit";
 import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
@@ -96,7 +102,7 @@ export async function generateLeaseCharges(tenantId: string, first: Date, last: 
       adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } }, // Staffel zum Datum (#151)
       reductions: { select: { from: true, to: true, pct: true, amount: true, warm: true } },
       charges: {
-        where: { period: first, OR: [{ type: "MIETE" }, { type: "NEBENKOSTEN", description: { startsWith: NK_PREPAYMENT_DESC } }] },
+        where: { period: first, OR: RUN_CHARGES },
         select: { id: true },
       },
     },
@@ -125,17 +131,18 @@ export async function syncReductionCharges(tenantId: string, leaseId: string, be
       adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
       reductions: { select: { from: true, to: true, pct: true, amount: true, warm: true } },
       charges: {
-        where: { OR: [{ type: "MIETE" }, { type: "NEBENKOSTEN", description: { startsWith: NK_PREPAYMENT_DESC } }] },
-        select: { id: true, type: true, period: true, amount: true },
+        where: { OR: RUN_CHARGES },
+        select: { id: true, type: true, period: true, amount: true, description: true },
       },
     },
   });
   if (!lease) return 0;
   let changed = 0;
   for (const c of lease.charges) {
-    if (lease.charges.filter((o) => o.type === c.type && +o.period === +c.period).length !== 1) continue;
+    const kind = prepaymentKind(c);
+    if (lease.charges.filter((o) => prepaymentKind(o) === kind && +o.period === +c.period).length !== 1) continue;
     const at = (reductions: RentReductionLike[]) =>
-      monthCharges({ ...lease, reductions }, c.period.getUTCFullYear(), c.period.getUTCMonth(), !!tenant?.splitRentCharges).find((m) => m.type === c.type);
+      monthCharges({ ...lease, reductions }, c.period.getUTCFullYear(), c.period.getUTCMonth(), !!tenant?.splitRentCharges).find((m) => prepaymentKind(m) === kind);
     const old = at(before)?.amount ?? 0;
     const now = at(lease.reductions);
     if (Math.abs(old - Number(c.amount)) >= 0.005) continue;
@@ -157,7 +164,7 @@ export async function chargeMonth(tenantId: string, y: number, m: number): Promi
 
 export const OPERATIONS: Record<string, Op> = {
   run_charge_generation: {
-    description: "Sollstellungslauf: erzeugt für alle aktiven Mietverträge die Miet-Sollstellung des Monats, bei Ein-/Auszug im Monat anteilig nach Tagen; mit der Einstellung \"Kaltmiete und Nebenkosten getrennt\" zwei Posten (MIETE, NEBENKOSTEN). Bereits vorhandene bleiben. month = YYYY-MM.",
+    description: "Sollstellungslauf: erzeugt für alle aktiven Mietverträge die Miet-Sollstellung des Monats, bei Ein-/Auszug im Monat anteilig nach Tagen; mit der Einstellung \"Kaltmiete und Nebenkosten getrennt\" je ein Posten für Kaltmiete (MIETE) und Nebenkosten-Vorauszahlung (NEBENKOSTEN), dazu je vorhandenem Bestandteil (> 0) ein eigener: NEBENKOSTEN \"Heizkosten-Vorauszahlung\" bzw. \"Betriebskostenpauschale\", MIETE \"Stellplatz\", \"Modernisierungszuschlag\", \"Sonstiger Mietbestandteil\". Bereits vorhandene bleiben. month = YYYY-MM.",
     params: { month: "Abrechnungsmonat YYYY-MM" },
     required: ["month"],
     run: async (p, a) => {
