@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mitmieter über die API (#118) und Ticket-Verlauf (#119)
 const db = {
-  lease: { findFirst: vi.fn(), create: vi.fn() },
+  lease: { findFirst: vi.fn(), findMany: vi.fn(async () => []), create: vi.fn() },
   unit: { findFirst: vi.fn() },
   person: { findFirst: vi.fn(), count: vi.fn() },
   renter: { findFirst: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },

@@ -47,7 +47,10 @@ export async function updateAppointment(_p: ActionState, fd: FormData): Promise<
   if (!appt) return { error: "Termin nicht gefunden" };
   const links = await resolveLinks(user.tenantId, fd, r.data.propertyId);
   if ("error" in links) return { error: links.error };
-  await prisma.appointment.update({ where: { id: appt.id }, data: { ...r.data, ...links } });
+  await prisma.appointment.update({
+    where: { id: appt.id },
+    data: { ...r.data, end: r.data.end ?? null, location: r.data.location ?? null, note: r.data.note ?? null, ...links },
+  });
   await audit(user, "UPDATE", "Appointment", id, r.data.title);
   revalidatePath("/", "layout");
   return { ok: true };

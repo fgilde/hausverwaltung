@@ -98,7 +98,7 @@ export async function updateTicket(_p: ActionState, fd: FormData): Promise<Actio
     where: { id, tenantId: user.tenantId },
     data: {
       title: r.data.title,
-      description: r.data.description,
+      description: nn(r.data.description),
       category: r.data.category,
       priority: r.data.priority,
       status: r.data.status,
@@ -106,8 +106,8 @@ export async function updateTicket(_p: ActionState, fd: FormData): Promise<Actio
       unitId: nn(r.data.unitId),
       contractorId: nn(r.data.contractorId),
       assigneeId: nn(r.data.assigneeId),
-      dueDate: r.data.dueDate,
-      reminderDate: r.data.reminderDate,
+      dueDate: r.data.dueDate ?? null,
+      reminderDate: r.data.reminderDate ?? null,
       visitAt,
     },
   });
