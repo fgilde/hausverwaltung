@@ -137,7 +137,7 @@ export const REGISTRY: Record<string, Def> = {
     model: "ticket",
     create: S.ticketCreateSchema,
     update: S.ticketUpdateSchema,
-    relations: { propertyId: "property", unitId: "unit", contractorId: "contractor" },
+    relations: { propertyId: "property", unitId: "unit", contractorId: "contractor", assigneeId: "user" },
     special: "ticket",
   },
   maintenance: { model: "maintenanceContract", create: S.maintenanceSchema, update: S.maintenanceSchema, relations: { propertyId: "property", contractorId: "contractor" } },
