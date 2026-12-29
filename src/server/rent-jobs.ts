@@ -6,6 +6,7 @@ import { notifyByEmail } from "@/lib/notify";
 import { DAY_MS } from "@/lib/notify-kinds";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { chargeMonth } from "@/lib/api-ops";
+import { withinLease } from "@/lib/lease-end";
 
 // Miet-Automatik: Staffelmiete ankündigen und zum Datum anwenden (#151), Sollstellungen monatlich (#150).
 
@@ -82,8 +83,10 @@ async function applyRentSteps(now: Date) {
   const due = await prisma.rentAdjustment.findMany({
     where: { OR: [{ type: "STAFFEL" }, { type: "ZUSTIMMUNG", status: "ZUGESTIMMT" }], applied: false, effectiveDate: { lte: now } },
     orderBy: { effectiveDate: "asc" }, // mehrere fällige: die jüngste gilt zuletzt
+    include: { lease: { select: { endDate: true } } },
   });
   for (const a of due) {
+    if (!withinLease(a.effectiveDate, a.lease.endDate)) continue; // Vertrag vorher beendet
     await prisma.$transaction([
       prisma.lease.update({ where: { id: a.leaseId }, data: { rentCold: a.newRentCold } }),
       prisma.rentAdjustment.update({ where: { id: a.id }, data: { applied: true } }),
