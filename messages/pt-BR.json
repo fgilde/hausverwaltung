@@ -203,7 +203,9 @@
     "tenantEmailPlaceholder": "ex.: contato@administradora.com.br",
     "tenantAddressHint": "Endereço, telefone e e-mail de contato aparecem no cabeçalho das cartas e nos documentos gerados. Sem e-mail de contato, é usado o remetente das configurações de e-mail.",
     "tabBank": "Banco",
-    "tabLetters": "Cartas"
+    "tabLetters": "Cartas",
+    "tabStatements": "Prestação de contas",
+    "letterhead": "Cabeçalho da carta"
   },
   "account": {
     "changePassword": "Alterar senha",
