@@ -380,6 +380,7 @@
     "billingStartMonth": "Billing period starts in"
   },
   "buildings": {
+    "addressHint": "Only enter an address and year of construction if this house has its own (e.g. no. 12a); empty = those of the property. Used for statements, letters and the landlord confirmation.",
     "new": "New building",
     "edit": "Edit building",
     "empty": "No buildings in this property yet.",
@@ -681,7 +682,8 @@
     "premium": "Annual premium",
     "start": "Start",
     "end": "Expiry",
-    "edit": "Edit policy"
+    "edit": "Edit policy",
+    "buildingHint": "With a building, booking the premium as a cost allocates it to that building's units only."
   },
   "insuranceType": {
     "GEBAEUDE": "Building insurance",
@@ -1139,6 +1141,7 @@
     "occupancy": "{rented} of {total} units let"
   },
   "tickets": {
+    "buildingHint": "Only without a unit, e.g. the staircase or roof of one house.",
     "history": "History",
     "addComment": "Save comment",
     "noHistory": "No entries yet.",
@@ -1947,6 +1950,7 @@
     "saved": "Saved"
   },
   "expenseRule": {
+    "buildingHint": "With a building, the booked costs are allocated to that building's units only, e.g. common electricity of house 2 only.",
     "title": "Recurring expenses",
     "new": "New rule",
     "edit": "Edit rule",
@@ -2508,6 +2512,7 @@
     "page": "Page {n} of {of}"
   },
   "review": {
+    "onlyBuilding": "only {name}",
     "title": "Review transactions",
     "back": "Transactions",
     "note": "Note",
@@ -2528,7 +2533,7 @@
     "toAccount": "Contra account",
     "markDone": "Done",
     "costAccount": "Account",
-    "wholeProperty": "whole building",
+    "wholeProperty": "whole property",
     "umlage": "Recoverable",
     "byAccount": "as account",
     "rule": "Assign automatically from now on",

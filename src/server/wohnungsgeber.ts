@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { addressLine, buildingAddress } from "@/lib/building-address";
 import { saveFile } from "@/lib/storage";
 import { simplePdf, jpegSize } from "@/lib/pdf";
 import { wohnungsgeberDocument } from "@/lib/wohnungsgeber";
@@ -59,7 +60,7 @@ export async function wohnungsgeberPdf(tenantId: string, leaseId: string, opt: W
     landlordAddress: clip(opt.address) || property.tenant.address || "—",
     landlordContact: tenantContact(property.tenant),
     tenantNames: lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()),
-    dwellingAddress: `${property.street}, ${property.zip} ${property.city} · ${property.name} · ${lease.unit.label}`,
+    dwellingAddress: `${addressLine(buildingAddress(lease.unit.building))} · ${property.name} · ${lease.unit.label}`,
     moveInDate: lease.startDate,
     place: clip(opt.place),
     signedOn: clip(opt.signedOn),

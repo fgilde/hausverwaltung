@@ -49,6 +49,8 @@ export async function getProperty(tenantId: string, id: string) {
     buildings: p.buildings.map((b) => ({
       id: b.id,
       name: b.name,
+      // eigene Anschrift und Baujahr des Hauses; null = die des Objekts
+      street: b.street, zip: b.zip, city: b.city, buildYear: b.buildYear,
       units: b.units.map((u) => ({
         id: u.id, label: u.label, type: u.type, area: num(u.area), mea: u.mea, subcommunityId: u.subcommunityId, excludeFromOccupancy: u.excludeFromOccupancy,
       })),
@@ -162,6 +164,7 @@ export async function listTickets(tenantId: string) {
     where: { tenantId },
     include: {
       property: { select: { name: true } },
+      building: { select: { name: true } },
       unit: { select: { label: true } },
       assignee: { select: { name: true } },
       updates: { orderBy: { createdAt: "asc" } },
@@ -177,6 +180,8 @@ export async function listTickets(tenantId: string) {
     priority: t.priority,
     propertyId: t.propertyId,
     property: t.property?.name ?? null,
+    buildingId: t.buildingId,
+    building: t.building?.name ?? null,
     unitId: t.unitId,
     unit: t.unit?.label ?? null,
     assignee: t.assignee?.name ?? null,
@@ -451,7 +456,7 @@ export async function listDocuments(tenantId: string, f: { q?: string } = {}) {
   const like = { contains: q, mode: "insensitive" as const };
   const rows = await prisma.document.findMany({
     where: { tenantId, ...(q ? { OR: [{ name: like }, { content: like }] } : {}) },
-    include: propSel,
+    include: { ...propSel, building: { select: { name: true } } },
     omit: { content: !q },
     orderBy: { createdAt: "desc" },
   });
@@ -467,6 +472,8 @@ export async function listDocuments(tenantId: string, f: { q?: string } = {}) {
     invoiceCurrency: d.invoiceCurrency,
     propertyId: d.propertyId,
     property: d.property?.name ?? null,
+    buildingId: d.buildingId,
+    building: d.building?.name ?? null,
     unitId: d.unitId,
     createdAt: day(d.createdAt),
     ...(q ? { snippet: contentSnippet((d as { content?: string | null }).content, q) } : {}),
@@ -544,7 +551,7 @@ export async function listReserves(tenantId: string) {
 export async function listAppointments(tenantId: string) {
   const rows = await prisma.appointment.findMany({
     where: { tenantId },
-    include: propSel,
+    include: { ...propSel, building: { select: { name: true } } },
     orderBy: { start: "asc" },
   });
   return rows.map((a) => ({
@@ -555,6 +562,8 @@ export async function listAppointments(tenantId: string) {
     end: a.end ? a.end.toISOString() : null,
     location: a.location,
     property: a.property?.name ?? null,
+    buildingId: a.buildingId,
+    building: a.building?.name ?? null,
   }));
 }
 
@@ -581,7 +590,7 @@ export async function listContractors(tenantId: string) {
 export async function listMaintenanceContracts(tenantId: string) {
   const rows = await prisma.maintenanceContract.findMany({
     where: { tenantId },
-    include: { ...propSel, contractor: { select: { name: true } } },
+    include: { ...propSel, building: { select: { name: true } }, contractor: { select: { name: true } } },
     orderBy: { nextDue: "asc" },
   });
   return rows.map((m) => ({
@@ -590,12 +599,14 @@ export async function listMaintenanceContracts(tenantId: string) {
     intervalMonths: m.intervalMonths,
     nextDue: day(m.nextDue),
     property: m.property.name,
+    buildingId: m.buildingId,
+    building: m.building?.name ?? null,
     contractor: m.contractor?.name ?? null,
   }));
 }
 
 export async function listInsurances(tenantId: string) {
-  const rows = await prisma.insurance.findMany({ where: { tenantId }, include: propSel, orderBy: { createdAt: "asc" } });
+  const rows = await prisma.insurance.findMany({ where: { tenantId }, include: { ...propSel, building: { select: { name: true } } }, orderBy: { createdAt: "asc" } });
   return rows.map((i) => ({
     id: i.id,
     type: i.type,
@@ -605,6 +616,8 @@ export async function listInsurances(tenantId: string) {
     startDate: day(i.startDate),
     endDate: day(i.endDate),
     property: i.property.name,
+    buildingId: i.buildingId,
+    building: i.building?.name ?? null,
   }));
 }
 

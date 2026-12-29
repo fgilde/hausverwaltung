@@ -14,6 +14,7 @@ import { splitFits } from "@/lib/cost-split";
 import { parseDue } from "@/lib/flag-due";
 import { KEY_METHODS } from "@/server/key-fields";
 import { lockUnbooked, prepareCostLines, type CostLine } from "@/server/cost-lines";
+import { costBuildingError } from "@/lib/building-scope";
 import { resolveAccountDefault } from "@/server/cost-types";
 import { assignPaymentToPartner } from "@/server/actions/partners";
 
@@ -202,12 +203,19 @@ export async function reviewCost(fd: FormData): Promise<ReviewResult> {
 
   const lines: (CostLine & { measureId: string | null })[] = [];
   for (const l of input) {
-    // ein Feld „Objekt / Wohnung“: p:<Objekt> oder u:<Wohnung>
+    // ein Feld „Objekt / Haus / Wohnung“: p:<Objekt>, b:<Haus> oder u:<Wohnung>
     const unitId = l.place.startsWith("u:") ? l.place.slice(2) : null;
+    const buildingId = l.place.startsWith("b:") ? l.place.slice(2) : null;
     const property = await prisma.property.findFirst({
-      where: { tenantId, ...(unitId ? { buildings: { some: { units: { some: { id: unitId } } } } } : { id: l.place.replace(/^p:/, "") }) }, select: { id: true },
+      where: {
+        tenantId,
+        ...(unitId ? { buildings: { some: { units: { some: { id: unitId } } } } } : buildingId ? { buildings: { some: { id: buildingId } } } : { id: l.place.replace(/^p:/, "") }),
+      },
+      select: { id: true },
     });
     if (!property) return back(fd, "Objekt auswählen");
+    const buildingError = await costBuildingError(tenantId, property.id, buildingId);
+    if (buildingError) return back(fd, buildingError);
     const choice = parseAccountChoice(l.account);
     if (!choice) return back(fd, "Kostenart oder Konto auswählen");
     const account = "accountId" in choice ? await prisma.costAccount.findFirst({ where: { id: choice.accountId, tenantId }, select: { id: true, costType: true } }) : null;
@@ -215,7 +223,7 @@ export async function reviewCost(fd: FormData): Promise<ReviewResult> {
     if (l.measureId && !(await prisma.unitMeasure.count({ where: { id: l.measureId, tenantId } }))) return back(fd, "Maßnahme nicht gefunden");
     if (l.measureId && sign < 0) return back(fd, "Nur Ausgänge können Kosten einer Maßnahme sein");
     lines.push({
-      propertyId: property.id, unitId, costType: account?.costType ?? (choice as { type: CostType }).type, accountId: account?.id ?? null,
+      propertyId: property.id, unitId, buildingId, costType: account?.costType ?? (choice as { type: CostType }).type, accountId: account?.id ?? null,
       amount: Math.round(l.amount * 100 * sign) / 100, measureId: l.measureId || null,
       ...(single ? { method: method || undefined, umlagefaehig: u === "1" ? true : u === "0" ? false : undefined } : {}),
     });
@@ -254,7 +262,7 @@ async function saveRule(tx: Prisma.TransactionClient, tenantId: string, p: Payme
   const key = first.method ? parseKey(first.method) : null;
   const match = { matchIban: p.counterpartyIban, matchName: p.counterpartyIban ? null : p.counterparty, matchText };
   const data = {
-    propertyId: first.propertyId, costType: first.costType, accountId: first.accountId,
+    propertyId: first.propertyId, buildingId: split ? null : (first.buildingId ?? null), costType: first.costType, accountId: first.accountId,
     keyFromAccount: !key, ...(key ? { method: key.method as AllocationMethodDb, keyId: key.keyId } : {}), method2: null, key2Id: null, share1Pct: null,
     umlagefaehig: first.umlagefaehig ?? (await resolveAccountDefault(tenantId, first.propertyId, accountChoice({ accountId: first.accountId, type: first.costType })))?.umlagefaehig !== "false",
     expectedAmount: Number(p.amount), contractId, provisional: false, active: true,

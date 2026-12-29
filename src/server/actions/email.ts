@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { addressLine, buildingAddress } from "@/lib/building-address";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
@@ -227,7 +228,7 @@ export async function sendWohnungsgeber(_p: ActionState, fd: FormData): Promise<
   const doc = await fileWohnungsgeber(user.tenantId, res);
   const text =
     `${await tenantGreeting(user.tenantId, renters.map((r) => r.person))},\n\nanbei erhalten Sie die Wohnungsgeberbestätigung für Ihre Wohnung ` +
-    `${property.street}, ${property.zip} ${property.city} (${lease.unit.label}). ` +
+    `${addressLine(buildingAddress(lease.unit.building))} (${lease.unit.label}). ` +
     `Bitte legen Sie sie bei der Anmeldung beim Bürgeramt vor.\n\nMit freundlichen Grüßen\n${property.tenant.name}`;
   const msg = await prisma.emailMessage.create({
     data: {

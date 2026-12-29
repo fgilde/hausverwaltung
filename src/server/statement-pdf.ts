@@ -261,7 +261,8 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   const costLabel = await getTranslations({ locale: "de", namespace: "costType" });
   const meterLabel = await getTranslations({ locale: "de", namespace: "meterType" });
   const keyLabel = await getTranslations({ locale: "de", namespace: "allocationMethod" });
-  const propertyLine = `${st.property.name}, ${st.property.street}, ${st.property.zip} ${st.property.city}`;
+  const propertyName = st.property.name;
+  const propertyLine = `${propertyName}, ${st.property.street}, ${st.property.zip} ${st.property.city}`;
   const recipients = new Map(
     (await letterRecipients(tenantId, [...new Set(units.flatMap((u) => u.renterPersonIds))])).map((r) => [r.id, r.address]),
   );
@@ -306,7 +307,8 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
       place,
       date,
       year: label,
-      propertyLine,
+      // Haus der Wohnung mit eigener Anschrift (z. B. Nr. 12a), sonst das Objekt
+      propertyLine: u.address ? `${propertyName}, ${u.address}` : propertyLine,
       unitLabel: u.label,
       renterNames: u.renterNames.join(", "),
       periods: {

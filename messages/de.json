@@ -380,6 +380,7 @@
     "billingStartMonth": "Beginn Abrechnungszeitraum"
   },
   "buildings": {
+    "addressHint": "Anschrift und Baujahr nur angeben, wenn das Haus eigene hat (z. B. Nr. 12a); leer = Angaben des Objekts. Gilt für Abrechnung, Briefe und Wohnungsgeberbestätigung.",
     "new": "Neues Gebäude",
     "edit": "Gebäude bearbeiten",
     "empty": "Noch keine Gebäude in diesem Objekt.",
@@ -681,7 +682,8 @@
     "premium": "Jahresprämie",
     "start": "Beginn",
     "end": "Ablauf",
-    "edit": "Police bearbeiten"
+    "edit": "Police bearbeiten",
+    "buildingHint": "Mit Gebäude wird die Prämie beim Buchen als Kosten nur auf dessen Einheiten umgelegt."
   },
   "insuranceType": {
     "GEBAEUDE": "Gebäudeversicherung",
@@ -1139,6 +1141,7 @@
     "occupancy": "{rented} von {total} Einheiten vermietet"
   },
   "tickets": {
+    "buildingHint": "Nur ohne Wohnung, z. B. Treppenhaus oder Dach eines Hauses.",
     "history": "Verlauf",
     "addComment": "Kommentar speichern",
     "noHistory": "Noch keine Einträge.",
@@ -1947,6 +1950,7 @@
     "saved": "Gespeichert"
   },
   "expenseRule": {
+    "buildingHint": "Mit Gebäude werden die gebuchten Kosten nur auf dessen Einheiten umgelegt, z. B. Allgemeinstrom nur von Haus 2.",
     "title": "Wiederkehrende Ausgaben",
     "new": "Neue Regel",
     "edit": "Regel bearbeiten",
@@ -2508,6 +2512,7 @@
     "page": "Seite {n} von {of}"
   },
   "review": {
+    "onlyBuilding": "nur {name}",
     "title": "Umsätze prüfen",
     "back": "Kontobewegungen",
     "note": "Notiz",
@@ -2528,7 +2533,7 @@
     "toAccount": "Gegenkonto",
     "markDone": "Erledigt",
     "costAccount": "Konto",
-    "wholeProperty": "ganzes Haus",
+    "wholeProperty": "ganzes Objekt",
     "umlage": "Umlagefähig",
     "byAccount": "wie Konto",
     "rule": "Künftig automatisch zuordnen",

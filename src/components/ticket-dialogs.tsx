@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField, TextAreaField } from "@/components/form-fields";
+import { BuildingField } from "@/components/building-field";
 import {
   createTicket,
   updateTicket,
@@ -30,6 +31,7 @@ type TicketData = {
   priority: string;
   status: string;
   propertyId: string | null;
+  buildingId?: string | null;
   unitId: string | null;
   contractorId: string | null;
   assigneeId: string | null;
@@ -44,12 +46,15 @@ const dtLocal = (d?: Date | null) => (d ? d.toISOString().slice(0, 16) : undefin
 
 export async function TicketDialog({
   properties,
+  buildings = [],
   units,
   contractors,
   users,
   ticket,
 }: {
   properties: Opt[];
+  /** Häuser von Objekten mit mehreren („Objekt – Haus“); nur ohne Wohnung */
+  buildings?: Opt[];
   units: Opt[];
   contractors: Opt[];
   users: Opt[];
@@ -105,6 +110,7 @@ export async function TicketDialog({
       )}
       <SelectField name="assigneeId" label={t("tickets.assignee")} defaultValue={ticket?.assigneeId ?? ""} options={none(users, t("tickets.unassigned"))} />
       <SelectField name="propertyId" label={t("tickets.property")} defaultValue={ticket?.propertyId ?? ""} options={none(properties, t("common.none"))} />
+      <BuildingField buildings={buildings} defaultValue={ticket?.buildingId} hint={t("tickets.buildingHint")} />
       <SelectField name="unitId" label={t("tickets.unit")} defaultValue={ticket?.unitId ?? ""} options={none(units, t("common.none"))} />
       <SelectField name="contractorId" label={t("tickets.contractor")} defaultValue={ticket?.contractorId ?? ""} options={none(contractors, t("tickets.unassigned"))} />
     </CrudDialog>
@@ -167,13 +173,15 @@ export async function ContractorDialog({
 
 export async function MaintenanceDialog({
   properties,
+  buildings = [],
   contractors,
   contract,
 }: {
   properties: Opt[];
+  buildings?: Opt[];
   contractors: Opt[];
   /** vorhandener Wartungsvertrag: Bearbeiten (#97) */
-  contract?: { id: string; title: string; propertyId: string; contractorId: string | null; intervalMonths: number; nextDue: Date; note: string | null };
+  contract?: { id: string; title: string; propertyId: string; buildingId?: string | null; contractorId: string | null; intervalMonths: number; nextDue: Date; note: string | null };
 }) {
   const t = await getTranslations();
   return (
@@ -195,6 +203,7 @@ export async function MaintenanceDialog({
       {contract && <input type="hidden" name="id" value={contract.id} />}
       <TextField name="title" label={t("fields.name")} defaultValue={contract?.title} />
       <SelectField name="propertyId" label={t("tickets.property")} options={properties} defaultValue={contract?.propertyId} />
+      <BuildingField buildings={buildings} defaultValue={contract?.buildingId} />
       <SelectField
         name="contractorId"
         label={t("tickets.contractor")}

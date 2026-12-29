@@ -6,6 +6,7 @@ import { createAppointment, updateAppointment } from "@/server/actions/appointme
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, TextAreaField, SelectField, MultiSelectField } from "@/components/form-fields";
+import { BuildingField } from "@/components/building-field";
 
 const TYPES = ["BESICHTIGUNG", "VERSAMMLUNG", "WARTUNG", "FRIST", "SONSTIGES"] as const;
 
@@ -17,6 +18,7 @@ export type AppointmentInput = {
   end: string | null;
   location: string | null;
   propertyId: string | null;
+  buildingId?: string | null;
   note: string | null;
   personIds: string[];
   documentIds: string[];
@@ -28,12 +30,15 @@ const dtLocal = (iso?: string | null) => (iso ? iso.slice(0, 16) : undefined);
 
 export function AppointmentDialog({
   properties,
+  buildings = [],
   persons,
   documents,
   defaultDate,
   appointment,
 }: {
   properties: Opt[];
+  /** Häuser (Objekt mit mehreren), z. B. Begehung nur in Haus 2 */
+  buildings?: Opt[];
   persons: Opt[]; // Teilnehmer (#74)
   documents: Opt[]; // Unterlagen (#74)
   defaultDate?: string;
@@ -77,6 +82,7 @@ export function AppointmentDialog({
         defaultValue={appointment?.propertyId ?? ""}
         options={[{ value: "", label: t("common.none") }, ...properties]}
       />
+      <BuildingField buildings={buildings} defaultValue={appointment?.buildingId} />
       <MultiSelectField name="personIds" label={t("calendar.persons")} options={persons} defaultValues={appointment?.personIds} />
       <MultiSelectField name="documentIds" label={t("calendar.documents")} options={documents} defaultValues={appointment?.documentIds} />
       <TextAreaField name="note" label={t("fields.note")} defaultValue={appointment?.note ?? undefined} />

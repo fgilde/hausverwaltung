@@ -91,3 +91,21 @@ describe("Regel mit Aufteilung", () => {
     expect(db.costEntry.create).not.toHaveBeenCalled();
   });
 });
+
+describe("Regel nur für ein Haus (Objekt mit mehreren Häusern)", () => {
+  it("einfache Regel: Kostenposition nur für dieses Gebäude", async () => {
+    db.expenseRule.findMany.mockResolvedValue([{ ...rule([], null), buildingId: "haus2" }]);
+    db.payment.findMany.mockResolvedValue([pay(80)]);
+    expect(await applyExpenseRulesDetailed("t1", new Date(0))).toEqual({ applied: 1, deviations: 0 });
+    expect(db.costEntry.findFirst.mock.calls[0][0].where).toMatchObject({ propertyId: "h1", buildingId: "haus2" });
+    expect(db.costEntry.create.mock.calls[0][0].data).toMatchObject({ buildingId: "haus2", amount: 80, paymentId: "p1" });
+  });
+
+  it("Aufteilung: Teile ohne Wohnung bekommen das Gebäude, Teile mit Wohnung nicht", async () => {
+    db.expenseRule.findMany.mockResolvedValue([{ ...rule([part("WASSER", 100), part("INSTANDHALTUNG", 20, "u1")]), buildingId: "haus2" }]);
+    db.payment.findMany.mockResolvedValue([pay(120)]);
+    expect(await applyExpenseRulesDetailed("t1", new Date(0))).toEqual({ applied: 1, deviations: 0 });
+    const rows = db.costEntry.create.mock.calls.map(([x]) => x.data);
+    expect(rows.map((x) => [x.type, x.buildingId])).toEqual([["WASSER", "haus2"], ["INSTANDHALTUNG", null]]);
+  });
+});

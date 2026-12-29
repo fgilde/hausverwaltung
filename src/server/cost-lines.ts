@@ -9,6 +9,8 @@ import { resolveAccountDefault } from "@/server/cost-types";
 /** Ein Teil der Buchung; Betrag negativ = Gutschrift. */
 export type CostLine = {
   propertyId: string; costType: CostType; accountId: string | null; unitId: string | null; amount: number;
+  /** nur Einheiten dieses Hauses (ohne Wohnung); leer = ganzes Objekt */
+  buildingId?: string | null;
   /** Festlegung von Hand statt laut Kontenplan */
   umlagefaehig?: boolean; method?: string;
 };
@@ -27,7 +29,7 @@ async function entryData(tenantId: string, l: CostLine) {
   const k2 = chosen ? null : parseKey(d?.method2 ?? "");
   const pct = d?.s35aKind ? Number(d.s35aPct ?? 100) : null;
   return {
-    tenantId, propertyId: l.propertyId, type: l.costType, accountId: l.accountId, amount: l.amount,
+    tenantId, propertyId: l.propertyId, buildingId: l.unitId ? null : (l.buildingId ?? null), type: l.costType, accountId: l.accountId, amount: l.amount,
     umlagefaehig: l.umlagefaehig ?? d?.umlagefaehig !== "false",
     ...(l.unitId
       ? { method: "CUSTOM" as AllocationMethodDb, unitShares: { create: [{ unitId: l.unitId, value: l.amount }] } }

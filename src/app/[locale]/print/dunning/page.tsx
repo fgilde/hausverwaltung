@@ -3,6 +3,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireRole, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { buildingAddress } from "@/lib/building-address";
 import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { PrintButton } from "@/components/print-button";
@@ -45,6 +46,8 @@ export default async function PrintDunningPage({
   const fee = dun ? Number(dun.fee) : 0;
   const total = open + fee;
   const property = charge.lease.unit.building.property;
+  // Anschrift des Mieters: Haus der Wohnung (eigene Anschrift des Gebäudes, sonst des Objekts)
+  const home = buildingAddress(charge.lease.unit.building);
   const tenantName = property.tenant.name;
   const renter = charge.lease.renters[0]?.person;
   const title = level >= 2 ? `${level}. ${t("print.dunningTitle")}` : t("print.reminderTitle");
@@ -64,9 +67,9 @@ export default async function PrintDunningPage({
         <div className="mb-8">
           {renter.firstName} {renter.lastName}
           <br />
-          {property.street}
+          {home.street}
           <br />
-          {property.zip} {property.city}
+          {home.zip} {home.city}
         </div>
       )}
 

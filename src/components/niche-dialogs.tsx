@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
 import { createInsurance, updateInsurance, upsertPropertyTax } from "@/server/actions/niche";
+import { BuildingField } from "@/components/building-field";
 
 type Opt = { value: string; label: string };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -12,6 +13,7 @@ const INS_TYPES = ["GEBAEUDE", "HAFTPFLICHT", "GLAS", "ELEMENTAR", "RECHTSSCHUTZ
 type InsuranceData = {
   id: string;
   propertyId: string;
+  buildingId: string | null;
   type: string;
   insurer: string;
   policyNo: string | null;
@@ -22,8 +24,11 @@ type InsuranceData = {
 };
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : undefined);
 
-/** Neue Police oder, mit insurance, bestehende bearbeiten (#160). */
-export async function InsuranceDialog({ properties, insurance: i }: { properties: Opt[]; insurance?: InsuranceData }) {
+/**
+ * Neue Police oder, mit insurance, bestehende bearbeiten (#160).
+ * buildings: Gebäude von Objekten mit mehreren Häusern („Objekt – Gebäude“); der Server prüft die Zugehörigkeit.
+ */
+export async function InsuranceDialog({ properties, buildings = [], insurance: i }: { properties: Opt[]; buildings?: Opt[]; insurance?: InsuranceData }) {
   const t = await getTranslations();
   const typeOpts = await getTranslations("insuranceType").then((tt) =>
     INS_TYPES.map((k) => ({ value: k, label: tt(k) })),
@@ -48,6 +53,7 @@ export async function InsuranceDialog({ properties, insurance: i }: { properties
     >
       {i && <input type="hidden" name="id" value={i.id} />}
       <SelectField name="propertyId" label={t("units.property")} options={properties} defaultValue={i?.propertyId} />
+      <BuildingField buildings={buildings} defaultValue={i?.buildingId} hint={t("insurance.buildingHint")} />
       <SelectField name="type" label={t("fields.type")} defaultValue={i?.type ?? "GEBAEUDE"} options={typeOpts} />
       <TextField name="insurer" label={t("insurance.insurer")} defaultValue={i?.insurer} />
       <div className="grid grid-cols-2 gap-4">

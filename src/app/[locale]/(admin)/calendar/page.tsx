@@ -4,6 +4,7 @@ import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { loadDeadlines } from "@/server/deadlines";
 import { CalendarFeedCard } from "@/components/calendar-feed-card";
 import { prisma } from "@/lib/prisma";
+import { buildingOptions } from "@/server/building-options";
 import { date, intlLocale } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { Link } from "@/i18n/navigation";
@@ -41,6 +42,7 @@ export default async function CalendarPage({
       where: { tenantId, start: { gte: first, lte: last } },
       include: {
         property: { select: { name: true } },
+        building: { select: { name: true } },
         persons: { select: { id: true, firstName: true, lastName: true }, orderBy: { lastName: "asc" } },
         documents: { select: { id: true, name: true }, orderBy: { name: "asc" } },
       },
@@ -66,11 +68,12 @@ export default async function CalendarPage({
   const documentOpts = documents.map((d) => ({ value: d.id, label: d.name }));
 
   const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));
+  const buildingOpts = await buildingOptions(tenantId);
 
   const events: CalEvent[] = [
     ...appointments.map((a) => ({
       day: new Date(a.start).getUTCDate(),
-      label: `${a.title}${a.property ? " · " + a.property.name : ""}`,
+      label: `${a.title}${a.property ? " · " + a.property.name : ""}${a.building ? " · " + a.building.name : ""}`,
       kind: "appointment" as const,
       id: a.id,
     })),
@@ -125,7 +128,7 @@ export default async function CalendarPage({
           <h1 className="text-2xl font-semibold tracking-tight">{t("calendar.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("calendar.subtitle")}</p>
         </div>
-        <AppointmentDialog properties={propertyOpts} persons={personOpts} documents={documentOpts} />
+        <AppointmentDialog properties={propertyOpts} buildings={buildingOpts} persons={personOpts} documents={documentOpts} />
       </div>
 
       <Card>
@@ -223,6 +226,7 @@ export default async function CalendarPage({
                     <div className="text-xs text-muted-foreground">
                       {date(a.start, df)}
                       {a.property ? ` · ${a.property.name}` : ""}
+                      {a.building ? ` · ${a.building.name}` : ""}
                       {a.location ? ` · ${a.location}` : ""}
                     </div>
                     {(a.persons.length > 0 || a.documents.length > 0) && (
@@ -244,6 +248,7 @@ export default async function CalendarPage({
                 <div className="flex items-center gap-1">
                   <AppointmentDialog
                     properties={propertyOpts}
+                    buildings={buildingOpts}
                     persons={personOpts}
                     documents={documentOpts}
                     appointment={{
@@ -254,6 +259,7 @@ export default async function CalendarPage({
                       end: a.end ? a.end.toISOString() : null,
                       location: a.location,
                       propertyId: a.propertyId,
+                      buildingId: a.buildingId,
                       note: a.note,
                       personIds: a.persons.map((p) => p.id),
                       documentIds: a.documents.map((d) => d.id),

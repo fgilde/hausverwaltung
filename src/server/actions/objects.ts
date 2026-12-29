@@ -94,7 +94,7 @@ export async function updateBuilding(_p: ActionState, fd: FormData): Promise<Act
   if (!r.success) return fail(r.error.issues[0]?.message);
   await prisma.building.updateMany({
     where: { id, tenantId: user.tenantId },
-    data: { name: r.data.name },
+    data: { name: r.data.name, street: r.data.street, zip: r.data.zip, city: r.data.city, buildYear: r.data.buildYear },
   });
   return done();
 }

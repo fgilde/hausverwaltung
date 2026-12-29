@@ -237,7 +237,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "list_insurances",
-    description: "Alle Versicherungen je Objekt mit Typ, Versicherer, Police und Jahresprämie.",
+    description: "Alle Versicherungen je Objekt mit Typ, Versicherer, Police und Jahresprämie; buildingId/building = nur dieses Gebäudes, null = ganzes Objekt.",
     inputSchema: obj({}),
     run: (p) => data.listInsurances(p.tenantId),
   },
@@ -269,7 +269,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "update_record",
-    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.updatable). Zahlung (payment): nur chargeId (null löst die Zuordnung), note, documentIds; aufteilen mit run_operation split_payment. Sollstellung (charge): period, dueDate, amount, description; zugeordnete Zahlungen bleiben. Mietminderung (rent-reduction): from, to, pct, amount, warm, reason; null leert to, pct, amount oder reason (Wechsel auf Betrag: pct null + amount). Kostenposition (cost): unitShares ersetzt die Festanteile; buildingId (Gebäude des Objekts) legt die Position nur auf dessen Einheiten um, null = ganzes Objekt; bei WEG-Objekten stattdessen subcommunityId. Zähler (meter): serialNo, type, radioId (Funk-ID), installedAt, calibratedUntil (Eichfrist), buildingId (nur Zähler am Objekt, null = ganzes Objekt); Ablesung (reading): date, value, reason, note. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Termin ab. Dokumente (entity document): name, category, propertyId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
+    description: "Datensatz ändern. entity + id + data (nur zu ändernde Felder). Nur bei aktualisierbaren Entitäten (siehe list_entities.updatable). Zahlung (payment): nur chargeId (null löst die Zuordnung), note, documentIds; aufteilen mit run_operation split_payment. Sollstellung (charge): period, dueDate, amount, description; zugeordnete Zahlungen bleiben. Mietminderung (rent-reduction): from, to, pct, amount, warm, reason; null leert to, pct, amount oder reason (Wechsel auf Betrag: pct null + amount). Kostenposition (cost): unitShares ersetzt die Festanteile; buildingId (Gebäude des Objekts) legt die Position nur auf dessen Einheiten um, null = ganzes Objekt; bei WEG-Objekten stattdessen subcommunityId. Zähler (meter): serialNo, type, radioId (Funk-ID), installedAt, calibratedUntil (Eichfrist), buildingId (nur Zähler am Objekt, null = ganzes Objekt); Versicherung (insurance): buildingId (Gebäude des Objekts, null = ganzes Objekt, nicht bei WEG); Gebäude (building): street, zip, city, buildYear (eigene Anschrift bzw. Baujahr des Hauses, leer = die des Objekts); buildingId (nur dieses Hauses, null = ganzes Objekt) auch bei maintenance, appointment sowie ohne Wohnung bei ticket, note und document; Ablesung (reading): date, value, reason, note. Ticket: reporterMessage wird als Verlaufseintrag gespeichert (Melder wird benachrichtigt), visitAt null sagt den Termin ab. Dokumente (entity document): name, category, propertyId, buildingId, unitId, personId sowie Vorgang leaseId, ticketId, maintenanceContractId, insuranceId, costEntryId, noteId; null oder \"\" löst eine Zuordnung.",
     inputSchema: obj({ entity: entityEnum, id: str, data: rec }, ["entity", "id", "data"]),
     run: (p, a) => apiUpdate(p, String(a.entity), String(a.id), (a.data as Record<string, unknown>) ?? {}),
   },
