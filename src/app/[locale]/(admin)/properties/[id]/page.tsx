@@ -66,6 +66,7 @@ export default async function PropertyDetailPage({
   const property = await prisma.property.findFirst({
     where: { id, tenantId: user.tenantId },
     include: {
+      acquisitionCosts: { select: { kind: true, amount: true } }, // AfA-Vorschlag
       buildings: {
         orderBy: { createdAt: "asc" },
         include: { units: { orderBy: { createdAt: "asc" } } },
@@ -211,7 +212,7 @@ export default async function PropertyDetailPage({
               areaModel: property.areaModel,
               totalArea: property.totalArea != null ? String(property.totalArea) : undefined,
               billingStartMonth: property.billingStartMonth,
-              ...propertyTaxData(property),
+              ...propertyTaxData(property, property.acquisitionCosts),
               custom: customValues,
             }}
           />

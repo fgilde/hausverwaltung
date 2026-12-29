@@ -3,6 +3,7 @@ import type { Currency } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
 import { deductibleAmount } from "@/lib/cost-tax";
 import { afaForYear } from "@/lib/afa";
+import { financingInYear } from "@/lib/acquisition-costs";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { billingPeriod } from "@/lib/billing-period";
 
@@ -129,6 +130,10 @@ export async function computeAnlageV(tenantId: string, propertyId: string, year:
         )
       : null;
 
+  // Finanzierungsnebenkosten des Kaufs (Grundschuld-Notar/-Grundbuch, Disagio …): sofort abziehbar im Jahr der Zahlung.
+  // Übrige Erwerbsnebenkosten gehören zu den Anschaffungskosten (AfA), nicht in die Werbungskosten des Jahres.
+  const financing = financingInYear(await prisma.acquisitionCost.findMany({ where: { tenantId, propertyId, kind: "FINANZIERUNG" }, select: { kind: true, amount: true, date: true } }), year);
+
   const byType = new Map<string, number>();
   for (const c of costs) {
     const amount = deductibleAmount({ amount: Number(c.amount), taxDeductible: c.taxDeductible == null ? null : Number(c.taxDeductible) });
@@ -143,6 +148,7 @@ export async function computeAnlageV(tenantId: string, propertyId: string, year:
   ];
   const expenses: AnlageVRow[] = [
     ...(afa ? [{ key: "afa", amount: afa.amount }] : []),
+    ...(financing ? [{ key: "financingCosts", amount: financing }] : []),
     ...[...byType].sort(([a], [b]) => a.localeCompare(b)).map(([type, amount]) => ({ key: "cost", label: type, amount: cents(amount) })),
   ];
   const incomeTotal = cents(income.reduce((a, r) => a + r.amount, 0));

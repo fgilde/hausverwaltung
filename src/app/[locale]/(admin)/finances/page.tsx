@@ -127,6 +127,8 @@ export default async function FinancesPage({
         splitFrom: { select: { amount: true, chargeId: true, splits: { select: { amount: true, chargeId: true } } } },
         // Gesellschafter-Buchung (Issue 05): Einlage, Entnahme oder Erstattung
         partnerEntry: { select: { id: true, type: true, partner: { select: { person: { select: { firstName: true, lastName: true } } } } } },
+        // Kaufnebenkosten (Grunderwerbsteuer, Notar, Makler …)
+        acquisitionCost: { select: { kind: true, property: { select: { name: true } } } },
       },
       orderBy: [PAYMENT_ORDER[paySort.col](paySort.dir), { date: "desc" }, { id: "asc" }],
       skip: tab === "payments" ? (page - 1) * PAGE_SIZE : 0,
@@ -556,6 +558,11 @@ export default async function FinancesPage({
                       ) : (
                         p.flagNote && <span className="mt-0.5 block text-xs italic">{p.flagNote}</span>
                       )}
+                      {p.acquisitionCost && (
+                        <Badge variant="outline" className="mt-0.5 flex w-fit">
+                          {t(`acquisitionKind.${p.acquisitionCost.kind}`)} · {p.acquisitionCost.property.name}
+                        </Badge>
+                      )}
                       {p.partnerEntry && (
                         <Badge variant="outline" className="mt-0.5 flex w-fit">
                           {t(`partners.type.${p.partnerEntry.type}`)} ·{" "}
@@ -597,7 +604,7 @@ export default async function FinancesPage({
                         {p.partnerEntry ? (
                           <DeleteButton action={deletePartnerEntry} id={p.partnerEntry.id} label={t("partners.unassign")} description={t("partners.unassignDesc")} />
                         ) : (
-                          !p.chargeId && !p.splitFrom && p.splits.length === 0 && partnerOpts.length > 0 && (
+                          !p.chargeId && !p.splitFrom && p.splits.length === 0 && !p.acquisitionCost && partnerOpts.length > 0 && (
                             <PartnerAssignDialog paymentId={p.id} direction={p.direction} partners={partnerOpts} />
                           )
                         )}

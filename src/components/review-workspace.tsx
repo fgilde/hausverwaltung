@@ -18,7 +18,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ReviewDetail, ReviewView, Target } from "@/server/payment-review";
 import type { PaymentState } from "@/lib/payment-suggest";
 import {
-  acceptNewAmount, confirmAutoAssigned, reviewCost, reviewDone, reviewFlag, reviewPartner, reviewRent, reviewSkip, reviewTransfer, reviewUndo, type ReviewResult,
+  acceptNewAmount, confirmAutoAssigned, reviewAcquisition, reviewCost, reviewDone, reviewFlag, reviewPartner, reviewRent, reviewSkip, reviewTransfer, reviewUndo, type ReviewResult,
 } from "@/server/actions/payment-review";
 
 type State = PaymentState | "suggested" | "flagged";
@@ -32,7 +32,8 @@ type Selected = {
   suggestion: { kind: "rent"; leaseId: string; text: string } | { kind: Target["kind"]; target: Target; text: string } | null;
   options: Options;
 };
-type Kind = "rent" | "cost" | "transfer" | "partner" | "none";
+type Kind = "rent" | "cost" | "transfer" | "partner" | "acquisition" | "none";
+const ACQ_KINDS = ["GRUNDERWERBSTEUER", "NOTAR", "GRUNDBUCH", "MAKLER", "GUTACHTEN", "FINANZIERUNG", "SONSTIGES"] as const;
 type Action = (fd: FormData) => Promise<ReviewResult>;
 type Run = (action: Action, fd: FormData, o?: { undo?: boolean; stay?: boolean }) => void;
 
@@ -243,7 +244,9 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
   const kinds: Kind[] = [
     ...(s.inbound ? (["rent"] as const) : []), "cost",
     ...(o.ownAccounts.length ? (["transfer"] as const) : []),
-    ...(o.partners.length ? (["partner"] as const) : []), "none",
+    ...(o.partners.length ? (["partner"] as const) : []),
+    // Kaufnebenkosten (Grunderwerbsteuer, Notar, Makler …): nur Ausgänge, keine Betriebskosten
+    ...(!s.inbound ? (["acquisition"] as const) : []), "none",
   ];
   const [kind, setKind] = useState<Kind>(s.suggestion && kinds.includes(s.suggestion.kind) ? s.suggestion.kind : s.inbound ? "rent" : "cost");
   const [flagging, setFlagging] = useState(false);
@@ -471,6 +474,22 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
                     value={s.inbound ? "EINLAGE" : "ENTNAHME"}
                   />
                 </div>
+                {foot}
+              </form>
+            )}
+            {kind === "acquisition" && (
+              <form ref={formRef} onSubmit={submit(reviewAcquisition)} className="space-y-4" data-testid="review-acquisition">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Select
+                    name="propertyId" label={t("units.property")} options={o.properties.map((x) => ({ value: x.id, label: x.name }))}
+                    value={s.suggestion?.kind !== "rent" && s.suggestion?.target.kind === "acquisition" ? s.suggestion.target.propertyId : o.properties.length === 1 ? o.properties[0].id : ""}
+                  />
+                  <Select
+                    name="acqKind" label={t("review.type")} options={ACQ_KINDS.map((k) => ({ value: k, label: t(`acquisitionKind.${k}`) }))}
+                    value={s.suggestion?.kind !== "rent" && s.suggestion?.target.kind === "acquisition" ? s.suggestion.target.acqKind : "GRUNDERWERBSTEUER"}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">{t("review.acquisitionHint")}</p>
                 {foot}
               </form>
             )}

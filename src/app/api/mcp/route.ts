@@ -45,7 +45,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "get_property",
-    description: "Ein Objekt mit Gebäuden, Einheiten (inkl. subcommunityId) und Untergemeinschaften (subcommunities: id, name, unitIds).",
+    description: "Ein Objekt mit Gebäuden, Einheiten (inkl. subcommunityId) und Untergemeinschaften (subcommunities: id, name, unitIds). purchase: Kaufpreis, Gebäudeanteil, Erwerbsnebenkosten (costs; anlegen/ändern als entity acquisition-cost mit propertyId, kind GRUNDERWERBSTEUER|NOTAR|GRUNDBUCH|MAKLER|GUTACHTEN|FINANZIERUNG|SONSTIGES, date, amount, note), Summen und AfA-Vorschlag.",
     inputSchema: obj({ id: str }, ["id"]),
     run: (p, a) => data.getProperty(p.tenantId, String(a.id)),
   },

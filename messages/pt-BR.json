@@ -1665,6 +1665,8 @@
     "allPersons": "Todas as pessoas"
   },
   "tax": {
+    "financingCosts": "Custos de financiamento da compra",
+    "afaSuggestion": "Sugestão a partir do preço, custos de aquisição e participação do edifício: {amount}",
     "title": "Impostos",
     "subtitle": "Resumo da renda de aluguel (Anlage V alemã) por imóvel e ano para a declaração",
     "anlageV": "Anlage V · renda de aluguel {year}",
@@ -1891,7 +1893,26 @@
     "ABZUG": "Dedução",
     "EINBEHALT": "Retenção p/ prestação de contas"
   },
+  "acquisitionKind": {
+    "GRUNDERWERBSTEUER": "Imposto de transmissão (ITBI)",
+    "NOTAR": "Cartório/notário",
+    "GRUNDBUCH": "Registro de imóveis",
+    "MAKLER": "Corretor",
+    "GUTACHTEN": "Avaliação",
+    "FINANZIERUNG": "Financiamento (hipoteca, deságio)",
+    "SONSTIGES": "Outros custos de aquisição"
+  },
   "yield": {
+    "buildingShare": "Participação do edifício %",
+    "buildingShareHint": "Parte do edifício no preço de compra (resto = terreno). Base da sugestão de depreciação.",
+    "amount": "Valor",
+    "fromBank": "Banco",
+    "fromBankHint": "Lançado em “Revisar transações”: valor e data vêm da transação bancária.",
+    "acquisitionTotal": "Total {amount}",
+    "financingPart": "dos quais financiamento {amount} (dedutível de imediato)",
+    "afaSuggestion": "Sugestão de depreciação {amount}",
+    "legacyCosts": "Custos de aquisição (global): {amount}",
+    "deleteFromBank": "O item será excluído; a transação bancária volta a ficar aberta em “Revisar transações”.",
     "title": "Rentabilidade e financiamento",
     "purchase": "Dados da compra",
     "purchasePrice": "Preço de compra",
@@ -2508,6 +2529,7 @@
     "page": "Página {n} de {of}"
   },
   "review": {
+    "acquisitionHint": "Conta para o investimento (rentabilidade) e – exceto financiamento – para a base de depreciação, não para custos correntes nem prestação de contas.",
     "title": "Conferir lançamentos",
     "back": "Movimentações",
     "note": "Nota",
@@ -2587,6 +2609,7 @@
       "skipped": "Pulado"
     },
     "kind": {
+      "acquisition": "Custos de aquisição",
       "rent": "Aluguel",
       "cost": "Custos",
       "credit": "Crédito",

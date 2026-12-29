@@ -328,6 +328,9 @@ model Property {
   landParcels       LandParcel[] // Grundbuch: Flurstücke
   landEntries       LandRegisterEntry[] // Grundbuch: Abteilung II und III
   acquisition       PropertyAcquisition? // Erwerb (Kauf, Schenkung, Übertragung …)
+  acquisitionCosts  AcquisitionCost[] // Erwerbsnebenkosten (Grunderwerbsteuer, Notar, Makler …)
+  // Gebäudeanteil am Kaufpreis in % (Rest = Grund und Boden): Grundlage des AfA-Vorschlags
+  buildingSharePct  Decimal?              @db.Decimal(5, 2)
   features          Json                  @default("{}") // Hausakte: Ausstattung des Gebäudes (Energieausweis, Technik)
   wohnlage          String? // Wohnlage laut Mietspiegel, gilt für alle Einheiten ohne eigene Angabe
   measures          UnitMeasure[] // Maßnahmen am Haus und in den Einheiten
@@ -409,24 +412,24 @@ model Building {
 }
 
 model Unit {
-  id                   String          @id @default(cuid())
+  id                   String               @id @default(cuid())
   tenantId             String
   label                String
-  type                 UnitType        @default(WOHNUNG)
-  area                 Decimal         @db.Decimal(10, 2)
-  rooms                Decimal?        @db.Decimal(4, 1)
+  type                 UnitType             @default(WOHNUNG)
+  area                 Decimal              @db.Decimal(10, 2)
+  rooms                Decimal?             @db.Decimal(4, 1)
   heatingArea          Decimal?             @db.Decimal(10, 2) // Heizfläche, leer = Wohnfläche
   keyValues            AllocationKeyValue[]
   mea                  Float? // Miteigentumsanteile (Tausendstel) für WEG
   buildingId           String
-  building             Building        @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  building             Building             @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   subcommunityId       String? // Untergemeinschaft (#42)
-  subcommunity         Subcommunity?   @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
+  subcommunity         Subcommunity?        @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
   // nicht selbst vermietet (fremdes Sondereigentum, mitvermieteter Stellplatz): zählt nicht in Belegung/Leerstand (#138)
-  excludeFromOccupancy Boolean         @default(false)
+  excludeFromOccupancy Boolean              @default(false)
   // Wohnwertmerkmale für den Mietspiegel (Issue 04)
   wohnlage             String? // EINFACH | MITTEL | GUT
-  rentIndexAdjust      Decimal?        @db.Decimal(5, 2) // Zu-/Abschläge laut Mietspiegel in %
+  rentIndexAdjust      Decimal?             @db.Decimal(5, 2) // Zu-/Abschläge laut Mietspiegel in %
   rentIndexNote        String? // Ausstattung, Begründung der Zu-/Abschläge
   leases               Lease[]
   owners               Owner[]
@@ -436,12 +439,12 @@ model Unit {
   tickets              Ticket[]
   documents            Document[]
   measures             UnitMeasure[] // Maßnahmen der Wohnungsakte (Issue 07)
-  features             Json            @default("{}") // Ausstattung (Issue 07), Schlüssel siehe lib/unit-file
+  features             Json                 @default("{}") // Ausstattung (Issue 07), Schlüssel siehe lib/unit-file
   listingText          String? // Inseratstext (Wohnungsakte), leer = aus Stammdaten erzeugen
   tenantChanges        TenantChange[] // Mieterwechsel (Issue 06)
-  custom               Json            @default("{}")
+  custom               Json                 @default("{}")
   noteEntries          Note[] // Notizen (#89)
-  createdAt            DateTime        @default(now())
+  createdAt            DateTime             @default(now())
 
   @@index([tenantId])
   @@index([buildingId])
@@ -975,6 +978,7 @@ model Payment {
   documents         Document[] // verknüpfte Belege/Dokumente (Rechnungen etc.)
   measureCosts      MeasureCost[] // Kosten von Maßnahmen, je Teil einer aufgeteilten Buchung
   partnerEntry      PartnerEntry? // Einlage, Entnahme oder Erstattung eines Gesellschafters
+  acquisitionCost   AcquisitionCost? // Erwerbsnebenkosten (z. B. Grunderwerbsteuer ans Finanzamt)
   // Wiederkehrende Ausgabe (Issue 03): erkannte Regel und ggf. daraus erfasste Kostenposition
   expenseRuleId     String?
   expenseRule       ExpenseRule?      @relation(fields: [expenseRuleId], references: [id], onDelete: SetNull)
@@ -1179,21 +1183,21 @@ model Task {
 // ---------- Instandhaltung ----------
 
 model Contractor {
-  id        String                @id @default(cuid())
-  tenantId  String
-  name      String
-  trade     String // Gewerk
-  email     String?
-  phone     String?
-  address   String?
-  website   String?
-  bankName  String? // Name in Bankbuchungen, kommagetrennt mehrere
-  note      String?
-  tickets   Ticket[]
-  contracts MaintenanceContract[]
-  measures  UnitMeasure[]
+  id               String                @id @default(cuid())
+  tenantId         String
+  name             String
+  trade            String // Gewerk
+  email            String?
+  phone            String?
+  address          String?
+  website          String?
+  bankName         String? // Name in Bankbuchungen, kommagetrennt mehrere
+  note             String?
+  tickets          Ticket[]
+  contracts        MaintenanceContract[]
+  measures         UnitMeasure[]
   serviceContracts Contract[]
-  createdAt DateTime              @default(now())
+  createdAt        DateTime              @default(now())
 
   @@index([tenantId])
 }
@@ -1323,6 +1327,8 @@ model Document {
   contract              Contract?                @relation(fields: [contractId], references: [id], onDelete: SetNull)
   insuranceId           String?
   insurance             Insurance?               @relation(fields: [insuranceId], references: [id], onDelete: SetNull)
+  acquisitionCostId     String? // Beleg zu Erwerbsnebenkosten
+  acquisitionCost       AcquisitionCost?         @relation(fields: [acquisitionCostId], references: [id], onDelete: SetNull)
   costEntryId           String?
   costEntry             CostEntry?               @relation(fields: [costEntryId], references: [id], onDelete: SetNull)
   noteId                String?
@@ -1683,29 +1689,29 @@ model AreaAllocation {
 
 // Kostenposition je Objekt und Abrechnungsjahr (BetrKV).
 model CostEntry {
-  id                  String             @id @default(cuid())
+  id                  String              @id @default(cuid())
   tenantId            String
   propertyId          String
-  property            Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  property            Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   year                Int
   // Leistungszeitraum (optional): Kosten gehen nur anteilig nach Tagen in jeden Abrechnungszeitraum ein,
   // den er überschneidet (z. B. Grundsteuer je Kalenderjahr bei Abrechnung Mai–April). Ohne: ganz in `year`.
   serviceStart        DateTime?
   serviceEnd          DateTime?
   type                CostType
-  amount              Decimal            @db.Decimal(12, 2)
-  method              AllocationMethodDb @default(AREA)
-  umlagefaehig        Boolean            @default(true)
+  amount              Decimal             @db.Decimal(12, 2)
+  method              AllocationMethodDb  @default(AREA)
+  umlagefaehig        Boolean             @default(true)
   subcommunityId      String? // nur Einheiten dieser Untergemeinschaft tragen die Kosten (#42)
-  subcommunity        Subcommunity?      @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
+  subcommunity        Subcommunity?       @relation(fields: [subcommunityId], references: [id], onDelete: SetNull)
   buildingId          String? // nur Einheiten dieses Gebäudes tragen die Kosten (Objekt mit mehreren Häusern)
-  building            Building?          @relation(fields: [buildingId], references: [id], onDelete: SetNull)
-  unitTypes           UnitType[]         @default([]) // nur Einheiten dieser Typen tragen die Kosten, leer = alle (#105)
+  building            Building?           @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  unitTypes           UnitType[]          @default([]) // nur Einheiten dieser Typen tragen die Kosten, leer = alle (#105)
   // Nur bei Heiz-/Warmwasserkosten: Verbrauchsanteil in % (50–100). null →
   // Mandanten-Standard (Tenant.heatingConsumptionPct) → 70.
   consumptionSharePct Int?
   // CO2KostAufG (#125), nur Heizung/Warmwasser: CO2-Kosten und Ausstoß im Abrechnungsjahr
-  co2Cost             Decimal?           @db.Decimal(12, 2)
+  co2Cost             Decimal?            @db.Decimal(12, 2)
   co2Kg               Float?
   // Externe Abrechnung (#120), z. B. Messdienst: Anbieter und Datum für „lt. Abrechnung … vom …“
   externalProvider    String?
@@ -1722,18 +1728,18 @@ model CostEntry {
   s35aKind            S35aKind?
   s35aAmount          Decimal?            @db.Decimal(12, 2)
   bookings            CostBooking[] // Einzelbuchungen (#204); Betrag = Summe, sobald vorhanden
-  taxDeductible       Decimal?           @db.Decimal(12, 2) // Werbungskosten in der Anlage V, falls nur ein Teil abziehbar (#205)
+  taxDeductible       Decimal?            @db.Decimal(12, 2) // Werbungskosten in der Anlage V, falls nur ein Teil abziehbar (#205)
   // aus einer Bankbuchung erfasst (wiederkehrende Ausgabe, Issue 03)
-  paymentId           String?            @unique
-  payment             Payment?           @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  paymentId           String?             @unique
+  payment             Payment?            @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   // eigenes Konto aus dem Kontenplan (#202); ohne = Standardkonto der Kostenart
   accountId           String?
-  account             CostAccount?       @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  account             CostAccount?        @relation(fields: [accountId], references: [id], onDelete: SetNull)
   note                String?
   internalNote        String? // nur intern, erscheint nie in der Abrechnung (#267)
   documents           Document[] // hinterlegte Dokumente (#99)
   partnerEntry        PartnerEntry? // aus einer Auslage eines Gesellschafters entstanden
-  createdAt           DateTime           @default(now())
+  createdAt           DateTime            @default(now())
 
   @@index([tenantId])
   @@index([propertyId, year])
@@ -1743,20 +1749,20 @@ model CostEntry {
 // Wiederkehrende Ausgabe (Issue 03): erkennt Bankausgänge und erfasst sie als Kosten eines Objekts.
 // Abschläge werden nur verknüpft; die Kosten kommen mit der Jahresrechnung.
 model ExpenseRule {
-  id             String             @id @default(cuid())
+  id             String              @id @default(cuid())
   tenantId       String
   name           String
   propertyId     String
-  property       Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  property       Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   costType       CostType
   accountId      String? // Konto aus dem Kontenplan (#202)
-  account        CostAccount?       @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  method         AllocationMethodDb @default(AREA)
-  umlagefaehig   Boolean            @default(true)
+  account        CostAccount?        @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  method         AllocationMethodDb  @default(AREA)
+  umlagefaehig   Boolean             @default(true)
   matchIban      String?
   matchName      String?
   matchText      String?
-  expectedAmount Decimal?           @db.Decimal(12, 2)
+  expectedAmount Decimal?            @db.Decimal(12, 2)
   tolerancePct   Int? // Abweichung vom erwarteten Betrag, ab der gewarnt wird
   keyFromAccount Boolean             @default(false) // Schlüssel, Umlagefähigkeit und § 35a laut Konto/Objekt beim Buchen
   keyId          String?
@@ -1767,11 +1773,11 @@ model ExpenseRule {
   share1Pct      Int?
   contractId     String?
   contract       Contract?           @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  provisional    Boolean            @default(false) // Abschlag: Kosten erst mit der Jahresrechnung
-  active         Boolean            @default(true)
+  provisional    Boolean             @default(false) // Abschlag: Kosten erst mit der Jahresrechnung
+  active         Boolean             @default(true)
   payments       Payment[]
   parts          ExpenseRulePart[] // Aufteilung auf mehrere Konten bzw. eine Wohnung; leer = alles auf das Konto der Regel
-  createdAt      DateTime           @default(now())
+  createdAt      DateTime            @default(now())
 
   @@index([tenantId])
 }
@@ -1872,23 +1878,23 @@ model PropertyTax {
 
 // Grundbuch: Flurstück(e) eines Objekts mit Grundbuchstelle (Bestandsverzeichnis)
 model LandParcel {
-  id         String   @id @default(cuid())
-  tenantId   String
-  propertyId String
-  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  court      String? // Amtsgericht
-  district   String? // Grundbuch von …
-  sheet      String? // Blatt
-  entryNo    String? // lfd. Nr. im Bestandsverzeichnis
-  gemarkung  String?
-  flur       String?
-  parcel     String? // Flurstück
-  use        String? // Wirtschaftsart und Lage
-  area       Decimal? @db.Decimal(12, 2) // m²
+  id            String    @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  property      Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  court         String? // Amtsgericht
+  district      String? // Grundbuch von …
+  sheet         String? // Blatt
+  entryNo       String? // lfd. Nr. im Bestandsverzeichnis
+  gemarkung     String?
+  flur          String?
+  parcel        String? // Flurstück
+  use           String? // Wirtschaftsart und Lage
+  area          Decimal?  @db.Decimal(12, 2) // m²
   landValue     Decimal?  @db.Decimal(10, 2) // Bodenrichtwert €/m²
   landValueDate DateTime? // Stichtag des Bodenrichtwerts
   landValueZone String? // Richtwertzone
-  createdAt  DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
   @@index([tenantId])
   @@index([propertyId])
@@ -1948,6 +1954,36 @@ model PropertyAcquisition {
   createdAt      DateTime         @default(now())
 
   @@index([tenantId])
+}
+
+enum AcquisitionCostKind {
+  GRUNDERWERBSTEUER
+  NOTAR
+  GRUNDBUCH
+  MAKLER
+  GUTACHTEN
+  FINANZIERUNG // Grundschuld-Notar/-Grundbuch, Disagio, Bereitstellungszinsen: sofort abziehbar
+  SONSTIGES
+}
+
+// Erwerbsnebenkosten eines Objekts: Teil der Investition (Rendite) und – ohne Finanzierung – der
+// AfA-Bemessungsgrundlage; keine Betriebskosten. Mit Zahlung: aus „Umsätze prüfen“ gebucht.
+model AcquisitionCost {
+  id         String              @id @default(cuid())
+  tenantId   String
+  propertyId String
+  property   Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  kind       AcquisitionCostKind
+  date       DateTime
+  amount     Decimal             @db.Decimal(12, 2)
+  note       String?
+  paymentId  String?             @unique
+  payment    Payment?            @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  documents  Document[]
+  createdAt  DateTime            @default(now())
+
+  @@index([tenantId])
+  @@index([propertyId])
 }
 
 // Festgeschriebene Betriebskostenabrechnung je Objekt und Abrechnungsjahr: Stand beim Festschreiben/Versand,
@@ -2123,28 +2159,28 @@ enum MeasureTax {
 }
 
 model UnitMeasure {
-  id            String        @id @default(cuid())
+  id            String           @id @default(cuid())
   tenantId      String
   unitId        String? // leer = Maßnahme am Haus (Hausakte)
-  unit          Unit?         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unit          Unit?            @relation(fields: [unitId], references: [id], onDelete: Cascade)
   propertyId    String
-  property      Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  property      Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   title         String
   kind          MeasureKind
   component     String? // Bauteil bzw. Raum
   startDate     DateTime
   endDate       DateTime?
   contractorId  String?
-  contractor    Contractor?   @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  contractor    Contractor?      @relation(fields: [contractorId], references: [id], onDelete: SetNull)
   ticketId      String?
-  ticket        Ticket?       @relation(fields: [ticketId], references: [id], onDelete: SetNull)
-  tax           MeasureTax    @default(SOFORT)
+  ticket        Ticket?          @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  tax           MeasureTax       @default(SOFORT)
   spreadYears   Int?
-  modernization Boolean       @default(false) // Grundlage einer Modernisierungsmieterhöhung (§ 559 BGB)
+  modernization Boolean          @default(false) // Grundlage einer Modernisierungsmieterhöhung (§ 559 BGB)
   note          String?
   costs         MeasureCost[]
   documents     Document[]
-  createdAt     DateTime      @default(now())
+  createdAt     DateTime         @default(now())
   comments      MeasureComment[]
 
   @@index([tenantId])

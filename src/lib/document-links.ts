@@ -9,6 +9,7 @@ export const DOCUMENT_LINKS = {
   cost: { column: "costEntryId", model: "costEntry" },
   note: { column: "noteId", model: "note" },
   contract: { column: "contractId", model: "contract" },
+  acquisition: { column: "acquisitionCostId", model: "acquisitionCost" }, // Erwerbsnebenkosten
 } as const;
 
 export type DocumentLinkKind = keyof typeof DOCUMENT_LINKS;

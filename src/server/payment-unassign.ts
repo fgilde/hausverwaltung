@@ -17,7 +17,7 @@ export async function unassignPayment(tenantId: string, id: string): Promise<{ e
       costEntry: { include: { property: { select: { name: true } }, _count: { select: { bookings: true, documents: true } } } },
       expenseRule: { select: { id: true, name: true, createdAt: true, _count: { select: { payments: true } } } },
       splits: { select: { chargeId: true, statementCredit: { select: { id: true } } } },
-      statementCredit: { select: { id: true } }, measureCosts: { select: { id: true } }, partnerEntry: { select: { id: true, costEntryId: true } },
+      statementCredit: { select: { id: true } }, measureCosts: { select: { id: true } }, partnerEntry: { select: { id: true, costEntryId: true } }, acquisitionCost: { select: { id: true } },
       costBookings: { select: { id: true, costEntry: { select: { id: true, propertyId: true, year: true, property: { select: { name: true } } } } } },
     },
   });
@@ -53,6 +53,7 @@ export async function unassignPayment(tenantId: string, id: string): Promise<{ e
     }
     if (p.measureCosts.length) await tx.measureCost.deleteMany({ where: { id: { in: p.measureCosts.map((x) => x.id) } } });
     if (p.partnerEntry) await tx.partnerEntry.delete({ where: { id: p.partnerEntry.id } });
+    if (p.acquisitionCost) await tx.acquisitionCost.delete({ where: { id: p.acquisitionCost.id } });
     if (p.transferAccountId) {
       const mirror = await tx.payment.findFirst({
         where: {

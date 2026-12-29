@@ -4,6 +4,7 @@ import { computePropertyYield } from "@/server/yield";
 import { monthlyPrepaymentAt, rentColdAt } from "@/lib/rent-components";
 import { measureTotal, withHouseFeatures, type Features } from "@/lib/unit-file";
 import { unitYield } from "@/lib/unit-yield";
+import { acquisitionTotals } from "@/lib/acquisition-costs";
 import type { ListingData } from "@/lib/listing";
 
 // Wohnungsakte als Ganzes: Wirtschaftlichkeit je Wohnung, Inserat und PDF-Akte.
@@ -17,7 +18,7 @@ export async function loadUnitDossier(tenantId: string, unitId: string, now = ne
           property: {
             select: {
               id: true, name: true, street: true, zip: true, city: true, buildYear: true, features: true,
-              purchasePrice: true, purchaseCosts: true,
+              purchasePrice: true, purchaseCosts: true, acquisitionCosts: { select: { kind: true, amount: true } },
               buildings: { select: { units: { select: { area: true } } } },
             },
           },
@@ -58,7 +59,8 @@ export async function loadUnitDossier(tenantId: string, unitId: string, now = ne
     totalArea,
     rentColdAnnual: Math.round(rentNow * 12 * 100) / 100,
     purchasePrice: property.purchasePrice != null ? Number(property.purchasePrice) : null,
-    purchaseCosts: property.purchaseCosts != null ? Number(property.purchaseCosts) : null,
+    // Erwerbsnebenkosten als Einzelposten, sonst das alte Summenfeld
+    purchaseCosts: acquisitionTotals(property.acquisitionCosts, property.purchaseCosts != null ? Number(property.purchaseCosts) : null).total,
     costsOther: basis?.costsOther ?? 0,
     measureCosts: measuresTotal,
   });

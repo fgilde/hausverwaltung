@@ -51,7 +51,7 @@ export async function applyExpenseRulesDetailed(tenantId: string, since?: Date):
   if (!rules.length) return { applied: 0, deviations: 0 };
   const payments = await prisma.payment.findMany({
     where: {
-      tenantId, direction: "AUSGANG", expenseRuleId: null, costEntry: null, chargeId: null, costBookings: { none: {} }, partnerEntry: null, transferAccountId: null,
+      tenantId, direction: "AUSGANG", expenseRuleId: null, costEntry: null, chargeId: null, costBookings: { none: {} }, partnerEntry: null, acquisitionCost: null, transferAccountId: null,
       measureCosts: { none: {} }, splitFromId: null, splits: { none: {} }, ...(since ? { createdAt: { gte: since } } : {}),
     },
     select: { id: true, date: true, amount: true, direction: true, reference: true, counterparty: true, counterpartyIban: true, reviewedAt: true },

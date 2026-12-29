@@ -534,6 +534,15 @@ export const insuranceSchema = z.object({
   note: optionalStr,
 });
 
+// Erwerbsnebenkosten (REST/MCP); aus der Bank gebuchte entstehen in „Umsätze prüfen“
+export const acquisitionCostSchema = z.object({
+  propertyId: z.string().min(1),
+  kind: z.enum(["GRUNDERWERBSTEUER", "NOTAR", "GRUNDBUCH", "MAKLER", "GUTACHTEN", "FINANZIERUNG", "SONSTIGES"]),
+  date: z.coerce.date(),
+  amount: z.coerce.number().positive(),
+  note: optionalStr,
+});
+
 export const propertyTaxSchema = z.object({
   propertyId: z.string().min(1),
   aktenzeichen: optionalStr,

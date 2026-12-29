@@ -48,6 +48,7 @@ const INCLUDE = {
   costEntry: ENTRY,
   measureCosts: { select: { amount: true, measureId: true, measure: { select: { title: true, unitId: true, propertyId: true } } } },
   partnerEntry: { select: { type: true, partnerId: true, partner: { select: { person: { select: { firstName: true, lastName: true } } } } } },
+  acquisitionCost: { select: { kind: true, propertyId: true, property: { select: { name: true } } } },
   expenseRule: { select: { id: true, name: true } },
   transferAccount: { select: { id: true, name: true } },
   contract: { select: { id: true, name: true } },
@@ -66,7 +67,8 @@ export type CostPart = { propertyId: string; property: string; unitId: string; u
 export type Target =
   | { kind: "cost"; parts: CostPart[] }
   | { kind: "transfer"; accountId: string; label: string }
-  | { kind: "partner"; partnerId: string; type: string; label: string };
+  | { kind: "partner"; partnerId: string; type: string; label: string }
+  | { kind: "acquisition"; propertyId: string; acqKind: string; label: string };
 
 /** Alle Kosten einer Buchung: eigene Kostenposition und Einzelbuchungen, gleiche Ziele zusammengefasst. */
 export function costPartsOf(p: Pick<Row, "costEntry" | "costBookings" | "direction">): CostPart[] {
@@ -88,11 +90,12 @@ export function costPartsOf(p: Pick<Row, "costEntry" | "costBookings" | "directi
 }
 
 /** Zuordnung eines Umsatzes als Vorlage für gleiche Umsätze. */
-function targetOf(p: Pick<Row, "costEntry" | "costBookings" | "direction" | "transferAccount" | "partnerEntry">): Target | null {
+function targetOf(p: Pick<Row, "costEntry" | "costBookings" | "direction" | "transferAccount" | "partnerEntry" | "acquisitionCost">): Target | null {
   const parts = costPartsOf(p);
   if (parts.length) return { kind: "cost", parts };
   if (p.transferAccount) return { kind: "transfer", accountId: p.transferAccount.id, label: p.transferAccount.name };
   if (p.partnerEntry) return { kind: "partner", partnerId: p.partnerEntry.partnerId, type: p.partnerEntry.type, label: name(p.partnerEntry.partner.person) };
+  if (p.acquisitionCost) return { kind: "acquisition", propertyId: p.acquisitionCost.propertyId, acqKind: p.acquisitionCost.kind, label: p.acquisitionCost.property.name };
   return null;
 }
 
@@ -110,7 +113,7 @@ async function suggestContext(tenantId: string) {
     prisma.payment.findMany({
       where: {
         tenantId, splitFromId: null, reviewedAt: { not: null },
-        OR: [{ costEntry: { isNot: null } }, { partnerEntry: { isNot: null } }, { transferAccountId: { not: null } }, { costBookings: { some: {} } }],
+        OR: [{ costEntry: { isNot: null } }, { partnerEntry: { isNot: null } }, { acquisitionCost: { isNot: null } }, { transferAccountId: { not: null } }, { costBookings: { some: {} } }],
       },
       orderBy: { date: "desc" }, take: 3000, include: INCLUDE,
     }),
@@ -154,7 +157,7 @@ function suggestionFor(p: Row, ctx: Context): Suggestion | null {
 
 /** Nur einer Maßnahme zugeordnet zählt nicht: ohne Konto fehlt der Betrag in Abrechnung und Anlage V. */
 export const isAssigned = (p: Row) =>
-  !!(p.charge || p.splits.length || p.costEntry || p.costBookings.length || p.partnerEntry || p.transferAccount || p.expenseRule);
+  !!(p.charge || p.splits.length || p.costEntry || p.costBookings.length || p.partnerEntry || p.acquisitionCost || p.transferAccount || p.expenseRule);
 
 /** Ansicht, in der ein Umsatz steht (Aufruf nur mit id). */
 export async function reviewViewOf(tenantId: string, id: string): Promise<ReviewView | null> {

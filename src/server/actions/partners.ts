@@ -237,7 +237,7 @@ export async function assignPaymentToPartner(
   const [payment, partner] = await Promise.all([
     prisma.payment.findFirst({
       where: { id: str(fd.get("paymentId")), tenantId: user.tenantId },
-      include: { partnerEntry: true, splits: { select: { id: true } } },
+      include: { partnerEntry: true, acquisitionCost: { select: { id: true } }, splits: { select: { id: true } } },
     }),
     prisma.propertyPartner.findFirst({
       where: { id: str(fd.get("partnerId")), tenantId: user.tenantId },
@@ -248,6 +248,8 @@ export async function assignPaymentToPartner(
     return { error: "Die Buchung ist schon einer Sollstellung zugeordnet" };
   if (payment.partnerEntry)
     return { error: "Die Buchung ist schon einem Gesellschafter zugeordnet" };
+  if (payment.acquisitionCost)
+    return { error: "Die Buchung ist schon als Kaufnebenkosten gebucht" };
   if (payment.direction !== direction)
     return {
       error:

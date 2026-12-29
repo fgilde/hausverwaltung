@@ -1665,6 +1665,8 @@
     "allPersons": "All people"
   },
   "tax": {
+    "financingCosts": "Financing costs of the purchase",
+    "afaSuggestion": "Suggestion from purchase price, purchase costs and building share: {amount}",
     "title": "Tax",
     "subtitle": "Rental income overview (German Anlage V) per property and year for the tax return",
     "anlageV": "Anlage V · rental income {year}",
@@ -1891,7 +1893,26 @@
     "ABZUG": "Deduction",
     "EINBEHALT": "Retention for utility statement"
   },
+  "acquisitionKind": {
+    "GRUNDERWERBSTEUER": "Real estate transfer tax",
+    "NOTAR": "Notary",
+    "GRUNDBUCH": "Land registry",
+    "MAKLER": "Broker",
+    "GUTACHTEN": "Appraisal",
+    "FINANZIERUNG": "Financing (land charge, discount)",
+    "SONSTIGES": "Other purchase costs"
+  },
   "yield": {
+    "buildingShare": "Building share %",
+    "buildingShareHint": "Share of the building in the purchase price (rest = land). Basis for the depreciation suggestion.",
+    "amount": "Amount",
+    "fromBank": "Bank",
+    "fromBankHint": "Booked in “Review transactions”: amount and date come from the bank transaction.",
+    "acquisitionTotal": "Total {amount}",
+    "financingPart": "of which financing {amount} (deductible at once)",
+    "afaSuggestion": "Depreciation suggestion {amount}",
+    "legacyCosts": "Purchase costs (lump sum): {amount}",
+    "deleteFromBank": "The item is deleted; the bank transaction is open again in “Review transactions”.",
     "title": "Yield & financing",
     "purchase": "Purchase data",
     "purchasePrice": "Purchase price",
@@ -2508,6 +2529,7 @@
     "page": "Page {n} of {of}"
   },
   "review": {
+    "acquisitionHint": "Counts towards the investment (yield) and – except financing – the depreciation basis, not towards running costs or the service charge statement.",
     "title": "Review transactions",
     "back": "Transactions",
     "note": "Note",
@@ -2587,6 +2609,7 @@
       "skipped": "Skipped"
     },
     "kind": {
+      "acquisition": "Purchase costs",
       "rent": "Rent",
       "cost": "Costs",
       "credit": "Credit",

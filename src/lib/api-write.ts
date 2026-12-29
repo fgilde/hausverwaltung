@@ -143,6 +143,8 @@ export const REGISTRY: Record<string, Def> = {
   maintenance: { model: "maintenanceContract", create: S.maintenanceSchema, update: S.maintenanceSchema, relations: { propertyId: "property", contractorId: "contractor" } },
   insurance: { model: "insurance", create: S.insuranceSchema, update: S.insuranceSchema, relations: { propertyId: "property" } },
   "property-tax": { model: "propertyTax", create: S.propertyTaxSchema, relations: { propertyId: "property" }, upsertBy: ["propertyId"] },
+  // Erwerbsnebenkosten (Grunderwerbsteuer, Notar, Makler …): Investition und AfA-Grundlage, keine Betriebskosten
+  "acquisition-cost": { model: "acquisitionCost", create: S.acquisitionCostSchema, update: S.acquisitionCostSchema, relations: { propertyId: "property" } },
   "land-parcel": { model: "landParcel", create: S.landParcelSchema, update: S.landParcelSchema, relations: { propertyId: "property" } },
   "land-register-entry": { model: "landRegisterEntry", create: S.landRegisterEntrySchema, update: S.landRegisterEntrySchema, relations: { propertyId: "property", documentId: "document" } },
   acquisition: { model: "propertyAcquisition", create: S.acquisitionSchema, relations: { propertyId: "property", documentId: "document" }, upsertBy: ["propertyId"] },
