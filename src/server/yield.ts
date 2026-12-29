@@ -3,6 +3,7 @@ import { computeAnlageV } from "@/server/tax";
 import { loanYear } from "@/lib/loan";
 import { rentColdAt } from "@/lib/rent-components";
 import { yieldKpis, yieldYear, type YieldYear } from "@/lib/yield";
+import { acquisitionTotals, suggestedAfaBasis } from "@/lib/acquisition-costs";
 
 const INTEREST = "SCHULDZINSEN";
 
@@ -15,8 +16,10 @@ export async function computePropertyYield(tenantId: string, propertyId: string,
   const property = await prisma.property.findFirst({
     where: { id: propertyId, tenantId },
     select: {
-      purchasePrice: true, purchaseCosts: true, purchaseDate: true,
+      purchasePrice: true, purchaseCosts: true, purchaseDate: true, buildingSharePct: true,
       loans: { orderBy: { startDate: "asc" } },
+      // Erwerbsnebenkosten als Einzelposten (ohne Posten gilt das alte Summenfeld)
+      acquisitionCosts: { orderBy: [{ date: "asc" }, { createdAt: "asc" }], include: { _count: { select: { documents: true } } } },
       buildings: { select: { units: { select: { leases: { select: { rentCold: true, startDate: true, endDate: true, adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } } } } } } } },
     },
   });
@@ -62,12 +65,15 @@ export async function computePropertyYield(tenantId: string, propertyId: string,
   }
 
   const basis = years.find((y) => y.year === current - 1) ?? years.at(-1) ?? null;
+  const price = property.purchasePrice != null ? Number(property.purchasePrice) : null;
+  const acquisition = acquisitionTotals(property.acquisitionCosts, property.purchaseCosts != null ? Number(property.purchaseCosts) : null);
+  const afaSuggestion = suggestedAfaBasis(price, acquisition.capitalized, property.buildingSharePct != null ? Number(property.buildingSharePct) : null);
   const kpis = yieldKpis({
-    purchasePrice: property.purchasePrice != null ? Number(property.purchasePrice) : null,
-    purchaseCosts: property.purchaseCosts != null ? Number(property.purchaseCosts) : null,
+    purchasePrice: price,
+    purchaseCosts: acquisition.total,
     loanTotal: property.loans.reduce((s, l) => s + Number(l.amount), 0),
     annualRentPlanned,
     year: basis,
   });
-  return { property, loans: property.loans, years, kpis, basisYear: basis?.year ?? null, annualRentPlanned };
+  return { property, loans: property.loans, years, kpis, basisYear: basis?.year ?? null, annualRentPlanned, acquisition, afaSuggestion };
 }

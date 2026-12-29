@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { db } = vi.hoisted(() => {
   const fns = () => ({ findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn(), count: vi.fn().mockResolvedValue(0) });
   const db = {
-    expenseRule: fns(), payment: fns(), costEntry: fns(), statementRun: fns(), property: fns(), costBooking: fns(), $queryRaw: vi.fn(),
+    expenseRule: fns(), payment: fns(), costEntry: fns(), statementRun: fns(), property: fns(), costBooking: fns(), acquisitionCost: fns(), $queryRaw: vi.fn(),
     $transaction: vi.fn(async (f: (tx: unknown) => Promise<unknown>): Promise<unknown> => f(db)),
   };
   return { db };
@@ -89,5 +89,14 @@ describe("Regel mit Aufteilung", () => {
     db.costBooking.count.mockResolvedValueOnce(2);
     expect(await applyExpenseRulesDetailed("t1", new Date(0))).toEqual({ applied: 0, deviations: 0 });
     expect(db.costEntry.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("Kaufnebenkosten", () => {
+  it("Regeln greifen nicht auf Zahlungen, die als Kaufnebenkosten gebucht sind", async () => {
+    db.expenseRule.findMany.mockResolvedValue([rule([], null)]);
+    db.payment.findMany.mockResolvedValue([]);
+    await applyExpenseRulesDetailed("t1", new Date(0));
+    expect(db.payment.findMany.mock.calls[0][0].where).toMatchObject({ acquisitionCost: null });
   });
 });

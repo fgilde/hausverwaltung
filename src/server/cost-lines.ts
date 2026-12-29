@@ -16,7 +16,7 @@ export type CostLine = {
 /** Umsatz für die Transaktion sperren; false, wenn er inzwischen schon als Kosten gebucht ist (zwei Läufe gleichzeitig). */
 export async function lockUnbooked(tx: Prisma.TransactionClient, paymentId: string): Promise<boolean> {
   await tx.$queryRaw`SELECT "id" FROM "Payment" WHERE "id" = ${paymentId} FOR UPDATE`;
-  return !(await tx.costEntry.count({ where: { paymentId } })) && !(await tx.costBooking.count({ where: { paymentId } }));
+  return !(await tx.costEntry.count({ where: { paymentId } })) && !(await tx.costBooking.count({ where: { paymentId } })) && !(await tx.acquisitionCost.count({ where: { paymentId } }));
 }
 
 /** Schlüssel, Umlagefähigkeit und § 35a eines Teils laut Kontenplan bzw. Objekt. */

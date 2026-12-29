@@ -1665,6 +1665,8 @@
     "allPersons": "Alle Personen"
   },
   "tax": {
+    "financingCosts": "Finanzierungskosten des Kaufs",
+    "afaSuggestion": "Vorschlag aus Kaufpreis, Kaufnebenkosten und Gebäudeanteil: {amount}",
     "title": "Steuer",
     "subtitle": "Anlage-V-Übersicht je Objekt und Jahr zur Übernahme in die Steuererklärung",
     "anlageV": "Anlage V · Einkünfte aus Vermietung {year}",
@@ -1891,7 +1893,26 @@
     "ABZUG": "Abzug",
     "EINBEHALT": "Einbehalt NK-Abrechnung"
   },
+  "acquisitionKind": {
+    "GRUNDERWERBSTEUER": "Grunderwerbsteuer",
+    "NOTAR": "Notar",
+    "GRUNDBUCH": "Grundbuch",
+    "MAKLER": "Makler",
+    "GUTACHTEN": "Gutachten",
+    "FINANZIERUNG": "Finanzierung (Grundschuld, Disagio)",
+    "SONSTIGES": "Sonstige Nebenkosten"
+  },
   "yield": {
+    "buildingShare": "Gebäudeanteil %",
+    "buildingShareHint": "Anteil des Gebäudes am Kaufpreis (Rest = Grund und Boden), z. B. aus der Arbeitshilfe des BMF. Grundlage für den AfA-Vorschlag.",
+    "amount": "Betrag",
+    "fromBank": "Bank",
+    "fromBankHint": "Aus „Umsätze prüfen“ gebucht: Betrag und Datum kommen von der Bankbuchung.",
+    "acquisitionTotal": "Summe {amount}",
+    "financingPart": "davon Finanzierung {amount} (sofort abziehbar)",
+    "afaSuggestion": "AfA-Vorschlag {amount}",
+    "legacyCosts": "Kaufnebenkosten pauschal: {amount}",
+    "deleteFromBank": "Der Posten wird gelöscht, die Bankbuchung ist danach wieder offen in „Umsätze prüfen“.",
     "title": "Rendite & Finanzierung",
     "purchase": "Kaufdaten",
     "purchasePrice": "Kaufpreis",
@@ -2508,6 +2529,7 @@
     "page": "Seite {n} von {of}"
   },
   "review": {
+    "acquisitionHint": "Zählt zur Investition (Rendite) und – ohne Finanzierung – zur AfA-Grundlage, nicht zu den laufenden Kosten oder der Nebenkostenabrechnung.",
     "title": "Umsätze prüfen",
     "back": "Kontobewegungen",
     "note": "Notiz",
@@ -2587,6 +2609,7 @@
       "skipped": "Übersprungen"
     },
     "kind": {
+      "acquisition": "Kaufnebenkosten",
       "rent": "Miete",
       "cost": "Kosten",
       "credit": "Gutschrift",

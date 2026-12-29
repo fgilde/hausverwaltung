@@ -14,6 +14,7 @@ import { splitFits } from "@/lib/cost-split";
 import { parseDue } from "@/lib/flag-due";
 import { KEY_METHODS } from "@/server/key-fields";
 import { lockUnbooked, prepareCostLines, type CostLine } from "@/server/cost-lines";
+import { ACQUISITION_KINDS } from "@/lib/acquisition-costs";
 import { resolveAccountDefault } from "@/server/cost-types";
 import { assignPaymentToPartner } from "@/server/actions/partners";
 
@@ -268,6 +269,33 @@ async function saveRule(tx: Prisma.TransactionClient, tenantId: string, p: Payme
   }
   const rule = await tx.expenseRule.create({ data: { tenantId, name: p.counterparty || p.counterpartyIban || "Regel", ...match, ...data, parts: { create: parts } }, select: { id: true } });
   return rule.id;
+}
+
+/**
+ * Erwerbsnebenkosten (Grunderwerbsteuer, Notar, Makler …): Ausgang als Posten des Objekts, keine Kostenposition –
+ * zählt zur Investition (Rendite) bzw. AfA-Grundlage, nicht zu den laufenden Kosten oder der Abrechnung.
+ */
+export async function reviewAcquisition(fd: FormData): Promise<ReviewResult> {
+  const user = await requireWriter();
+  const { tenantId } = user;
+  const p = await paymentOf(tenantId, fd);
+  if (!p) return back(fd, "Buchung nicht gefunden");
+  if (p.direction !== "AUSGANG") return back(fd, "Nur Ausgänge sind Kaufnebenkosten");
+  const kind = ACQUISITION_KINDS.find((k) => k === str(fd.get("acqKind")));
+  if (!kind) return back(fd, "Art auswählen");
+  const property = await prisma.property.findFirst({ where: { id: str(fd.get("propertyId")), tenantId }, select: { id: true } });
+  if (!property) return back(fd, "Objekt auswählen");
+  if (p.chargeId || p.transferAccountId || (await prisma.payment.count({ where: { splitFromId: p.id } })) || (await prisma.partnerEntry.count({ where: { paymentId: p.id } })))
+    return back(fd, "Die Buchung ist schon zugeordnet");
+  const booked = await prisma.$transaction(async (tx) => {
+    if (!(await lockUnbooked(tx, p.id))) return false;
+    await tx.acquisitionCost.create({
+      data: { tenantId, propertyId: property.id, kind, date: p.date, amount: p.amount, note: str(fd.get("note")) || [p.counterparty, p.reference].filter(Boolean).join(" · ").slice(0, 300) || null, paymentId: p.id },
+    });
+    await tx.payment.update({ where: { id: p.id }, data: { reviewedAt: new Date(), skippedAt: null, expectedAmount: null, ...flagData(fd) } });
+    return true;
+  });
+  return back(fd, booked ? undefined : "Die Buchung ist schon zugeordnet");
 }
 
 /** Einlage, Entnahme oder Erstattung eines Gesellschafters. */

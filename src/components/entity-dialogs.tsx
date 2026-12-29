@@ -2,6 +2,7 @@ import { Plus, Pencil, Repeat } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { acquisitionTotals, suggestedAfaBasis } from "@/lib/acquisition-costs";
 import { requireUser } from "@/lib/rbac";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
@@ -68,6 +69,8 @@ type PropertyData = {
   afaStart?: Date | null;
   afaRate?: string;
   afaDegressive?: boolean;
+  /** Vorschlag (Kaufpreis + Erwerbsnebenkosten ohne Finanzierung) × Gebäudeanteil; nur Hinweis */
+  afaSuggestion?: number | null;
   landlordId?: string | null;
   rentCapPercent?: number;
 };
@@ -91,8 +94,15 @@ async function monthOptions() {
 }
 
 /** AfA-Felder eines Objekts für PropertyDialog (#103). */
-export function propertyTaxData(p: { buildYear: number | null; afaBasis: unknown; afaStart: Date | null; afaRate: unknown; afaDegressive: boolean }) {
+export function propertyTaxData(
+  p: { buildYear: number | null; afaBasis: unknown; afaStart: Date | null; afaRate: unknown; afaDegressive: boolean; purchasePrice?: unknown; purchaseCosts?: unknown; buildingSharePct?: unknown },
+  acquisitionCosts?: { kind: string; amount: unknown }[],
+) {
+  const price = p.purchasePrice != null ? Number(p.purchasePrice) : null;
+  const totals = acquisitionTotals(acquisitionCosts ?? [], p.purchaseCosts != null ? Number(p.purchaseCosts) : null);
   return {
+    // nur mit geladenen Posten, sonst fehlten die Nebenkosten im Vorschlag
+    afaSuggestion: acquisitionCosts ? suggestedAfaBasis(price, totals.capitalized, p.buildingSharePct != null ? Number(p.buildingSharePct) : null) : null,
     buildYear: p.buildYear,
     afaBasis: p.afaBasis != null ? String(p.afaBasis) : undefined,
     afaStart: p.afaStart,
@@ -207,6 +217,11 @@ export async function PropertyDialog({
         <TextField name="buildYear" label={t("tax.buildYear")} type="number" step="1" required={false} defaultValue={property?.buildYear != null ? String(property.buildYear) : undefined} />
         <TextField name="afaRate" label={t("tax.afaRate")} type="number" step="0.01" required={false} defaultValue={property?.afaRate} />
       </div>
+      {property?.afaSuggestion != null && (
+        <p className="text-xs text-muted-foreground" data-testid="afa-suggestion">
+          {t("tax.afaSuggestion", { amount: property.afaSuggestion.toLocaleString(await getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
+        </p>
+      )}
       <SelectField
         name="afaDegressive"
         label={t("tax.afaMethod")}

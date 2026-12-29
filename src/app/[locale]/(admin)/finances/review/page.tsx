@@ -48,6 +48,7 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
         : p.expenseRule ? [t("review.ruleHit", { name: p.expenseRule.name })] : []),
       ...p.measureCosts.map((c) => `${t("review.measure")}: ${c.measure.title}${p.measureCosts.length > 1 || parts.length > 1 ? `: ${m(Number(c.amount))}` : ""}`),
       ...(p.partnerEntry ? [`${t(`partners.type.${p.partnerEntry.type}`)} · ${person(p.partnerEntry.partner.person)}`] : []),
+      ...(p.acquisitionCost ? [`${t(`acquisitionKind.${p.acquisitionCost.kind}`)} · ${p.acquisitionCost.property.name}`] : []),
       ...(p.transferAccount ? [`${t("review.transfer")}: ${p.transferAccount.name}`] : []),
     ];
   };

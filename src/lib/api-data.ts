@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { acquisitionTotals, suggestedAfaBasis } from "@/lib/acquisition-costs";
 import { accountLabel } from "@/lib/cost-account";
 import { contentSnippet } from "@/lib/search-snippet";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
@@ -33,6 +34,7 @@ export async function getProperty(tenantId: string, id: string) {
     include: {
       buildings: { include: { units: true } }, subcommunities: { select: { id: true, name: true, units: { select: { id: true } } } },
       landParcels: { orderBy: { createdAt: "asc" } }, landEntries: { orderBy: [{ section: "asc" }, { createdAt: "asc" }] }, acquisition: true,
+      acquisitionCosts: { orderBy: { date: "asc" } },
     },
   });
   if (!p) return null;
@@ -68,6 +70,18 @@ export async function getProperty(tenantId: string, id: string) {
       id: p.acquisition.id, type: p.acquisition.type, notary: p.acquisition.notary, deedNo: p.acquisition.deedNo, deedDate: day(p.acquisition.deedDate),
       possessionDate: day(p.acquisition.possessionDate), documentId: p.acquisition.documentId, note: p.acquisition.note,
     },
+    // Kauf: Preis, Gebäudeanteil, Erwerbsnebenkosten (acquisition-cost) und AfA-Vorschlag
+    purchase: (() => {
+      const price = num(p.purchasePrice);
+      const totals = acquisitionTotals(p.acquisitionCosts, num(p.purchaseCosts));
+      const share = num(p.buildingSharePct);
+      return {
+        price, date: day(p.purchaseDate), buildingSharePct: share,
+        costs: p.acquisitionCosts.map((x) => ({ id: x.id, kind: x.kind, date: day(x.date), amount: num(x.amount), note: x.note, paymentId: x.paymentId })),
+        costsTotal: totals.total, capitalized: totals.capitalized, financing: totals.financing,
+        afaSuggestion: suggestedAfaBasis(price, totals.capitalized, share),
+      };
+    })(),
   };
 }
 
