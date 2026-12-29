@@ -91,6 +91,16 @@ export function CrudDialog({
         >
           {children}
           {!state.ok && state.error && <p className="text-sm text-destructive">{state.error}</p>}
+          {!state.ok && state.confirm && (
+            <div className="space-y-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm" role="alert" data-testid="dialog-confirm">
+              <p>{state.confirm}</p>
+              <label className="flex items-center gap-2 font-medium">
+                {/* key: neue Rückfrage muss neu bestätigt werden */}
+                <input key={state.confirm} type="checkbox" name="confirm" value={state.confirm} required className="size-4" />
+                {t("saveAnyway")}
+              </label>
+            </div>
+          )}
           <DialogFooter>
             {extraActions}
             <Button type="submit" disabled={pending}>

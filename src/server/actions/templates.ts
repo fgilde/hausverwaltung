@@ -28,7 +28,7 @@ export async function updateTemplate(_p: ActionState, fd: FormData): Promise<Act
   const id = String(fd.get("id") ?? "");
   const r = parseTemplate(fd);
   if (!r.data) return { error: r.error };
-  await prisma.template.updateMany({ where: { id, tenantId: user.tenantId }, data: r.data });
+  await prisma.template.updateMany({ where: { id, tenantId: user.tenantId }, data: { ...r.data, subject: r.data.subject ?? null } });
   revalidatePath("/", "layout");
   return { ok: true };
 }

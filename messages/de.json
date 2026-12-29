@@ -17,6 +17,7 @@
     "madeBy": "Entwickelt von"
   },
   "common": {
+    "saveAnyway": "Trotzdem speichern",
     "search": "Suchen",
     "loading": "Lädt…",
     "save": "Speichern",
@@ -488,6 +489,9 @@
     "WAERME": "Wärme"
   },
   "leases": {
+    "overlapUntil": "Überschneidet sich mit dem Vertrag von {names} ({from} – {to}).",
+    "overlapOpen": "Überschneidet sich mit dem Vertrag von {names} (seit {from}, unbefristet).",
+    "stepsDropped": "{count, plural, one {# offene Mietstufe} other {# offene Mietstufen}} nach dem Vertragsende {count, plural, one {wird} other {werden}} gelöscht.",
     "title": "Mietverträge",
     "subtitle": "Verträge, Miete, Anpassungen und Kaution",
     "new": "Neuer Vertrag",

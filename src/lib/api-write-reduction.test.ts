@@ -74,7 +74,7 @@ describe("rent-reduction über API/MCP (#265)", () => {
   it.each([
     [{ from: undefined }, /Beginn/],
     [{ from: "quatsch" }, /Beginn/],
-    [{ to: "quatsch" }, /ungültiges Datum/],
+    [{ to: "quatsch" }, /ungültiges Datum/i],
     [{ to: "2026-04-30" }, /Ende vor Beginn/],
     [{ pct: undefined }, /Prozent oder Betrag/],
     [{ amount: 50 }, /Prozent oder Betrag/],

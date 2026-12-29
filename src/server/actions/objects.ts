@@ -58,7 +58,7 @@ export async function updateProperty(_p: ActionState, fd: FormData): Promise<Act
   if (!(await landlordValid(user.tenantId, r.data.landlordId))) return fail("Person nicht gefunden");
   await prisma.property.updateMany({
     where: { id, tenantId: user.tenantId },
-    data: { ...r.data, custom: pickCustom(entries) },
+    data: { ...r.data, totalArea: r.data.totalArea ?? null, feeValue: r.data.feeValue ?? 0, custom: pickCustom(entries) },
   });
   await audit(user, "UPDATE", "Property", id, r.data.name);
   return done();
@@ -146,7 +146,7 @@ export async function updateUnit(_p: ActionState, fd: FormData): Promise<ActionS
   const entries = Object.fromEntries(fd);
   const r = unitUpdateSchema.safeParse(entries);
   if (!r.success) return fail(r.error.issues[0]?.message);
-  await prisma.unit.updateMany({ where: { id, tenantId: user.tenantId }, data: { ...r.data, custom: pickCustom(entries) } });
+  await prisma.unit.updateMany({ where: { id, tenantId: user.tenantId }, data: { ...r.data, rooms: r.data.rooms ?? null, heatingArea: r.data.heatingArea ?? null, mea: r.data.mea ?? null, custom: pickCustom(entries) } });
   return done();
 }
 
