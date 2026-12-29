@@ -62,16 +62,28 @@ export async function deleteContractor(fd: FormData): Promise<void> {
 }
 
 // --- Ticket ---
-/** Haus eines Tickets (nur ohne Wohnung, mit Wohnung zählt deren Haus): muss zum Objekt gehören. Fehlertext oder null. */
-const ticketBuildingError = (tenantId: string, d: { propertyId?: string; buildingId?: string; unitId?: string }) =>
-  d.unitId ? null : recordBuildingError(tenantId, d.propertyId, d.buildingId);
+/**
+ * Objekt, Haus, Wohnung, Handwerker und Bearbeiter müssen zum Mandanten gehören; das Haus zum Objekt.
+ * Mit Wohnung zählt deren Haus (buildingId entfällt). Fehlertext oder null.
+ */
+async function ticketRefsError(tenantId: string, d: { propertyId?: string; buildingId?: string; unitId?: string; contractorId?: string; assigneeId?: string }) {
+  if (d.propertyId && !(await prisma.property.count({ where: { id: d.propertyId, tenantId } }))) return "Objekt nicht gefunden";
+  if (d.unitId && !(await prisma.unit.count({ where: { id: d.unitId, tenantId, ...(d.propertyId ? { building: { propertyId: d.propertyId } } : {}) } }))) return "Einheit nicht gefunden";
+  if (!d.unitId && d.buildingId) {
+    const err = await recordBuildingError(tenantId, d.propertyId, d.buildingId);
+    if (err) return err;
+  }
+  if (d.contractorId && !(await prisma.contractor.count({ where: { id: d.contractorId, tenantId } }))) return "Handwerker nicht gefunden";
+  if (d.assigneeId && !(await prisma.user.count({ where: { id: d.assigneeId, tenantId } }))) return "Bearbeiter nicht gefunden";
+  return null;
+}
 
 export async function createTicket(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   const r = ticketCreateSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  const buildingError = await ticketBuildingError(user.tenantId, r.data);
-  if (buildingError) return fail(buildingError);
+  const refsError = await ticketRefsError(user.tenantId, r.data);
+  if (refsError) return fail(refsError);
   const created = await prisma.ticket.create({
     data: {
       tenantId: user.tenantId,
@@ -96,8 +108,8 @@ export async function updateTicket(_p: ActionState, fd: FormData): Promise<Actio
   const id = String(fd.get("id") ?? "");
   const r = ticketUpdateSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  const buildingError = await ticketBuildingError(user.tenantId, r.data);
-  if (buildingError) return fail(buildingError);
+  const refsError = await ticketRefsError(user.tenantId, r.data);
+  if (refsError) return fail(refsError);
   const before = await prisma.ticket.findFirst({
     where: { id, tenantId: user.tenantId },
     select: { status: true, reporterId: true, visitAt: true, reporter: { select: { email: true } } },
@@ -181,8 +193,11 @@ export async function createMaintenance(_p: ActionState, fd: FormData): Promise<
   if (!prop) return fail("Objekt nicht gefunden");
   const buildingError = await recordBuildingError(user.tenantId, r.data.propertyId, r.data.buildingId);
   if (buildingError) return fail(buildingError);
+  const contractorId = nn(r.data.contractorId);
+  if (contractorId && !(await prisma.contractor.findFirst({ where: { id: contractorId, tenantId: user.tenantId }, select: { id: true } })))
+    return fail("Handwerker nicht gefunden");
   await prisma.maintenanceContract.create({
-    data: { ...r.data, tenantId: user.tenantId, contractorId: nn(r.data.contractorId) },
+    data: { ...r.data, tenantId: user.tenantId, contractorId },
   });
   return done();
 }

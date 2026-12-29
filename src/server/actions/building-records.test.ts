@@ -47,9 +47,11 @@ describe("Ticket", () => {
     expect(db.ticket.create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ buildingId: null, unitId: "w1" }) });
   });
 
-  it("Haus eines anderen Objekts: abgelehnt", async () => {
+  it("fremdes Haus, fremdes Objekt, fremder Handwerker oder Bearbeiter: abgelehnt", async () => {
     expect((await createTicket({}, form({ ...ticket, buildingId: "fremd" }))).error).toMatch(/Gebäude/);
-    expect((await updateTicket({}, form({ ...ticket, id: "tk1", status: "OFFEN", buildingId: "fremd" }))).error).toMatch(/Gebäude/);
+    expect((await createTicket({}, form({ ...ticket, propertyId: "anderer-mandant" }))).error).toMatch(/Objekt/);
+    expect((await createTicket({}, form({ ...ticket, contractorId: "c-fremd" }))).error).toMatch(/Handwerker/);
+    expect((await updateTicket({}, form({ ...ticket, id: "tk1", status: "OFFEN", assigneeId: "u-fremd" }))).error).toMatch(/Bearbeiter/);
     expect(db.ticket.create).not.toHaveBeenCalled();
     expect(db.ticket.updateMany).not.toHaveBeenCalled();
   });
