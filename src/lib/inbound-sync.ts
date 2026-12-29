@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { fetchInbox, isImapConfigured, type FetchedMail } from "@/lib/adapters/imap";
+import { deleteFromInbox, fetchInbox, isImapConfigured, type FetchedMail } from "@/lib/adapters/imap";
 import { dedupKey, matchPersonId, clampAttachMaxMb, isReplySubject, normalizeSubject, threadKey } from "@/lib/inbound";
 import { saveFile } from "@/lib/storage";
 
@@ -53,6 +53,29 @@ export async function findThread(tenantId: string, m: FetchedMail): Promise<stri
  * lastInboundSyncAt. Gemeinsam genutzt vom manuellen Button und vom Auto-Sync.
  * Ohne Server-/Auth-Bezug, damit auch der Hintergrund-Job ihn aufrufen kann.
  */
+/**
+ * In HaVeWa gelöschte Mails: je nach Einstellung auch im Postfach löschen (Standard) oder dort lassen.
+ * Gemerkt werden sie immer, damit der Abruf sie nicht zurückholt, auch wenn das Postfach gerade nicht
+ * erreichbar ist. Liefert die Fehlermeldung des Postfachs oder null.
+ */
+export async function forgetInbound(tenantId: string, messageIds: string[]): Promise<string | null> {
+  if (!messageIds.length) return null;
+  await prisma.inboundEmailDeleted.createMany({ data: messageIds.map((messageId) => ({ tenantId, messageId })), skipDuplicates: true });
+  const t = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { imapHost: true, imapPort: true, imapUser: true, imapPassword: true, imapSecure: true, imapMailbox: true, imapDeleteRemote: true },
+  });
+  if (t && !t.imapDeleteRemote) return null;
+  const cfg = { host: t?.imapHost, port: t?.imapPort, user: t?.imapUser, password: t?.imapPassword, secure: t?.imapSecure, mailbox: t?.imapMailbox };
+  if (!isImapConfigured(cfg)) return null;
+  try {
+    await deleteFromInbox(cfg, messageIds);
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : "Löschen im Postfach fehlgeschlagen";
+  }
+}
+
 export async function syncTenantInbox(tenantId: string): Promise<InboundSyncResult> {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
@@ -93,6 +116,8 @@ export async function syncTenantInbox(tenantId: string): Promise<InboundSyncResu
       select: { id: true },
     });
     if (exists) continue;
+    // in HaVeWa gelöscht: nicht wieder anlegen
+    if (await prisma.inboundEmailDeleted.findUnique({ where: { tenantId_messageId: { tenantId, messageId: key } }, select: { id: true } })) continue;
     const personId = matchPersonId(m.fromAddress, persons);
     if (personId) matched++;
     const mail = await prisma.inboundEmail.create({

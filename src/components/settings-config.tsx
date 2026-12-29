@@ -82,6 +82,7 @@ export function SettingsConfig({
     intervalMin: number;
     attachments: boolean;
     attachMaxMb: number;
+    deleteRemote: boolean;
     lastSyncAt: string | null;
   };
   section?: "ai" | "smtp" | "imap";
@@ -246,6 +247,22 @@ export function SettingsConfig({
             <Field name="imapAttachMaxMb" label={t("attachMaxMb")} type="number" defaultValue={imap.attachMaxMb ?? 10} />
           </div>
           <p className="text-xs text-muted-foreground">{t("attachHint")}</p>
+          <div className="space-y-1.5">
+            <Label htmlFor="imapDeleteRemote">{t("deleteMode")}</Label>
+            <select
+              id="imapDeleteRemote"
+              name="imapDeleteRemote"
+              defaultValue={imap.deleteRemote ? "true" : "false"}
+              className={cn(
+                "flex h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm shadow-xs",
+                "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none dark:bg-input/30",
+              )}
+              data-testid="imap-delete-mode"
+            >
+              <option value="true">{t("deleteRemote")}</option>
+              <option value="false">{t("deleteLocal")}</option>
+            </select>
+          </div>
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={imSaving}>{t("save")}</Button>
             <Feedback state={imSave} okLabel={t("saved")} />

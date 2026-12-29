@@ -255,6 +255,9 @@
     "autoSyncHint": "Busca novos e-mails em segundo plano neste intervalo (de 5 a 1440 minutos; padrão 30).",
     "lastSync": "Última sincronização",
     "attachSave": "Salvar anexos",
+    "deleteLocal": "só no HaVeWa, caixa postal inalterada",
+    "deleteRemote": "excluir também na caixa postal (lixeira)",
+    "deleteMode": "Excluir e-mail no HaVeWa",
     "attachMaxMb": "Tamanho máx. por anexo (MB)",
     "attachHint": "Os anexos são salvos junto ao e-mail, independentemente do remetente (1 a 50 MB por arquivo, no máximo 20 por e-mail, imagens incorporadas são ignoradas). Eles só vão para o arquivo de documentos quando você os importa a partir do e-mail."
   },

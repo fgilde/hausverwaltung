@@ -264,6 +264,7 @@ export async function updateImapConfig(_p: ActionState, fd: FormData): Promise<A
       imapSyncIntervalMin: clampSyncInterval(Number(fd.get("imapSyncIntervalMin"))),
       imapAttachments: fd.get("imapAttachments") === "on",
       imapAttachMaxMb: clampAttachMaxMb(Number(fd.get("imapAttachMaxMb"))),
+      imapDeleteRemote: String(fd.get("imapDeleteRemote")) !== "false",
       ...(password ? { imapPassword: password } : {}),
     },
   });
