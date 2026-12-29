@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { addressLine, buildingAddress } from "@/lib/building-address";
 import { requireRole, requireWriter, type SessionUser } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { encryptSecret } from "@/lib/crypto";
@@ -157,7 +158,7 @@ export async function letterWohnungsgeber(_p: ActionState, fd: FormData): Promis
     subject: "Ihre Wohnungsgeberbestätigung",
     body:
       `${await tenantGreeting(user.tenantId, lease.renters.map((r) => r.person))},\n\nanbei erhalten Sie die Wohnungsgeberbestätigung für Ihre Wohnung ` +
-      `${property.street}, ${property.zip} ${property.city} (${lease.unit.label}). ` +
+      `${addressLine(buildingAddress(lease.unit.building))} (${lease.unit.label}). ` +
       `Bitte legen Sie sie bei der Anmeldung beim Bürgeramt vor.\n\nMit freundlichen Grüßen\n${property.tenant.name}`,
     ...(await placeAndDate(user.tenantId)), attachmentIds: [doc.id],
   });
@@ -470,7 +471,7 @@ export async function requestRentIncrease(_p: ActionState, fd: FormData): Promis
     names: renters.map((p) => `${p.firstName} ${p.lastName}`.trim()).join(", "),
     greeting: await tenantGreeting(user.tenantId, renters),
     unit: lease.unit.label,
-    property: `${property.name}, ${property.street}, ${property.zip} ${property.city}`,
+    property: `${property.name}, ${addressLine(buildingAddress(lease.unit.building))}`,
     oldRent: money(Number(lease.rentCold), "de", currency, true),
     newRent: money(Number(adj.newRentCold), "de", currency, true),
     reason: adj.reason ?? "",

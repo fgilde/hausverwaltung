@@ -9,6 +9,7 @@ import { deleteDocumentStorage } from "@/lib/document-file";
 import { parseDecimal, type ActionState } from "@/lib/schemas";
 import { MEASURE_KINDS, MEASURE_TAX, parseFeatures } from "@/lib/unit-file";
 import { LOCATIONS } from "@/lib/rent-index";
+import { buildingInProperty } from "@/lib/building-scope";
 
 const str = (v: FormDataEntryValue | null) => String(v ?? "").trim();
 const day = (v: FormDataEntryValue | null) => {
@@ -21,8 +22,8 @@ function done(): ActionState {
   revalidatePath("/", "layout");
   return { ok: true };
 }
-/** Akte einer Einheit (unitId) oder des Hauses (propertyId, Hausakte). */
-type Scope = { unitId: string | null; propertyId: string };
+/** Akte einer Einheit (unitId) oder des Hauses (propertyId, Hausakte; mit buildingId nur dieses Gebäudes). */
+type Scope = { unitId: string | null; propertyId: string; buildingId: string | null };
 async function scopeOf(tenantId: string, fd: FormData): Promise<Scope | null> {
   const unitId = str(fd.get("unitId"));
   if (unitId) {
@@ -30,13 +31,17 @@ async function scopeOf(tenantId: string, fd: FormData): Promise<Scope | null> {
       where: { id: unitId, tenantId },
       select: { id: true, building: { select: { propertyId: true } } },
     });
-    return u ? { unitId: u.id, propertyId: u.building.propertyId } : null;
+    return u ? { unitId: u.id, propertyId: u.building.propertyId, buildingId: null } : null;
   }
   const p = await prisma.property.findFirst({
     where: { id: str(fd.get("propertyId")), tenantId },
     select: { id: true },
   });
-  return p ? { unitId: null, propertyId: p.id } : null;
+  if (!p) return null;
+  // Gebäude muss zum Objekt gehören
+  const buildingId = str(fd.get("buildingId")) || null;
+  if (buildingId && !(await buildingInProperty(tenantId, p.id, buildingId))) return null;
+  return { unitId: null, propertyId: p.id, buildingId };
 }
 
 /** Ausstattung der Einheit bzw. des Hauses speichern (am Haus auch die Wohnlage). */
@@ -56,6 +61,11 @@ export async function saveFeatures(
       where: { id: scope.unitId },
       data: { features: f as Prisma.InputJsonValue },
     });
+    return done();
+  }
+  // Hausakte eines Gebäudes: eigene Ausstattung und Energieausweis; die Wohnlage bleibt am Objekt
+  if (scope.buildingId) {
+    await prisma.building.update({ where: { id: scope.buildingId }, data: { features: f as Prisma.InputJsonValue } });
     return done();
   }
   const wohnlage = str(fd.get("wohnlage"));
@@ -126,6 +136,8 @@ export async function saveMeasure(
     spreadYears: spread,
     modernization: fd.get("modernization") === "1",
     note: str(fd.get("note")) || null,
+    // Maßnahme am Haus: Gebäude (Objekt mit mehreren Häusern); Maßnahmen einer Wohnung gehören zu deren Haus
+    ...(scope.unitId ? {} : { buildingId: scope.buildingId }),
   };
   if (id) {
     const r = await prisma.unitMeasure.updateMany({
@@ -268,6 +280,7 @@ export async function uploadUnitPhotos(
         tenantId: user.tenantId,
         propertyId: scope.propertyId,
         unitId: scope.unitId,
+        ...(scope.unitId ? {} : { buildingId: scope.buildingId }),
         category: "FOTO",
         coverPhoto: true,
       },
@@ -278,6 +291,7 @@ export async function uploadUnitPhotos(
         tenantId: user.tenantId,
         propertyId: scope.propertyId,
         unitId: scope.unitId,
+        buildingId: scope.unitId ? null : scope.buildingId,
         measureId,
         category: plan ? "GRUNDRISS" : "FOTO",
         name: f.name.slice(0, 200),
@@ -302,7 +316,7 @@ export async function addMeasureFiles(_p: ActionState, fd: FormData): Promise<Ac
   const user = await requireWriter();
   const category = MEASURE_FILE_KINDS.find((k) => k === str(fd.get("category")));
   if (!category) return { error: "Ungültige Auswahl" };
-  const m = await prisma.unitMeasure.findFirst({ where: { id: str(fd.get("measureId")), tenantId: user.tenantId }, select: { id: true, unitId: true, propertyId: true } });
+  const m = await prisma.unitMeasure.findFirst({ where: { id: str(fd.get("measureId")), tenantId: user.tenantId }, select: { id: true, unitId: true, propertyId: true, buildingId: true } });
   if (!m) return { error: "Maßnahme nicht gefunden" };
   const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) return { error: "Bitte Dateien wählen" };
@@ -314,7 +328,7 @@ export async function addMeasureFiles(_p: ActionState, fd: FormData): Promise<Ac
   for (const f of files)
     await prisma.document.create({
       data: {
-        tenantId: user.tenantId, propertyId: m.propertyId, unitId: m.unitId, measureId: m.id, category,
+        tenantId: user.tenantId, propertyId: m.propertyId, unitId: m.unitId, buildingId: m.buildingId, measureId: m.id, category,
         name: f.name.slice(0, 200), mime: f.type, size: f.size, storageKey: await saveFile(Buffer.from(await f.arrayBuffer()), f.name),
         photoPhase: photo && ["VORHER", "NACHHER"].includes(phase) ? phase : null,
       },
@@ -334,7 +348,7 @@ export async function updatePhoto(fd: FormData): Promise<void> {
       prisma.document.updateMany({
         where: {
           tenantId: user.tenantId,
-          ...(doc.unitId ? { unitId: doc.unitId } : { propertyId: doc.propertyId, unitId: null }),
+          ...(doc.unitId ? { unitId: doc.unitId } : { propertyId: doc.propertyId, unitId: null, buildingId: doc.buildingId }),
           category: "FOTO",
         },
         data: { coverPhoto: false },

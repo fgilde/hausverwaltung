@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { formBuilding } from "@/server/building-form";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { appointmentSchema, type ActionState } from "@/lib/schemas";
@@ -26,10 +27,12 @@ export async function createAppointment(_p: ActionState, fd: FormData): Promise<
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
   const links = await resolveLinks(user.tenantId, fd, r.data.propertyId);
   if ("error" in links) return { error: links.error };
+  const building = await formBuilding(user.tenantId, fd, r.data.propertyId);
+  if ("error" in building) return { error: building.error };
 
   const appt = await prisma.appointment.create({
     data: {
-      ...r.data, tenantId: user.tenantId,
+      ...r.data, ...building.data, tenantId: user.tenantId,
       persons: { connect: links.persons.set }, documents: { connect: links.documents.set },
     },
   });
@@ -47,7 +50,10 @@ export async function updateAppointment(_p: ActionState, fd: FormData): Promise<
   if (!appt) return { error: "Termin nicht gefunden" };
   const links = await resolveLinks(user.tenantId, fd, r.data.propertyId);
   if ("error" in links) return { error: links.error };
-  await prisma.appointment.update({ where: { id: appt.id }, data: { ...r.data, ...links } });
+  const building = await formBuilding(user.tenantId, fd, r.data.propertyId);
+  if ("error" in building) return { error: building.error };
+  // anderes Objekt ohne Hausangabe: das bisherige Haus gehört nicht dazu
+  await prisma.appointment.update({ where: { id: appt.id }, data: { ...r.data, ...("buildingId" in building.data ? building.data : { buildingId: null }), ...links } });
   await audit(user, "UPDATE", "Appointment", id, r.data.title);
   revalidatePath("/", "layout");
   return { ok: true };

@@ -15,12 +15,14 @@ import { saveContract } from "@/server/actions/contracts";
 import { CONTRACT_KINDS, noticeDeadline } from "@/lib/contracts";
 import { accountOptions } from "@/lib/cost-account";
 import { loadCostTypes } from "@/server/cost-types";
+import { BuildingField } from "@/components/building-field";
+import { buildingOptions } from "@/server/building-options";
 
 type Opt = { value: string; label: string };
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : undefined);
 
 export type ContractEdit = {
-  id: string; kind: string; name: string; propertyId: string | null; contractorId: string | null; customerNo: string | null; contractNo: string | null;
+  id: string; kind: string; name: string; propertyId: string | null; buildingId?: string | null; contractorId: string | null; customerNo: string | null; contractNo: string | null;
   iban: string | null; amount: unknown; interval: number | null; startDate: Date | null; endDate: Date | null; noticeMonths: number | null;
   accountChoice: string | null; note: string | null; active: boolean;
 };
@@ -28,11 +30,12 @@ export type ContractEdit = {
 /** Vertrag anlegen bzw. bearbeiten. */
 export async function ContractDialog({ tenantId, contract, propertyId }: { tenantId: string; contract?: ContractEdit; propertyId?: string }) {
   const t = await getTranslations();
-  const [properties, contractors, accounts, types] = await Promise.all([
+  const [properties, contractors, accounts, types, buildings] = await Promise.all([
     prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.contractor.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true, trade: true } }),
     prisma.costAccount.findMany({ where: { tenantId }, select: { id: true, number: true, name: true, costType: true, active: true } }),
     loadCostTypes(tenantId),
+    buildingOptions(tenantId, { propertyId: contract?.propertyId ?? propertyId }),
   ]);
   const none: Opt = { value: "", label: t("keys.none") };
   return (
@@ -65,6 +68,7 @@ export async function ContractDialog({ tenantId, contract, propertyId }: { tenan
       </div>
       <div className="grid grid-cols-2 gap-3">
         <SelectField name="propertyId" label={t("units.property")} options={[none, ...properties.map((p) => ({ value: p.id, label: p.name }))]} defaultValue={contract?.propertyId ?? propertyId ?? ""} />
+        <BuildingField buildings={buildings} defaultValue={contract?.buildingId} />
         <SelectField
           name="contractorId"
           label={t("contracts.provider")}
@@ -110,6 +114,10 @@ export async function ContractDialog({ tenantId, contract, propertyId }: { tenan
   );
 }
 
+/** Objekt, bei einem Haus „Objekt · Haus“ (Objekt mit mehreren Häusern). */
+const placeName = (property: string | null | undefined, building: string | null | undefined) =>
+  property ? (building ? `${property} · ${building}` : property) : null;
+
 type Row = {
   key: string; kind: string; name: string; sub: string | null; property: string | null; provider: string | null;
   amount: number | null; per: string | null; end: Date | null; notice: Date | null; next: Date | null; href: string; active: boolean; payments: number;
@@ -128,23 +136,23 @@ export async function ContractsList({ tenantId, propertyId, kind, canWrite }: { 
   const [contracts, insurances, maintenance] = await Promise.all([
     prisma.contract.findMany({
       where,
-      include: { property: { select: { name: true } }, contractor: { select: { name: true } }, _count: { select: { payments: true } } },
+      include: { property: { select: { name: true } }, building: { select: { name: true } }, contractor: { select: { name: true } }, _count: { select: { payments: true } } },
     }),
-    prisma.insurance.findMany({ where, include: { property: { select: { name: true } } } }),
-    prisma.maintenanceContract.findMany({ where, include: { property: { select: { name: true } }, contractor: { select: { name: true } } } }),
+    prisma.insurance.findMany({ where, include: { property: { select: { name: true } }, building: { select: { name: true } } } }),
+    prisma.maintenanceContract.findMany({ where, include: { property: { select: { name: true } }, building: { select: { name: true } }, contractor: { select: { name: true } } } }),
   ]);
   const rows: Row[] = [
     ...contracts.map((c) => ({
-      key: c.id, kind: c.kind, name: c.name, sub: c.customerNo ? `${t("contracts.customerNo")} ${c.customerNo}` : null, property: c.property?.name ?? null,
+      key: c.id, kind: c.kind, name: c.name, sub: c.customerNo ? `${t("contracts.customerNo")} ${c.customerNo}` : null, property: placeName(c.property?.name, c.building?.name),
       provider: c.contractor?.name ?? null, amount: c.amount == null ? null : Number(c.amount), per: c.interval ? t(`contracts.every.${c.interval}`) : null,
       end: c.endDate, notice: c.endDate ? noticeDeadline(c.endDate, c.noticeMonths) : null, next: null, href: `/contracts/${c.id}`, active: c.active, payments: c._count.payments,
     })),
     ...insurances.map((i) => ({
-      key: i.id, kind: "VERSICHERUNG", name: t(`insuranceType.${i.type}`), sub: i.policyNo, property: i.property.name, provider: i.insurer,
+      key: i.id, kind: "VERSICHERUNG", name: t(`insuranceType.${i.type}`), sub: i.policyNo, property: placeName(i.property.name, i.building?.name), provider: i.insurer,
       amount: Number(i.premium), per: t("contracts.every.12"), end: i.endDate, notice: null, next: null, href: "/insurance", active: !i.endDate || i.endDate >= new Date(), payments: 0,
     })),
     ...maintenance.map((m) => ({
-      key: m.id, kind: "WARTUNG", name: m.title, sub: null, property: m.property.name, provider: m.contractor?.name ?? null,
+      key: m.id, kind: "WARTUNG", name: m.title, sub: null, property: placeName(m.property.name, m.building?.name), provider: m.contractor?.name ?? null,
       amount: null, per: t("contracts.everyN", { n: m.intervalMonths }), end: null, notice: null, next: m.nextDue, href: "/tickets", active: true, payments: 0,
     })),
   ]

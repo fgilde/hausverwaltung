@@ -645,7 +645,11 @@ function CostFields({ s, locale, currency }: { s: Selected; locale: string; curr
   const rest = splitRest(s.amount, amounts.map((x) => x ?? 0));
 
   const { account, place } = lines[0];
-  const propertyId = place.startsWith("u:") ? o.properties.find((p) => p.units.some((u) => `u:${u.id}` === place))?.id : place.slice(2);
+  const propertyId = place.startsWith("u:")
+    ? o.properties.find((p) => p.units.some((u) => `u:${u.id}` === place))?.id
+    : place.startsWith("b:")
+      ? o.properties.find((p) => p.buildings.some((b) => `b:${b.id}` === place))?.id
+      : place.slice(2);
   const defaults = useMemo(() => accountDefaults(o.accounts, o.types, o.overrides.filter((x) => x.propertyId === propertyId)), [o, propertyId]);
   const d = defaults[account];
   const keyName = (enc: string | null | undefined) =>
@@ -674,6 +678,8 @@ function CostFields({ s, locale, currency }: { s: Selected; locale: string; curr
                 {o.properties.map((p) => (
                   <optgroup key={p.id} label={p.name}>
                     <option value={`p:${p.id}`}>{o.properties.length > 1 ? `${p.name} · ${t("review.wholeProperty")}` : t("review.wholeProperty")}</option>
+                    {/* nur Einheiten dieses Hauses (Objekt mit mehreren Häusern) */}
+                    {p.buildings.map((b) => <option key={b.id} value={`b:${b.id}`}>{t("review.onlyBuilding", { name: b.name })}</option>)}
                     {p.units.map((u) => <option key={u.id} value={`u:${u.id}`}>{u.label}</option>)}
                   </optgroup>
                 ))}

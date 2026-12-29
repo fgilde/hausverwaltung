@@ -10,6 +10,7 @@ import type { ActionState } from "@/lib/schemas";
 import { COST_TYPES, parseAccountChoice, type CostTypeKey } from "@/lib/cost-account";
 import { parseAmount } from "@/lib/transactions";
 import { parseKeyFields, type KeyFields } from "@/server/key-fields";
+import { costBuildingError } from "@/lib/building-scope";
 
 const fail = (msg?: string): ActionState => ({ error: msg ?? "Ungültige Eingabe" });
 const opt = z.string().trim().optional().transform((v) => v || null);
@@ -30,6 +31,7 @@ const ruleSchema = z
     expectedAmount: opt.transform((v) => (v ? Number(v.replace(",", ".")) : null)).refine((v) => v === null || Number.isFinite(v), "Ungültiger Betrag"),
     tolerancePct: opt.transform((v) => (v ? Number(v) : null)).refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 100), "Toleranz 0–100 %"),
     contractId: opt,
+    buildingId: opt, // nur Einheiten dieses Hauses (Objekt mit mehreren Häusern)
     active: z.string().optional().transform((v) => v !== "false"),
   })
   .refine((r) => r.matchIban || r.matchName || r.matchText, "Mindestens ein Erkennungsmerkmal angeben (IBAN, Empfänger oder Verwendungszweck)");
@@ -80,6 +82,8 @@ export async function saveExpenseRule(_p: ActionState, fd: FormData): Promise<Ac
     rest.expectedAmount = Math.round(parts.rows.reduce((s, x) => s + x.amount, 0) * 100) / 100;
   }
   if (!(await prisma.property.findFirst({ where: { id: rest.propertyId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Objekt nicht gefunden");
+  const buildingError = await costBuildingError(user.tenantId, rest.propertyId, rest.buildingId);
+  if (buildingError) return fail(buildingError);
   // Schlüssel: leer = beim Buchen laut Konto/Objekt, sonst fest an der Regel
   const fromAccount = !String(fd.get("method") ?? "");
   let keys: KeyFields = { method: "AREA", keyId: null, method2: null, key2Id: null, share1Pct: null };
@@ -131,7 +135,7 @@ export async function bookAnnualInvoice(_p: ActionState, fd: FormData): Promise<
   if (!rule) return fail("Regel nicht gefunden");
   await prisma.costEntry.create({
     data: {
-      tenantId: user.tenantId, propertyId: rule.propertyId, year: r.data.year, type: rule.costType, accountId: rule.accountId, amount: r.data.amount,
+      tenantId: user.tenantId, propertyId: rule.propertyId, buildingId: rule.buildingId, year: r.data.year, type: rule.costType, accountId: rule.accountId, amount: r.data.amount,
       ...(await ruleEntryData(user.tenantId, rule, r.data.amount)), note: r.data.note ?? `${rule.name} · Jahresrechnung ${r.data.year}`,
     },
   });

@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { InsuranceDialog } from "@/components/niche-dialogs";
+import { buildingOptions } from "@/server/building-options";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
 import { deleteInsurance, bookInsuranceAsCost } from "@/server/actions/niche";
@@ -26,12 +27,14 @@ export default async function InsurancePage() {
   const [insurances, properties] = await Promise.all([
     prisma.insurance.findMany({
       where: { tenantId },
-      include: { property: { select: { name: true } }, _count: { select: { documents: true } } },
+      include: { property: { select: { name: true } }, building: { select: { name: true } }, _count: { select: { documents: true } } },
       orderBy: [{ property: { name: "asc" } }, { type: "asc" }],
     }),
     prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));
+  // Gebäude nur bei Objekten mit mehreren Häusern; bei WEG grenzt die Untergemeinschaft ab
+  const buildingOpts = await buildingOptions(tenantId, { costs: true });
 
   return (
     <div className="space-y-6">
@@ -40,7 +43,7 @@ export default async function InsurancePage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t("insurance.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("insurance.subtitle")}</p>
         </div>
-        {propertyOpts.length > 0 && <InsuranceDialog properties={propertyOpts} />}
+        {propertyOpts.length > 0 && <InsuranceDialog properties={propertyOpts} buildings={buildingOpts} />}
       </div>
 
       <Card>
@@ -63,8 +66,11 @@ export default async function InsurancePage() {
               </TableHeader>
               <DataBody colSpan={7}>
                 {insurances.map((i) => (
-                  <DataRow key={i.id} sort={{ property: i.property.name, type: t(`insuranceType.${i.type}`), insurer: i.insurer, policy: i.policyNo, premium: Number(i.premium), end: i.endDate?.getTime() ?? null }} search={`${i.property.name} ${t(`insuranceType.${i.type}`)} ${i.insurer} ${i.policyNo ?? ""}`} filter={{ type: i.type }}>
-                    <TableCell className="font-medium">{i.property.name}</TableCell>
+                  <DataRow key={i.id} sort={{ property: `${i.property.name} ${i.building?.name ?? ""}`, type: t(`insuranceType.${i.type}`), insurer: i.insurer, policy: i.policyNo, premium: Number(i.premium), end: i.endDate?.getTime() ?? null }} search={`${i.property.name} ${i.building?.name ?? ""} ${t(`insuranceType.${i.type}`)} ${i.insurer} ${i.policyNo ?? ""}`} filter={{ type: i.type }}>
+                    <TableCell className="font-medium">
+                      {i.property.name}
+                      {i.building && <span className="block text-xs font-normal text-muted-foreground">{t("statements.onlyBuilding", { name: i.building.name })}</span>}
+                    </TableCell>
                     <TableCell>{t(`insuranceType.${i.type}`)}</TableCell>
                     <TableCell>{i.insurer}</TableCell>
                     <TableCell className="text-muted-foreground">{i.policyNo ?? t("common.none")}</TableCell>
@@ -88,7 +94,7 @@ export default async function InsurancePage() {
                         ) : null}
                         {/* Police, Beitragsrechnungen, Schadenschriftverkehr (#99) */}
                         <LinkedDocs link={`insurance:${i.id}`} count={i._count.documents} preset={{ propertyId: i.propertyId, category: "VERTRAG" }} />
-                        <InsuranceDialog properties={propertyOpts} insurance={{ ...i, premium: Number(i.premium) }} />
+                        <InsuranceDialog properties={propertyOpts} buildings={buildingOpts} insurance={{ ...i, premium: Number(i.premium) }} />
                         <DeleteButton action={deleteInsurance} id={i.id} />
                       </div>
                     </TableCell>

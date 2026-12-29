@@ -2,7 +2,8 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { computePropertyYield } from "@/server/yield";
 import { monthlyPrepaymentAt, rentColdAt } from "@/lib/rent-components";
-import { measureTotal, withHouseFeatures, type Features } from "@/lib/unit-file";
+import { buildingFeatures, measureTotal, withHouseFeatures, type Features } from "@/lib/unit-file";
+import { buildingAddress } from "@/lib/building-address";
 import { unitYield } from "@/lib/unit-yield";
 import type { ListingData } from "@/lib/listing";
 
@@ -37,7 +38,11 @@ export async function loadUnitDossier(tenantId: string, unitId: string, now = ne
   });
   if (!unit) return null;
   const property = unit.building.property;
-  const { features } = withHouseFeatures((unit.features as Features) ?? {}, (property.features as Features) ?? {});
+  // Haus der Wohnung: eigene Angaben des Gebäudes (Energieausweis, Anschrift, Baujahr), sonst die des Objekts
+  const house = buildingFeatures((unit.building.features as Features) ?? {}, (property.features as Features) ?? {}).features;
+  const { features } = withHouseFeatures((unit.features as Features) ?? {}, house);
+  const address = buildingAddress(unit.building);
+  const buildYear = unit.building.buildYear ?? property.buildYear;
   const area = Number(unit.area);
   const totalArea = property.buildings.reduce((s, b) => s + b.units.reduce((t, u) => t + Number(u.area), 0), 0);
 
@@ -67,10 +72,10 @@ export async function loadUnitDossier(tenantId: string, unitId: string, now = ne
     unitLabel: unit.label,
     area,
     rooms: unit.rooms != null ? Number(unit.rooms) : null,
-    street: property.street,
-    zip: property.zip,
-    city: property.city,
-    buildYear: property.buildYear,
+    street: address.street,
+    zip: address.zip,
+    city: address.city,
+    buildYear,
     features,
     rentCold: listingRent,
     prepayment: listingPrepay,
@@ -80,6 +85,8 @@ export async function loadUnitDossier(tenantId: string, unitId: string, now = ne
   return {
     unit,
     property,
+    address,
+    buildYear,
     features,
     current,
     renters: current?.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()) ?? [],

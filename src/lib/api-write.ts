@@ -13,7 +13,7 @@ import { syncCostAmount } from "@/lib/cost-booking-db";
 import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules } from "@/lib/scope-delete";
 import { sanitizeMailHtml } from "@/server/mail-sanitize";
 import { reductionError, type RentReductionLike } from "@/lib/rent-components";
-import { BUILDING_NOT_FOUND, BUILDING_ONLY_PROPERTY_METER, buildingInProperty, costBuildingError } from "@/lib/building-scope";
+import { BUILDING_NOT_FOUND, BUILDING_ONLY_PROPERTY_METER, BUILDING_ONLY_WITHOUT_UNIT, buildingInProperty, costBuildingError } from "@/lib/building-scope";
 
 // Generische, mandanten-gescopte Schreibschicht für REST-API + MCP.
 // Nutzt dieselben zod-Schemas wie die Server Actions (Feld-Whitelist, Enums,
@@ -42,7 +42,7 @@ type Def = {
 
 // Zuordnungen inkl. Vorgang (#99); PATCH löst mit null/"" eine Zuordnung
 const DOCUMENT_RELATIONS = {
-  propertyId: "property", unitId: "unit", personId: "person",
+  propertyId: "property", buildingId: "building", unitId: "unit", personId: "person",
   leaseId: "lease", ticketId: "ticket", maintenanceContractId: "maintenanceContract", insuranceId: "insurance", costEntryId: "costEntry",
   noteId: "note",
 };
@@ -96,7 +96,7 @@ export const REGISTRY: Record<string, Def> = {
   },
   // Mitmieter (#118): weitere Person an einen bestehenden Vertrag, gleiche Person nur einmal
   renter: { model: "renter", create: S.renterSchema, relations: { leaseId: "lease", personId: "person" } },
-  note: { model: "note", create: S.noteSchema, update: S.noteSchema, relations: { propertyId: "property", unitId: "unit", personId: "person", contractId: "contract", leaseId: "lease" } },
+  note: { model: "note", create: S.noteSchema, update: S.noteSchema, relations: { propertyId: "property", buildingId: "building", unitId: "unit", personId: "person", contractId: "contract", leaseId: "lease" } },
   occupancy: { model: "leaseOccupancy", create: S.occupancySchema, relations: { leaseId: "lease" }, upsertBy: ["leaseId", "validFrom"] },
   component: { model: "rentComponent", create: S.rentComponentSchema, relations: { leaseId: "lease" } },
   adjustment: { model: "rentAdjustment", create: S.rentAdjustmentSchema, relations: { leaseId: "lease" } },
@@ -130,18 +130,18 @@ export const REGISTRY: Record<string, Def> = {
   meeting: { model: "meeting", create: S.meetingCreateSchema, update: S.meetingUpdateSchema, relations: { propertyId: "property" } },
   agenda: { model: "agendaItem", create: S.agendaSchema, relations: { meetingId: "meeting" }, special: "agenda" },
   resolution: { model: "resolution", create: S.resolutionSchema, relations: { propertyId: "property", meetingId: "meeting", subcommunityId: "subcommunity" }, special: "resolution" },
-  appointment: { model: "appointment", create: S.appointmentSchema, update: S.appointmentSchema, relations: { propertyId: "property" } },
+  appointment: { model: "appointment", create: S.appointmentSchema, update: S.appointmentSchema, relations: { propertyId: "property", buildingId: "building" } },
   task: { model: "task", create: S.taskSchema, update: S.taskSchema },
   contractor: { model: "contractor", create: S.contractorSchema, update: S.contractorSchema },
   ticket: {
     model: "ticket",
     create: S.ticketCreateSchema,
     update: S.ticketUpdateSchema,
-    relations: { propertyId: "property", unitId: "unit", contractorId: "contractor" },
+    relations: { propertyId: "property", buildingId: "building", unitId: "unit", contractorId: "contractor" },
     special: "ticket",
   },
-  maintenance: { model: "maintenanceContract", create: S.maintenanceSchema, update: S.maintenanceSchema, relations: { propertyId: "property", contractorId: "contractor" } },
-  insurance: { model: "insurance", create: S.insuranceSchema, update: S.insuranceSchema, relations: { propertyId: "property" } },
+  maintenance: { model: "maintenanceContract", create: S.maintenanceSchema, update: S.maintenanceSchema, relations: { propertyId: "property", buildingId: "building", contractorId: "contractor" } },
+  insurance: { model: "insurance", create: S.insuranceSchema, update: S.insuranceSchema, relations: { propertyId: "property", buildingId: "building" } },
   "property-tax": { model: "propertyTax", create: S.propertyTaxSchema, relations: { propertyId: "property" }, upsertBy: ["propertyId"] },
   "land-parcel": { model: "landParcel", create: S.landParcelSchema, update: S.landParcelSchema, relations: { propertyId: "property" } },
   "land-register-entry": { model: "landRegisterEntry", create: S.landRegisterEntrySchema, update: S.landRegisterEntrySchema, relations: { propertyId: "property", documentId: "document" } },
@@ -237,7 +237,7 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   await checkRelations(p.tenantId, def.relations, data);
   const tenantId = p.tenantId;
   if (def.special === "costAccount") await accountNumberFree(tenantId, data.number as number | null);
-  if (entity === "cost" || entity === "meter") await checkBuilding(tenantId, entity, data.propertyId as string | undefined, data);
+  if (entity in BUILDING_SCOPE) await checkBuilding(tenantId, entity, data.propertyId as string | undefined, data);
 
   if (def.special === "user") {
     const bcrypt = (await import("bcryptjs")).default;
@@ -355,6 +355,11 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   if (def.special === "document") {
     const data = documentPatch(body ?? {});
     await checkRelations(p.tenantId, def.relations, data);
+    if (data.buildingId) {
+      const cur = await db.document.findFirst({ where: { id, tenantId: p.tenantId }, select: { propertyId: true, unitId: true } });
+      if (!cur) throw new ApiWriteError("Nicht gefunden", 404);
+      await checkBuilding(p.tenantId, "document", "propertyId" in data ? data.propertyId : cur.propertyId, { ...data, unitId: "unitId" in data ? data.unitId : cur.unitId });
+    }
     const res = await db.document.updateMany({ where: { id, tenantId: p.tenantId }, data });
     if (res.count === 0) throw new ApiWriteError("Nicht gefunden", 404);
     await audit(actorOf(p), "UPDATE", "Document", id, `API: ${Object.keys(data).join(", ")}`);
@@ -368,7 +373,7 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   const data = Object.fromEntries(Object.entries(parse(partialOf(def.update), out)).filter(([k]) => k in out));
   if (def.special === "cost" && body && "accountId" in body && !body.accountId) data.accountId = null; // Zuordnung lösen (#203)
   sanitizeHtmlFields(entity, data);
-  if ((entity === "cost" || entity === "meter") && body && "buildingId" in body && !body.buildingId) data.buildingId = null; // ganzes Objekt
+  if (entity in BUILDING_SCOPE && body && "buildingId" in body && !body.buildingId) data.buildingId = null; // ganzes Objekt
   await checkRelations(p.tenantId, def.relations, data);
   if (def.special === "costAccount" && "number" in data) await accountNumberFree(p.tenantId, data.number as number | null, id);
   const before = def.special === "cost"
@@ -382,10 +387,11 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   }
   // anderes Objekt: das bisherige Gebäude gehört nicht dazu
   if (before && data.propertyId && data.propertyId !== before.propertyId && !("buildingId" in data)) data.buildingId = null;
-  if ((entity === "cost" || entity === "meter") && data.buildingId) {
-    const cur = await db[def.model].findFirst({ where: { id, tenantId: p.tenantId }, select: { propertyId: true, ...(entity === "meter" ? { unitId: true } : {}) } });
+  if (entity in BUILDING_SCOPE && data.buildingId) {
+    const withUnit = BUILDING_SCOPE[entity] === "unit";
+    const cur = await db[def.model].findFirst({ where: { id, tenantId: p.tenantId }, select: { propertyId: true, ...(withUnit ? { unitId: true } : {}) } });
     if (!cur) throw new ApiWriteError("Nicht gefunden", 404);
-    await checkBuilding(p.tenantId, entity, (data.propertyId as string | undefined) ?? cur.propertyId, { ...data, unitId: cur.unitId });
+    await checkBuilding(p.tenantId, entity, (data.propertyId as string | undefined) ?? cur.propertyId, { ...data, unitId: "unitId" in data ? data.unitId : cur.unitId });
   }
   if (before && ("serviceStart" in data || "serviceEnd" in data)) {
     // Teil-Update: fehlende Grenze aus dem Bestand, damit nie nur eine gesetzt ist
@@ -458,13 +464,23 @@ async function syncReductions(tenantId: string, leaseId: string, before: RentRed
   await syncReductionCharges(tenantId, leaseId, before);
 }
 
-/** Gebäude einer Kostenposition bzw. eines Zählers am Objekt: muss zum selben Objekt gehören. */
+/**
+ * Entitäten mit Gebäude (Objekt mit mehreren Häusern). cost: wie Kostenposition (nicht bei WEG);
+ * unit: nur ohne Wohnung; plain: muss nur zum Objekt gehören.
+ */
+const BUILDING_SCOPE: Record<string, "cost" | "meter" | "unit" | "plain"> = {
+  cost: "cost", insurance: "cost", meter: "meter", ticket: "unit", note: "unit", document: "unit", maintenance: "plain", appointment: "plain",
+};
+
+/** Gebäude eines Datensatzes: muss zum selben Objekt gehören (Regeln je Entität siehe BUILDING_SCOPE). */
 async function checkBuilding(tenantId: string, entity: string, propertyId: string | null | undefined, data: Record<string, unknown>) {
   const buildingId = data.buildingId as string | null | undefined;
   if (!buildingId) return;
-  if (entity === "meter" && data.unitId) throw new ApiWriteError(`buildingId: ${BUILDING_ONLY_PROPERTY_METER}`, 400);
-  // Kosten: bei WEG über die Untergemeinschaft (subcommunityId), nicht über das Gebäude
-  const err = entity === "cost"
+  const kind = BUILDING_SCOPE[entity];
+  if (kind === "meter" && data.unitId) throw new ApiWriteError(`buildingId: ${BUILDING_ONLY_PROPERTY_METER}`, 400);
+  if (kind === "unit" && data.unitId) throw new ApiWriteError(`buildingId: ${BUILDING_ONLY_WITHOUT_UNIT}`, 400);
+  // Kosten/Versicherung: bei WEG über die Untergemeinschaft (subcommunityId), nicht über das Gebäude
+  const err = kind === "cost"
     ? await costBuildingError(tenantId, propertyId, buildingId)
     : (await buildingInProperty(tenantId, propertyId, buildingId)) ? null : BUILDING_NOT_FOUND;
   if (err) throw new ApiWriteError(`buildingId: ${err}`, 400);
@@ -522,14 +538,17 @@ export async function patchTicket(p: ApiPrincipal, id: string, body: Record<stri
   const parsed = parse(partialOf(S.ticketUpdateSchema), out);
   const data = Object.fromEntries(Object.entries(parsed).filter(([k]) => k in out && k !== "reporterMessage"));
   if ("visitAt" in body && !data.visitAt) data.visitAt = null;
+  if ("buildingId" in body && !body.buildingId) data.buildingId = null; // ganzes Objekt
   const message = parsed.reporterMessage as string | undefined;
   if (!Object.keys(data).length && !message) throw new ApiWriteError("Keine Felder zum Ändern", 400);
   await checkRelations(p.tenantId, REGISTRY.ticket.relations, data);
   const before = await db.ticket.findFirst({
     where: { id, tenantId: p.tenantId },
-    select: { title: true, status: true, visitAt: true, reporterId: true, reporter: { select: { email: true } } },
+    select: { title: true, status: true, visitAt: true, reporterId: true, reporter: { select: { email: true } }, propertyId: true, unitId: true },
   });
   if (!before) throw new ApiWriteError("Nicht gefunden", 404);
+  if (data.buildingId)
+    await checkBuilding(p.tenantId, "ticket", "propertyId" in data ? (data.propertyId as string) : before.propertyId, { ...data, unitId: "unitId" in data ? data.unitId : before.unitId });
   if (Object.keys(data).length) await db.ticket.updateMany({ where: { id, tenantId: p.tenantId }, data });
   const status = data.status && data.status !== before.status ? (data.status as TicketChange["status"]) : undefined;
   const visitAt = data.visitAt as Date | null | undefined;

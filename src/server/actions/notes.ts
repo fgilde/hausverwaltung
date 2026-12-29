@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { formBuilding } from "@/server/building-form";
 import { requireWriter } from "@/lib/rbac";
 import { noteSchema, type ActionState } from "@/lib/schemas";
 import { sanitizeMailHtml } from "@/server/mail-sanitize";
@@ -22,8 +23,11 @@ async function parseNote(fd: FormData, tenantId: string) {
     return { error: "Einheit nicht gefunden" };
   if (personId && !(await prisma.person.findFirst({ where: { id: personId, tenantId }, select: { id: true } })))
     return { error: "Person nicht gefunden" };
+  const building = await formBuilding(tenantId, fd, propertyId, unitId);
+  if ("error" in building) return { error: building.error };
   return {
     data: {
+      ...building.data,
       title: r.data.title,
       body: sanitizeMailHtml(r.data.body),
       pinned: r.data.pinned,

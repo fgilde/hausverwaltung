@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
+import { BuildingField } from "@/components/building-field";
 import { uploadDocument, updateDocument } from "@/server/actions/documents";
 import { DOCUMENT_CATEGORIES as CATS } from "@/lib/schemas";
 
@@ -14,6 +15,7 @@ type DocData = {
   name: string;
   category: string;
   propertyId: string | null;
+  buildingId?: string | null;
   unitId: string | null;
   personId: string | null;
   link?: string; // Vorgang "<art>:<id>" (#99)
@@ -21,6 +23,7 @@ type DocData = {
 
 export async function DocumentDialog({
   properties,
+  buildings = [],
   units,
   persons,
   doc,
@@ -28,13 +31,15 @@ export async function DocumentDialog({
   preset,
 }: {
   properties: Opt[];
+  /** Häuser (Objekt mit mehreren); nur ohne Wohnung */
+  buildings?: Opt[];
   units: Opt[];
   persons: Opt[];
   doc?: DocData; // gesetzt = Bearbeiten statt Hochladen
   /** Vorgänge zur Auswahl (#99) */
   links?: Opt[];
   /** Hochladen direkt am Vorgang (#99): Zuordnung fest, nur Datei/Name/Kategorie */
-  preset?: { link: string; propertyId?: string | null; unitId?: string | null; personId?: string | null; category?: string };
+  preset?: { link: string; propertyId?: string | null; buildingId?: string | null; unitId?: string | null; personId?: string | null; category?: string };
 }) {
   const t = await getTranslations();
   const catOpts = await getTranslations("documentCategory").then((tt) =>
@@ -91,6 +96,7 @@ export async function DocumentDialog({
           <input type="hidden" name="link" value={preset.link} />
           <input type="hidden" name="propertyId" value={preset.propertyId ?? ""} />
           <input type="hidden" name="unitId" value={preset.unitId ?? ""} />
+          {preset.buildingId && !preset.unitId && <input type="hidden" name="buildingId" value={preset.buildingId} />}
           <input type="hidden" name="personId" value={preset.personId ?? ""} />
         </>
       ) : (
@@ -109,6 +115,7 @@ export async function DocumentDialog({
             options={[{ value: "", label: t("documents.allProperties") }, ...properties]}
             defaultValue={doc?.propertyId ?? ""}
           />
+          <BuildingField buildings={buildings} defaultValue={doc?.buildingId} />
           <SelectField
             name="unitId"
             label={t("documents.unit")}
@@ -138,7 +145,7 @@ export async function LinkedDocs({
 }: {
   link: string;
   count: number;
-  preset?: { propertyId?: string | null; unitId?: string | null; personId?: string | null; category?: string };
+  preset?: { propertyId?: string | null; buildingId?: string | null; unitId?: string | null; personId?: string | null; category?: string };
 }) {
   const t = await getTranslations();
   return (

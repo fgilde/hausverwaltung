@@ -6,6 +6,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { CostDialog } from "@/components/cost-dialog";
 import { prisma } from "@/lib/prisma";
+import { buildingOptions } from "@/server/building-options";
 import { date, money } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
@@ -67,6 +68,7 @@ export default async function DocumentsPage({
       },
       include: {
         property: { select: { name: true } },
+        building: { select: { name: true } },
         unit: { select: { label: true } },
         person: { select: { firstName: true, lastName: true } },
       },
@@ -84,6 +86,7 @@ export default async function DocumentsPage({
   const unitOpts = units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` }));
   const personOpts = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}`.trim() }));
   const linkOpts = await documentLinkOptions(tenantId, locale, currency);
+  const buildingOpts = await buildingOptions(tenantId);
   const linkLabel = new Map(linkOpts.map((o) => [o.value, o.label]));
 
   return (
@@ -93,7 +96,7 @@ export default async function DocumentsPage({
           <h1 className="text-2xl font-semibold tracking-tight">{t("documents.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("documents.subtitle")}</p>
         </div>
-        <DocumentDialog properties={propertyOpts} units={unitOpts} persons={personOpts} links={linkOpts} />
+        <DocumentDialog properties={propertyOpts} buildings={buildingOpts} units={unitOpts} persons={personOpts} links={linkOpts} />
       </div>
       {link && sp.link && (
         <p className="flex items-center gap-2 text-sm">
@@ -177,6 +180,7 @@ export default async function DocumentsPage({
                 {documents.map((d) => {
                   const linked = [
                     d.property?.name,
+                    d.building?.name,
                     d.unit?.label,
                     d.person ? `${d.person.firstName} ${d.person.lastName}`.trim() : null,
                     linkLabel.get(documentLinkOf(d)),
@@ -231,6 +235,7 @@ export default async function DocumentsPage({
                           )}
                           <DocumentDialog
                             properties={propertyOpts}
+                            buildings={buildingOpts}
                             units={unitOpts}
                             persons={personOpts}
                             links={linkOpts}
@@ -239,6 +244,7 @@ export default async function DocumentsPage({
                               name: d.name,
                               category: d.category,
                               propertyId: d.propertyId,
+                              buildingId: d.buildingId,
                               unitId: d.unitId,
                               personId: d.personId,
                               link: documentLinkOf(d),

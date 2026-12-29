@@ -105,4 +105,17 @@ describe("Hausakte", () => {
     expect(withHouseFeatures({ energyClass: "C" }, house)).toEqual({ features: { energyClass: "C" }, inherited: [] });
     expect(withHouseFeatures({}, { heating: "ETAGE" })).toEqual({ features: {}, inherited: [] });
   });
+
+  it("Gebäude: eigener Energieausweis bzw. eigene Technik, sonst je Gruppe die Angabe des Objekts", async () => {
+    const { buildingFeatures, withHouseFeatures } = await import("./unit-file");
+    const property = { energyType: "BEDARF", energyValue: 90, heating: "ZENTRAL" };
+    expect(buildingFeatures({ energyType: "VERBRAUCH", energyValue: 140 }, property)).toEqual({
+      features: { energyType: "VERBRAUCH", energyValue: 140, heating: "ZENTRAL" },
+      inherited: ["technics"],
+    });
+    expect(buildingFeatures({}, property)).toEqual({ features: property, inherited: ["technics", "energy"] });
+    // Wohnung in Haus 2 erbt den Ausweis von Haus 2, nicht vom Objekt
+    const house = buildingFeatures({ energyType: "VERBRAUCH", energyValue: 140 }, property).features;
+    expect(withHouseFeatures({}, house).features).toMatchObject({ energyType: "VERBRAUCH", energyValue: 140 });
+  });
 });

@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { parseAccountChoice } from "@/lib/cost-account";
 import type { ActionState } from "@/lib/schemas";
 import { CONTRACT_KINDS } from "@/lib/contracts";
+import { recordBuildingError } from "@/lib/building-scope";
 
 // Verträge mit Dienstleistern und Versorgern (Hausreinigung, Stadtwerke …): Stammdaten,
 // Zahlungen, Unterlagen und Notizen. Versicherungen und Wartungsverträge bleiben eigene Datensätze.
@@ -23,6 +24,7 @@ const contractSchema = z.object({
   kind: z.enum(CONTRACT_KINDS),
   name: z.string().trim().min(1, "Bezeichnung fehlt"),
   propertyId: opt,
+  buildingId: opt, // nur dieses Hauses (Objekt mit mehreren Häusern)
   contractorId: opt,
   customerNo: opt,
   contractNo: opt,
@@ -44,6 +46,8 @@ export async function saveContract(_p: ActionState, fd: FormData): Promise<Actio
   const { id, ...data } = r.data;
   if (data.startDate && data.endDate && data.endDate < data.startDate) return fail("Ende liegt vor Beginn");
   if (data.propertyId && !(await prisma.property.findFirst({ where: { id: data.propertyId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Objekt nicht gefunden");
+  const buildingError = await recordBuildingError(user.tenantId, data.propertyId, data.buildingId);
+  if (buildingError) return fail(buildingError);
   if (data.contractorId && !(await prisma.contractor.findFirst({ where: { id: data.contractorId, tenantId: user.tenantId }, select: { id: true } }))) return fail("Dienstleister nicht gefunden");
   if (data.accountChoice && !parseAccountChoice(data.accountChoice)) return fail("Konto nicht gefunden");
   if (id) {

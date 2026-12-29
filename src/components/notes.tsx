@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
+import { BuildingField } from "@/components/building-field";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
@@ -23,6 +24,7 @@ export type NoteData = {
   body: string;
   pinned: boolean;
   propertyId: string | null;
+  buildingId?: string | null;
   unitId: string | null;
   personId: string | null;
   contractId?: string | null;
@@ -38,12 +40,15 @@ export type NoteData = {
 export async function NoteDialog({
   note,
   properties = [],
+  buildings = [],
   units = [],
   persons = [],
   preset,
 }: {
   note?: NoteData;
   properties?: Opt[];
+  /** Häuser (Objekt mit mehreren); nur ohne Wohnung */
+  buildings?: Opt[];
   units?: Opt[];
   persons?: Opt[];
   /** von Objekt/Einheit/Person aus: Zuordnung fest */
@@ -81,12 +86,14 @@ export async function NoteDialog({
           <input type="hidden" name="propertyId" value={fixed.propertyId ?? ""} />
           <input type="hidden" name="unitId" value={fixed.unitId ?? ""} />
           <input type="hidden" name="personId" value={fixed.personId ?? ""} />
+          {fixed.propertyId && !fixed.unitId && <BuildingField buildings={buildings} defaultValue={note?.buildingId} />}
           {fixed.contractId && <input type="hidden" name="contractId" value={fixed.contractId} />}
           {fixed.leaseId && <input type="hidden" name="leaseId" value={fixed.leaseId} />}
         </>
       ) : (
         <>
           <SelectField name="propertyId" label={t("documents.property")} options={[{ value: "", label: t("common.none") }, ...properties]} defaultValue={note?.propertyId ?? ""} />
+          <BuildingField buildings={buildings} defaultValue={note?.buildingId} />
           <SelectField name="unitId" label={t("documents.unit")} options={[{ value: "", label: t("common.none") }, ...units]} defaultValue={note?.unitId ?? ""} />
           <SelectField name="personId" label={t("documents.person")} options={[{ value: "", label: t("common.none") }, ...persons]} defaultValue={note?.personId ?? ""} />
         </>
@@ -104,11 +111,14 @@ export async function NoteCards({
   notes,
   canWrite,
   options,
+  buildings,
 }: {
   notes: NoteData[];
   canWrite: boolean;
   /** Auswahllisten fürs Bearbeiten; leer = Zuordnung bleibt wie sie ist */
-  options?: { properties: Opt[]; units: Opt[]; persons: Opt[] };
+  options?: { properties: Opt[]; buildings?: Opt[]; units: Opt[]; persons: Opt[] };
+  /** Häuser des Objekts (Objektseite), auch ohne übrige Auswahllisten */
+  buildings?: Opt[];
 }) {
   const t = await getTranslations();
   if (notes.length === 0) return <p className="text-sm text-muted-foreground">{t("notes.empty")}</p>;
@@ -140,7 +150,7 @@ export async function NoteCards({
             {canWrite && (
               <div className="flex shrink-0 items-center">
                 <LinkedDocs link={`note:${n.id}`} count={n.documentCount ?? 0} preset={{ propertyId: n.propertyId, unitId: n.unitId, personId: n.personId }} />
-                <NoteDialog note={n} {...(options ?? {})} />
+                <NoteDialog note={n} {...(options ?? {})} {...(buildings ? { buildings } : {})} />
                 <DeleteButton action={deleteNote} id={n.id} />
               </div>
             )}

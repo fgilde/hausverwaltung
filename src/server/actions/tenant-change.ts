@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { addressLine, buildingAddress } from "@/lib/building-address";
 import { requireWriter } from "@/lib/rbac";
 import { saveFile } from "@/lib/storage";
 import { date as fmtDate } from "@/lib/format";
@@ -383,7 +384,7 @@ export async function saveProtocol(
       kind: p.kind as "AUSZUG" | "EINZUG",
       date: fmtDate(date, df),
       manager: property.tenant.name,
-      property: `${property.name}, ${property.street}, ${property.zip} ${property.city}`,
+      property: `${property.name}, ${addressLine(buildingAddress(unit.building))}`,
       unit: unit.label,
       renters: p.lease.renters.map((r) => name(r.person)).join(", ") || "–",
       participants: data.participants ?? "",

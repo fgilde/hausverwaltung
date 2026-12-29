@@ -1,6 +1,7 @@
 import "server-only";
 import type { MeterType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { addressLine, buildingAddress } from "@/lib/building-address";
 import { buildStatement, keyValueInYear, leaseYearShare, monthsActiveInYear, personSlices, type UnitInput, type CostInput, type StatementItem } from "@/lib/allocation/statement";
 import type { Co2Split } from "@/lib/allocation/co2";
 import { leaseReadingShares, meterConsumption } from "@/lib/allocation/meter-split";
@@ -26,6 +27,8 @@ export interface StatementUnit {
   reduction?: number;
   /** Rechenschritte je Kostenposition für die Einzelabrechnung (#94) */
   items: StatementItem[];
+  /** Anschrift des Hauses der Einheit (eigene Anschrift des Gebäudes, sonst des Objekts); fehlt in alten festgeschriebenen Ständen */
+  address?: string;
   /** Zeitraum des Mietverhältnisses im Abrechnungsjahr */
   period: { from: Date; to: Date } | null;
   /** aktive Monate im Jahr (Grundlage der Vorauszahlung) */
@@ -138,6 +141,7 @@ export async function computeStatement(
           orderBy: { startDate: "asc" },
         },
         keyValues: { select: { keyId: true, validFrom: true, value: true } },
+        building: { select: { street: true, zip: true, city: true } },
         meters: {
           where: { type: { in: [...HEAT_METERS, ...WATER_METERS] } },
           include: { readings: { where: { date: { gte: yStart, lte: yEnd } }, orderBy: { value: "asc" } } },
@@ -246,6 +250,10 @@ export async function computeStatement(
   const leaseById = new Map(dbUnits.flatMap((u) => u.leases.map((l) => [l.id, l] as const)));
   const leaseCountByUnit = new Map(dbUnits.map((u) => [u.id, u.leases.length] as const));
   const unitLabelById = new Map(dbUnits.map((u) => [u.id, u.label] as const));
+  const unitAddress = (unitId: string) => {
+    const b = dbUnits.find((u) => u.id === unitId)?.building;
+    return b && property ? addressLine(buildingAddress({ ...b, property })) : undefined;
+  };
 
   // Zählerstände der Einheit im Abrechnungszeitraum (#283)
   const meterReadings = (unitId: string) =>
@@ -284,6 +292,7 @@ export async function computeStatement(
             to: lease.endDate && lease.endDate < yEnd ? lease.endDate : yEnd,
           }
         : null,
+      address: unitAddress(line.unitId),
       monthsActive: lease ? monthsActiveInYear(lease.startDate, lease.endDate, year, sm) : 0,
       timeShare: lease ? leaseYearShare(lease.startDate, lease.endDate, year, sm).label : "",
       flatRate: !!line.flatRate,

@@ -80,7 +80,7 @@ export async function applyExpenseRulesDetailed(tenantId: string, since?: Date):
       const one = rule.parts.length === 1;
       const book = await prepareCostLines(
         tenantId, p,
-        rule.parts.map((x) => ({ propertyId: rule.propertyId, costType: x.costType, accountId: x.accountId, unitId: x.unitId, amount: one ? amount : Number(x.amount),
+        rule.parts.map((x) => ({ propertyId: rule.propertyId, buildingId: rule.buildingId, costType: x.costType, accountId: x.accountId, unitId: x.unitId, amount: one ? amount : Number(x.amount),
           umlagefaehig: rule.umlagefaehig, ...(rule.keyFromAccount ? {} : { method: encodeKey(rule.method, rule.keyId) }) })),
         `${rule.name} · ${day}`,
       );
@@ -119,12 +119,12 @@ export async function applyExpenseRulesDetailed(tenantId: string, since?: Date):
       });
       if (rule.provisional) return true;
       // Von Hand erfasste Kostenposition gleicher Art und Höhe ohne Zahlung: übernehmen statt doppelt anlegen
-      const manual = await tx.costEntry.findFirst({ where: { tenantId, propertyId: rule.propertyId, year, type: rule.costType, amount, ...BY_HAND }, select: { id: true } });
+      const manual = await tx.costEntry.findFirst({ where: { tenantId, propertyId: rule.propertyId, buildingId: rule.buildingId, year, type: rule.costType, amount, ...BY_HAND }, select: { id: true } });
       if (manual) await tx.costEntry.update({ where: { id: manual.id }, data: { paymentId: p.id } });
       else
         await tx.costEntry.create({
           data: {
-            tenantId, propertyId: rule.propertyId, year, type: rule.costType, accountId: rule.accountId, amount,
+            tenantId, propertyId: rule.propertyId, buildingId: rule.buildingId, year, type: rule.costType, accountId: rule.accountId, amount,
             ...keys,
             paymentId: p.id,
             note: `${rule.name} · ${day}${off && dev != null ? ` · ${dev > 0 ? "+" : ""}${dev} % ggü. erwartet` : ""}`,

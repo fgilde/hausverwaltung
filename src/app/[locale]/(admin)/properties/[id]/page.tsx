@@ -7,6 +7,8 @@ import { notFound } from "next/navigation";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { PropertyPartnersCard } from "@/components/property-partners";
 import { prisma } from "@/lib/prisma";
+import { buildingOptions } from "@/server/building-options";
+import { addressLine, buildingAddress } from "@/lib/building-address";
 import { NoteCards, NoteDialog } from "@/components/notes";
 import { money, date, decimal } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -55,9 +57,11 @@ export default async function PropertyDetailPage({
   // Notizen (#89)
   const notes = await prisma.note.findMany({
     where: { tenantId: user.tenantId, propertyId: id },
-    include: { _count: { select: { documents: true } } },
+    include: { _count: { select: { documents: true } }, building: { select: { name: true } } },
     orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
   });
+  // Häuser des Objekts (nur bei mehreren) für Notizen
+  const houseOpts = await buildingOptions(user.tenantId, { propertyId: id });
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);
@@ -377,10 +381,17 @@ export default async function PropertyDetailPage({
         property.buildings.map((b) => (
           <Card key={b.id}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-base">{b.name}</CardTitle>
+              <CardTitle className="text-base">
+                {b.name}
+                {(b.street || b.zip || b.city) && (
+                  <span className="ml-2 text-sm font-normal text-muted-foreground">
+                    {addressLine(buildingAddress({ ...b, property }))}
+                  </span>
+                )}
+              </CardTitle>
               <div className="flex items-center gap-1">
                 <UnitDialog buildingId={b.id} customDefs={unitDefs} />
-                <BuildingDialog propertyId={property.id} building={{ id: b.id, name: b.name }} />
+                <BuildingDialog propertyId={property.id} building={b} />
                 <DeleteButton action={deleteBuilding} id={b.id} />
               </div>
             </CardHeader>
@@ -471,12 +482,13 @@ export default async function PropertyDetailPage({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base">{t("notes.title")}</CardTitle>
-          {roleAllows(user.role, WRITE_ROLES) && <NoteDialog preset={{ propertyId: id }} />}
+          {roleAllows(user.role, WRITE_ROLES) && <NoteDialog preset={{ propertyId: id }} buildings={houseOpts} />}
         </CardHeader>
         <CardContent>
           <NoteCards
             canWrite={roleAllows(user.role, WRITE_ROLES)}
-            notes={notes.map((n) => ({ ...n, documentCount: n._count.documents }))}
+            buildings={houseOpts}
+            notes={notes.map((n) => ({ ...n, documentCount: n._count.documents, linked: n.building?.name }))}
           />
         </CardContent>
       </Card>

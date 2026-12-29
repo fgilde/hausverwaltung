@@ -380,6 +380,7 @@
     "billingStartMonth": "Início do período de apuração"
   },
   "buildings": {
+    "addressHint": "Informe endereço e ano de construção apenas se a casa tiver os seus próprios (p. ex. nº 12a); vazio = os do imóvel. Usado em prestações de contas, cartas e na confirmação do locador.",
     "new": "Novo edifício",
     "edit": "Editar edifício",
     "empty": "Nenhum edifício neste imóvel ainda.",
@@ -681,7 +682,8 @@
     "premium": "Prêmio anual",
     "start": "Início",
     "end": "Vencimento",
-    "edit": "Editar apólice"
+    "edit": "Editar apólice",
+    "buildingHint": "Com um edifício, ao lançar o prêmio como custo, ele é rateado apenas entre as unidades desse edifício."
   },
   "insuranceType": {
     "GEBAEUDE": "Seguro predial",
@@ -1139,6 +1141,7 @@
     "occupancy": "{rented} de {total} unidades alugadas"
   },
   "tickets": {
+    "buildingHint": "Somente sem unidade, p. ex. escada ou telhado de uma casa.",
     "history": "Histórico",
     "addComment": "Salvar comentário",
     "noHistory": "Nenhuma entrada ainda.",
@@ -1947,6 +1950,7 @@
     "saved": "Salvo"
   },
   "expenseRule": {
+    "buildingHint": "Com um edifício, os custos lançados são rateados apenas entre as unidades desse edifício, p. ex. energia comum apenas da casa 2.",
     "title": "Despesas recorrentes",
     "new": "Nova regra",
     "edit": "Editar regra",
@@ -2508,6 +2512,7 @@
     "page": "Página {n} de {of}"
   },
   "review": {
+    "onlyBuilding": "somente {name}",
     "title": "Conferir lançamentos",
     "back": "Movimentações",
     "note": "Nota",
@@ -2528,7 +2533,7 @@
     "toAccount": "Conta de contrapartida",
     "markDone": "Concluído",
     "costAccount": "Conta",
-    "wholeProperty": "prédio inteiro",
+    "wholeProperty": "imóvel inteiro",
     "umlage": "Rateável",
     "byAccount": "como a conta",
     "rule": "Atribuir automaticamente no futuro",

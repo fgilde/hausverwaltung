@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { buildingOptions } from "@/server/building-options";
 import { Card, CardContent } from "@/components/ui/card";
 import { NoteCards, NoteDialog } from "@/components/notes";
 
@@ -31,6 +32,7 @@ export default async function NotesPage({
       },
       include: {
         property: { select: { name: true } },
+        building: { select: { name: true } },
         unit: { select: { label: true } },
         person: { select: { firstName: true, lastName: true } },
         contract: { select: { name: true } },
@@ -49,6 +51,7 @@ export default async function NotesPage({
   ]);
   const options = {
     properties: properties.map((p) => ({ value: p.id, label: p.name })),
+    buildings: await buildingOptions(tenantId),
     units: units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` })),
     persons: persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` })),
   };
@@ -90,7 +93,7 @@ export default async function NotesPage({
               ...n,
               documentCount: n._count.documents,
               linkedHref: n.unitId ? `/units/${n.unitId}` : n.personId ? `/persons/${n.personId}` : n.propertyId ? `/properties/${n.propertyId}` : n.leaseId ? `/leases/${n.leaseId}` : n.contractId ? `/contracts/${n.contractId}` : undefined,
-              linked: [n.property?.name, n.unit?.label, n.person ? `${n.person.firstName} ${n.person.lastName}`.trim() : null, n.contract?.name,
+              linked: [n.property?.name, n.building?.name, n.unit?.label, n.person ? `${n.person.firstName} ${n.person.lastName}`.trim() : null, n.contract?.name,
                 n.lease ? [n.lease.unit.label, n.lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ")].filter(Boolean).join(" ") : null]
                 .filter(Boolean)
                 .join(" · "),

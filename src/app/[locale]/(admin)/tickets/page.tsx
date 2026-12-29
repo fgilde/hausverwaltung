@@ -1,6 +1,7 @@
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { buildingOptions } from "@/server/building-options";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +34,7 @@ export default async function TicketsPage() {
     prisma.ticket.findMany({
       where: { tenantId },
       include: {
-        property: true, unit: true, contractor: true, assignee: true, _count: { select: { documents: true } },
+        property: true, building: { select: { name: true } }, unit: { include: { building: { select: { name: true } } } }, contractor: true, assignee: true, _count: { select: { documents: true } },
         // Verlauf (#119): Oberfläche, Portal, REST-API und MCP
         updates: { orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, author: true, status: true, visitAt: true, message: true } },
       },
@@ -42,13 +43,14 @@ export default async function TicketsPage() {
     prisma.contractor.findMany({ where: { tenantId }, orderBy: { name: "asc" } }),
     prisma.maintenanceContract.findMany({
       where: { tenantId },
-      include: { property: true, contractor: true, _count: { select: { documents: true } } },
+      include: { property: true, building: { select: { name: true } }, contractor: true, _count: { select: { documents: true } } },
       orderBy: { nextDue: "asc" },
     }),
     prisma.property.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } }),
     prisma.unit.findMany({ where: { tenantId }, include: { building: { include: { property: true } } }, orderBy: { createdAt: "asc" } }),
     prisma.user.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+  const buildingOpts = await buildingOptions(tenantId);
 
   const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));
   const unitOpts = units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` }));
@@ -72,7 +74,7 @@ export default async function TicketsPage() {
           <Button variant="outline" size="sm" render={<a href="/api/export/tickets" />}>
             {t("common.exportCsv")}
           </Button>
-          <TicketDialog properties={propertyOpts} units={unitOpts} contractors={contractorOpts} users={userOpts} />
+          <TicketDialog properties={propertyOpts} buildings={buildingOpts} units={unitOpts} contractors={contractorOpts} users={userOpts} />
         </div>
       </div>
 
@@ -104,7 +106,15 @@ export default async function TicketsPage() {
                   const dueKey = tk.dueDate ? tk.dueDate.toISOString().slice(0, 10) : "9999";
                   return (
                     <DataRow key={tk.id} sort={{ title: tk.title, cat: t(`ticketCategory.${tk.category}`), prio: prRank, status: `${stRank}|${2 - prRank}|${dueKey}`, due: tk.dueDate?.getTime() ?? null, assignee: tk.assignee?.name ?? null, time: tk.timeSpentMin }} search={`${tk.title} ${tk.description ?? ""} ${t(`ticketCategory.${tk.category}`)} ${t(`ticketStatus.${tk.status}`)} ${tk.assignee?.name ?? ""}`} filter={{ status: tk.status, prio: tk.priority, cat: tk.category }}>
-                      <TableCell className="font-medium">{tk.title}</TableCell>
+                      <TableCell className="font-medium">
+                        {tk.title}
+                        {/* wo: Objekt · Haus bzw. Wohnung */}
+                        {tk.property && (
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            {[tk.property.name, tk.unit ? tk.unit.label : tk.building?.name].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-muted-foreground">{t(`ticketCategory.${tk.category}`)}</TableCell>
                       <TableCell>
                         <Badge variant={prioVariant(tk.priority)}>{t(`ticketPriority.${tk.priority}`)}</Badge>
@@ -138,6 +148,7 @@ export default async function TicketsPage() {
                           </form>
                           <TicketDialog
                             properties={propertyOpts}
+                            buildings={buildingOpts}
                             units={unitOpts}
                             contractors={contractorOpts}
                             users={userOpts}
@@ -149,6 +160,7 @@ export default async function TicketsPage() {
                               priority: tk.priority,
                               status: tk.status,
                               propertyId: tk.propertyId,
+                              buildingId: tk.buildingId,
                               unitId: tk.unitId,
                               contractorId: tk.contractorId,
                               assigneeId: tk.assigneeId,
@@ -211,7 +223,7 @@ export default async function TicketsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-base">{t("tickets.maintenance")}</CardTitle>
-            <MaintenanceDialog properties={propertyOpts} contractors={contractorOpts} />
+            <MaintenanceDialog properties={propertyOpts} buildings={buildingOpts} contractors={contractorOpts} />
           </CardHeader>
           <CardContent className="space-y-2">
             {maintenance.length === 0 ? (
@@ -222,7 +234,7 @@ export default async function TicketsPage() {
                   <div className="text-sm">
                     <span className="font-medium">{m.title}</span>
                     <div className="text-xs text-muted-foreground">
-                      {m.property.name} · {t("tickets.nextDue")}: {date(m.nextDue, df)}
+                      {m.property.name}{m.building && ` · ${m.building.name}`} · {t("tickets.nextDue")}: {date(m.nextDue, df)}
                       {m.nextDue < now && (
                         <Badge variant="destructive" className="ml-2">
                           {t("tickets.overdue")}
@@ -238,7 +250,7 @@ export default async function TicketsPage() {
                       </Button>
                     </form>
                     <LinkedDocs link={`maintenance:${m.id}`} count={m._count.documents} preset={{ propertyId: m.propertyId, category: "PROTOKOLL" }} />
-                    <MaintenanceDialog properties={propertyOpts} contractors={contractorOpts} contract={m} />
+                    <MaintenanceDialog properties={propertyOpts} buildings={buildingOpts} contractors={contractorOpts} contract={m} />
                     <DeleteButton action={deleteMaintenance} id={m.id} />
                   </div>
                 </div>

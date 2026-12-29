@@ -82,9 +82,16 @@ export const propertySchema = z.object({
 export const buildingSchema = z.object({
   propertyId: z.string().min(1),
   name: z.string().trim().min(1),
+  // eigene Anschrift und Baujahr des Hauses; leer = Angaben des Objekts
+  street: clearableStr,
+  zip: clearableStr,
+  city: clearableStr,
+  buildYear: clearableStr
+    .transform((v) => (v == null ? v : Number(v)))
+    .refine((v) => v == null || (Number.isInteger(v) && v >= 1000 && v <= 2200), "Ungültiges Baujahr"),
 });
 
-// Beim Bearbeiten wird nur der Name geändert; propertyId sendet das Formular
+// Beim Bearbeiten ändert sich das Objekt nicht; propertyId sendet das Formular
 // nicht mit (sonst „expected string, received undefined").
 export const buildingUpdateSchema = buildingSchema.omit({ propertyId: true });
 
@@ -316,6 +323,7 @@ export const noteSchema = z.object({
     .optional()
     .transform((v) => v === true || v === "true" || v === "on"),
   propertyId: optionalStr,
+  buildingId: optionalStr, // Haus ohne Wohnung (Objekt mit mehreren Häusern)
   unitId: optionalStr,
   personId: optionalStr,
   contractId: optionalStr, // Notiz zu einem Vertrag
@@ -525,6 +533,7 @@ export const brandingSchema = z.object({
 
 export const insuranceSchema = z.object({
   propertyId: z.string().min(1),
+  buildingId: optionalStr, // nur Police dieses Gebäudes (Objekt mit mehreren Häusern)
   type: z.enum(["GEBAEUDE", "HAFTPFLICHT", "GLAS", "ELEMENTAR", "RECHTSSCHUTZ", "SONSTIGES"]),
   insurer: z.string().trim().min(1),
   policyNo: optionalStr,
@@ -624,6 +633,7 @@ export const appointmentSchema = z.object({
   end: optionalDate,
   location: optionalStr,
   propertyId: optionalStr,
+  buildingId: optionalStr, // nur dieses Hauses (Objekt mit mehreren Häusern)
   note: optionalStr,
 });
 
@@ -664,6 +674,7 @@ export const documentEditSchema = z.object({
   name: z.string().trim().min(1),
   category: z.enum(DOCUMENT_CATEGORIES),
   propertyId: optionalStr,
+  buildingId: optionalStr, // Haus ohne Wohnung (Objekt mit mehreren Häusern)
   unitId: optionalStr,
   personId: optionalStr,
 });
@@ -685,6 +696,7 @@ const ticketBase = {
   category: z.enum(["STOERUNG", "SCHADEN", "WARTUNG", "RECHNUNG", "VERTRAG", "SONSTIGES"]),
   priority: z.enum(["NIEDRIG", "MITTEL", "HOCH"]),
   propertyId: optionalStr,
+  buildingId: optionalStr, // Haus ohne Wohnung, z. B. Treppenhaus in Haus 2
   unitId: optionalStr,
   contractorId: optionalStr,
   assigneeId: optionalStr,
@@ -708,6 +720,7 @@ export const ticketTimeSchema = z.object({
 
 export const maintenanceSchema = z.object({
   propertyId: z.string().min(1),
+  buildingId: optionalStr, // nur dieses Hauses (Objekt mit mehreren Häusern)
   contractorId: optionalStr,
   title: z.string().trim().min(1),
   intervalMonths: z.coerce.number().int().positive(),

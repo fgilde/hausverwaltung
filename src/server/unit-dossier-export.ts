@@ -86,16 +86,16 @@ export async function dossierPdf(tenantId: string, unitId: string, locale: strin
     }),
   ]);
   const p = d.property;
-  const energy = energyLine(d.features, p.buildYear, t);
+  const energy = energyLine(d.features, d.buildYear, t);
   const pdf = await unitDossierPdf({
     title: t("unitDossier.title", { unit: d.unit.label }),
     manager: tenant?.name ?? "",
     facts: [
-      [t("unitDossier.property"), `${p.name}, ${p.street}, ${p.zip} ${p.city}`],
+      [t("unitDossier.property"), `${p.name}, ${d.address.street}, ${d.address.zip} ${d.address.city}`],
       [t("unitDossier.unit"), d.unit.label],
       [t("unitDossier.area"), `${d.listing.area.toLocaleString(locale)} m²`],
       ...(d.listing.rooms != null ? ([[t("unitDossier.rooms"), d.listing.rooms.toLocaleString(locale)]] as [string, string][]) : []),
-      ...(p.buildYear ? ([[t("unitListing.buildYear"), String(p.buildYear)]] as [string, string][]) : []),
+      ...(d.buildYear ? ([[t("unitListing.buildYear"), String(d.buildYear)]] as [string, string][]) : []),
       [t("unitDossier.renters"), d.renters.join(", ") || t("unitDossier.vacant")],
       ...(d.current ? ([[t("unitDossier.since"), date(d.current.startDate, df)]] as [string, string][]) : []),
       [t("unitListing.rentCold"), d.current ? m(d.rentNow) : "–"],

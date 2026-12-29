@@ -113,10 +113,10 @@ export const PROPERTY_FEATURE_GROUPS = ["technics", "energy"] as const;
 export const INHERITED_GROUPS = ["energy"] as const;
 
 /** Merkmale der Einheit, ergänzt um die vererbten Gruppen des Hauses; inherited = Gruppen, die vom Haus kommen. */
-export function withHouseFeatures(unit: Features, house: Features) {
+export function withHouseFeatures(unit: Features, house: Features, groups: readonly string[] = INHERITED_GROUPS) {
   const out: Features = { ...unit };
   const inherited: string[] = [];
-  for (const g of INHERITED_GROUPS) {
+  for (const g of groups) {
     const keys = FEATURES.filter((f) => f.group === g).map((f) => f.key);
     if (keys.some((k) => unit[k] != null)) continue;
     if (!keys.some((k) => house[k] != null)) continue;
@@ -124,6 +124,14 @@ export function withHouseFeatures(unit: Features, house: Features) {
     inherited.push(g);
   }
   return { features: out, inherited };
+}
+
+/**
+ * Hausakte eines Gebäudes (Objekt mit mehreren Häusern): eigene Technik bzw. eigener Energieausweis,
+ * sonst gilt je Gruppe die Angabe des Objekts.
+ */
+export function buildingFeatures(building: Features, property: Features) {
+  return withHouseFeatures(building, property, PROPERTY_FEATURE_GROUPS);
 }
 
 /** Ausstattung aus dem Formular (Felder f.<key>) lesen; leere Felder entfallen, Werte werden geprüft. */
