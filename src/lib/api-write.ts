@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { dropStepsAfterEnd } from "@/lib/lease-end";
 import { roleAllows, WRITE_ROLES, assignableRoles, canDeleteUser, type SessionUser } from "@/lib/rbac";
 import type { ApiPrincipal } from "@/lib/api-auth";
 import * as S from "@/lib/schemas";
@@ -436,6 +437,7 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
     if (b) await syncCostAmount(p.tenantId, b.costEntryId);
   }
   if (reductions) await syncReductions(p.tenantId, reductions.leaseId, reductions.before);
+  if (def.special === "lease" && data.endDate) await dropStepsAfterEnd(p.tenantId, id);
   if (def.special === "costAccount" && data.costType) {
     await db.$transaction([
       db.costEntry.updateMany({ where: { tenantId: p.tenantId, accountId: id }, data: { type: data.costType } }),

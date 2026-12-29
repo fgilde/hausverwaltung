@@ -3,6 +3,7 @@
 import type { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { dropStepsAfterEnd } from "@/lib/lease-end";
 import { requireWriter } from "@/lib/rbac";
 import { pickCustom } from "@/lib/custom";
 import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
@@ -95,6 +96,7 @@ export async function updateLease(_p: ActionState, fd: FormData): Promise<Action
     where: { id, tenantId: user.tenantId },
     data: { ...r.data, custom: pickCustom(Object.fromEntries(fd)) },
   });
+  if (r.data.endDate) await dropStepsAfterEnd(user.tenantId, id);
   return done();
 }
 

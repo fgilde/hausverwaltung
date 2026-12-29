@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { dropStepsAfterEnd } from "@/lib/lease-end";
 import { requireWriter } from "@/lib/rbac";
 import { saveFile } from "@/lib/storage";
 import { date as fmtDate } from "@/lib/format";
@@ -104,6 +105,7 @@ export async function startTenantChange(
       });
     return c;
   });
+  if (fd.get("setEnd") === "1" && end) await dropStepsAfterEnd(user.tenantId, lease.id);
   revalidate();
   redirect(`/${await getLocale()}/tenant-changes/${change.id}`);
 }
