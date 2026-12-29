@@ -169,6 +169,7 @@ model Tenant {
   imapSyncIntervalMin Int       @default(30) // Intervall in Minuten (min. 5)
   imapAttachments     Boolean   @default(true) // Anhänge eingehender Mails speichern (nur bekannte Kontakte)
   imapAttachMaxMb     Int       @default(10) // max. Größe je Anhang in MB
+  imapDeleteRemote    Boolean   @default(true) // Löschen in HaVeWa löscht die Mail auch im Postfach (sonst nur in HaVeWa)
 
   // Briefversand (#58): Pingen und/oder Deutsche Post E-POSTBUSINESS; Secrets verschlüsselt
   pingenClientId        String?
@@ -572,6 +573,16 @@ model InboundEmail {
   @@index([tenantId])
   @@index([personId])
   @@index([tenantId, threadId])
+}
+
+// In HaVeWa gelöschte eingehende Mail: der Abruf holt sie nicht wieder (auch wenn das Löschen im Postfach scheitert).
+model InboundEmailDeleted {
+  id        String   @id @default(cuid())
+  tenantId  String
+  messageId String // wie InboundEmail.messageId
+  deletedAt DateTime @default(now())
+
+  @@unique([tenantId, messageId])
 }
 
 // Anhang einer eingehenden Mail (#52): liegt zunächst nur an der Mail (eigene

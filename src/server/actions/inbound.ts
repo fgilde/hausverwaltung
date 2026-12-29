@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { syncTenantInbox } from "@/lib/inbound-sync";
+import { forgetInbound, syncTenantInbox } from "@/lib/inbound-sync";
 import { threadWhere } from "@/lib/threads";
 import type { Prisma } from "@prisma/client";
 import { deleteFile, readFile } from "@/lib/storage";
@@ -91,10 +91,13 @@ export async function importInboundAttachment(_p: ActionState, fd: FormData): Pr
 async function removeInbound(tenantId: string, where: Prisma.InboundEmailWhereInput) {
   const mails = await prisma.inboundEmail.findMany({
     where: { ...where, tenantId },
-    select: { id: true, attachments: { where: { documentId: null }, select: { storageKey: true } } },
+    select: { id: true, messageId: true, attachments: { where: { documentId: null }, select: { storageKey: true } } },
   });
   for (const m of mails) for (const a of m.attachments) await deleteFile(a.storageKey);
   await prisma.inboundEmail.deleteMany({ where: { id: { in: mails.map((m) => m.id) }, tenantId } });
+  // auch im Postfach löschen und merken, sonst holt der nächste Abruf sie zurück
+  const err = await forgetInbound(tenantId, mails.map((m) => m.messageId));
+  if (err) console.error("IMAP-Löschen fehlgeschlagen:", err);
   return mails.length;
 }
 

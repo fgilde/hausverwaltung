@@ -124,3 +124,36 @@ export async function fetchInbox(
   // neueste zuerst
   return out.sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
 }
+
+/**
+ * Mails im Postfach löschen (Löschen in HaVeWa): Suche über die Message-ID, Verschieben in den Papierkorb
+ * des Postfachs (Special-Use \Trash), ohne Papierkorb endgültig. Liefert die Zahl der gefundenen Mails.
+ */
+export async function deleteFromInbox(cfg: ImapConfig | undefined, messageIds: string[]): Promise<number> {
+  const ids = messageIds.filter((id) => id.startsWith("<") && id.endsWith(">"));
+  if (!ids.length) return 0;
+  const { imap, mailbox } = client(cfg);
+  await imap.connect();
+  let found = 0;
+  try {
+    const trash = (await imap.list()).find((b) => b.specialUse === "\\Trash")?.path;
+    const lock = await imap.getMailboxLock(mailbox);
+    try {
+      const uids: number[] = [];
+      for (const id of ids) {
+        const hit = await imap.search({ header: { "message-id": id } }, { uid: true });
+        if (hit) uids.push(...hit);
+      }
+      found = uids.length;
+      if (uids.length) {
+        if (trash && trash !== mailbox) await imap.messageMove(uids, trash, { uid: true });
+        else await imap.messageDelete(uids, { uid: true });
+      }
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await imap.logout().catch(() => {});
+  }
+  return found;
+}

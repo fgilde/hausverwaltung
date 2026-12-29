@@ -255,6 +255,9 @@
     "autoSyncHint": "Fetches new mail in the background at this interval (5 to 1440 minutes, default 30).",
     "lastSync": "Last synced",
     "attachSave": "Save attachments",
+    "deleteLocal": "only in HaVeWa, mailbox unchanged",
+    "deleteRemote": "also delete in the mailbox (trash)",
+    "deleteMode": "Deleting a mail in HaVeWa",
     "attachMaxMb": "Max. size per attachment (MB)",
     "attachHint": "Attachments are stored with the email regardless of the sender (1 to 50 MB per file, at most 20 per email, embedded images are skipped). They only go to the document store once you import them from the email."
   },

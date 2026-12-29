@@ -255,6 +255,9 @@
     "autoSyncHint": "Holt neue Mails im Hintergrund in diesem Abstand ab (5 bis 1440 Minuten, Standard 30).",
     "lastSync": "Zuletzt synchronisiert",
     "attachSave": "Anhänge speichern",
+    "deleteLocal": "nur in HaVeWa, Postfach unverändert",
+    "deleteRemote": "auch im Postfach löschen (Papierkorb)",
+    "deleteMode": "Mail in HaVeWa löschen",
     "attachMaxMb": "Max. Größe je Anhang (MB)",
     "attachHint": "Anhänge werden an der Mail gespeichert, unabhängig vom Absender (1 bis 50 MB je Datei, höchstens 20 je Mail, eingebettete Bilder werden übersprungen). In die Dokumentenablage kommen sie erst, wenn du sie an der Mail übernimmst."
   },
