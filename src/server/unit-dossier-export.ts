@@ -96,7 +96,7 @@ export async function dossierPdf(tenantId: string, unitId: string, locale: strin
       [t("unitDossier.area"), `${d.listing.area.toLocaleString(locale)} m²`],
       ...(d.listing.rooms != null ? ([[t("unitDossier.rooms"), d.listing.rooms.toLocaleString(locale)]] as [string, string][]) : []),
       ...(p.buildYear ? ([[t("unitListing.buildYear"), String(p.buildYear)]] as [string, string][]) : []),
-      [t("unitDossier.renters"), d.renters.join(", ") || t("unitDossier.vacant")],
+      [t("unitDossier.renters"), d.renters.join(", ") || t(d.unit.excludeFromOccupancy ? "units.excludeFromOccupancy" : "unitDossier.vacant")],
       ...(d.current ? ([[t("unitDossier.since"), date(d.current.startDate, df)]] as [string, string][]) : []),
       [t("unitListing.rentCold"), d.current ? m(d.rentNow) : "–"],
     ],

@@ -34,7 +34,8 @@ export default async function ReportsPage() {
       orderBy: { createdAt: "asc" },
     }),
     prisma.unit.findMany({
-      where: { tenantId },
+      // wie auf der Startseite: nicht selbst vermietete Einheiten zählen nicht (#138, #369)
+      where: { tenantId, excludeFromOccupancy: false },
       include: {
         building: { include: { property: true } },
         leases: { select: { startDate: true, endDate: true } },

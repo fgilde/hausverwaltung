@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { PropertyPartnersCard } from "@/components/property-partners";
 import { prisma } from "@/lib/prisma";
+import { compareSortValues, unitSortKey } from "@/lib/data-table";
 import { NoteCards, NoteDialog } from "@/components/notes";
 import { money, date, decimal } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -401,7 +402,7 @@ export default async function PropertyDetailPage({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {b.units.map((u) => (
+                    {[...b.units].sort((x, y) => compareSortValues(unitSortKey("", x.label), unitSortKey("", y.label))).map((u) => (
                       <TableRow key={u.id}>
                         <TableCell className="font-medium">
                           <Link href={`/units/${u.id}`} className="hover:underline">
