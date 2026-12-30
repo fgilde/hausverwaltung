@@ -17,6 +17,8 @@
     "madeBy": "Built by"
   },
   "common": {
+    "discard": "Discard your changes?",
+    "saveAnyway": "Save anyway",
     "search": "Search",
     "loading": "Loading…",
     "save": "Save",
@@ -488,6 +490,9 @@
     "WAERME": "Heat"
   },
   "leases": {
+    "overlapUntil": "Overlaps with the lease of {names} ({from} – {to}).",
+    "overlapOpen": "Overlaps with the lease of {names} (since {from}, open-ended).",
+    "stepsDropped": "{count, plural, one {# pending rent step} other {# pending rent steps}} after the end of the lease will be deleted.",
     "title": "Leases",
     "subtitle": "Contracts, rent, adjustments and deposit",
     "new": "New lease",

@@ -8,3 +8,7 @@ export const buildingHasCosts = async (tenantId: string, buildingId: string) => 
 export async function pauseUnitRules(tenantId: string, unit: { id: string } | { buildingId: string }) {
   await prisma.expenseRule.updateMany({ where: { tenantId, parts: { some: { unit } } }, data: { active: false } });
 }
+
+/** Gibt es die Bezeichnung im Gebäude schon (ohne Groß-/Kleinschreibung)? */
+export const unitLabelTaken = async (tenantId: string, buildingId: string, label: string, exceptId?: string) =>
+  (await prisma.unit.count({ where: { tenantId, buildingId, label: { equals: label.trim(), mode: "insensitive" }, ...(exceptId ? { id: { not: exceptId } } : {}) } })) > 0;

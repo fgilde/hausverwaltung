@@ -69,6 +69,9 @@ export async function requireRole(allowed: UserRole[]): Promise<SessionUser> {
 /** Rollen mit Schreibrecht auf Stammdaten. ADMIN ist über roleAllows immer dabei. */
 export const WRITE_ROLES: UserRole[] = ["VERWALTER", "BUCHHALTUNG"];
 
+/** Rollen mit Zugang zur Verwaltungsoberfläche (Beirat nur lesend). */
+export const OFFICE_ROLES: UserRole[] = [...WRITE_ROLES, "BEIRAT"];
+
 /** Guard für Server Actions: liefert schreibberechtigten User. */
 export function requireWriter() {
   return requireRole(WRITE_ROLES);

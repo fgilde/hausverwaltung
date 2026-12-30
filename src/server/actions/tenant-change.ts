@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { countStepsAfterEnd, dropStepsAfterEnd, endBeforeStart, END_BEFORE_START } from "@/lib/lease-end";
+import { leaseConfirm } from "@/server/lease-confirm";
 import { requireWriter } from "@/lib/rbac";
 import { saveFile } from "@/lib/storage";
 import { date as fmtDate } from "@/lib/format";
@@ -74,6 +76,12 @@ export async function startTenantChange(
   const moveOut = day(fd.get("moveOut")) ?? end;
   if (!moveOut)
     return { error: "Bitte Kündigungseingang oder Auszugstermin angeben" };
+  if (fd.get("setEnd") === "1" && end) {
+    const leaseEnd = lease.endDate ?? end; // ein vorhandenes Vertragsende bleibt
+    if (endBeforeStart(lease.startDate, leaseEnd)) return { error: END_BEFORE_START };
+    const confirm = await leaseConfirm(user.tenantId, fd, { steps: await countStepsAfterEnd(user.tenantId, lease.id, leaseEnd) });
+    if (confirm) return { confirm };
+  }
   const dates = { received, moveOut, moveIn: null };
   const change = await prisma.$transaction(async (tx) => {
     const c = await tx.tenantChange.create({
@@ -104,6 +112,7 @@ export async function startTenantChange(
       });
     return c;
   });
+  if (fd.get("setEnd") === "1" && end) await dropStepsAfterEnd(user.tenantId, lease.id);
   revalidate();
   redirect(`/${await getLocale()}/tenant-changes/${change.id}`);
 }

@@ -17,6 +17,8 @@
     "madeBy": "Desenvolvido por"
   },
   "common": {
+    "discard": "Descartar as alterações?",
+    "saveAnyway": "Salvar mesmo assim",
     "search": "Pesquisar",
     "loading": "Carregando…",
     "save": "Salvar",
@@ -488,6 +490,9 @@
     "WAERME": "Aquecimento"
   },
   "leases": {
+    "overlapUntil": "Sobrepõe-se ao contrato de {names} ({from} – {to}).",
+    "overlapOpen": "Sobrepõe-se ao contrato de {names} (desde {from}, sem prazo).",
+    "stepsDropped": "{count, plural, one {# reajuste pendente após o fim do contrato será excluído} other {# reajustes pendentes após o fim do contrato serão excluídos}}.",
     "title": "Contratos de locação",
     "subtitle": "Contratos, aluguel, reajustes e caução",
     "new": "Novo contrato",

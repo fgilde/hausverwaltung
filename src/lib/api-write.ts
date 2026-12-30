@@ -10,7 +10,8 @@ import { editPayment, deletePayment } from "@/lib/payment-edit";
 import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
 import { syncCostAmount } from "@/lib/cost-booking-db";
-import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules } from "@/lib/scope-delete";
+import { dropStepsAfterEnd, endBeforeStart, END_BEFORE_START, overlappingLeases } from "@/lib/lease-end";
+import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules, unitLabelTaken } from "@/lib/scope-delete";
 import { sanitizeMailHtml } from "@/server/mail-sanitize";
 import { reductionError, type RentReductionLike } from "@/lib/rent-components";
 import { BUILDING_NOT_FOUND, BUILDING_ONLY_PROPERTY_METER, buildingInProperty, costBuildingError } from "@/lib/building-scope";
@@ -159,6 +160,34 @@ function requireWrite(p: ApiPrincipal) {
   if (!roleAllows(p.role, WRITE_ROLES)) throw new ApiWriteError("Keine Schreibberechtigung", 403);
 }
 
+/** Felder, die ein Teil-Update mit null oder "" leert (normalize und die Schemas verwerfen beides sonst). */
+export const NULLABLE: Record<string, string[]> = {
+  property: ["totalArea", "buildYear", "afaBasis", "afaStart", "afaRate", "landlordId"],
+  unit: ["rooms", "heatingArea", "mea", "wohnlage", "rentIndexAdjust", "rentIndexNote"],
+  lease: ["endDate", "noticePeriodM", "paymentReference", "note"],
+  person: ["salutation", "email", "phone", "note", "iban", "accountHolder", "address"],
+  contractor: ["email", "phone", "address", "website", "bankName", "note"],
+  insurance: ["policyNo", "startDate", "endDate", "note"],
+  maintenance: ["contractorId", "note"],
+  meeting: ["location", "protocol"],
+  template: ["subject"],
+  appointment: ["end", "location", "note"],
+  task: ["dueDate"],
+  ticket: ["description", "dueDate", "reminderDate", "propertyId", "unitId", "contractorId", "assigneeId"],
+};
+const isEmpty = (v: unknown) => v === null || (typeof v === "string" && !v.trim());
+function clearFields(entity: string, body: Record<string, unknown> | undefined, data: Record<string, unknown>) {
+  for (const k of NULLABLE[entity] ?? []) if (body && k in body && isEmpty(body[k])) data[k] = null;
+}
+
+/** Laufzeit prüfen: Ende nicht vor Beginn; Überschneidung in derselben Einheit nur mit allowOverlap. */
+async function checkLeaseTerm(tenantId: string, l: { unitId: string; startDate: Date; endDate?: Date | null }, body: Record<string, unknown> | undefined, exceptId?: string) {
+  if (endBeforeStart(l.startDate, l.endDate)) throw new ApiWriteError(`endDate: ${END_BEFORE_START}`, 400);
+  if (body?.allowOverlap === true || body?.allowOverlap === "true") return;
+  const hits = await overlappingLeases(tenantId, l.unitId, l.startDate, l.endDate, exceptId);
+  if (hits.length) throw new ApiWriteError(`Überschneidet sich mit Mietvertrag ${hits.map((h) => h.id).join(", ")} derselben Einheit (mit allowOverlap: true trotzdem speichern)`, 409);
+}
+
 // JSON-Werte zu Strings, damit die FormData-orientierten Schemas greifen.
 function normalize(body: Record<string, unknown>, custom: boolean) {
   const out: Record<string, unknown> = {};
@@ -196,8 +225,55 @@ function partialOf(schema: z.ZodTypeAny): z.ZodTypeAny {
 
 function parse(schema: z.ZodTypeAny, input: Record<string, unknown>) {
   const r = schema.safeParse(input);
-  if (!r.success) throw new ApiWriteError(r.error.issues[0]?.message ?? "Ungültige Eingabe", 400);
+  if (!r.success) {
+    const i = r.error.issues[0];
+    // Standardtexte („erforderlich“) nennen das Feld nicht
+    throw new ApiWriteError(i && S.GENERIC_MESSAGES.has(i.message) && i.path.length ? `${i.path.join(".")}: ${i.message}` : (i?.message ?? "Ungültige Eingabe"), 400);
+  }
+  for (const [k, v] of Object.entries(r.data as Record<string, unknown>)) {
+    if (v instanceof Date && !(v.getUTCFullYear() >= 1000 && v.getUTCFullYear() <= 9999)) throw new ApiWriteError(`${k}: ungültiges Datum`, 400);
+    if (typeof v === "string" && v.includes("\0")) throw new ApiWriteError(`${k}: unzulässiges Zeichen`, 400);
+  }
   return r.data as Record<string, unknown>;
+}
+
+async function checkReading(tenantId: string, meterId: string, r: { date: Date; value: number }, body: Record<string, unknown> | undefined, exceptId?: string) {
+  const { readingProblem } = await import("@/lib/reading-check");
+  const problem = await readingProblem(tenantId, meterId, r.date, r.value, exceptId);
+  if (!problem) return;
+  if ("error" in problem) throw new ApiWriteError(problem.error, 409);
+  if (String(body?.allowDecrease) !== "true") throw new ApiWriteError(`${problem.confirm} (mit allowDecrease: true trotzdem speichern)`, 409);
+}
+
+async function checkUnitLabel(tenantId: string, buildingId: string, label: string, body: Record<string, unknown> | undefined, exceptId?: string) {
+  if (String(body?.allowDuplicate) === "true") return;
+  if (await unitLabelTaken(tenantId, buildingId, label, exceptId)) throw new ApiWriteError(`label: „${label}“ gibt es in diesem Gebäude schon (mit allowDuplicate: true trotzdem speichern)`, 409);
+}
+
+/** Beginn und Ende je Tabelle; der Mietvertrag prüft seine Laufzeit selbst. */
+const RANGES: Record<string, [string, string]> = {
+  renter: ["moveIn", "moveOut"], rentComponent: ["effectiveDate", "endDate"], appointment: ["start", "end"], insurance: ["startDate", "endDate"],
+};
+
+function checkOrder(model: string, d: Record<string, unknown>) {
+  const [a, b] = RANGES[model] ?? [];
+  if (a && d[a] && d[b] && (d[b] as Date) < (d[a] as Date)) throw new ApiWriteError(`${b}: liegt vor ${a}`, 400);
+}
+
+/** Prüfungen vor dem Ändern, die den bisherigen Stand brauchen. */
+async function checkBeforeUpdate(tenantId: string, def: Def, id: string, data: Record<string, unknown>, body: Record<string, unknown> | undefined) {
+  const range = RANGES[def.model]?.some((k) => k in data);
+  const reading = def.model === "meterReading" && (data.date || data.value != null);
+  const unit = def.model === "unit" && (data.label || data.buildingId);
+  if (!range && !reading && !unit) return;
+  const cur = await db[def.model].findFirst({ where: { id, tenantId } });
+  if (!cur) throw new ApiWriteError("Nicht gefunden", 404);
+  if (range) checkOrder(def.model, { ...cur, ...data });
+  if (reading) await checkReading(tenantId, cur.meterId, { date: cur.date, value: Number(cur.value), ...data }, body, id);
+  if (unit) {
+    const label = String(data.label ?? cur.label), buildingId = String(data.buildingId ?? cur.buildingId);
+    if (label !== cur.label || buildingId !== cur.buildingId) await checkUnitLabel(tenantId, buildingId, label, body, id);
+  }
 }
 
 export function listEntities() {
@@ -238,6 +314,9 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   const tenantId = p.tenantId;
   if (def.special === "costAccount") await accountNumberFree(tenantId, data.number as number | null);
   if (entity === "cost" || entity === "meter") await checkBuilding(tenantId, entity, data.propertyId as string | undefined, data);
+  checkOrder(def.model, data);
+  if (def.model === "meterReading") await checkReading(tenantId, String(data.meterId), data as { date: Date; value: number }, body);
+  if (def.model === "unit") await checkUnitLabel(tenantId, String(data.buildingId), String(data.label), body);
 
   if (def.special === "user") {
     const bcrypt = (await import("bcryptjs")).default;
@@ -267,13 +346,14 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   }
 
   if (def.special === "lease") {
-    const { unitId, personId, ...rest } = data as { unitId: string; personId?: string };
+    const { unitId, personId, ...rest } = data as { unitId: string; personId?: string } & Record<string, unknown>;
     // Mehrere Mieter wie im Web-Formular (#118): personIds zusätzlich zu personId, ohne Duplikate
     const extra = Array.isArray(body?.personIds) ? body.personIds.map(String) : [];
     const personIds = [...new Set([personId, ...extra].filter((v): v is string => !!v))];
     if (!personIds.length) throw new ApiWriteError("personId oder personIds erforderlich", 400);
     if (extra.length && (await db.person.count({ where: { id: { in: personIds }, tenantId } })) !== personIds.length)
       throw new ApiWriteError("personIds: nicht gefunden", 400);
+    await checkLeaseTerm(tenantId, { unitId, startDate: rest.startDate as Date, endDate: rest.endDate as Date | undefined }, body);
     const row = await db.lease.create({
       data: {
         ...rest, tenantId, unitId, ...(customData ? { custom: customData } : {}),
@@ -369,7 +449,9 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   if (def.special === "cost" && body && "accountId" in body && !body.accountId) data.accountId = null; // Zuordnung lösen (#203)
   sanitizeHtmlFields(entity, data);
   if ((entity === "cost" || entity === "meter") && body && "buildingId" in body && !body.buildingId) data.buildingId = null; // ganzes Objekt
+  clearFields(entity, body, data);
   await checkRelations(p.tenantId, def.relations, data);
+  await checkBeforeUpdate(p.tenantId, def, id, data, body);
   if (def.special === "costAccount" && "number" in data) await accountNumberFree(p.tenantId, data.number as number | null, id);
   const before = def.special === "cost"
     ? await db.costEntry.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, propertyId: true, method: true } })
@@ -407,6 +489,11 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
       throw new ApiWriteError("unitShares: bei Schlüssel CUSTOM mindestens eine Einheit angeben", 400);
     }
   }
+  if (def.special === "lease" && ["unitId", "startDate", "endDate"].some((k) => k in data)) {
+    const cur = await db.lease.findFirst({ where: { id, tenantId: p.tenantId }, select: { unitId: true, startDate: true, endDate: true } });
+    if (!cur) throw new ApiWriteError("Nicht gefunden", 404);
+    await checkLeaseTerm(p.tenantId, { ...cur, ...data }, body, id);
+  }
   let reductions: { leaseId: string; before: RentReductionLike[] } | null = null;
   if (def.special === "rentReduction") {
     // null oder "" leert ein Feld (z. B. Wechsel von Prozent auf Betrag); geprüft wird der zusammengeführte Stand
@@ -436,6 +523,7 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
     if (b) await syncCostAmount(p.tenantId, b.costEntryId);
   }
   if (reductions) await syncReductions(p.tenantId, reductions.leaseId, reductions.before);
+  const droppedSteps = def.special === "lease" && data.endDate ? await dropStepsAfterEnd(p.tenantId, id) : 0;
   if (def.special === "costAccount" && data.costType) {
     await db.$transaction([
       db.costEntry.updateMany({ where: { tenantId: p.tenantId, accountId: id }, data: { type: data.costType } }),
@@ -445,7 +533,7 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   }
   const changed = [...Object.keys(data), ...(customData ? ["custom"] : []), ...(shares ? ["unitShares"] : [])];
   await audit(actorOf(p), "UPDATE", def.model[0].toUpperCase() + def.model.slice(1), id, `API: ${changed.join(", ")}`);
-  return { id, updated: 1 };
+  return { id, updated: 1, ...(droppedSteps ? { droppedSteps } : {}) };
 }
 
 const KEY_ONLY_UI = "method: eigene Schlüssel (KEY) lassen sich nur in der Oberfläche zuweisen";
@@ -522,6 +610,7 @@ export async function patchTicket(p: ApiPrincipal, id: string, body: Record<stri
   const parsed = parse(partialOf(S.ticketUpdateSchema), out);
   const data = Object.fromEntries(Object.entries(parsed).filter(([k]) => k in out && k !== "reporterMessage"));
   if ("visitAt" in body && !data.visitAt) data.visitAt = null;
+  clearFields("ticket", body, data);
   const message = parsed.reporterMessage as string | undefined;
   if (!Object.keys(data).length && !message) throw new ApiWriteError("Keine Felder zum Ändern", 400);
   await checkRelations(p.tenantId, REGISTRY.ticket.relations, data);

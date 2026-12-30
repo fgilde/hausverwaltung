@@ -36,7 +36,11 @@ export async function updateMeeting(_p: ActionState, fd: FormData): Promise<Acti
   const id = String(fd.get("id") ?? "");
   const r = meetingUpdateSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  await prisma.meeting.updateMany({ where: { id, tenantId: user.tenantId }, data: r.data });
+  await prisma.meeting.updateMany({
+    where: { id, tenantId: user.tenantId },
+    // Protokoll nur leeren, wenn der Dialog das Feld zeigt
+    data: { ...r.data, location: r.data.location ?? null, ...(fd.has("protocol") ? { protocol: r.data.protocol ?? null } : {}) },
+  });
   return done();
 }
 

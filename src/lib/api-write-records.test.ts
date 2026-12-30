@@ -73,8 +73,9 @@ describe("Zähler und Ablesungen ändern (#139)", () => {
     await apiUpdate(p, "meter", "m1", { serialNo: "NEU-1" });
     expect(db.meter.updateMany).toHaveBeenCalledWith({ where: { id: "m1", tenantId: "t1" }, data: { serialNo: "NEU-1" } });
     db.meterReading.updateMany.mockResolvedValue({ count: 1 });
-    await apiUpdate(p, "reading", "r1", { value: 123.5, date: "2026-12-31" });
-    expect(db.meterReading.updateMany).toHaveBeenCalledWith({ where: { id: "r1", tenantId: "t1" }, data: { value: 123.5, date: new Date("2026-12-31") } });
+    db.meterReading.findFirst.mockResolvedValueOnce({ id: "r1", meterId: "m1", value: 100, date: new Date("2025-12-31") }).mockResolvedValue(null);
+    await apiUpdate(p, "reading", "r1", { value: 123.5, date: "2025-12-30" });
+    expect(db.meterReading.updateMany).toHaveBeenCalledWith({ where: { id: "r1", tenantId: "t1" }, data: { value: 123.5, date: new Date("2025-12-30") } });
   });
 });
 
