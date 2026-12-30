@@ -1697,6 +1697,7 @@
     "tabAnlageV": "Anexo V (Anlage V)"
   },
   "meters": {
+    "consumption": "Consumo",
     "title": "Medidores",
     "subtitle": "Todos os medidores das unidades e os medidores gerais e comuns deste imóvel com aferição e última leitura.",
     "edit": "Editar medidor",

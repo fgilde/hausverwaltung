@@ -1697,6 +1697,7 @@
     "tabAnlageV": "Anlage V"
   },
   "meters": {
+    "consumption": "Verbrauch",
     "title": "Zähler",
     "subtitle": "Alle Zähler der Einheiten und die Haupt- und Allgemeinzähler dieses Objekts mit Eichfrist und letzter Ablesung.",
     "edit": "Zähler bearbeiten",

@@ -14,9 +14,10 @@ export type UnitDossierPdfInput = {
   features: string[];
   economics: [string, string][];
   measures: { head: string[]; rows: string[][] };
+  meters: { head: string[]; rows: string[][] };
   documents: { head: string[]; rows: string[][] };
   cover: Buffer | null;
-  headings: { features: string; economics: string; measures: string; documents: string };
+  headings: { features: string; economics: string; measures: string; meters: string; documents: string };
   page: (n: number, of: number) => string;
 };
 
@@ -97,6 +98,10 @@ export function unitDossierPdf(p: UnitDossierPdfInput): Promise<Buffer> {
   if (p.measures.rows.length) {
     heading(p.headings.measures);
     table(p.measures.head, p.measures.rows);
+  }
+  if (p.meters.rows.length) {
+    heading(p.headings.meters);
+    table(p.meters.head, p.meters.rows);
   }
   if (p.documents.rows.length) {
     heading(p.headings.documents);

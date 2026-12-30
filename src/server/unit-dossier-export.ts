@@ -6,6 +6,7 @@ import { readFile } from "@/lib/storage";
 import { money, date } from "@/lib/format";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { energyLine, featureLines, listingText, openImmoXml } from "@/lib/listing";
+import { usedSince } from "@/lib/lease-readings";
 import { measureTotal } from "@/lib/unit-file";
 import { zipStore } from "@/lib/zip";
 import { loadUnitDossier, type UnitDossier } from "@/server/unit-dossier";
@@ -68,7 +69,7 @@ export async function dossierPdf(tenantId: string, unitId: string, locale: strin
   const m = (x: number) => money(x, locale, currency, true);
   const pc = (x: number | null) => (x == null ? "–" : `${x.toLocaleString(locale, { maximumFractionDigits: 2 })} %`);
   const e = d.economics;
-  const [tenant, documents, cover] = await Promise.all([
+  const [tenant, documents, cover, meters] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
     prisma.document.findMany({
       where: {
@@ -84,7 +85,13 @@ export async function dossierPdf(tenantId: string, unitId: string, locale: strin
       orderBy: [{ coverPhoto: "desc" }, { createdAt: "asc" }],
       select: { storageKey: true },
     }),
+    prisma.meter.findMany({
+      where: { tenantId, unitId },
+      include: { readings: { orderBy: { date: "desc" } }, replaces: { select: { serialNo: true } } },
+      orderBy: [{ type: "asc" }, { createdAt: "asc" }],
+    }),
   ]);
+  const n4 = (x: number) => x.toLocaleString(locale, { maximumFractionDigits: 4 });
   const p = d.property;
   const energy = energyLine(d.features, p.buildYear, t);
   const pdf = await unitDossierPdf({
@@ -123,6 +130,18 @@ export async function dossierPdf(tenantId: string, unitId: string, locale: strin
         m(measureTotal(x)),
       ]),
     },
+    meters: {
+      head: [t("fields.date"), t("fields.meterType"), t("meters.reason"), t("fields.value"), t("meters.consumption")],
+      rows: meters.flatMap((x) => {
+        const used = usedSince(x.readings.map((r) => ({ id: r.id, date: r.date, value: Number(r.value) })));
+        const swap = x.replaces ? t("unitDetail.replaces", { serialNo: x.replaces.serialNo, date: x.installedAt ? date(x.installedAt, df) : "" }) : "";
+        const name = [`${t(`meterType.${x.type}`)} ${x.serialNo}`, x.location, swap, x.removedAt && t("unitDetail.removedOn", { date: date(x.removedAt, df) })].filter(Boolean).join(" · ");
+        return x.readings.map((r) => {
+          const amount = used.get(r.id);
+          return [date(r.date, df), name, r.reason ? t(`readingReason.${r.reason}`) : "", n4(Number(r.value)), amount == null ? "–" : n4(amount)];
+        });
+      }),
+    },
     documents: {
       head: [t("unitDossier.document"), t("unitDossier.category"), t("unitDossier.year")],
       rows: documents.map((x) => [x.name, t(`documentCategory.${x.category}`), String(x.createdAt.getUTCFullYear())]),
@@ -132,6 +151,7 @@ export async function dossierPdf(tenantId: string, unitId: string, locale: strin
       features: t("unitFile.features"),
       economics: t("unitEconomics.title"),
       measures: t("unitFile.measures"),
+      meters: t("meters.title"),
       documents: t("unitFile.documents"),
     },
     page: (n, of) => t("unitDossier.page", { n, of }),
