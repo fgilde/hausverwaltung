@@ -285,7 +285,8 @@ export async function testImapConfig(_p: ActionState, _fd: FormData): Promise<Ac
     });
     return { ok: true };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "IMAP-Test fehlgeschlagen" };
+    // Verbindungsfehler (AggregateError) haben nur einen Code, keinen Text
+    return { error: (e instanceof Error && (e.message || (e as { code?: string }).code)) || "IMAP-Test fehlgeschlagen" };
   }
 }
 

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { plain } from "@/lib/api-model";
 import { accountLabel } from "@/lib/cost-account";
 import { contentSnippet } from "@/lib/search-snippet";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
@@ -129,7 +130,10 @@ export async function listLeases(tenantId: string) {
     include: {
       unit: { include: { building: { include: { property: { select: { name: true } } } } } },
       renters: { include: { person: { select: { firstName: true, lastName: true } } } },
-      components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+      components: { select: { id: true, type: true, amount: true, effectiveDate: true, endDate: true, note: true } },
+      deposit: { include: { deductions: true } },
+      occupancies: { orderBy: { validFrom: "asc" } },
+      residents: { include: { person: { select: { firstName: true, lastName: true } } } },
       reductions: { orderBy: { from: "asc" } },
     },
     orderBy: { startDate: "desc" },
@@ -137,15 +141,28 @@ export async function listLeases(tenantId: string) {
   return rows.map((l) => ({
     id: l.id,
     unitId: l.unitId,
+    propertyId: l.unit.building.propertyId,
     property: l.unit.building.property.name,
     unit: l.unit.label,
     personIds: l.renters.map((r) => r.personId),
     tenants: l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()),
-    renters: l.renters.map((r) => ({ id: r.id, personId: r.personId, name: `${r.person.firstName} ${r.person.lastName}`.trim() })),
+    renters: l.renters.map((r) => ({ id: r.id, personId: r.personId, name: `${r.person.firstName} ${r.person.lastName}`.trim(), moveIn: day(r.moveIn), moveOut: day(r.moveOut) })),
     rentCold: num(l.rentCold),
     personCount: l.personCount,
     paymentReference: l.paymentReference,
-    components: l.components.map((c) => ({ type: c.type, amount: num(c.amount), effectiveDate: c.effectiveDate ? day(c.effectiveDate) : null, endDate: c.endDate ? day(c.endDate) : null })),
+    components: l.components.map((c) => ({ id: c.id, note: c.note, type: c.type, amount: num(c.amount), effectiveDate: c.effectiveDate ? day(c.effectiveDate) : null, endDate: c.endDate ? day(c.endDate) : null })),
+    // Kaution mit Abzügen, Belegung im Zeitverlauf, Mitbewohner
+    deposit: l.deposit
+      ? {
+          id: l.deposit.id, type: l.deposit.type, amount: num(l.deposit.amount), accountId: l.deposit.accountId, interestRate: num(l.deposit.interestRate),
+          receivedDate: day(l.deposit.receivedDate), returnedDate: day(l.deposit.returnedDate), note: l.deposit.note,
+          deductions: l.deposit.deductions.map((x) => ({ id: x.id, kind: x.kind, label: x.label, amount: num(x.amount) })),
+        }
+      : null,
+    occupancies: l.occupancies.map((o) => ({ id: o.id, validFrom: day(o.validFrom), persons: o.persons, note: o.note })),
+    residents: l.residents.map((r) => ({
+      id: r.id, personId: r.personId, name: r.name ?? (r.person ? `${r.person.firstName} ${r.person.lastName}`.trim() : null), moveIn: day(r.moveIn), moveOut: day(r.moveOut), counted: r.counted, note: r.note,
+    })),
     // Mietminderungen (#265), ändern über Entität rent-reduction
     reductions: l.reductions.map((r) => ({
       id: r.id, from: day(r.from), to: r.to ? day(r.to) : null,
@@ -210,6 +227,7 @@ export async function listOpenItems(tenantId: string) {
       const open = Number(c.amount) - paid;
       return {
         id: c.id,
+        leaseId: c.leaseId,
         type: c.type,
         period: c.period.toISOString().slice(0, 10),
         dueDate: c.dueDate.toISOString().slice(0, 10),
@@ -367,9 +385,9 @@ export async function listCosts(tenantId: string, f: { propertyId?: string; year
   }));
 }
 
-/** Einzelbuchungen einer Kostenposition (#204). */
-export async function listCostBookings(tenantId: string, costId: string) {
-  const rows = await prisma.costBooking.findMany({ where: { tenantId, costEntryId: costId }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] });
+/** Einzelbuchungen einer Kostenposition (#204), ohne costId alle. */
+export async function listCostBookings(tenantId: string, costId?: string) {
+  const rows = await prisma.costBooking.findMany({ where: { tenantId, ...(costId ? { costEntryId: costId } : {}) }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] });
   return rows.map((b) => ({ id: b.id, costEntryId: b.costEntryId, date: day(b.date), amount: num(b.amount), text: b.text, paymentId: b.paymentId, externalId: b.externalId }));
 }
 
@@ -424,7 +442,14 @@ export async function listCharges(tenantId: string) {
 export async function listPayments(tenantId: string) {
   const rows = await prisma.payment.findMany({
     where: { tenantId },
-    include: { account: { select: { name: true } } },
+    include: {
+      account: { select: { name: true } },
+      costEntry: { select: { id: true, amount: true } },
+      costBookings: { select: { id: true, costEntryId: true, amount: true } },
+      measureCosts: { select: { id: true, measureId: true, amount: true } },
+      partnerEntry: { select: { id: true, partnerId: true, type: true, amount: true } },
+      documents: { select: { id: true } },
+    },
     orderBy: { date: "desc" },
   });
   return rows.map((p) => ({
@@ -442,6 +467,12 @@ export async function listPayments(tenantId: string) {
     note: p.note,
     // Teilbetrag einer aufgeteilten Zahlung (#106, #131)
     splitFromId: p.splitFromId,
+    // woran der Umsatz hängt; nur was vorhanden ist
+    ...(p.costEntry ? { costEntry: plain(p.costEntry) } : {}),
+    ...(p.costBookings.length ? { costBookings: plain(p.costBookings) } : {}),
+    ...(p.measureCosts.length ? { measureCosts: plain(p.measureCosts) } : {}),
+    ...(p.partnerEntry ? { partnerEntry: plain(p.partnerEntry) } : {}),
+    ...(p.documents.length ? { documentIds: p.documents.map((d) => d.id) } : {}),
   }));
 }
 
@@ -544,7 +575,7 @@ export async function listReserves(tenantId: string) {
 export async function listAppointments(tenantId: string) {
   const rows = await prisma.appointment.findMany({
     where: { tenantId },
-    include: propSel,
+    include: { ...propSel, persons: { select: { id: true } }, documents: { select: { id: true } } },
     orderBy: { start: "asc" },
   });
   return rows.map((a) => ({
@@ -555,6 +586,8 @@ export async function listAppointments(tenantId: string) {
     end: a.end ? a.end.toISOString() : null,
     location: a.location,
     property: a.property?.name ?? null,
+    personIds: a.persons.map((x) => x.id),
+    documentIds: a.documents.map((x) => x.id),
   }));
 }
 
@@ -665,4 +698,79 @@ export async function portfolioSummary(tenantId: string) {
     openItemsTotal: Math.round(totalOpen * 100) / 100,
     openTickets,
   };
+}
+
+/** Maßnahmen der Haus-/Wohnungsakte mit Kosten und Verlauf; optional nach Objekt oder Einheit. */
+export async function listMeasures(tenantId: string, f: { propertyId?: string; unitId?: string } = {}) {
+  const rows = await prisma.unitMeasure.findMany({
+    where: { tenantId, ...(f.propertyId ? { propertyId: f.propertyId } : {}), ...(f.unitId ? { unitId: f.unitId } : {}) },
+    include: {
+      property: { select: { name: true } },
+      unit: { select: { label: true } },
+      contractor: { select: { name: true } },
+      costs: { orderBy: { date: "asc" } },
+      comments: { orderBy: { date: "asc" } },
+    },
+    orderBy: { startDate: "desc" },
+  });
+  return rows.map((m) => ({
+    id: m.id,
+    propertyId: m.propertyId,
+    property: m.property.name,
+    unitId: m.unitId,
+    unit: m.unit?.label ?? null, // null = am Haus
+    title: m.title,
+    kind: m.kind,
+    component: m.component,
+    startDate: day(m.startDate),
+    endDate: day(m.endDate),
+    contractorId: m.contractorId,
+    contractor: m.contractor?.name ?? null,
+    ticketId: m.ticketId,
+    tax: m.tax,
+    spreadYears: m.spreadYears,
+    modernization: m.modernization,
+    note: m.note,
+    total: Math.round(m.costs.reduce((s, c) => s + Number(c.amount), 0) * 100) / 100,
+    costs: m.costs.map((c) => ({ id: c.id, date: day(c.date), amount: num(c.amount), note: c.note, paymentId: c.paymentId })),
+    comments: m.comments.map((c) => ({ id: c.id, date: day(c.date), text: c.text, author: c.authorName })),
+  }));
+}
+
+/** Verträge mit Versorgern und Dienstleistern; Zahlungen = zugeordnete Bankumsätze (contractId). */
+export async function listContracts(tenantId: string) {
+  const rows = await prisma.contract.findMany({
+    where: { tenantId },
+    include: { property: { select: { name: true } }, contractor: { select: { name: true } } },
+    orderBy: { name: "asc" },
+  });
+  const stats = await prisma.payment.groupBy({
+    by: ["contractId"],
+    where: { tenantId, contractId: { in: rows.map((c) => c.id) } },
+    _count: { _all: true },
+    _max: { date: true },
+  });
+  const by = new Map(stats.map((s) => [s.contractId, s]));
+  return rows.map((c) => ({
+    id: c.id,
+    kind: c.kind,
+    name: c.name,
+    propertyId: c.propertyId,
+    property: c.property?.name ?? null,
+    contractorId: c.contractorId,
+    contractor: c.contractor?.name ?? null,
+    customerNo: c.customerNo,
+    contractNo: c.contractNo,
+    iban: c.iban,
+    amount: c.amount == null ? null : num(c.amount),
+    interval: c.interval,
+    startDate: c.startDate ? day(c.startDate) : null,
+    endDate: c.endDate ? day(c.endDate) : null,
+    noticeMonths: c.noticeMonths,
+    accountChoice: c.accountChoice,
+    note: c.note,
+    active: c.active,
+    payments: by.get(c.id)?._count._all ?? 0,
+    lastPayment: by.get(c.id)?._max.date ? day(by.get(c.id)!._max.date!) : null,
+  }));
 }

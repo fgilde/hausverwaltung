@@ -1,8 +1,3 @@
-import { authenticateBearer, unauthorized } from "@/lib/api-auth";
-import { listUnits } from "@/lib/api-data";
+import { listRoute } from "@/lib/api-rest";
 
-export async function GET(req: Request) {
-  const p = await authenticateBearer(req);
-  if (!p) return unauthorized();
-  return Response.json(await listUnits(p.tenantId));
-}
+export const GET = listRoute("units");

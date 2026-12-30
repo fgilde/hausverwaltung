@@ -9,6 +9,14 @@ export const MEASURE_KINDS = [
 ] as const;
 export const MEASURE_TAX = ["SOFORT", "VERTEILT", "HERSTELLUNG"] as const;
 
+/** Ende nicht vor Beginn; „verteilt“ braucht 2–5 Jahre (§ 82b EStDV). */
+export function measureError(m: { startDate: Date; endDate?: Date | null; tax?: string | null; spreadYears?: number | null }): string | null {
+  if (m.endDate && m.endDate < m.startDate) return "Ende liegt vor dem Beginn";
+  if (m.tax === "VERTEILT" && !(Number.isInteger(m.spreadYears) && m.spreadYears! >= 2 && m.spreadYears! <= 5))
+    return "Verteilung auf 2 bis 5 Jahre (§ 82b EStDV)";
+  return null;
+}
+
 type FeatureType = "bool" | "year" | "text" | "number" | "date" | "select";
 export type FeatureDef = {
   key: string;

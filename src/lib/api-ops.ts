@@ -1,8 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import type { ApiPrincipal } from "@/lib/api-auth";
-import { ApiWriteError, actorOf, patchTicket } from "@/lib/api-write";
-import { saveFile } from "@/lib/storage";
+import { ApiWriteError, actorOf, apiUpdate, DOCUMENT_FIELDS, documentPatch, patchTicket } from "@/lib/api-write";
+import { describeParams, runAction, type ActionOp } from "@/lib/api-actions";
+import { ACTION_OPS } from "@/lib/api-action-defs";
+import { READ_OPS } from "@/lib/api-read-ops";
+import { deleteFile, saveFile } from "@/lib/storage";
 import { deliverEmail, updateEmailDraft } from "@/server/outbox";
 import { importCamtStatement } from "@/lib/bank-booking";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
@@ -29,6 +32,7 @@ type Op = {
   params: Record<string, string>; // Name → Kurzbeschreibung (für Discovery/MCP)
   required?: string[];
   adminOnly?: boolean;
+  readOnly?: boolean;
   run: (p: ApiPrincipal, a: Args) => Promise<unknown>;
 };
 
@@ -155,7 +159,14 @@ export async function chargeMonth(tenantId: string, y: number, m: number): Promi
   return (await generateLeaseCharges(tenantId, first, last, due)) + (await generateAreaCharges(tenantId, first, due, last));
 }
 
-export const OPERATIONS: Record<string, Op> = {
+/** Zuordnungen und Angaben eines Dokuments, die upload_document gleich mitsetzt. */
+const UPLOAD_EXTRA = Object.fromEntries(DOCUMENT_FIELDS.filter((k) => !["name", "category", "propertyId", "unitId", "personId"].includes(k)).map((k) => [k, "optional"]));
+
+/** Einstellung nur ändern, wenn gesendet; null oder "" leert sie. */
+const sent = (a: Args, map: Record<string, string>) =>
+  Object.fromEntries(Object.entries(map).filter(([k]) => a[k] !== undefined).map(([k, col]) => [col, a[k] === null || a[k] === "" ? null : String(a[k])]));
+
+const BASE: Record<string, Op> = {
   run_charge_generation: {
     description: "Sollstellungslauf: erzeugt für alle aktiven Mietverträge die Miet-Sollstellung des Monats, bei Ein-/Auszug im Monat anteilig nach Tagen; mit der Einstellung \"Kaltmiete und Nebenkosten getrennt\" zwei Posten (MIETE, NEBENKOSTEN). Bereits vorhandene bleiben. month = YYYY-MM.",
     params: { month: "Abrechnungsmonat YYYY-MM" },
@@ -442,8 +453,8 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   upload_document: {
-    description: "Dokument hochladen: Inhalt als Base64 (contentBase64) oder per url laden (http/https, große Dateien; interne Adressen gesperrt). Optional Verknüpfung zu Objekt/Einheit/Person. E-Rechnungen (XML) werden automatisch ausgelesen, gescannte PDFs per Texterkennung (OCR), wenn eingerichtet.",
-    params: { name: "Dateiname (bei url optional, sonst aus der Antwort)", contentBase64: "Dateiinhalt Base64 (oder url)", url: "Datei-URL statt contentBase64", mime: "MIME-Typ (bei url optional, sonst aus der Antwort)", category: "VERTRAG|RECHNUNG|ERECHNUNG|PROTOKOLL|ABRECHNUNG|BESCHEINIGUNG|TEILUNGSERKLAERUNG|SONSTIGES", propertyId: "optional", unitId: "optional", personId: "optional" },
+    description: "Dokument hochladen: Inhalt als Base64 (contentBase64) oder per url laden (http/https, große Dateien; interne Adressen gesperrt). Optional Verknüpfung zu Objekt/Einheit/Person sowie zu Vertrag, Ticket, Kosten usw. und Rechnungs- bzw. Fotodaten. E-Rechnungen (XML) werden automatisch ausgelesen, gescannte PDFs per Texterkennung (OCR), wenn eingerichtet.",
+    params: { name: "Dateiname (bei url optional, sonst aus der Antwort)", contentBase64: "Dateiinhalt Base64 (oder url)", url: "Datei-URL statt contentBase64", mime: "MIME-Typ (bei url optional, sonst aus der Antwort)", category: "VERTRAG|RECHNUNG|ERECHNUNG|PROTOKOLL|ABRECHNUNG|BESCHEINIGUNG|TEILUNGSERKLAERUNG|SONSTIGES", propertyId: "optional", unitId: "optional", personId: "optional", ...UPLOAD_EXTRA },
     required: [],
     run: async (p, a) => {
       const url = s(a.url)?.trim();
@@ -474,6 +485,8 @@ export const OPERATIONS: Record<string, Op> = {
         if (!row) throw new ApiWriteError(`${field}: nicht gefunden`, 400);
         link[field] = id;
       }
+      const more = Object.fromEntries(Object.entries(a).filter(([k, v]) => k in UPLOAD_EXTRA && v != null && v !== ""));
+      if (Object.keys(more).length) documentPatch(more); // vor dem Speichern prüfen
       const storageKey = await saveFile(buffer, name);
       const eInvoice = isEInvoice(mime, name) || category === "ERECHNUNG";
       const parsed = eInvoice ? parseEInvoice(buffer, mime) : null;
@@ -485,6 +498,15 @@ export const OPERATIONS: Record<string, Op> = {
           invoiceCurrency: invoiceCurrency(parsed),
         },
       });
+      if (Object.keys(more).length) {
+        try {
+          await apiUpdate(p, "document", doc.id, more);
+        } catch (e) {
+          await prisma.document.delete({ where: { id: doc.id } });
+          await deleteFile(storageKey);
+          throw e;
+        }
+      }
       queueOcr(p.tenantId, doc.id);
       return { id: doc.id, eInvoice, invoiceNo: doc.invoiceNo };
     },
@@ -527,48 +549,73 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   update_ai_config: {
-    description: "KI-Konfiguration des Mandanten setzen (nur Admin). provider anthropic|openai, baseUrl/model optional, apiKey nur senden zum Ändern.",
-    params: { provider: "anthropic|openai", baseUrl: "optional", model: "optional", apiKey: "optional (nur zum Ändern)" },
+    description: "KI-Konfiguration des Mandanten ändern (nur Admin). Nur gesendete Felder ändern sich, null leert; apiKey nur zum Ändern senden.",
+    params: { provider: "optional: anthropic|openai", baseUrl: "optional", model: "optional", apiKey: "optional (nur zum Ändern)" },
     adminOnly: true,
     run: async (p, a) => {
-      await prisma.tenant.update({
-        where: { id: p.tenantId },
-        data: { aiProvider: s(a.provider) ?? null, aiBaseUrl: s(a.baseUrl) ?? null, aiModel: s(a.model) ?? null, ...(s(a.apiKey) ? { aiApiKey: s(a.apiKey) } : {}) },
-      });
+      if (a.provider && a.provider !== "anthropic" && a.provider !== "openai") throw new ApiWriteError("provider: anthropic oder openai", 400);
+      const data = sent(a, { provider: "aiProvider", baseUrl: "aiBaseUrl", model: "aiModel", apiKey: "aiApiKey" });
+      if (!Object.keys(data).length) throw new ApiWriteError("Keine Angaben", 400);
+      await prisma.tenant.update({ where: { id: p.tenantId }, data });
       return { ok: true };
     },
   },
 
   update_smtp_config: {
-    description: "SMTP-Konfiguration des Mandanten setzen (nur Admin). password nur senden zum Ändern.",
-    params: { host: "SMTP-Host", port: "Port", user: "Benutzer", from: "Absender", secure: "true|false", password: "optional (nur zum Ändern)" },
+    description: "SMTP-Konfiguration des Mandanten ändern (nur Admin). Nur gesendete Felder ändern sich, null leert; password nur zum Ändern senden.",
+    params: { host: "optional: SMTP-Host", port: "optional: Port", user: "optional: Benutzer", from: "optional: Absender", secure: "optional: true|false", password: "optional (nur zum Ändern)" },
     adminOnly: true,
     run: async (p, a) => {
-      await prisma.tenant.update({
-        where: { id: p.tenantId },
-        data: {
-          smtpHost: s(a.host) ?? null, smtpPort: a.port != null ? Number(a.port) : null, smtpUser: s(a.user) ?? null,
-          smtpFrom: s(a.from) ?? null, smtpSecure: String(a.secure) === "true", ...(s(a.password) ? { smtpPassword: s(a.password) } : {}),
-        },
-      });
+      const port = a.port == null || a.port === "" ? null : Number(a.port);
+      if (port !== null && !(Number.isInteger(port) && port > 0 && port < 65536)) throw new ApiWriteError("port: 1 bis 65535", 400);
+      if (a.secure !== undefined && !["true", "false"].includes(String(a.secure))) throw new ApiWriteError("secure: true oder false", 400);
+      const data = {
+        ...sent(a, { host: "smtpHost", user: "smtpUser", from: "smtpFrom", password: "smtpPassword" }),
+        ...(a.port !== undefined ? { smtpPort: port } : {}), ...(a.secure !== undefined ? { smtpSecure: String(a.secure) === "true" } : {}),
+      };
+      if (!Object.keys(data).length) throw new ApiWriteError("Keine Angaben", 400);
+      await prisma.tenant.update({ where: { id: p.tenantId }, data });
       return { ok: true };
     },
   },
 };
 
+const fromAction = (op: ActionOp): Op => ({
+  description: op.description, params: describeParams(op), required: op.required, adminOnly: op.adminOnly, readOnly: op.readOnly, run: (p, a) => runAction(p, op, a),
+});
+export const OPERATIONS: Record<string, Op> = {
+  ...BASE,
+  ...Object.fromEntries(Object.entries({ ...ACTION_OPS, ...READ_OPS }).map(([k, op]) => [k, fromAction(op)])),
+};
+
 export const OPERATION_NAMES = Object.keys(OPERATIONS);
 
-export function listOperations() {
-  return OPERATION_NAMES.map((name) => {
-    const op = OPERATIONS[name];
-    return { name, description: op.description, params: op.params, required: op.required ?? [], adminOnly: !!op.adminOnly };
-  });
+const describeOp = (name: string) => {
+  const op = OPERATIONS[name];
+  return { name, description: op.description, params: op.params, required: op.required ?? [], adminOnly: !!op.adminOnly, readOnly: !!op.readOnly };
+};
+export const listOperations = () => OPERATION_NAMES.map(describeOp);
+
+/** Übersicht (erster Satz und Pflichtangaben), Suche `q` oder eine Operation mit allen Parametern. */
+export function findOperations(name?: string, q?: string) {
+  if (name) {
+    if (!Object.hasOwn(OPERATIONS, name)) throw new ApiWriteError(`Unbekannte Operation: ${name}`, 404);
+    return describeOp(name);
+  }
+  const words = (q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length) return listOperations().filter((o) => words.every((w) => `${o.name} ${o.description} ${Object.keys(o.params).join(" ")}`.toLowerCase().includes(w)));
+  return listOperations().map((o) => ({ name: o.name, description: o.description.split(/(?<=[^.\s]{4}\.)\s/)[0], required: o.required, ...(o.adminOnly ? { adminOnly: true } : {}), ...(o.readOnly ? { readOnly: true } : {}) }));
 }
 
 export async function runOperation(p: ApiPrincipal, name: string, args: Args) {
-  const op = OPERATIONS[name];
+  const op = Object.hasOwn(OPERATIONS, name) ? OPERATIONS[name] : undefined;
   if (!op) throw new ApiWriteError(`Unbekannte Operation: ${name}`, 404);
-  if (!roleAllows(p.role, WRITE_ROLES)) throw new ApiWriteError("Keine Schreibberechtigung", 403);
+  if (!op.readOnly && !roleAllows(p.role, WRITE_ROLES)) throw new ApiWriteError("Keine Schreibberechtigung", 403);
   if (op.adminOnly && p.role !== "ADMIN") throw new ApiWriteError("Nur Administratoren", 403);
-  return op.run(p, args ?? {});
+  const a = args ?? {};
+  if (typeof a !== "object" || Array.isArray(a)) throw new ApiWriteError("Parameter als Objekt erwartet", 400);
+  // nichts still übergehen: ein Tippfehler im Namen soll auffallen
+  const extra = Object.keys(a).filter((k) => !Object.hasOwn(op.params, k));
+  if (extra.length) throw new ApiWriteError(`Unbekannte Parameter: ${extra.join(", ")}. Möglich: ${Object.keys(op.params).join(", ") || "keine"}`, 400);
+  return op.run(p, a);
 }

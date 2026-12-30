@@ -13,7 +13,7 @@ export function generateToken() {
   return { raw, hash: hashToken(raw), prefix: raw.slice(0, 12) };
 }
 
-export type ApiPrincipal = { userId: string; tenantId: string; role: UserRole; name: string };
+export type ApiPrincipal = { userId: string; tenantId: string; role: UserRole; name: string; email?: string | null };
 
 /** Authentifiziert einen Request per Bearer-Token. Null = ungültig. */
 export async function authenticateBearer(req: Request): Promise<ApiPrincipal | null> {
@@ -22,14 +22,14 @@ export async function authenticateBearer(req: Request): Promise<ApiPrincipal | n
   if (!m) return null;
   const tok = await prisma.apiToken.findUnique({
     where: { tokenHash: hashToken(m[1].trim()) },
-    include: { user: { select: { id: true, tenantId: true, role: true, name: true } } },
+    include: { user: { select: { id: true, tenantId: true, role: true, name: true, email: true } } },
   });
   if (!tok || tok.revokedAt) return null;
   // API liefert Mandantendaten ungefiltert → nur Verwaltungsrollen (keine Portal-Rollen wie Mieter/Eigentümer).
   if (!roleAllows(tok.user.role, WRITE_ROLES)) return null;
   // best-effort, blockiert die Anfrage nicht
   void prisma.apiToken.update({ where: { id: tok.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
-  return { userId: tok.user.id, tenantId: tok.user.tenantId, role: tok.user.role, name: tok.user.name };
+  return { userId: tok.user.id, tenantId: tok.user.tenantId, role: tok.user.role, name: tok.user.name, email: tok.user.email };
 }
 
 export function unauthorized(): Response {

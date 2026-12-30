@@ -1,13 +1,8 @@
 import { authenticateBearer, unauthorized } from "@/lib/api-auth";
-import { listPersons, createPerson } from "@/lib/api-data";
+import { createPerson } from "@/lib/api-data";
+import { listRoute } from "@/lib/api-rest";
 
-export async function GET(req: Request) {
-  const p = await authenticateBearer(req);
-  if (!p) return unauthorized();
-  // optionale Suche (#119): ?phone=+49 151 2345678 (Schreibweise egal) bzw. ?email=
-  const q = new URL(req.url).searchParams;
-  return Response.json(await listPersons(p.tenantId, { phone: q.get("phone") ?? undefined, email: q.get("email") ?? undefined }));
-}
+export const GET = listRoute("persons");
 
 export async function POST(req: Request) {
   const p = await authenticateBearer(req);

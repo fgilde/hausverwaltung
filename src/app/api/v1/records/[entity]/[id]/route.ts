@@ -1,29 +1,27 @@
-import { authenticateBearer, unauthorized } from "@/lib/api-auth";
-import { apiUpdate, apiDelete, ApiWriteError } from "@/lib/api-write";
+import { getRecord } from "@/lib/api-read";
+import { withToken } from "@/lib/api-rest";
+import { apiDelete, apiUpdate } from "@/lib/api-write";
 
 type Ctx = { params: Promise<{ entity: string; id: string }> };
 
-export async function PATCH(req: Request, { params }: Ctx) {
-  const p = await authenticateBearer(req);
-  if (!p) return unauthorized();
-  const { entity, id } = await params;
-  const body = await req.json().catch(() => ({}));
-  try {
-    return Response.json(await apiUpdate(p, entity, id, body));
-  } catch (e) {
-    if (e instanceof ApiWriteError) return Response.json({ error: e.message }, { status: e.status });
-    throw e;
-  }
+// Einzelabruf mit allen Feldern: ?include=beziehung,… ; Einstellungen: settings/current
+export function GET(req: Request, { params }: Ctx) {
+  return withToken(req, async (p) => {
+    const { entity, id } = await params;
+    return Response.json(await getRecord(p, entity, entity === "settings" && id === "current" ? "" : id, new URL(req.url).searchParams.get("include") ?? undefined));
+  });
 }
 
-export async function DELETE(req: Request, { params }: Ctx) {
-  const p = await authenticateBearer(req);
-  if (!p) return unauthorized();
-  const { entity, id } = await params;
-  try {
+export function PATCH(req: Request, { params }: Ctx) {
+  return withToken(req, async (p) => {
+    const { entity, id } = await params;
+    return Response.json(await apiUpdate(p, entity, id, await req.json().catch(() => ({}))));
+  });
+}
+
+export function DELETE(req: Request, { params }: Ctx) {
+  return withToken(req, async (p) => {
+    const { entity, id } = await params;
     return Response.json(await apiDelete(p, entity, id));
-  } catch (e) {
-    if (e instanceof ApiWriteError) return Response.json({ error: e.message }, { status: e.status });
-    throw e;
-  }
+  });
 }

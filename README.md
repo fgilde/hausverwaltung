@@ -85,10 +85,12 @@ Every user creates personal **API tokens** under **Settings → AI & API** (an a
 can also issue tokens for other users). Authenticate with `Authorization: Bearer <token>`.
 
 - **REST API** at `/api/v1` — read + write across all modules (properties, units,
-  leases, finances, meetings, resolutions, documents, WEG plans, insurance, tax …),
-  plus operations (charge run, dunning run, apply rent adjustment, bank import,
-  send email, upload document …). Interactive reference (Scalar) at `/api-reference`,
-  OpenAPI spec at `/api/v1/openapi.json`.
+  leases, finances, meetings, resolutions, documents, WEG plans, insurance, tax …).
+  Every table can be listed and read (`/records/{entity}`, with filters, search, sorting
+  and paging); operations cover what the UI does beyond plain records (reviewing bank
+  transactions, finalizing statements, tenant changes, letters, email, settings …) and
+  `/files/{name}` returns PDFs and exports. Unknown fields and parameters are rejected.
+  Interactive reference (Scalar) at `/api-reference`, OpenAPI spec at `/api/v1/openapi.json`.
 - **MCP server** (Model Context Protocol) at `/api/mcp` — connect Claude Desktop,
   ChatGPT or any MCP client so an AI can read **and manage** the portfolio. The exact
   URLs and a ready-to-paste client config are shown under **Settings → AI & API**.
