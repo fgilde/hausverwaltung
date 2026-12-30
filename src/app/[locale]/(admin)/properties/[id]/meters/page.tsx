@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { PropertyNav } from "@/components/property-nav";
 import { getTranslations, getLocale } from "next-intl/server";
-import { date } from "@/lib/format";
+import { date, decimal } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { notFound } from "next/navigation";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
-import { unitSortKey } from "@/lib/data-table";
+import { csvDate, csvNumber, unitSortKey } from "@/lib/data-table";
 import { MeterDialog, MeterExchangeDialog, ReadingDialog } from "@/components/entity-dialogs";
 import { CalibrationBadge } from "@/components/meter-badges";
 import { ImportDialog } from "@/components/import-dialog";
@@ -37,7 +37,8 @@ export default async function PropertyMetersPage({
   const user = await requireUser();
   const t = await getTranslations();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
-  const df = await getDateLocale(await getLocale());
+  const locale = await getLocale();
+  const df = await getDateLocale(locale);
 
   const property = await prisma.property.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true, name: true } });
   if (!property) notFound();
@@ -63,6 +64,7 @@ export default async function PropertyMetersPage({
         id: p.id, name: p.name, mapping: p.mapping as Record<string, number>,
       }))
     : [];
+  const places = [...new Set(meters.flatMap((m) => m.location?.trim() || []))];
   const day = (d: Date) => date(d, df); // Anzeige im Format der Sprache (#162)
 
   return (
@@ -104,7 +106,8 @@ export default async function PropertyMetersPage({
           {meters.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("meters.empty")}</p>
           ) : (
-            <DataTable csvName={t("meters.title")} defaultSort="unit:asc" filters={[{ col: "type", label: t("fields.meterType"), options: [...new Set(meters.map((x) => x.type))].map((k) => ({ value: k, label: t(`meterType.${k}`) })) }]}>
+            <DataTable csvName={t("meters.title")} defaultSort="unit:asc" filters={[{ col: "type", label: t("fields.meterType"), options: [...new Set(meters.map((x) => x.type))].map((k) => ({ value: k, label: t(`meterType.${k}`) })) }, ...(places.length ? [{ col: "location", label: t("meters.location"), options: places.map((p) => ({ value: p, label: p })) }] : [])]}
+              csvColumns={[t("leases.unit"), t("units.building"), t("meters.location"), t("fields.meterType"), t("fields.serialNo"), t("meters.tags"), t("meters.calibratedUntil"), t("fields.date"), t("fields.value"), t("meters.reason")]}>
 <Table>
               <TableHeader>
                 <TableRow>
@@ -120,7 +123,11 @@ export default async function PropertyMetersPage({
                 {meters.map((m) => {
                   const last = m.readings[0];
                   return (
-                    <DataRow key={m.id} sort={{ unit: m.unit ? unitSortKey(m.unit.building.name, m.unit.label) : "", type: t(`meterType.${m.type}`), serial: m.serialNo, calib: m.calibratedUntil?.getTime() ?? null, last: last ? last.date.getTime() : null }} search={`${m.unit?.label ?? t("meters.propertyLevel")} ${m.unit?.building.name ?? m.building?.name ?? ""} ${m.location ?? ""} ${t(`meterType.${m.type}`)} ${m.serialNo} ${m.tags.join(" ")} ${m.radioId ?? ""}`} filter={{ type: m.type }}>
+                    <DataRow key={m.id} sort={{ unit: m.unit ? unitSortKey(m.unit.building.name, m.unit.label) : "", type: t(`meterType.${m.type}`), serial: m.serialNo, calib: m.calibratedUntil?.getTime() ?? null, last: last ? last.date.getTime() : null }} search={`${m.unit?.label ?? t("meters.propertyLevel")} ${m.unit?.building.name ?? m.building?.name ?? ""} ${m.location ?? ""} ${t(`meterType.${m.type}`)} ${m.serialNo} ${m.tags.join(" ")} ${m.radioId ?? ""}`} filter={{ type: m.type, location: m.location?.trim() ?? "" }}
+                      csv={[
+                        m.unit?.label ?? t("meters.propertyLevel"), m.unit?.building.name ?? m.building?.name ?? "", m.location ?? "", t(`meterType.${m.type}`), m.serialNo, m.tags.join(", "),
+                        csvDate(m.calibratedUntil), csvDate(last?.date), last ? csvNumber(Number(last.value), locale) : "", last?.reason ? t(`readingReason.${last.reason}`) : "",
+                      ]}>
                       <TableCell>
                         {m.unit ? (
                           <>
@@ -160,7 +167,7 @@ export default async function PropertyMetersPage({
                         {last ? (
                           <>
                             <div>
-                              {day(last.date)} · {String(last.value)}
+                              {day(last.date)} · {decimal(Number(last.value), locale)}
                             </div>
                             <div className="text-xs text-muted-foreground">
                               {last.reason ? t(`readingReason.${last.reason}`) : ""}

@@ -7,6 +7,8 @@ import {
   parseSort,
   readTableQuery,
   floorRank,
+  csvDate,
+  csvNumber,
   toCsv,
   unitSortKey,
   writeTableQuery,
@@ -110,6 +112,13 @@ describe("URL-Zustand", () => {
 });
 
 describe("toCsv", () => {
+  it("Datum und Zahl maschinenlesbar", () => {
+    expect(csvDate(new Date("2025-04-24T00:00:00Z"))).toBe("2025-04-24");
+    expect(csvDate(null)).toBe("");
+    expect(csvNumber(1132.548, "de")).toBe("1132,548");
+    expect(csvNumber(1132.548, "en")).toBe("1132.548");
+    expect(csvNumber(null, "de")).toBe("");
+  });
   it("Semikolon, Anführungszeichen nur wenn nötig", () => {
     expect(toCsv(["A", "B"], [["1;2", 'x"y'], ["z", "w"]])).toBe('A;B\r\n"1;2";"x""y"\r\nz;w');
   });

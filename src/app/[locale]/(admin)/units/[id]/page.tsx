@@ -100,8 +100,8 @@ export default async function UnitDetailPage({
         <div className="flex flex-wrap gap-2 pt-1 text-sm text-muted-foreground">
           <Badge variant="outline">{t(`unitType.${unit.type}`)}</Badge>
           <span>
-            {String(unit.area)} m²
-            {unit.rooms ? ` · ${String(unit.rooms)} ${t("fields.rooms")}` : ""}
+            {decimal(Number(unit.area), locale)} m²
+            {unit.rooms ? ` · ${decimal(Number(unit.rooms), locale)} ${t("fields.rooms")}` : ""}
             {unit.mea != null ? ` · MEA ${decimal(unit.mea, locale)}` : ""}
           </span>
         </div>

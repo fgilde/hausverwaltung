@@ -2,7 +2,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
-import { money } from "@/lib/format";
+import { money, decimal } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -61,8 +61,8 @@ export default async function ZensusPage() {
                       <TableCell className="text-muted-foreground">{u.building.property.name}</TableCell>
                       <TableCell className="font-medium">{u.label}</TableCell>
                       <TableCell>{t(`unitType.${u.type}`)}</TableCell>
-                      <TableCell className="text-right">{String(u.area)}</TableCell>
-                      <TableCell className="text-right">{u.rooms ? String(u.rooms) : t("common.none")}</TableCell>
+                      <TableCell className="text-right">{decimal(Number(u.area), locale)}</TableCell>
+                      <TableCell className="text-right">{u.rooms ? decimal(Number(u.rooms), locale) : t("common.none")}</TableCell>
                       <TableCell className="text-right">{l ? money(Number(l.rentCold), locale, currency) : t("common.none")}</TableCell>
                       <TableCell>
                         {l ? (

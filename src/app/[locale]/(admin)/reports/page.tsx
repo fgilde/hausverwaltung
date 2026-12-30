@@ -3,7 +3,7 @@ import { Download, Building2, DoorOpen, KeyRound, DoorClosed, Coins } from "luci
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
-import { money, date } from "@/lib/format";
+import { money, date, decimal } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { depositInterest } from "@/lib/deposit";
 import { Link } from "@/i18n/navigation";
@@ -147,7 +147,7 @@ export default async function ReportsPage() {
                     <TableCell className="text-muted-foreground">{u.building.property.name}</TableCell>
                     <TableCell className="font-medium">{u.label}</TableCell>
                     <TableCell>{t(`unitType.${u.type}`)}</TableCell>
-                    <TableCell className="text-right">{String(u.area)}</TableCell>
+                    <TableCell className="text-right">{decimal(Number(u.area), locale)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

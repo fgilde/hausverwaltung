@@ -176,6 +176,11 @@ export function unitSortKey(property: string, label: string): string {
   return [property, rank, label].join(" | ");
 }
 
+/** Werte für den CSV-Export: Datum als JJJJ-MM-TT, Zahl ohne Tausenderpunkt mit Dezimalzeichen der Sprache */
+export const csvDate = (d: Date | null | undefined): string => d?.toISOString().slice(0, 10) ?? "";
+export const csvNumber = (n: number | null | undefined, locale: string): string =>
+  n == null ? "" : n.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 4 });
+
 /** Sichtbare Zeilen als CSV (Semikolon, für Excel mit deutscher Einstellung). */
 export function toCsv(header: string[], rows: string[][]): string {
   const cell = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
