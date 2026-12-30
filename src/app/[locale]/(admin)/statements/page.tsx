@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
-import { unitSortKey } from "@/lib/data-table";
+import { csvDate, csvMoney, unitSortKey } from "@/lib/data-table";
 import { CostDialog } from "@/components/cost-dialog";
 import { CostAmountInput } from "@/components/cost-amount-input";
 import { LinkedDocs } from "@/components/document-dialog";
@@ -174,20 +174,36 @@ export default async function StatementsPage({
     if (!l || !l.leaseId || l.flatRate) return null;
     const s = states.get(l.id);
     const bal = Number(l.balance);
-    const out: { text: string; tone: "ok" | "open" | "muted" }[] = [];
+    const out: { text: string; tone: "ok" | "open" | "muted"; settle?: boolean }[] = [];
     out.push(l.sentAt || l.deliveredAt ? { text: l.deliveredAt ? t("statementRun.deliveredShort", { date: d(l.deliveredAt) }) : t("statementRun.sentShort", { date: d(l.sentAt) }), tone: "ok" } : { text: t("statementRun.notSent"), tone: "muted" });
     if (bal < 0)
       out.push(
         !s?.charge
-          ? { text: t("statementRun.chargeNotBooked"), tone: "open" }
+          ? { text: t("statementRun.chargeNotBooked"), tone: "open", settle: true }
           : s.charge.paid >= s.charge.amount - 0.005
-            ? { text: t("statementRun.chargePaid"), tone: "ok" }
-            : { text: t("statementRun.chargeOpenShort"), tone: "open" },
+            ? { text: t("statementRun.chargePaid"), tone: "ok", settle: true }
+            : { text: t("statementRun.chargeOpenShort"), tone: "open", settle: true },
       );
     if (l.creditStatus)
-      out.push(l.creditStatus === "OFFEN" ? { text: t("statementRun.creditOpen"), tone: "open" } : { text: t(`statementRun.creditStatus.${l.creditStatus}`), tone: "ok" });
+      out.push(l.creditStatus === "OFFEN" ? { text: t("statementRun.creditOpen"), tone: "open", settle: true } : { text: t(`statementRun.creditStatus.${l.creditStatus}`), tone: "ok", settle: true });
     if (l.prepaymentNew != null) out.push({ text: t("statementRun.prepaymentShort", { amount: money(Number(l.prepaymentNew), locale, currency) }), tone: "ok" });
     return out;
+  };
+  // Export je Zeile: Versand, Ausgleich und neue Vorauszahlung in eigenen Spalten statt als Text der Marken
+  const lineCsv = (l: (typeof lines)[number]) => {
+    const r = runLineByKey.get(l.key);
+    const names = l.renterNames.join(", ");
+    return [
+      // nach Mieterwechsel steht der Mieter mit in der Bezeichnung der Zeile
+      names && l.label.endsWith(` · ${names}`) ? l.label.slice(0, -names.length - 3) : l.label, l.renterNames.join(", ") || t("units.vacant"), csvMoney(l.allocated, locale), csvMoney(l.prepayment, locale), l.flatRate ? "" : csvMoney(l.balance, locale),
+      t(l.flatRate ? "statements.flatRate" : l.balance >= 0 ? "statements.credit" : "statements.arrears"),
+      ...(run
+        ? [
+            csvDate(r?.sentAt), csvDate(r?.deliveredAt), (statusBadges(l.key) ?? []).filter((b) => b.settle).map((b) => b.text).join(", "),
+            r?.prepaymentNew != null ? csvMoney(Number(r.prepaymentNew), locale) : "", csvDate(r?.prepaymentFrom),
+          ]
+        : []),
+    ];
   };
   const deadline = st ? statementDeadline(st.period.end) : null;
   const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
@@ -323,7 +339,7 @@ export default async function StatementsPage({
           {costRows.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("statements.noCosts")}</p>
           ) : (
-            <DataTable id="costs" csvName={t("statements.costs")} defaultSort="type:asc" filters={[{ col: "umlage", label: t("statements.umlagefaehig"), options: [{ value: "yes", label: t("common.yes") }, { value: "no", label: t("common.no") }] }]}>
+            <DataTable id="costs" csvName={t("statements.costs")} csvColumns={[t("fields.type"), t("costAccounts.account"), t("fields.note"), t("statements.internalNote"), t("statements.method"), t("weg.subcommunity"), t("statements.building"), t("statements.unitTypes"), t("statements.umlagefaehig"), t("statements.serviceStart"), t("statements.serviceEnd"), t("fields.amount"), t("csv.fullAmount"), t("statementRun.prevYear"), t("keys.s35aKind"), t("csv.s35aAmount")]} defaultSort="type:asc" filters={[{ col: "umlage", label: t("statements.umlagefaehig"), options: [{ value: "yes", label: t("common.yes") }, { value: "no", label: t("common.no") }] }]}>
 <Table>
               <TableHeader>
                 <TableRow>
@@ -338,7 +354,13 @@ export default async function StatementsPage({
               </TableHeader>
               <DataBody colSpan={7}>
                 {costRows.map((c) => (
-                  <DataRow key={c.id} className={c.fullAmount === 0 ? "opacity-60" : undefined} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: costRows.find((x) => x.type === c.type)?.id === c.id ? (prevByType.get(c.type) ?? null) : null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}>
+                  <DataRow key={c.id} className={c.fullAmount === 0 ? "opacity-60" : undefined} sort={{ type: `${t(`costType.${c.type}`)} ${c.note ?? ""}`, method: t(`allocationMethod.${c.method}`), umlage: c.umlagefaehig ? 0 : 1, amount: c.amount, prev: costRows.find((x) => x.type === c.type)?.id === c.id ? (prevByType.get(c.type) ?? null) : null }} search={`${t(`costType.${c.type}`)} ${c.note ?? ""} ${t(`allocationMethod.${c.method}`)}`} filter={{ umlage: c.umlagefaehig ? "yes" : "no" }}
+                    csv={[
+                      t(`costType.${c.type}`), c.account ? accountLabel(c.account) : "", c.note ?? "", c.internalNote ?? "", costKeyText(c, st?.keys, (m) => t(`allocationMethod.${m}`)),
+                      (c.subcommunityId && subName.get(c.subcommunityId)) || "", (c.buildingId && buildingName.get(c.buildingId)) || "", c.unitTypes.map((u) => t(`unitType.${u}`)).join(", "),
+                      c.umlagefaehig ? t("common.yes") : t("common.no"), csvDate(c.serviceStart), csvDate(c.serviceEnd), csvMoney(c.amount, locale), csvMoney(c.fullAmount, locale), costRows.find((x) => x.type === c.type)?.id === c.id ? csvMoney(prevByType.get(c.type), locale) : "",
+                      c.s35aKind ? t(`keys.${c.s35aKind}`) : "", c.s35aKind ? csvMoney(c.s35aAmount, locale) : "",
+                    ]}>
                     <TableCell>
                       {/* Mehrfachauswahl für „Konto zuweisen“ (#203) */}
                       <input type="checkbox" name="ids" value={c.id} form="bulk-account" className="size-4" aria-label={t("costAccounts.select")} />
@@ -450,7 +472,7 @@ export default async function StatementsPage({
           {lines.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("statements.noUnits")}</p>
           ) : (
-            <DataTable id="lines" csvName={t("statements.title")} defaultSort="unit:asc">
+            <DataTable id="lines" csvName={t("statements.title")} csvColumns={[t("leases.unit"), t("units.tenant"), t("statements.allocated"), t("statements.prepayment"), t("statements.balance"), t("statements.result"), ...(run ? [t("statementRun.sentAt"), t("statementRun.deliveredAt"), t("statementRun.settleCol"), t("statementRun.prepayment"), t("csv.prepaymentFrom")] : [])]} defaultSort="unit:asc">
 <Table>
               <TableHeader>
                 <TableRow>
@@ -465,7 +487,7 @@ export default async function StatementsPage({
               </TableHeader>
               <DataBody colSpan={run ? 7 : 6}>
                 {lines.map((l) => (
-                  <DataRow key={l.key} sort={{ unit: unitSortKey("", l.label), tenant: l.renterNames.join(", ") || null, allocated: l.allocated, prepay: l.prepayment, balance: l.flatRate ? null : l.balance }} search={`${l.label} ${l.renterNames.join(" ")}`}>
+                  <DataRow key={l.key} sort={{ unit: unitSortKey("", l.label), tenant: l.renterNames.join(", ") || null, allocated: l.allocated, prepay: l.prepayment, balance: l.flatRate ? null : l.balance }} search={`${l.label} ${l.renterNames.join(" ")}`} csv={lineCsv(l)}>
                     <TableCell className="font-medium">{l.label}</TableCell>
                     <TableCell>{l.renterNames.join(", ") || <span className="text-muted-foreground">{t("units.vacant")}</span>}</TableCell>
                     <TableCell className="text-right">{money(l.allocated, locale, currency)}</TableCell>

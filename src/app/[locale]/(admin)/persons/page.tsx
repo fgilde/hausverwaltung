@@ -170,7 +170,7 @@ export default async function PersonsPage({
           {persons.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("persons.empty")}</p>
           ) : (
-            <DataTable csvName={t("persons.title")} defaultSort="name:asc">
+            <DataTable csvName={t("persons.title")} csvColumns={[t("fields.lastName"), t("fields.firstName"), t("persons.group"), t("units.property"), t("leases.unit"), t("leases.status"), t("fields.email"), t("fields.phone")]} defaultSort="name:asc">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -198,6 +198,10 @@ export default async function PersonsPage({
                       email: p.email,
                     }}
                     search={`${p.lastName} ${p.firstName} ${t(`personType.${p.type}`)} ${placeText} ${p.email ?? ""} ${p.phone ?? ""} ${p.iban ?? ""}`}
+                    csv={[
+                      p.lastName, p.firstName, t(`personType.${p.type}`), places.map((x) => x.property.name).join(", "), places.some((x) => x.unit) ? places.map((x) => x.unit?.label ?? "–").join(", ") : "",
+                      places.some((x) => x.ended) ? t("leases.ended") : places.length ? t("leases.active") : "", p.email ?? "", p.phone ?? "",
+                    ]}
                   >
                     <TableCell className="font-medium">
                       <Link href={`/persons/${p.id}`} className="hover:underline">

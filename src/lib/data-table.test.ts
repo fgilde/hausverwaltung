@@ -8,6 +8,7 @@ import {
   readTableQuery,
   floorRank,
   csvDate,
+  csvMoney,
   csvNumber,
   toCsv,
   unitSortKey,
@@ -118,6 +119,8 @@ describe("toCsv", () => {
     expect(csvNumber(1132.548, "de")).toBe("1132,548");
     expect(csvNumber(1132.548, "en")).toBe("1132.548");
     expect(csvNumber(null, "de")).toBe("");
+    expect(csvMoney(3558.5, "de")).toBe("3558,50");
+    expect(csvMoney(null, "de")).toBe("");
   });
   it("Semikolon, Anführungszeichen nur wenn nötig", () => {
     expect(toCsv(["A", "B"], [["1;2", 'x"y'], ["z", "w"]])).toBe('A;B\r\n"1;2";"x""y"\r\nz;w');

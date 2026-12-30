@@ -188,7 +188,7 @@ export function DataTable({
     if (!table) return;
     const heads = [...table.querySelectorAll("thead th")];
     const keep = (_: Element, i: number) => heads[i]?.getAttribute("data-csv") !== "false";
-    const trs = [...table.querySelectorAll<HTMLElement>("tbody tr[data-row]")];
+    const trs = [...table.querySelectorAll<HTMLElement>(csvColumns ? "tbody tr[data-csv-row]" : "tbody tr[data-row]")];
     const header = csvColumns ?? heads.filter(keep).map((h) => h.textContent?.replace(/\s+/g, " ").trim() ?? "");
     const rows = trs.map((tr) => (csvColumns ? (JSON.parse(tr.dataset.csvRow ?? "[]") as string[]) : [...tr.children].filter(keep).map(cellText)));
     const bom = String.fromCharCode(0xfeff); // Excel erkennt so UTF-8

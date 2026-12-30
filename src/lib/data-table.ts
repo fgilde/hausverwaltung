@@ -181,6 +181,9 @@ export const csvDate = (d: Date | null | undefined): string => d?.toISOString().
 export const csvNumber = (n: number | null | undefined, locale: string): string =>
   n == null ? "" : n.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 4 });
 
+export const csvMoney = (n: number | null | undefined, locale: string): string =>
+  n == null ? "" : n.toLocaleString(locale, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 /** Sichtbare Zeilen als CSV (Semikolon, für Excel mit deutscher Einstellung). */
 export function toCsv(header: string[], rows: string[][]): string {
   const cell = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);

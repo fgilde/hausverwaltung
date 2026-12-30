@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { csvDate } from "@/lib/data-table";
 import { EmailCompose } from "@/components/email-compose";
 import { BulkEmailDialog } from "@/components/bulk-email-dialog";
 import { EmailViewDialog } from "@/components/email-view-dialog";
@@ -241,7 +242,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
             {inbound.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground">{t(imapConfigured ? "email.inboxEmpty" : "email.noImap")}</p>
             ) : (
-              <DataTable id="in" csvName={t("email.title")} defaultSort="date:desc">
+              <DataTable id="in" csvName={t("email.title")} csvColumns={[t("email.from"), t("fields.email"), t("email.subject"), t("email.attachmentsShort"), t("email.unread"), t("email.status"), t("fields.date")]} defaultSort="date:desc">
 <Table>
                 <TableHeader>
                   <TableRow>
@@ -257,7 +258,8 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                     const name = m.person ? `${m.person.firstName} ${m.person.lastName}`.trim() : m.fromName || m.fromAddress;
                     const subject = m.subject ?? "(ohne Betreff)";
                     return (
-                      <DataRow key={m.id} className={cn(!m.readAt && "bg-muted/40")} sort={{ from: name, subject, status: m.doneAt ? 2 : m.readAt ? 1 : 0, date: m.receivedAt.getTime() }} search={`${name} ${m.fromAddress} ${subject}`}>
+                      <DataRow key={m.id} className={cn(!m.readAt && "bg-muted/40")} sort={{ from: name, subject, status: m.doneAt ? 2 : m.readAt ? 1 : 0, date: m.receivedAt.getTime() }} search={`${name} ${m.fromAddress} ${subject}`}
+                        csv={[name, m.fromAddress, subject, String(m.attachments.length), t(m.readAt ? "common.no" : "common.yes"), t(m.doneAt ? "email.done" : "email.open"), csvDate(m.receivedAt)]}>
                         <TableCell className={cn(!m.readAt && "font-semibold")}>
                           {m.person ? (
                             <Link href={`/persons/${m.person.id}`} className="hover:underline">
@@ -381,7 +383,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
           {messages.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("email.empty")}</p>
           ) : (
-            <DataTable id="out" csvName={t("email.title")} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(messages.map((x) => x.status))].map((k) => ({ value: k, label: t(`emailStatus.${k}`) })) }]}>
+            <DataTable id="out" csvName={t("email.title")} csvColumns={[t("email.to"), "Cc", t("email.subject"), t("email.attachmentsShort"), t("email.status"), t("csv.plannedFor"), t("csv.error"), t("fields.date")]} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(messages.map((x) => x.status))].map((k) => ({ value: k, label: t(`emailStatus.${k}`) })) }]}>
 <Table>
               <TableHeader>
                 <TableRow>
@@ -394,7 +396,11 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
               </TableHeader>
               <DataBody colSpan={5}>
                 {messages.map((m) => (
-                  <DataRow key={m.id} sort={{ to: m.toAddress, subject: m.subject, status: m.status, date: (m.sentAt ?? m.createdAt).getTime() }} search={`${m.toAddress} ${m.cc ?? ""} ${m.subject}`} filter={{ status: m.status }}>
+                  <DataRow key={m.id} sort={{ to: m.toAddress, subject: m.subject, status: m.status, date: (m.sentAt ?? m.createdAt).getTime() }} search={`${m.toAddress} ${m.cc ?? ""} ${m.subject}`} filter={{ status: m.status }}
+                    csv={[
+                      m.toAddress, m.cc ?? "", m.subject, String(m.attachments.length), t(`emailStatus.${m.status}`),
+                      m.status === "GEPLANT" && m.scheduledAt ? dateTime(m.scheduledAt, "iso") : "", m.error ?? "", csvDate(m.sentAt ?? m.createdAt),
+                    ]}>
                     <TableCell className="font-medium">
                       <span className="flex items-center gap-2">
                         <Mail className="size-4 text-muted-foreground" />
@@ -481,7 +487,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
             {letters.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground">{t("letters.empty")}</p>
             ) : (
-              <DataTable id="letters" csvName={t("letters.title")} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(letters.map((x) => x.status))].map((k) => ({ value: k, label: t(`letterStatus.${k}`) })) }]}>
+              <DataTable id="letters" csvName={t("letters.title")} csvColumns={[t("fields.name"), t("letters.recipient"), t("letters.subject"), t("letters.attachments"), t("email.status"), t("csv.plannedFor"), t("letters.provider"), t("letters.testMode"), t("csv.statusNote"), t("fields.date")]} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(letters.map((x) => x.status))].map((k) => ({ value: k, label: t(`letterStatus.${k}`) })) }]}>
 <Table>
                 <TableHeader>
                   <TableRow>
@@ -497,7 +503,12 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                     const lines = l.recipient.split("\n");
                     const test = (l.options as { test?: boolean } | null)?.test;
                     return (
-                      <DataRow key={l.id} sort={{ to: lines[0], subject: l.subject, shipping: l.status, date: (l.sentAt ?? l.createdAt).getTime() }} search={`${l.recipient} ${l.subject}`} filter={{ status: l.status }}>
+                      <DataRow key={l.id} sort={{ to: lines[0], subject: l.subject, shipping: l.status, date: (l.sentAt ?? l.createdAt).getTime() }} search={`${l.recipient} ${l.subject}`} filter={{ status: l.status }}
+                        csv={[
+                          lines[0], lines.slice(1).join(", "), l.subject, l.attachments.map((a) => a.name).join(", "),
+                          l.status === "ENTWURF" && !l.documentId ? t("letters.draft") : t(`letterStatus.${l.status}`), l.status === "GEPLANT" && l.scheduledAt ? dateTime(l.scheduledAt, "iso") : "",
+                          l.provider ? t(`letters.provider_${l.provider}`) : "", test ? t("common.yes") : "", l.statusText ?? "", csvDate(l.sentAt ?? l.createdAt),
+                        ]}>
                         <TableCell className="font-medium">
                           {l.person ? (
                             <Link href={`/persons/${l.person.id}`} className="hover:underline">{lines[0]}</Link>
