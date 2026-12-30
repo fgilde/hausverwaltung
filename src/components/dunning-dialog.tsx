@@ -122,7 +122,8 @@ export function DunningDialog({
         </DialogHeader>
         {providers.length > 0 && (
           <form ref={shipping} onSubmit={(e) => e.preventDefault()}>
-            <ShippingFields providers={providers} allowNone={false} onProvider={noop} />
+            <input type="hidden" name="chargeId" value={chargeId} />
+            <ShippingFields providers={providers} allowNone={false} onProvider={noop} priceKind="dunning" />
           </form>
         )}
         <DialogFooter className="flex-wrap">

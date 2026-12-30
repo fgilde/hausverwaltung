@@ -6,8 +6,11 @@
 export type PingenConfig = { clientId: string; clientSecret: string; orgId?: string | null; staging?: boolean };
 export type PingenOptions = { color?: boolean; duplex?: boolean; product?: "cheap" | "fast" | "registered" };
 
+// PINGEN_BASE_URL: eigener Server statt Pingen (lokale Tests), für API und Anmeldung
 const hosts = (staging?: boolean) =>
-  staging
+  process.env.PINGEN_BASE_URL
+    ? { api: process.env.PINGEN_BASE_URL, id: process.env.PINGEN_BASE_URL }
+    : staging
     ? { api: "https://api-staging.pingen.com", id: "https://identity-staging.pingen.com" }
     : { api: "https://api.pingen.com", id: "https://identity.pingen.com" };
 
@@ -83,7 +86,69 @@ export function pingenLetterBody(file: { url: string; signature: string; name: s
   };
 }
 
-type LetterRes = { data: { id: string; attributes: { status?: string } } };
+type LetterRes = {
+  data: {
+    id: string;
+    attributes: { status?: string; price_value?: number | null; price_currency?: string | null; file_pages?: number | null; tracking_number?: string | null };
+  };
+};
+
+/** Land für den Preisrechner aus der Anschrift: Zeile nach „PLZ Ort“, sonst Deutschland. */
+const COUNTRIES: Record<string, string> = {
+  DEUTSCHLAND: "DE", GERMANY: "DE", "ÖSTERREICH": "AT", OESTERREICH: "AT", AUSTRIA: "AT", SCHWEIZ: "CH", SWITZERLAND: "CH",
+  LIECHTENSTEIN: "LI", LUXEMBURG: "LU", LUXEMBOURG: "LU", NIEDERLANDE: "NL", NETHERLANDS: "NL", BELGIEN: "BE", BELGIUM: "BE",
+  FRANKREICH: "FR", FRANCE: "FR", ITALIEN: "IT", ITALY: "IT", SPANIEN: "ES", SPAIN: "ES", POLEN: "PL", POLAND: "PL",
+  "DÄNEMARK": "DK", DENMARK: "DK", TSCHECHIEN: "CZ", "CZECH REPUBLIC": "CZ", PORTUGAL: "PT", BRASILIEN: "BR", BRAZIL: "BR",
+};
+export function letterCountry(recipient: string[]): string {
+  const lines = recipient.map((l) => l.trim()).filter(Boolean);
+  const i = lines.findIndex((l) => /^(?:[A-Z]{1,2}-)?\d{4,5}\s+\S/.test(l));
+  const next = i >= 0 ? (lines[i + 1] ?? "").toUpperCase() : "";
+  if (!next) return "DE";
+  if (/^[A-Z]{2}$/.test(next)) return next;
+  return COUNTRIES[next] ?? "DE";
+}
+
+/** Body für den Preisrechner: je Seite ein Papiertyp. */
+export function pingenPriceBody(country: string, pages: number, o: PingenOptions) {
+  return {
+    data: {
+      type: "letter_price_calculator",
+      attributes: {
+        country,
+        paper_types: Array.from({ length: Math.max(1, pages) }, () => "normal"),
+        print_mode: o.duplex ? "duplex" : "simplex",
+        print_spectrum: o.color ? "color" : "grayscale",
+        delivery_product: o.product ?? "cheap",
+      },
+    },
+  };
+}
+
+export type PingenPrice = { total: number; currency: string; letters: number; pages: number[] };
+
+/** Preis vor dem Versand: je Brief Land und Seitenzahl; gleiche Kombinationen nur einmal anfragen. */
+export async function pingenPrice(cfg: PingenConfig, items: { country: string; pages: number }[], o: PingenOptions): Promise<PingenPrice> {
+  const tok = await token(cfg);
+  const { id: orgId } = await org(cfg, tok);
+  const cache = new Map<string, { price: number; currency: string }>();
+  let total = 0;
+  let currency = "";
+  for (const it of items) {
+    const key = `${it.country}|${it.pages}`;
+    let p = cache.get(key);
+    if (!p) {
+      const res = await api<{ data: { attributes: { price: number; currency: string } } }>(
+        cfg, tok, "POST", `/organisations/${orgId}/deliveries/letters/price-calculator`, pingenPriceBody(it.country, it.pages, o),
+      );
+      p = { price: Number(res.data.attributes.price), currency: res.data.attributes.currency };
+      cache.set(key, p);
+    }
+    total += p.price;
+    currency ||= p.currency;
+  }
+  return { total: Math.round(total * 100) / 100, currency, letters: items.length, pages: items.map((i) => i.pages) };
+}
 
 /** Brief hochladen und versenden. Liefert Pingen-Brief-ID, Organisation und Status. */
 export async function pingenSend(cfg: PingenConfig, pdf: Buffer, fileName: string, o: PingenOptions) {
@@ -97,11 +162,20 @@ export async function pingenSend(cfg: PingenConfig, pdf: Buffer, fileName: strin
   return { id: res.data.id, orgId, status: res.data.attributes?.status ?? "validating" };
 }
 
-export async function pingenStatus(cfg: PingenConfig, letterId: string) {
+export type PingenLetterInfo = { status: string; price: number | null; currency: string | null; pages: number | null; tracking: string | null };
+
+/** Stand eines Briefs: Status, tatsächlicher Preis, Seiten, Sendungsnummer (soweit Pingen sie schon kennt). */
+export async function pingenLetter(cfg: PingenConfig, letterId: string): Promise<PingenLetterInfo> {
   const tok = await token(cfg);
   const { id: orgId } = await org(cfg, tok);
-  const res = await api<LetterRes>(cfg, tok, "GET", `/organisations/${orgId}/deliveries/letters/${letterId}`);
-  return res.data.attributes?.status ?? "";
+  const a = (await api<LetterRes>(cfg, tok, "GET", `/organisations/${orgId}/deliveries/letters/${letterId}`)).data.attributes ?? {};
+  return {
+    status: a.status ?? "",
+    price: a.price_value === null || a.price_value === undefined ? null : Number(a.price_value),
+    currency: a.price_currency ?? null,
+    pages: a.file_pages ?? null,
+    tracking: a.tracking_number || null,
+  };
 }
 
 // Pingen liefert den Status als freien Text (keine vollständige Liste laut Doku).

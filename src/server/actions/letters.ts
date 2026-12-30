@@ -12,16 +12,14 @@ import { pingenPing } from "@/lib/adapters/pingen";
 import { epostPing } from "@/lib/adapters/epost";
 import { MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import {
-  dropLetterPdf, fillPersonPlaceholders, greetingFromForm, withGreeting, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients, senderLines,
+  dropLetterPdf, fillPersonPlaceholders, greetingFromForm, withGreeting, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients,
   renderLetterPdf, saveLetterPdf, serialLetterRecipients, serialLetters, tenantGreeting, type LetterProvider, type LetterOptions,
 } from "@/server/letters";
 import { letterEditable } from "@/lib/letter-draft";
-import { getLocale } from "next-intl/server";
 import { date } from "@/lib/format";
-import { getDateLocale } from "@/lib/date-locale";
-import { dunningLetterBody } from "@/lib/dunning";
-import { dunningFor } from "@/server/dunning";
-import { fileWohnungsgeber, wohnungsgeberPdf } from "@/server/wohnungsgeber";
+import { fileWohnungsgeber } from "@/server/wohnungsgeber";
+import { dunningLetter, placeAndDate, wohnungsgeberLetter } from "@/server/letter-drafts";
+import { pingenOptionsOf } from "@/server/letter-price";
 import { deliverLetter, queueLetter, type QueueResult } from "@/server/outbox";
 import { ensureStatementRun, markStatementSent } from "@/server/statement-runs";
 import { statementPdfFor } from "@/server/statement-pdf";
@@ -42,14 +40,9 @@ function providerOf(fd: FormData): LetterProvider | null {
 
 /** Versandoptionen aus dem Formular; „Versandart“ wird je Anbieter übersetzt. */
 function optionsOf(fd: FormData, provider: LetterProvider): LetterOptions {
-  const mode = str(fd.get("mode")); // standard | fast | registered
-  return {
-    color: fd.get("color") === "on",
-    duplex: fd.get("duplex") === "on",
-    ...(provider === "PINGEN"
-      ? { product: mode === "fast" ? "fast" : mode === "registered" ? "registered" : "cheap" }
-      : { registered: mode === "registered" ? "Einwurf Einschreiben" : null }),
-  };
+  if (provider === "PINGEN") return pingenOptionsOf(fd);
+  const mode = str(fd.get("mode")); // standard | registered
+  return { color: fd.get("color") === "on", duplex: fd.get("duplex") === "on", registered: mode === "registered" ? "Einwurf Einschreiben" : null };
 }
 
 /**
@@ -105,30 +98,12 @@ async function queueFromForm(user: SessionUser, letterId: string, fd: FormData):
   return notice === "failed" ? { error: await letterError(letterId) } : { ok: true, notice };
 }
 
-/** Anschrift eines Kontakts (eigene Anschrift oder Objekt des laufenden Vertrags), Name zuerst. */
-async function postalAddress(tenantId: string, personId: string) {
-  return (await letterRecipients(tenantId, [personId]))[0]?.address ?? [];
-}
-
-/** Ort/Datum für die Datumszeile, wie im Brief-Dialog vorbelegt. */
-async function placeAndDate(tenantId: string) {
-  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { address: true } });
-  return { place: senderLines(t?.address).city, date: date(new Date(), await getDateLocale(await getLocale())) };
-}
-
 /** Mahnung als Brief (#78): Text der zuletzt erstellten Mahnstufe, an den ersten Mieter. */
 export async function letterDunning(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  const res = await dunningFor(user.tenantId, str(fd.get("chargeId")));
-  if (!res) return { error: "Sollstellung nicht gefunden" };
-  if (!res.renter) return { error: "Kein Mieter am Vertrag hinterlegt" };
-  const recipient = await postalAddress(user.tenantId, res.renter.id);
-  if (recipient.length < 3) return { error: "Für den Mieter ist keine Anschrift hinterlegt" };
-  const letter = await storeLetter(user, {
-    personId: res.renter.id, propertyId: res.property.id, recipient: recipient.slice(0, MAX_RECIPIENT_LINES),
-    subject: `${res.doc.title} · ${res.property.name} ${res.lease.unit.label}`, body: dunningLetterBody(res.input),
-    ...(await placeAndDate(user.tenantId)), attachmentIds: [],
-  });
+  const built = await dunningLetter(user.tenantId, str(fd.get("chargeId")));
+  if ("error" in built) return { error: built.error };
+  const letter = await storeLetter(user, { ...built, attachmentIds: [] });
   const out = await queueFromForm(user, letter.id, fd);
   revalidatePath("/", "layout");
   return out;
@@ -141,26 +116,10 @@ export async function letterDunning(_p: ActionState, fd: FormData): Promise<Acti
 export async function letterWohnungsgeber(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   const opt = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v)]));
-  const res = await wohnungsgeberPdf(user.tenantId, str(fd.get("leaseId")), opt);
-  if (!res) return { error: "Mietvertrag nicht gefunden" };
-  const { lease, property } = res;
-  const first = lease.renters[0]?.person;
-  if (!first) return { error: "Kein Mieter am Vertrag hinterlegt" };
-  const address = await postalAddress(user.tenantId, first.id);
-  if (address.length < 3) return { error: "Für den Mieter ist keine Anschrift hinterlegt" };
-  const names = lease.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ");
-  const doc = await fileWohnungsgeber(user.tenantId, res);
-  const letter = await storeLetter(user, {
-    personId: first.id, propertyId: property.id,
-    // alle Mieter in der Namenszeile, solange sie ins Anschriftfeld passt
-    recipient: [names.length <= 50 ? names : address[0], ...address.slice(1)].slice(0, MAX_RECIPIENT_LINES),
-    subject: "Ihre Wohnungsgeberbestätigung",
-    body:
-      `${await tenantGreeting(user.tenantId, lease.renters.map((r) => r.person))},\n\nanbei erhalten Sie die Wohnungsgeberbestätigung für Ihre Wohnung ` +
-      `${property.street}, ${property.zip} ${property.city} (${lease.unit.label}). ` +
-      `Bitte legen Sie sie bei der Anmeldung beim Bürgeramt vor.\n\nMit freundlichen Grüßen\n${property.tenant.name}`,
-    ...(await placeAndDate(user.tenantId)), attachmentIds: [doc.id],
-  });
+  const built = await wohnungsgeberLetter(user.tenantId, str(fd.get("leaseId")), opt);
+  if ("error" in built) return { error: built.error! };
+  const doc = await fileWohnungsgeber(user.tenantId, built.res);
+  const letter = await storeLetter(user, { ...built.letter, attachmentIds: [doc.id] });
   const out = await queueFromForm(user, letter.id, fd);
   revalidatePath("/", "layout");
   return out;

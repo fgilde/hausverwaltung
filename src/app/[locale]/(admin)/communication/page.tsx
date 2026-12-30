@@ -3,7 +3,7 @@ import { Send, Mail, Paperclip, Reply, Check, CircleDot, FileText, Pause, Pencil
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/prisma";
-import { date, dateTime } from "@/lib/format";
+import { date, dateTime, money } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { isMailerConfigured } from "@/lib/adapters/mailer";
 import { isImapConfigured } from "@/lib/adapters/imap";
@@ -526,6 +526,15 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             {l.provider && <span className="text-xs text-muted-foreground">{t(`letters.provider_${l.provider}`)}</span>}
                             {test && <Badge variant="outline">{t("letters.testMode")}</Badge>}
                           </span>
+                          {(l.price !== null || l.trackingNumber) && (
+                            <div className="mt-0.5 text-xs text-muted-foreground" data-testid="letter-cost">
+                              {[
+                                l.price !== null ? `${t("letters.price")}: ${money(Number(l.price), locale, l.priceCurrency ?? "EUR")}` : null,
+                                l.pages ? t("letters.pagesShort", { n: l.pages }) : null,
+                                l.trackingNumber ? `${t("letters.tracking")}: ${l.trackingNumber}` : null,
+                              ].filter(Boolean).join(" · ")}
+                            </div>
+                          )}
                           {l.statusText && l.status !== "VERSENDET" && l.status !== "ZUGESTELLT" && (
                             <div className={cn("mt-0.5 text-xs", l.status === "FEHLER" ? "text-destructive" : "text-muted-foreground")}>
                               {l.statusText}

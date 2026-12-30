@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { outboxToast } from "@/components/outbox-toast";
 import { FileText, Mailbox, Paperclip, Pencil, Plus, Save, Send, TriangleAlert, RefreshCw, Eye } from "lucide-react";
@@ -56,15 +56,95 @@ function useDone(state: ActionState, onOk: () => void) {
   }, [state, onOk]);
 }
 
+type PriceResult = { total: number; currency: string; letters: number; pages: number[] } | { error: string } | { none: true };
+
+/**
+ * Kosten laut Pingen (Preisrechner) für das umgebende Formular: neu berechnet, sobald sich
+ * ein Feld ändert. kind sagt dem Server, welche Briefe das Formular verschicken würde.
+ */
+function usePingenPrice(box: React.RefObject<HTMLDivElement | null>, active: boolean, kind: string) {
+  const [tick, setTick] = useState(0);
+  // für welchen Stand (tick) das Ergebnis gilt; weicht er ab, wird gerade gerechnet
+  const [state, setState] = useState<{ tick: number; result: PriceResult | null }>({ tick: -1, result: null });
+  useEffect(() => {
+    const form = box.current?.closest("form");
+    if (!form || !active) return;
+    const bump = () => setTick((n) => n + 1);
+    form.addEventListener("input", bump);
+    form.addEventListener("change", bump);
+    return () => {
+      form.removeEventListener("input", bump);
+      form.removeEventListener("change", bump);
+    };
+  }, [box, active]);
+  useEffect(() => {
+    const form = box.current?.closest("form");
+    if (!form || !active) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      const fd = new FormData(form);
+      fd.set("priceKind", kind);
+      try {
+        const res = await fetch("/api/letters/price", { method: "POST", body: fd, signal: ctrl.signal });
+        setState({ tick, result: res.ok ? ((await res.json()) as PriceResult) : { error: String(res.status) } });
+      } catch {
+        // abgebrochen (neue Eingabe) oder offline
+      }
+    }, 700);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [box, active, kind, tick]);
+  return active ? { loading: state.tick !== tick, result: state.result } : { loading: false, result: null };
+}
+
+function PriceLine({ loading, result }: { loading: boolean; result: PriceResult | null }) {
+  const t = useTranslations("letters");
+  const locale = useLocale();
+  if (!loading && (!result || "none" in result)) return null;
+  let text: string;
+  let warn = false;
+  if (loading && !result) text = t("priceLoading");
+  else if (result && "error" in result) {
+    text = t("priceError", { error: result.error });
+    warn = true;
+  } else if (result && "total" in result) {
+    const amount = new Intl.NumberFormat(locale, { style: "currency", currency: result.currency || "EUR" }).format(result.total);
+    text =
+      result.letters > 1
+        ? t("priceMany", { amount, letters: result.letters })
+        : t("priceOne", { amount, pages: result.pages[0] ?? 0 });
+  } else return null;
+  return (
+    <p data-testid="letter-price" className={cn("text-sm", warn ? "text-amber-600 dark:text-amber-400" : "font-medium", loading && "opacity-60")}>
+      {text}
+    </p>
+  );
+}
+
 /** Versandweg und -optionen; ohne eingerichteten Anbieter nur „PDF erstellen“. */
-export function ShippingFields({ providers, allowNone, onProvider }: { providers: ProviderInfo[]; allowNone: boolean; onProvider: (p: string) => void }) {
+export function ShippingFields({
+  providers,
+  allowNone,
+  onProvider,
+  priceKind = "form",
+}: {
+  providers: ProviderInfo[];
+  allowNone: boolean;
+  onProvider: (p: string) => void;
+  /** Welche Briefe das Formular verschickt (für die Kosten): form | stored | dunning | wohnungsgeber | statement */
+  priceKind?: string;
+}) {
   const t = useTranslations("letters");
   const [provider, setProvider] = useState(allowNone ? "" : (providers[0]?.id ?? ""));
   useEffect(() => onProvider(provider), [provider, onProvider]);
+  const box = useRef<HTMLDivElement>(null);
+  const price = usePingenPrice(box, provider === "PINGEN", priceKind);
   if (providers.length === 0) return <p className="text-xs text-muted-foreground">{t("noProvider")}</p>;
   const current = providers.find((p) => p.id === provider);
   return (
-    <div className="space-y-3 rounded-lg border p-3">
+    <div ref={box} className="space-y-3 rounded-lg border p-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="lProvider">{t("provider")}</Label>
@@ -100,6 +180,7 @@ export function ShippingFields({ providers, allowNone, onProvider }: { providers
         </div>
       )}
       {current?.test && <p className="text-xs text-amber-600 dark:text-amber-400">{t("testHint")}</p>}
+      <PriceLine {...price} />
     </div>
   );
 }
@@ -418,7 +499,7 @@ export function LetterSendDialog({ id, providers }: { id: string; providers: Pro
         </DialogHeader>
         <form action={action} className="space-y-4">
           <input type="hidden" name="id" value={id} />
-          <ShippingFields providers={providers} allowNone={false} onProvider={() => {}} />
+          <ShippingFields providers={providers} allowNone={false} onProvider={() => {}} priceKind="stored" />
           {state.error && (
             <p className="flex items-center gap-1 text-sm text-destructive">
               <TriangleAlert className="size-4" /> {state.error}
@@ -478,7 +559,7 @@ export function StatementLetterDialog({ propertyId, year, providers }: { propert
           <input type="hidden" name="propertyId" value={propertyId} />
           <input type="hidden" name="year" value={year} />
           <p className="text-sm text-muted-foreground">{ts("letterTenantsHint")}</p>
-          <ShippingFields providers={providers} allowNone onProvider={setProvider} />
+          <ShippingFields providers={providers} allowNone onProvider={setProvider} priceKind="statement" />
           {state.error && (
             <p className="flex items-center gap-1 text-sm text-destructive">
               <TriangleAlert className="size-4" /> {state.error}

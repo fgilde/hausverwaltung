@@ -96,7 +96,7 @@ export function WohnungsgeberDialog({
             <details className="text-sm">
               <summary className="cursor-pointer select-none font-medium">{t("wgByLetter")}</summary>
               <div className="mt-2 space-y-2">
-                <ShippingFields providers={providers} allowNone={false} onProvider={noop} />
+                <ShippingFields providers={providers} allowNone={false} onProvider={noop} priceKind="wohnungsgeber" />
                 <Button type="submit" variant="outline" className="w-full" formAction={letterAction} disabled={posting}>
                   <Mail className="size-4" /> {posting ? t("wgSending") : t("wgSendLetter")}
                 </Button>
