@@ -41,8 +41,9 @@ import { deleteCustomFieldDef } from "@/server/actions/custom-fields";
 import { BankConnectorConfig } from "@/components/bank-sync";
 import { dateTime } from "@/lib/format";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireUser();
+  const { tab: initialTab } = await searchParams;
   const t = await getTranslations();
 
   const isAdmin = user.role === "ADMIN";
@@ -297,7 +298,7 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("settings.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("settings.subtitle")}</p>
       </div>
-      <SettingsTabs tabs={tabs} />
+      <SettingsTabs tabs={tabs} initial={initialTab} />
     </div>
   );
 }
