@@ -70,7 +70,7 @@ export async function startTenantChange(
     return { error: "Ungültiges Datum" };
   const end =
     day(fd.get("noticeEnd")) ??
-    (received ? noticeEnd(received, lease.noticePeriodM ?? 3) : lease.endDate);
+    (received ? noticeEnd(received, lease.noticePeriodM ?? undefined) : lease.endDate);
   const moveOut = day(fd.get("moveOut")) ?? end;
   if (!moveOut)
     return { error: "Bitte Kündigungseingang oder Auszugstermin angeben" };

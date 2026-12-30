@@ -1,4 +1,5 @@
 import { Plus, Pencil, CalendarClock } from "lucide-react";
+import { DEFAULT_NOTICE_MONTHS } from "@/lib/tenant-change";
 import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
@@ -141,6 +142,7 @@ export async function LeaseDialog({
           label={t("leases.noticePeriod")}
           type="number"
           required={false}
+          placeholder={String(DEFAULT_NOTICE_MONTHS)}
           defaultValue={lease?.noticePeriodM ?? undefined}
         />
       </div>
