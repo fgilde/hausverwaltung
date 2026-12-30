@@ -5,6 +5,7 @@ const anna = { firstName: "Anna", lastName: "Alt", salutation: "FRAU" as const }
 const bert = { firstName: "Bert", lastName: "Alt", salutation: "HERR" as const };
 const carl = { firstName: "Carl", lastName: "Berg", salutation: "HERR" as const };
 const kim = { firstName: "Kim", lastName: "Kurz", salutation: null };
+const familie = { firstName: "Anna und Bert", lastName: "Alt", salutation: "FAMILIE" as const };
 const firma = { firstName: "", lastName: "Muster GmbH", salutation: "FIRMA" as const };
 
 describe("greeting", () => {
@@ -29,6 +30,14 @@ describe("greeting", () => {
     expect(greeting([{ ...kim, firstName: "" }], { style: "PERSONAL" })).toBe("Hallo Kurz");
     expect(greeting([anna, kim], { style: "PERSONAL" })).toBe("Liebe Frau Alt, hallo Kim Kurz");
     expect(greeting([bert, carl], { style: "PERSONAL" })).toBe("Lieber Herr Alt und Herr Berg");
+  });
+
+  it("Familie nur mit Nachnamen (#386)", () => {
+    expect(greeting([familie], { style: "FORMAL" })).toBe("Sehr geehrte Familie Alt");
+    expect(greeting([familie])).toBe("Guten Tag Familie Alt");
+    expect(greeting([familie], { style: "PERSONAL" })).toBe("Liebe Familie Alt");
+    expect(greeting([familie], { style: "CUSTOM", custom: "Hallo {anrede} {nachname}" })).toBe("Hallo Familie Alt");
+    expect(missingSalutation([familie], { style: "FORMAL" })).toEqual([]);
   });
 
   it("Firma immer „Sehr geehrte Damen und Herren“", () => {
@@ -76,6 +85,8 @@ describe("parseSalutation / parseGreetingStyle", () => {
   it("erkennt deutsche und englische Angaben", () => {
     expect(parseSalutation("Frau")).toBe("FRAU");
     expect(parseSalutation("Mr.")).toBe("HERR");
+    expect(parseSalutation("Fam.")).toBe("FAMILIE");
+    expect(parseSalutation("FAMILIE")).toBe("FAMILIE");
     expect(parseSalutation("FIRMA")).toBe("FIRMA");
     expect(parseSalutation("divers")).toBe("DIVERS");
     expect(parseSalutation("")).toBeUndefined();

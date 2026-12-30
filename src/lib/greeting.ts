@@ -2,7 +2,7 @@
 // des Mandanten (in den Einstellungen, je Brief überschreibbar). Ergebnis ohne Satzzeichen am
 // Ende, damit der Platzhalter {{mieter.anrede}} wie bisher in eigene Sätze passt.
 
-export const SALUTATIONS = ["FRAU", "HERR", "DIVERS", "FIRMA"] as const;
+export const SALUTATIONS = ["FRAU", "HERR", "FAMILIE", "DIVERS", "FIRMA"] as const;
 export type Salutation = (typeof SALUTATIONS)[number];
 
 export const GREETING_STYLES = ["NEUTRAL", "FORMAL", "PERSONAL", "CUSTOM"] as const;
@@ -17,16 +17,24 @@ export function parseGreetingStyle(v: unknown): GreetingStyle {
   return (GREETING_STYLES as readonly string[]).includes(s) ? (s as GreetingStyle) : "NEUTRAL";
 }
 
-/** Anrede aus Formular, Import oder API: Frau/Herr/divers/Firma, auch englisch; sonst undefined. */
+/** Anrede aus Formular, Import oder API: Frau/Herr/Familie/divers/Firma, auch englisch; sonst undefined. */
 export function parseSalutation(v: unknown): Salutation | undefined {
   const s = String(v ?? "").trim().toLowerCase().replace(/\.$/, "");
   if (!s) return undefined;
   if (["frau", "ms", "mrs", "miss", "f", "w"].includes(s)) return "FRAU";
   if (["herr", "mr", "m"].includes(s)) return "HERR";
+  if (["familie", "fam", "family", "família", "familia"].includes(s)) return "FAMILIE";
   if (["divers", "d", "x", "keine angabe", "neutral", "other"].includes(s)) return "DIVERS";
   if (["firma", "company", "unternehmen", "org", "organisation"].includes(s)) return "FIRMA";
   return (SALUTATIONS as readonly string[]).includes(s.toUpperCase()) ? (s.toUpperCase() as Salutation) : undefined;
 }
+
+/** Mit diesen Anreden steht in der Begrüßung „Anrede Nachname“, nie der Vorname; ohne Eintrag (auch divers) Vor- und Nachname. */
+const TITLES: Partial<Record<Salutation, { title: string; formal: string; personal: string }>> = {
+  FRAU: { title: "Frau", formal: "Sehr geehrte", personal: "Liebe" },
+  HERR: { title: "Herr", formal: "Sehr geehrter", personal: "Lieber" },
+  FAMILIE: { title: "Familie", formal: "Sehr geehrte", personal: "Liebe" },
+};
 
 type Part = { prefix: string; name: string };
 
@@ -35,17 +43,14 @@ const fullName = (p: GreetingPerson) => `${p.firstName} ${p.lastName}`.trim();
 function part(p: GreetingPerson, o: GreetingOptions): Part {
   if (p.salutation === "FIRMA") return { prefix: "Sehr geehrte Damen und Herren", name: "" };
   const style = parseGreetingStyle(o.style);
-  // Mit Frau/Herr nie der Vorname („Frau Müller“); ohne Anrede (auch divers) Vor- und Nachname
-  const female = p.salutation === "FRAU";
-  const titled = female || p.salutation === "HERR";
-  const name = titled ? `${female ? "Frau" : "Herr"} ${p.lastName}`.trim() : fullName(p);
+  const titled = p.salutation ? TITLES[p.salutation] : undefined;
+  const name = titled ? `${titled.title} ${p.lastName}`.trim() : fullName(p);
   const neutral: Part = { prefix: "Guten Tag", name };
-  if (style === "FORMAL") return titled ? { prefix: female ? "Sehr geehrte" : "Sehr geehrter", name } : neutral;
-  if (style === "PERSONAL") return { prefix: titled ? (female ? "Liebe" : "Lieber") : "Hallo", name };
+  if (style === "FORMAL") return titled ? { prefix: titled.formal, name } : neutral;
+  if (style === "PERSONAL") return { prefix: titled ? titled.personal : "Hallo", name };
   if (style === "CUSTOM" && o.custom?.trim()) {
-    const anrede = p.salutation === "FRAU" ? "Frau" : p.salutation === "HERR" ? "Herr" : "";
     const text = o.custom
-      .replace(/\{\s*anrede\s*\}/gi, anrede)
+      .replace(/\{\s*anrede\s*\}/gi, titled?.title ?? "")
       .replace(/\{\s*vorname\s*\}/gi, p.firstName)
       .replace(/\{\s*nachname\s*\}/gi, p.lastName)
       .replace(/\s+/g, " ")
@@ -66,7 +71,7 @@ export function needsSalutation(o: GreetingOptions): boolean {
   return /\{\s*anrede\s*\}/i.test(o.custom);
 }
 
-/** Personen ohne Anrede (Frau/Herr/divers/Firma) – nur relevant, wenn die Form sie braucht. */
+/** Personen ohne Anrede (Frau/Herr/Familie/divers/Firma) – nur relevant, wenn die Form sie braucht. */
 export function missingSalutation<P extends GreetingPerson>(persons: P[], o: GreetingOptions): P[] {
   return needsSalutation(o) ? persons.filter((p) => !p.salutation) : [];
 }

@@ -4,6 +4,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/rbac";
 import { Button } from "@/components/ui/button";
+import { SALUTATIONS } from "@/lib/greeting";
 import { CrudDialog } from "@/components/crud-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -386,7 +387,7 @@ export async function PersonDialog({
         name="salutation"
         label={t("persons.salutation")}
         defaultValue={person?.salutation ?? ""}
-        options={[{ value: "", label: t("salutation.none") }, ...(await opts("salutation", ["FRAU", "HERR", "DIVERS", "FIRMA"]))]}
+        options={[{ value: "", label: t("salutation.none") }, ...(await opts("salutation", [...SALUTATIONS]))]}
       />
       <div className="grid grid-cols-2 gap-4">
         <TextField name="firstName" label={t("fields.firstName")} required={false} defaultValue={person?.firstName} />

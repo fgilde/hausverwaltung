@@ -125,7 +125,7 @@ export const personSchema = z.object({
   lastName: z.string().trim().min(1),
   // Anrede (#170): Frau/Herr/divers/Firma, auch englisch; leer = keine Angabe
   salutation: optionalStr
-    .refine((v) => v === undefined || parseSalutation(v) !== undefined, "Ungültige Anrede (Frau, Herr, divers oder Firma)")
+    .refine((v) => v === undefined || parseSalutation(v) !== undefined, "Ungültige Anrede (Frau, Herr, Familie, divers oder Firma)")
     .transform((v) => (v ? parseSalutation(v) : undefined)),
   email: optionalStr,
   phone: optionalStr,
