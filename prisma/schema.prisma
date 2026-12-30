@@ -1349,6 +1349,7 @@ model Document {
   inboundAttachments    InboundEmailAttachment[]
   payments              Payment[] // als Beleg verknüpfte Kontobewegungen (#23)
   letters               Letter[]                 @relation("LetterPdf") // Briefe, deren PDF dieses Dokument ist (#58)
+  proofOf               Letter[]                 @relation("LetterProof")
   letterAttachments     Letter[]                 @relation("LetterAttachments") // als Anlage mitversendet (#66)
   appointments          Appointment[] // als Unterlage verknüpfte Termine (#74)
   createdAt             DateTime                 @default(now())
@@ -1573,30 +1574,38 @@ enum LetterStatus {
 
 // Brief (#58): als PDF (DIN 5008) erstellt, optional per Pingen oder Deutsche Post versendet.
 model Letter {
-  id           String              @id @default(cuid())
-  tenantId     String
-  personId     String?
-  person       Person?             @relation(fields: [personId], references: [id], onDelete: SetNull)
-  recipient    String // Anschrift, Zeilen durch \n getrennt
-  subject      String
-  body         String
-  place        String? // Ort in der Datumszeile (Entwürfe: PDF wird erst beim Erstellen erzeugt)
-  letterDate   String? // Datumszeile wie eingegeben
-  fixedPdf     Boolean             @default(false) // PDF nicht aus dem Brieftext (Abrechnung per Post), Text nicht bearbeitbar
-  documentId   String? // Brief-PDF; null = Entwurf ohne PDF
-  document     Document?           @relation("LetterPdf", fields: [documentId], references: [id], onDelete: SetNull)
-  attachments  Document[]          @relation("LetterAttachments") // Anlagen, beim Versand angehängt (#66)
-  provider     String? // PINGEN | EPOST, null = nur PDF
-  providerId   String? // Brief-ID beim Anbieter
-  options      Json? // Druck-/Versandoptionen (Farbe, Duplex, Produkt, Einschreiben)
-  status       LetterStatus        @default(ENTWURF)
-  statusText   String? // Status/Fehler im Wortlaut des Anbieters
-  sentAt       DateTime?
-  scheduledAt  DateTime? // geplanter Versand (#79)
-  sentById     String?
-  statusEvents LetterStatusEvent[]
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
+  id             String              @id @default(cuid())
+  tenantId       String
+  personId       String?
+  person         Person?             @relation(fields: [personId], references: [id], onDelete: SetNull)
+  recipient      String // Anschrift, Zeilen durch \n getrennt
+  subject        String
+  body           String
+  place          String? // Ort in der Datumszeile (Entwürfe: PDF wird erst beim Erstellen erzeugt)
+  letterDate     String? // Datumszeile wie eingegeben
+  fixedPdf       Boolean             @default(false) // PDF nicht aus dem Brieftext (Abrechnung per Post), Text nicht bearbeitbar
+  documentId     String? // Brief-PDF; null = Entwurf ohne PDF
+  document       Document?           @relation("LetterPdf", fields: [documentId], references: [id], onDelete: SetNull)
+  attachments    Document[]          @relation("LetterAttachments") // Anlagen, beim Versand angehängt (#66)
+  provider       String? // PINGEN | EPOST, null = nur PDF
+  providerId     String? // Brief-ID beim Anbieter
+  options        Json? // Druck-/Versandoptionen (Farbe, Duplex, Produkt, Einschreiben)
+  status         LetterStatus        @default(ENTWURF)
+  statusText     String? // Status/Fehler im Wortlaut des Anbieters
+  sentAt         DateTime?
+  scheduledAt    DateTime? // geplanter Versand (#79)
+  sentById       String?
+  price          Decimal?            @db.Decimal(10, 2) // tatsächlicher Preis laut Anbieter
+  priceCurrency  String?
+  pages          Int? // Seiten laut Anbieter
+  trackingNumber String? // Sendungsnummer (Einschreiben)
+  deliveredAt    DateTime? // Zustellung laut Anbieter (Einschreiben)
+  deliveryPlace  String?
+  proofId        String? // Auslieferungsbeleg (#389)
+  proof          Document?           @relation("LetterProof", fields: [proofId], references: [id], onDelete: SetNull)
+  statusEvents   LetterStatusEvent[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
   @@index([tenantId])
 }

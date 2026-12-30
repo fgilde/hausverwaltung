@@ -3,7 +3,7 @@ import { Send, Mail, Paperclip, Reply, Check, CircleDot, FileText, Pause, Pencil
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/prisma";
-import { date, dateTime } from "@/lib/format";
+import { date, dateTime, money } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { isMailerConfigured } from "@/lib/adapters/mailer";
 import { isImapConfigured } from "@/lib/adapters/imap";
@@ -25,8 +25,9 @@ import { InboxSyncButton } from "@/components/inbox-sync-button";
 import { cn } from "@/lib/utils";
 import { listThreads } from "@/lib/threads";
 import { threadKey } from "@/lib/inbound";
-import { LetterDialog, LetterSendDialog, LetterRefreshButton } from "@/components/letter-dialogs";
+import { LetterDialog, LetterProofUpload, LetterSendDialog, LetterRefreshButton } from "@/components/letter-dialogs";
 import { letterEditable } from "@/lib/letter-draft";
+import { needsProof, trackingUrl } from "@/lib/letter-proof";
 import { parseGreetingStyle } from "@/lib/greeting";
 import { deleteLetter, sendLetterNow, holdLetter } from "@/server/actions/letters";
 import { configuredProviders, letterRecipients, senderLines } from "@/server/letters";
@@ -526,6 +527,30 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             {l.provider && <span className="text-xs text-muted-foreground">{t(`letters.provider_${l.provider}`)}</span>}
                             {test && <Badge variant="outline">{t("letters.testMode")}</Badge>}
                           </span>
+                          {(l.price !== null || l.trackingNumber) && (
+                            <div className="mt-0.5 text-xs text-muted-foreground" data-testid="letter-cost">
+                              {[
+                                l.price !== null ? `${t("letters.price")}: ${money(Number(l.price), locale, l.priceCurrency ?? "EUR")}` : null,
+                                l.pages ? t("letters.pagesShort", { n: l.pages }) : null,
+                              ].filter(Boolean).join(" · ")}
+                              {l.trackingNumber && (
+                                <>
+                                  {l.price !== null || l.pages ? " · " : ""}
+                                  {t("letters.tracking")}:{" "}
+                                  <a href={trackingUrl(l.trackingNumber)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{l.trackingNumber}</a>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          {(l.deliveredAt || l.proofId) && (
+                            <div className="mt-0.5 text-xs text-muted-foreground" data-testid="letter-delivery">
+                              {l.deliveredAt && [`${t("letterStatus.ZUGESTELLT")}: ${dateTime(l.deliveredAt, df)}`, l.deliveryPlace].filter(Boolean).join(", ")}
+                              {l.deliveredAt && l.proofId ? " · " : ""}
+                              {l.proofId && (
+                                <a href={`/api/documents/${l.proofId}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{t("letters.proof")}</a>
+                              )}
+                            </div>
+                          )}
                           {l.statusText && l.status !== "VERSENDET" && l.status !== "ZUGESTELLT" && (
                             <div className={cn("mt-0.5 text-xs", l.status === "FEHLER" ? "text-destructive" : "text-muted-foreground")}>
                               {l.statusText}
@@ -558,6 +583,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                                 <FileText className="size-4" />
                               </Button>
                             )}
+                            {canWrite && needsProof(l) && <LetterProofUpload id={l.id} />}
                             {canWrite && l.status === "GEPLANT" && (
                               <>
                                 {holdForm(holdLetter, l.id)}

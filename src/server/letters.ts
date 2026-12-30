@@ -5,9 +5,11 @@ import { decryptSecret } from "@/lib/crypto";
 import { readFile, saveFile } from "@/lib/storage";
 import { deleteDocumentStorage } from "@/lib/document-file";
 import { letterPdfName } from "@/lib/letter-draft";
+import { isRegistered } from "@/lib/letter-proof";
+import { fetchPingenDelivery } from "@/server/letter-proof";
 import { mergeLetterPdf } from "@/lib/pdf-merge";
 import { toPdfA1b } from "@/server/pdfa";
-import { pingenSend, pingenStatus, mapPingenStatus, type PingenConfig, type PingenOptions } from "@/lib/adapters/pingen";
+import { pingenSend, pingenLetter, mapPingenStatus, type PingenConfig, type PingenOptions } from "@/lib/adapters/pingen";
 import { epostSend, epostStatus, mapEpostStatus, splitAddress, type EpostConfig, type EpostOptions } from "@/lib/adapters/epost";
 import { letterPdf, MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import { renderTemplate, templateContext } from "@/lib/template";
@@ -307,10 +309,19 @@ export async function setLetterStatus(
   ]);
 }
 
+/** Beim Anbieter noch abzufragen: Briefe unterwegs, dazu zugestellte Pingen-Briefe ohne Beleg (das Bild kann später kommen). */
+export const lettersInTransit = (tenantId: string): Prisma.LetterWhereInput => ({
+  tenantId, providerId: { not: null },
+  OR: [
+    { status: { in: ["EINGEREICHT", "VERSENDET"] } },
+    { status: "ZUGESTELLT", provider: "PINGEN", proofId: null, options: { path: ["product"], equals: "registered" }, sentAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
+  ],
+});
+
 /** Status offener Briefe beim Anbieter abfragen. Liefert die Zahl geänderter Briefe. */
 export async function refreshLetterStatus(tenantId: string) {
   const open = await prisma.letter.findMany({
-    where: { tenantId, providerId: { not: null }, status: { in: ["EINGEREICHT", "VERSENDET"] } },
+    where: lettersInTransit(tenantId),
     orderBy: { sentAt: "desc" },
     take: 50,
   });
@@ -322,8 +333,24 @@ export async function refreshLetterStatus(tenantId: string) {
       let status: "EINGEREICHT" | "VERSENDET" | "ZUGESTELLT" | "FEHLER";
       let text: string;
       if (l.provider === "PINGEN" && cfg.pingen) {
-        text = await pingenStatus(cfg.pingen, l.providerId!);
+        const info = await pingenLetter(cfg.pingen, l.providerId!);
+        text = info.status;
         status = mapPingenStatus(text);
+        // Preis, Seiten, Sendungsnummer: sobald Pingen sie kennt
+        const extra: Prisma.LetterUpdateInput = {};
+        if (info.price !== null && (l.price === null || Number(l.price) !== info.price)) Object.assign(extra, { price: info.price, priceCurrency: info.currency });
+        if (info.pages !== null && info.pages !== l.pages) extra.pages = info.pages;
+        if (info.tracking && info.tracking !== l.trackingNumber) extra.trackingNumber = info.tracking;
+        if (Object.keys(extra).length) {
+          await prisma.letter.update({ where: { id: l.id }, data: extra });
+          if (status === l.status && text === (l.statusText ?? "")) changed++;
+        }
+        // Einschreiben: Zustelldatum, Ort und Beleg aus den Ereignissen; Fehler hier hält den Status nicht auf
+        if (isRegistered(l.options) && status !== "FEHLER") {
+          const d = await fetchPingenDelivery(cfg.pingen, l).catch(() => null);
+          if (d?.delivered || l.status === "ZUGESTELLT") status = "ZUGESTELLT";
+          if (d?.changed && status === l.status) changed++;
+        }
       } else if (l.provider === "EPOST" && cfg.epost) {
         const r = await epostStatus(cfg.epost, l.providerId!);
         status = mapEpostStatus(r.statusId);

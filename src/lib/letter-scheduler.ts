@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { isBankSyncDue as isDailyDue } from "@/lib/bank-scheduler";
 import { refreshLetterStatus } from "@/server/letters";
+import { remindProofs } from "@/server/letter-proof";
 
 // Täglicher Abruf des Briefstatus beim Anbieter (#65), je Mandant abschaltbar.
 // ponytail: ein Prozess, sequentiell (wie Bank-/IMAP-Job); bei mehreren Instanzen Lock nötig.
@@ -19,6 +20,8 @@ async function tick() {
       const changed = await refreshLetterStatus(t.id);
       if (changed) console.log(`[letters] Mandant ${t.id}: ${changed} Briefstatus aktualisiert`);
     }
+    // Auslieferungsbeleg fehlt (#389): auch ohne automatischen Abruf erinnern
+    for (const t of await prisma.tenant.findMany({ select: { id: true } })) await remindProofs(t.id);
   } catch (e) {
     console.warn("[letters] Status-Abruf fehlgeschlagen:", e instanceof Error ? e.message : e);
   } finally {

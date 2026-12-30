@@ -1521,6 +1521,15 @@
     "heading3": "Subheading"
   },
   "letters": {
+    "pagesShort": "{n} p.",
+    "proof": "Proof of delivery",
+    "proofUpload": "File proof of delivery",
+    "priceLoading": "Calculating cost …",
+    "priceError": "Cost not available: {error}",
+    "priceOne": "Cost per Pingen: {amount} ({pages, plural, one {# page} other {# pages}})",
+    "priceMany": "Cost per Pingen: {letters} letters, {amount} in total",
+    "price": "Cost",
+    "tracking": "Tracking number",
     "title": "Letters",
     "new": "New letter",
     "empty": "No letters yet.",
