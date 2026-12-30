@@ -1,6 +1,7 @@
 import "server-only";
 import path from "node:path";
 import PDFDocument from "pdfkit";
+import { zebra } from "@/server/letter-pdf";
 
 // Wohnungsakte als PDF: Stammdaten, Ausstattung, Wirtschaftlichkeit, Maßnahmen, Dokumente, Titelbild.
 
@@ -57,11 +58,12 @@ export function unitDossierPdf(p: UnitDossierPdfInput): Promise<Buffer> {
   const table = (head: string[], rows: string[][]) => {
     const n = head.length;
     const cols = n === 5 ? [22, 62, 30, 34, 22] : n === 3 ? [100, 50, 20] : Array(n).fill(170 / n);
-    const draw = (cells: string[], bold: boolean, right: boolean) => {
+    const draw = (cells: string[], bold: boolean, right: boolean, row = 0) => {
       doc.font(bold ? "B" : "R").fontSize(9);
       const h = Math.max(...cells.map((c, i) => doc.heightOfString(c || " ", { width: mm(cols[i]) - 4 }))) + 4;
       if (doc.y + h > doc.page.height - doc.page.margins.bottom) doc.addPage();
       const y = doc.y;
+      zebra(doc, row, X, y, W, h);
       let x = X;
       cells.forEach((c, i) => {
         const last = i === cells.length - 1;
@@ -73,7 +75,7 @@ export function unitDossierPdf(p: UnitDossierPdfInput): Promise<Buffer> {
       doc.x = X;
     };
     draw(head, true, true);
-    rows.forEach((r) => draw(r, false, true));
+    rows.forEach((r, i) => draw(r, false, true, i));
   };
 
   doc.font("B").fontSize(16).text(p.title, X, mm(18), { width: W });

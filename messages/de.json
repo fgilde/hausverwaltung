@@ -488,6 +488,7 @@
     "WAERME": "Wärme"
   },
   "leases": {
+    "paymentsPdf": "Zahlungen (PDF)",
     "title": "Mietverträge",
     "subtitle": "Verträge, Miete, Anpassungen und Kaution",
     "new": "Neuer Vertrag",

@@ -12,6 +12,12 @@ import { letterBlocks } from "@/lib/letter-html";
 const FONTS = path.join(process.cwd(), "src/assets/fonts");
 export const mm = (v: number) => v * 2.834645669;
 
+/** Tabellen in PDFs: jede zweite Zeile grau hinterlegen (#382). Vor dem Text der Zeile aufrufen. */
+export function zebra(doc: PDFKit.PDFDocument, row: number, x: number, y: number, w: number, h: number) {
+  if (row % 2 === 0) return;
+  doc.rect(x, y, w, h).fill("#eeeeee").fillColor("black");
+}
+
 export type LetterInput = {
   sender: { name: string; lines: string[]; footer?: string | null; hideHead?: boolean }; // Absender (Verwaltung), Anschrift zeilenweise; Fuß mit Pflichtangaben (#122)
   recipient: string[]; // Anschriftzeilen, max. 4 (Name, Straße, PLZ Ort, Land)

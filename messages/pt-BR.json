@@ -488,6 +488,7 @@
     "WAERME": "Aquecimento"
   },
   "leases": {
+    "paymentsPdf": "Pagamentos (PDF)",
     "title": "Contratos de locação",
     "subtitle": "Contratos, aluguel, reajustes e caução",
     "new": "Novo contrato",

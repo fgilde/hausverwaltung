@@ -488,6 +488,7 @@
     "WAERME": "Heat"
   },
   "leases": {
+    "paymentsPdf": "Payments (PDF)",
     "title": "Leases",
     "subtitle": "Contracts, rent, adjustments and deposit",
     "new": "New lease",

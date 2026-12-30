@@ -5,7 +5,7 @@ import type { Currency } from "@/lib/currency";
 import { money } from "@/lib/format";
 import { mergeLetterPdf } from "@/lib/pdf-merge";
 import { costKeyText, costTitle, s35aRows, statementRows, type S35aRow, type StatementRow } from "@/lib/statement-rows";
-import { openLetter, mm, type LetterInput } from "@/server/letter-pdf";
+import { openLetter, mm, zebra, type LetterInput } from "@/server/letter-pdf";
 import { senderLines, tenantContact, letterRecipients, paymentAccount } from "@/server/letters";
 import { statementPaymentText } from "@/lib/statement-text";
 import { statementFor } from "@/server/statement-runs";
@@ -32,8 +32,8 @@ function keep(doc: Doc, h: number) {
 }
 
 /** Tabelle mit festen Spalten (mm); Zeilenhöhe = höchste Zelle, Umbruch auf neue Seite mit Kopf. */
-function table(doc: Doc, cols: { w: number; align?: "left" | "right" }[], head: string[], rows: string[][], bold: (i: number) => boolean = () => false) {
-  const draw = (cells: string[], font: "R" | "B", size: number) => {
+export function table(doc: Doc, cols: { w: number; align?: "left" | "right" }[], head: string[], rows: string[][], bold: (i: number) => boolean = () => false) {
+  const draw = (cells: string[], font: "R" | "B", size: number, row = 0) => {
     doc.font(font).fontSize(size);
     const heights = cells.map((c, i) => doc.heightOfString(c, { width: mm(cols[i].w - 2) }));
     const h = Math.max(...heights) + mm(1.5);
@@ -44,6 +44,7 @@ function table(doc: Doc, cols: { w: number; align?: "left" | "right" }[], head: 
       doc.font(font).fontSize(size);
     }
     const y = doc.y;
+    zebra(doc, row, mm(LEFT - 1), y - mm(0.75), mm(166), h);
     let x = mm(LEFT);
     cells.forEach((c, i) => {
       doc.text(c, x, y, { width: mm(cols[i].w - 2), align: cols[i].align ?? "left" });
@@ -58,13 +59,13 @@ function table(doc: Doc, cols: { w: number; align?: "left" | "right" }[], head: 
   draw(head, "B", 8);
   rule(0.8);
   rows.forEach((r, i) => {
-    draw(r, bold(i) ? "B" : "R", 8.5);
+    draw(r, bold(i) ? "B" : "R", 8.5, bold(i) ? 0 : i);
   });
   rule(0.8);
 }
 
 /** Summenblock rechtsbündig: Bezeichnung links, Betrag rechts. */
-function sums(doc: Doc, lines: { label: string; value: string; bold?: boolean }[]) {
+export function sums(doc: Doc, lines: { label: string; value: string; bold?: boolean }[]) {
   keep(doc, lines.length * mm(5.5)); // Summe, Vorauszahlungen und Ergebnis auf einer Seite (#163)
   for (const l of lines) {
     const y = doc.y;
