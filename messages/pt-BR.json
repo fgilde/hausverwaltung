@@ -972,7 +972,8 @@
     "BANK": "Conta bancária",
     "KAUTION": "Conta de caução",
     "RUECKLAGE": "Conta de reserva",
-    "SACHKONTO": "Conta contábil"
+    "SACHKONTO": "Conta contábil",
+    "VERRECHNUNG": "Conta de compensação"
   },
   "chargeType": {
     "MIETE": "Aluguel",
@@ -2526,6 +2527,9 @@
     "measure": "Medida",
     "transfer": "Transferência",
     "toAccount": "Conta de contrapartida",
+    "addLease": "Adicionar outro contrato",
+    "removeLease": "Remover contrato",
+    "newClearing": "Conta de compensação (nova)",
     "markDone": "Concluído",
     "costAccount": "Conta",
     "wholeProperty": "prédio inteiro",

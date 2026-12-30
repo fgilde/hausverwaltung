@@ -114,10 +114,12 @@ export async function reviewRent(fd: FormData): Promise<ReviewResult> {
   if (p.direction !== "EINGANG") return back(fd, "Nur Eingänge können einer Sollstellung zugeordnet werden");
   if (await prisma.costEntry.count({ where: { paymentId: p.id } })) return back(fd, "Die Buchung hat schon eine Kostenposition");
   const target = str(fd.get("leaseId"));
-  const area = target.startsWith("area:") ? target.slice(5) : null;
-  let rows: { id: string; amount: number }[];
+  // Sammelüberweisung (#307): Zeilen dürfen zu weiteren Verträgen gehören (leaseId je Zeile, sonst der gewählte)
+  let rows: { id: string; amount: number; leaseId: string }[];
   try {
-    rows = (JSON.parse(str(fd.get("rows"))) as { id: unknown; amount: unknown }[]).map((r) => ({ id: String(r.id), amount: Number(r.amount) })).filter((r) => r.amount > 0);
+    rows = (JSON.parse(str(fd.get("rows"))) as { id: unknown; amount: unknown; leaseId?: unknown }[])
+      .map((r) => ({ id: String(r.id), amount: Number(r.amount), leaseId: r.leaseId ? String(r.leaseId) : target }))
+      .filter((r) => r.amount > 0);
   } catch {
     return back(fd, "Ungültige Eingabe");
   }
@@ -126,21 +128,30 @@ export async function reviewRent(fd: FormData): Promise<ReviewResult> {
   // vor dem Anlegen von Sollstellungen prüfen
   if (rows.reduce((s, r) => s + r.amount, 0) > total + 0.004) return back(fd, "Die zugeordneten Beträge übersteigen den Betrag der Buchung");
   const allocations: { chargeId: string; amount: number }[] = [];
+  const byTarget = new Map<string, string[]>();
   for (const r of rows) {
+    const area = r.leaseId.startsWith("area:") ? r.leaseId.slice(5) : null;
     const m = /^new:(\d{4})-(\d{2}):(MIETE|NEBENKOSTEN)$/.exec(r.id);
-    if (!m) {
-      allocations.push({ chargeId: r.id, amount: r.amount });
-      continue;
+    let chargeId = r.id;
+    if (m) {
+      if (area) return back(fd, "Ungültige Eingabe");
+      const [y, mo] = [Number(m[1]), Number(m[2]) - 1];
+      const first = new Date(Date.UTC(y, mo, 1));
+      if (!(await prisma.lease.count({ where: { id: r.leaseId, tenantId } }))) return back(fd, "Vertrag nicht gefunden");
+      await generateLeaseCharges(tenantId, first, new Date(Date.UTC(y, mo + 1, 0)), new Date(Date.UTC(y, mo, 3)), r.leaseId);
+      const c = await prisma.charge.findFirst({ where: { tenantId, leaseId: r.leaseId, period: first, type: m[3] as "MIETE" | "NEBENKOSTEN" }, orderBy: { createdAt: "asc" }, select: { id: true } });
+      if (!c) return back(fd, "Sollstellung konnte nicht angelegt werden");
+      chargeId = c.id;
     }
-    const [y, mo] = [Number(m[1]), Number(m[2]) - 1];
-    const first = new Date(Date.UTC(y, mo, 1));
-    await generateLeaseCharges(tenantId, first, new Date(Date.UTC(y, mo + 1, 0)), new Date(Date.UTC(y, mo, 3)), target);
-    const c = await prisma.charge.findFirst({ where: { tenantId, leaseId: target, period: first, type: m[3] as "MIETE" | "NEBENKOSTEN" }, orderBy: { createdAt: "asc" }, select: { id: true } });
-    if (!c) return back(fd, "Sollstellung konnte nicht angelegt werden");
-    allocations.push({ chargeId: c.id, amount: r.amount });
+    allocations.push({ chargeId, amount: r.amount });
+    byTarget.set(r.leaseId, [...(byTarget.get(r.leaseId) ?? []), chargeId]);
   }
-  const own = await prisma.charge.count({ where: { tenantId, id: { in: allocations.map((a) => a.chargeId) }, ...(area ? { areaAllocationId: area } : { leaseId: target }) } });
-  if (own !== new Set(allocations.map((a) => a.chargeId)).size) return back(fd, "Sollstellung gehört nicht zum Vertrag");
+  for (const [lt, ids] of byTarget) {
+    const area = lt.startsWith("area:") ? lt.slice(5) : null;
+    const own = await prisma.charge.count({ where: { tenantId, id: { in: ids }, ...(area ? { areaAllocationId: area } : { leaseId: lt }) } });
+    if (own !== new Set(ids).size) return back(fd, "Sollstellung gehört nicht zum Vertrag");
+  }
+  const area = target.startsWith("area:") ? target.slice(5) : null;
   const r = await assignPayment(tenantId, p.id, allocations);
   if ("error" in r) return back(fd, r.error);
   await prisma.payment.update({ where: { id: p.id }, data: { reviewedAt: new Date(), skippedAt: null, ...flagData(fd), expectedAmount: null } });
@@ -290,7 +301,14 @@ export async function reviewTransfer(fd: FormData): Promise<ReviewResult> {
   const user = await requireWriter();
   const p = await paymentOf(user.tenantId, fd);
   if (!p) return back(fd, "Buchung nicht gefunden");
-  const other = await prisma.account.findFirst({ where: { id: str(fd.get("transferAccountId")), tenantId: user.tenantId, NOT: { id: p.accountId ?? "" } } });
+  let otherId = str(fd.get("transferAccountId"));
+  // Verrechnungskonto für Überzahlungen und Rückzahlungen (#308): beim ersten Gebrauch anlegen
+  if (otherId === "new:VERRECHNUNG") {
+    const clearing = (await prisma.account.findFirst({ where: { tenantId: user.tenantId, type: "VERRECHNUNG" }, select: { id: true } }))
+      ?? (await prisma.account.create({ data: { tenantId: user.tenantId, name: "Verrechnungskonto", type: "VERRECHNUNG" }, select: { id: true } }));
+    otherId = clearing.id;
+  }
+  const other = await prisma.account.findFirst({ where: { id: otherId, tenantId: user.tenantId, NOT: { id: p.accountId ?? "" } } });
   if (!other) return back(fd, "Gegenkonto auswählen");
   const dir = p.direction === "EINGANG" ? "AUSGANG" : "EINGANG";
   const day = 86_400_000;
