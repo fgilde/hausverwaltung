@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function TenantNameForm({ name, email, address, phone, editable }: { name: string; email: string; address: string; phone: string; editable: boolean }) {
+export function TenantNameForm({ name, email, address, phone, creditorId, editable }: { name: string; email: string; address: string; phone: string; creditorId: string; editable: boolean }) {
   const t = useTranslations("settings");
   const [state, action, pending] = useActionState<ActionState, FormData>(updateTenantName, {});
 
@@ -37,6 +37,10 @@ export function TenantNameForm({ name, email, address, phone, editable }: { name
             <div className="min-w-56 flex-1 space-y-1.5">
               <Label htmlFor="tenantEmail">{t("tenantEmail")}</Label>
               <Input id="tenantEmail" name="email" type="email" defaultValue={email} placeholder={t("tenantEmailPlaceholder")} />
+            </div>
+            <div className="min-w-56 flex-1 space-y-1.5">
+              <Label htmlFor="sepaCreditorId">{t("sepaCreditorId")}</Label>
+              <Input id="sepaCreditorId" name="sepaCreditorId" defaultValue={creditorId} maxLength={40} />
             </div>
             <Button type="submit" disabled={pending}>{t("save")}</Button>
             {state.error && (

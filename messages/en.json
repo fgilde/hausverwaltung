@@ -201,6 +201,7 @@
     "tenantPhonePlaceholder": "e.g. +49 30 1234567",
     "tenantEmail": "Contact email (optional)",
     "tenantEmailPlaceholder": "e.g. info@property-management.com",
+    "sepaCreditorId": "SEPA creditor ID (optional)",
     "tenantAddressHint": "Address, phone number and contact email appear in the letterhead and on generated documents (e.g. landlord confirmation, dunning letter). Without a contact email the sender address from the email settings is used.",
     "tabBank": "Bank",
     "tabLetters": "Letters"
