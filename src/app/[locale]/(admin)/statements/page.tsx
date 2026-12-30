@@ -1,3 +1,4 @@
+import { yearParam } from "@/lib/period-param";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { accountLabel, accountOptions } from "@/lib/cost-account";
 import { assignCostAccount } from "@/server/actions/cost-accounts";
@@ -53,7 +54,7 @@ export default async function StatementsPage({
   });
 
   const propertyId = sp.propertyId || properties[0]?.id;
-  const year = Number(sp.year) || new Date().getFullYear();
+  const year = yearParam(sp.year, new Date().getFullYear());
 
   // festgeschrieben: Ergebnis aus dem Stand beim Festschreiben; Kosten immer live (Korrekturen sichtbar)
   const [shown, subcommunities, prevRes, buildings] = propertyId
@@ -231,7 +232,7 @@ export default async function StatementsPage({
       <form className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
           <label className="text-xs text-muted-foreground">{t("statements.selectProperty")}</label>
-          <select name="propertyId" defaultValue={propertyId} className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
+          <select name="propertyId" aria-label={t("statements.selectProperty")} defaultValue={propertyId} className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
             {properties.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
@@ -239,7 +240,7 @@ export default async function StatementsPage({
         </div>
         <div className="space-y-1">
           <label className="text-xs text-muted-foreground">{t("statements.year")}</label>
-          <select name="year" defaultValue={year} className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
+          <select name="year" aria-label={t("statements.year")} defaultValue={year} className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
             {years.map((y) => (
               <option key={y} value={y}>{billingPeriodLabel(y, st?.period.startMonth ?? 1)}</option>
             ))}

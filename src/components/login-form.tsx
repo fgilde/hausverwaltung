@@ -39,8 +39,8 @@ export function LoginForm({
   const [showPw, setShowPw] = useState(false);
 
   useEffect(() => {
-    if (autoSso) void signIn("oidc", { callbackUrl: "/" });
-  }, [autoSso]);
+    if (autoSso) void signIn("oidc", { callbackUrl: next ?? "/" });
+  }, [autoSso, next]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -109,7 +109,7 @@ export function LoginForm({
               variant={passwordLogin ? "outline" : "default"}
               className="w-full"
               disabled={autoSso}
-              onClick={() => signIn("oidc", { callbackUrl: "/" })}
+              onClick={() => signIn("oidc", { callbackUrl: next ?? "/" })}
             >
               {autoSso && <Loader2 className="size-4 animate-spin" />}
               {t("ssoSubmit", { provider: ssoName })}

@@ -17,6 +17,11 @@
     "madeBy": "Desenvolvido por"
   },
   "common": {
+    "notFound": "Página não encontrada",
+    "errorTitle": "Algo deu errado",
+    "retry": "Tentar novamente",
+    "home": "Ir para a página inicial",
+    "skipToContent": "Ir para o conteúdo",
     "search": "Pesquisar",
     "loading": "Carregando…",
     "save": "Salvar",

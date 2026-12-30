@@ -1,3 +1,4 @@
+import { yearParam } from "@/lib/period-param";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/rbac";
@@ -11,7 +12,7 @@ export default async function PrintAnlageVPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const user = await requireRole(["VERWALTER", "BUCHHALTUNG"]);
   const t = await getTranslations();
-  const year = Number(sp.year) || new Date().getFullYear() - 1;
+  const year = yearParam(sp.year, new Date().getFullYear() - 1);
   const property = sp.propertyId
     ? await prisma.property.findFirst({ where: { id: sp.propertyId, tenantId: user.tenantId }, include: { tenant: { select: { name: true } } } })
     : null;

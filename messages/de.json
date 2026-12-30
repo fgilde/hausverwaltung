@@ -17,6 +17,11 @@
     "madeBy": "Entwickelt von"
   },
   "common": {
+    "notFound": "Seite nicht gefunden",
+    "errorTitle": "Etwas ist schiefgelaufen",
+    "retry": "Erneut versuchen",
+    "home": "Zur Startseite",
+    "skipToContent": "Zum Inhalt",
     "search": "Suchen",
     "loading": "Lädt…",
     "save": "Speichern",

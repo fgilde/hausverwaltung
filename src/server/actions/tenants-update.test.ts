@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }) }));
 vi.mock("@/lib/audit", () => ({ audit }));
 vi.mock("@/lib/accounts", () => ({ ensureDefaultAccounts: vi.fn() }));
 const { updateTenant } = await import("./tenants");

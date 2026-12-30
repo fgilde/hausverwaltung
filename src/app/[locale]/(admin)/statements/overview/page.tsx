@@ -1,3 +1,4 @@
+import { yearParam } from "@/lib/period-param";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
 import { ArrowLeft } from "lucide-react";
@@ -27,7 +28,7 @@ export default async function StatementOverviewPage({ searchParams }: { searchPa
   const df = await getDateLocale(locale);
   const currency = await getTenantCurrency(user.tenantId);
   const tenantId = user.tenantId;
-  const year = Number(sp.year) || new Date().getFullYear() - 1;
+  const year = yearParam(sp.year, new Date().getFullYear() - 1);
   const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
   const m = (n: number) => money(n, locale, currency);
   const d = (x: Date | null | undefined) => (x ? fmtDate(x, df) : "");
