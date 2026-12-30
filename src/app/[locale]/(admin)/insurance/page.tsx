@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { csvDate, csvMoney } from "@/lib/data-table";
 import { InsuranceDialog } from "@/components/niche-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
@@ -48,7 +49,7 @@ export default async function InsurancePage() {
           {insurances.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("insurance.empty")}</p>
           ) : (
-            <DataTable csvName={t("insurance.title")} defaultSort="end:asc" filters={[{ col: "type", label: t("fields.type"), options: [...new Set(insurances.map((x) => x.type))].map((k) => ({ value: k, label: t(`insuranceType.${k}`) })) }]}>
+            <DataTable csvName={t("insurance.title")} csvColumns={[t("units.property"), t("fields.type"), t("insurance.insurer"), t("insurance.policyNo"), t("insurance.premium"), t("insurance.end")]} defaultSort="end:asc" filters={[{ col: "type", label: t("fields.type"), options: [...new Set(insurances.map((x) => x.type))].map((k) => ({ value: k, label: t(`insuranceType.${k}`) })) }]}>
 <Table>
               <TableHeader>
                 <TableRow>
@@ -63,7 +64,8 @@ export default async function InsurancePage() {
               </TableHeader>
               <DataBody colSpan={7}>
                 {insurances.map((i) => (
-                  <DataRow key={i.id} sort={{ property: i.property.name, type: t(`insuranceType.${i.type}`), insurer: i.insurer, policy: i.policyNo, premium: Number(i.premium), end: i.endDate?.getTime() ?? null }} search={`${i.property.name} ${t(`insuranceType.${i.type}`)} ${i.insurer} ${i.policyNo ?? ""}`} filter={{ type: i.type }}>
+                  <DataRow key={i.id} sort={{ property: i.property.name, type: t(`insuranceType.${i.type}`), insurer: i.insurer, policy: i.policyNo, premium: Number(i.premium), end: i.endDate?.getTime() ?? null }} search={`${i.property.name} ${t(`insuranceType.${i.type}`)} ${i.insurer} ${i.policyNo ?? ""}`} filter={{ type: i.type }}
+                    csv={[i.property.name, t(`insuranceType.${i.type}`), i.insurer, i.policyNo ?? "", csvMoney(Number(i.premium), locale), csvDate(i.endDate)]}>
                     <TableCell className="font-medium">{i.property.name}</TableCell>
                     <TableCell>{t(`insuranceType.${i.type}`)}</TableCell>
                     <TableCell>{i.insurer}</TableCell>

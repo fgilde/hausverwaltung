@@ -2,12 +2,12 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
-import { money } from "@/lib/format";
+import { money, decimal } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
-import { unitSortKey } from "@/lib/data-table";
+import { csvMoney, csvNumber, unitSortKey } from "@/lib/data-table";
 
 export default async function ZensusPage() {
   const user = await requireUser();
@@ -40,7 +40,7 @@ export default async function ZensusPage() {
           {units.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("units.empty")}</p>
           ) : (
-            <DataTable csvName={t("zensus.title")} defaultSort="unit:asc" filters={[{ col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
+            <DataTable csvName={t("zensus.title")} csvColumns={[t("units.property"), t("units.building"), t("fields.label"), t("fields.type"), t("fields.area"), t("fields.rooms"), t("zensus.rent"), t("units.status")]} defaultSort="unit:asc" filters={[{ col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
 <Table>
               <TableHeader>
                 <TableRow>
@@ -57,12 +57,16 @@ export default async function ZensusPage() {
                 {units.map((u) => {
                   const l = activeLease(u);
                   return (
-                    <DataRow key={u.id} sort={{ property: unitSortKey(u.building.property.name, u.label), unit: unitSortKey(u.building.property.name, u.label), type: t(`unitType.${u.type}`), area: Number(u.area), rooms: u.rooms ? Number(u.rooms) : null, rent: l ? Number(l.rentCold) : null, status: l ? 0 : 1 }} search={`${u.building.property.name} ${u.label} ${t(`unitType.${u.type}`)}`} filter={{ status: l ? "occupied" : "vacant" }}>
+                    <DataRow key={u.id} sort={{ property: unitSortKey(u.building.property.name, u.label), unit: unitSortKey(u.building.property.name, u.label), type: t(`unitType.${u.type}`), area: Number(u.area), rooms: u.rooms ? Number(u.rooms) : null, rent: l ? Number(l.rentCold) : null, status: l ? 0 : 1 }} search={`${u.building.property.name} ${u.label} ${t(`unitType.${u.type}`)}`} filter={{ status: l ? "occupied" : "vacant" }}
+                      csv={[
+                        u.building.property.name, u.building.name, u.label, t(`unitType.${u.type}`), csvNumber(Number(u.area), locale), u.rooms ? csvNumber(Number(u.rooms), locale) : "",
+                        l ? csvMoney(Number(l.rentCold), locale) : "", t(l ? "units.occupied" : "units.vacant"),
+                      ]}>
                       <TableCell className="text-muted-foreground">{u.building.property.name}</TableCell>
                       <TableCell className="font-medium">{u.label}</TableCell>
                       <TableCell>{t(`unitType.${u.type}`)}</TableCell>
-                      <TableCell className="text-right">{String(u.area)}</TableCell>
-                      <TableCell className="text-right">{u.rooms ? String(u.rooms) : t("common.none")}</TableCell>
+                      <TableCell className="text-right">{decimal(Number(u.area), locale)}</TableCell>
+                      <TableCell className="text-right">{u.rooms ? decimal(Number(u.rooms), locale) : t("common.none")}</TableCell>
                       <TableCell className="text-right">{l ? money(Number(l.rentCold), locale, currency) : t("common.none")}</TableCell>
                       <TableCell>
                         {l ? (

@@ -70,11 +70,41 @@ function useTableCtx(): Ctx {
   return ctx;
 }
 
+/**
+ * Text einer Zelle für den CSV-Export (#368): untereinander stehende Zeilen mit „ · “ getrennt, nebeneinander
+ * stehende Teile mit Leerzeichen. textContent allein klebt „132,25“ und „8 Ablesungen“ zu einer Zahl zusammen.
+ */
+function cellText(el: Element): string {
+  const spaced = /flex|grid/.test(getComputedStyle(el).display);
+  let out = "";
+  let line = false; // davor stand ein Block
+  for (const n of el.childNodes) {
+    if (n.nodeType === Node.TEXT_NODE) {
+      const s = (n.textContent ?? "").replace(/\s+/g, " ");
+      if (!s.trim()) {
+        if (!line && out) out += " ";
+        continue;
+      }
+      out += (line && out.trim() ? " · " : spaced && out ? " " : "") + s;
+      line = false;
+    } else if (n instanceof HTMLElement || n instanceof HTMLBRElement) {
+      const display = getComputedStyle(n).display;
+      if (display === "none") continue;
+      const block = n.tagName === "BR" || !/^(inline|contents)/.test(display);
+      const s = cellText(n);
+      if (s) out += (out.trim() ? ((block && !spaced) || line ? " · " : spaced || /^inline-/.test(display) ? " " : "") : "") + s;
+      line = block && !spaced && (line || !!s || n.tagName === "BR");
+    }
+  }
+  return el.tagName === "TD" || el.tagName === "TH" || !/^inline$/.test(getComputedStyle(el).display) ? out.replace(/\s+/g, " ").trim() : out;
+}
+
 export function DataTable({
   id,
   filters = [],
   search = true,
   csvName,
+  csvColumns,
   defaultSort,
   server = false,
   children,
@@ -93,6 +123,8 @@ export function DataTable({
   search?: boolean;
   /** Dateiname für den CSV-Export der sichtbaren Zeilen; ohne Angabe kein Export */
   csvName?: string;
+  /** eigene Spaltenköpfe für den Export; die Werte kommen dann aus `csv` der DataRow statt aus den Zellen */
+  csvColumns?: string[];
   children: ReactNode;
 }) {
   const t = useTranslations("table");
@@ -156,9 +188,9 @@ export function DataTable({
     if (!table) return;
     const heads = [...table.querySelectorAll("thead th")];
     const keep = (_: Element, i: number) => heads[i]?.getAttribute("data-csv") !== "false";
-    const text = (el: Element) => el.textContent?.replace(/\s+/g, " ").trim() ?? "";
-    const header = heads.filter(keep).map(text);
-    const rows = [...table.querySelectorAll("tbody tr[data-row]")].map((tr) => [...tr.children].filter(keep).map(text));
+    const trs = [...table.querySelectorAll<HTMLElement>(csvColumns ? "tbody tr[data-csv-row]" : "tbody tr[data-row]")];
+    const header = csvColumns ?? heads.filter(keep).map((h) => h.textContent?.replace(/\s+/g, " ").trim() ?? "");
+    const rows = trs.map((tr) => (csvColumns ? (JSON.parse(tr.dataset.csvRow ?? "[]") as string[]) : [...tr.children].filter(keep).map(cellText)));
     const bom = String.fromCharCode(0xfeff); // Excel erkennt so UTF-8
     const blob = new Blob([bom + toCsv(header, rows)], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
@@ -288,6 +320,8 @@ export function SortHead({
 
 export interface DataRowProps extends TableRowData {
   className?: string;
+  /** Werte für den CSV-Export, passend zu `csvColumns` der DataTable */
+  csv?: string[];
   children?: ReactNode;
 }
 
@@ -301,9 +335,9 @@ function openRow(e: MouseEvent<HTMLTableRowElement>) {
 }
 
 /** Tabellenzeile mit Sortierwerten (`sort`), Suchtext (`search`) und Filterwerten (`filter`). */
-export function DataRow({ className, children }: DataRowProps) {
+export function DataRow({ className, children, csv }: DataRowProps) {
   return (
-    <TableRow className={cn("has-[td:first-child_a[href^='/']]:cursor-pointer", className)} data-row="" onClick={openRow}>
+    <TableRow className={cn("has-[td:first-child_a[href^='/']]:cursor-pointer", className)} data-row="" data-csv-row={csv && JSON.stringify(csv)} onClick={openRow}>
       {children}
     </TableRow>
   );

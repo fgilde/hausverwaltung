@@ -1,7 +1,7 @@
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
-import { date } from "@/lib/format";
+import { date, decimal } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -88,7 +88,7 @@ export default async function LeasingPage() {
                     <span>
                       {u.building.property.name} · {u.label}
                     </span>
-                    <Badge variant="outline">{Number(u.area).toFixed(0)} m²</Badge>
+                    <Badge variant="outline">{decimal(Math.round(Number(u.area)), locale)} m²</Badge>
                   </Link>
                 ))}
               </div>
@@ -100,7 +100,7 @@ export default async function LeasingPage() {
                 {areaVacancy.map((p) => (
                   <div key={p.name} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
                     <span>{p.name}</span>
-                    <Badge variant="outline">{p.vacancy.toFixed(2)} m²</Badge>
+                    <Badge variant="outline">{decimal(Math.round(p.vacancy * 100) / 100, locale)} m²</Badge>
                   </div>
                 ))}
               </div>

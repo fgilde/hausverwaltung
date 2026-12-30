@@ -58,7 +58,7 @@ export default async function PropertiesPage() {
           {properties.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("properties.empty")}</p>
           ) : (
-            <DataTable csvName={t("properties.title")} defaultSort="name:asc" filters={[{ col: "mgmt", label: t("fields.management"), options: [...new Set(properties.map((p) => p.management))].map((m) => ({ value: m, label: t(`managementType.${m}`) })) }]}>
+            <DataTable csvName={t("properties.title")} csvColumns={[t("fields.name"), t("fields.type"), t("fields.management"), t("fields.zip"), t("fields.city"), t("properties.buildings"), t("properties.units")]} defaultSort="name:asc" filters={[{ col: "mgmt", label: t("fields.management"), options: [...new Set(properties.map((p) => p.management))].map((m) => ({ value: m, label: t(`managementType.${m}`) })) }]}>
 <Table>
               <TableHeader>
                 <TableRow>
@@ -73,7 +73,8 @@ export default async function PropertiesPage() {
               </TableHeader>
               <DataBody colSpan={7}>
                 {properties.map((p) => (
-                  <DataRow key={p.id} sort={{ name: p.name, type: t(`propertyType.${p.type}`), mgmt: p.management, loc: `${p.city ?? ""} ${p.zip ?? ""}`, buildings: p.buildings.length, units: unitCount(p) }} search={`${p.name} ${p.street ?? ""} ${p.zip ?? ""} ${p.city ?? ""} ${t(`propertyType.${p.type}`)}`} filter={{ mgmt: p.management }}>
+                  <DataRow key={p.id} sort={{ name: p.name, type: t(`propertyType.${p.type}`), mgmt: p.management, loc: `${p.city ?? ""} ${p.zip ?? ""}`, buildings: p.buildings.length, units: unitCount(p) }} search={`${p.name} ${p.street ?? ""} ${p.zip ?? ""} ${p.city ?? ""} ${t(`propertyType.${p.type}`)}`} filter={{ mgmt: p.management }}
+                    csv={[p.name, t(`propertyType.${p.type}`), t(`managementType.${p.management}`), p.zip ?? "", p.city ?? "", String(p.buildings.length), String(unitCount(p))]}>
                     <TableCell className="font-medium">
                       <Link href={`/properties/${p.id}`} className="hover:underline">
                         {p.name}

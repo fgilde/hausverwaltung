@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { LeaseDialog } from "@/components/lease-dialogs";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
-import { unitSortKey } from "@/lib/data-table";
+import { csvDate, csvMoney, unitSortKey } from "@/lib/data-table";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteLease } from "@/server/actions/leases";
 
@@ -90,7 +90,7 @@ export default async function LeasesPage() {
             <p className="p-6 text-sm text-muted-foreground">{t("leases.empty")}</p>
           ) : (
             <DataTable
-              csvName={t("leases.title")}
+              csvName={t("leases.title")} csvColumns={[t("units.property"), t("units.building"), t("leases.unit"), t("leases.tenant"), t("leases.coldRent"), t("leases.extras"), t("leases.warmRent"), t("leases.start"), t("leases.end"), t("leases.status")]}
               defaultSort="start:desc"
               filters={[
                 {
@@ -142,6 +142,10 @@ export default async function LeasesPage() {
                         status: ["active", "future", "ended"].indexOf(st.key),
                       }}
                       search={`${unitLabel} ${tenants} ${l.paymentReference ?? ""}`}
+                      csv={[
+                        l.unit.building.property.name, l.unit.building.name, l.unit.label, tenants, csvMoney(cold(l), locale), csvMoney(extra(l), locale), csvMoney(warm(l), locale),
+                        csvDate(l.startDate), csvDate(l.endDate), t(`leases.${st.key}`),
+                      ]}
                       filter={{ status: st.key, property: l.unit.building.property.id, ends: l.endDate && l.endDate >= now && l.endDate <= in90 ? "90" : "" }}
                     >
                       <TableCell className="font-medium">

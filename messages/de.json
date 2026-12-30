@@ -2917,5 +2917,18 @@
     "registeredAt": "eingetragen",
     "deletedAt": "gelöscht",
     "none": "Keine Angaben."
+  },
+  "csv": {
+    "minutes": "Zeit (Minuten)",
+    "sizeKb": "Größe (KB)",
+    "invoiceNo": "Rechnungsnummer",
+    "invoiceAmount": "Rechnungsbetrag",
+    "s35aAmount": "Betrag § 35a",
+    "fullAmount": "Betrag gesamt",
+    "statusNote": "Hinweis",
+    "removedAt": "Ausgebaut am",
+    "prepaymentFrom": "Neue Vorauszahlung ab",
+    "plannedFor": "Geplant für",
+    "error": "Fehler"
   }
 }

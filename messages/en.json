@@ -2917,5 +2917,18 @@
     "registeredAt": "registered",
     "deletedAt": "deleted",
     "none": "No entries."
+  },
+  "csv": {
+    "minutes": "Time (minutes)",
+    "sizeKb": "Size (KB)",
+    "invoiceNo": "Invoice number",
+    "invoiceAmount": "Invoice amount",
+    "s35aAmount": "Amount § 35a",
+    "fullAmount": "Full amount",
+    "statusNote": "Note",
+    "removedAt": "Removed on",
+    "prepaymentFrom": "New prepayment from",
+    "plannedFor": "Scheduled for",
+    "error": "Error"
   }
 }

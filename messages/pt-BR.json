@@ -2917,5 +2917,18 @@
     "registeredAt": "registrado",
     "deletedAt": "cancelado",
     "none": "Sem dados."
+  },
+  "csv": {
+    "minutes": "Tempo (minutos)",
+    "sizeKb": "Tamanho (KB)",
+    "invoiceNo": "Número da fatura",
+    "invoiceAmount": "Valor da fatura",
+    "s35aAmount": "Valor § 35a",
+    "fullAmount": "Valor total",
+    "statusNote": "Observação",
+    "removedAt": "Removido em",
+    "prepaymentFrom": "Novo adiantamento a partir de",
+    "plannedFor": "Agendado para",
+    "error": "Erro"
   }
 }

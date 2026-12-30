@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { csvDate } from "@/lib/data-table";
 import { MeetingDialog } from "@/components/meeting-dialogs";
 
 export default async function MeetingsPage({
@@ -126,7 +127,7 @@ export default async function MeetingsPage({
           {resolutions.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("meetings.noResolutions")}</p>
           ) : (
-            <DataTable id="res" csvName={t("meetings.resolutions")} defaultSort="date:desc" filters={[{ col: "result", label: t("meetings.result"), options: [...new Set(resolutions.map((x) => x.result))].map((k) => ({ value: k, label: t(`resolutionResult.${k}`) })) }]}>
+            <DataTable id="res" csvName={t("meetings.resolutions")} csvColumns={[t("meetings.number"), t("fields.name"), t("weg.subcommunity"), t("fields.date"), t("meetings.result"), t("meetings.yes"), t("meetings.no"), t("meetings.abstain")]} defaultSort="date:desc" filters={[{ col: "result", label: t("meetings.result"), options: [...new Set(resolutions.map((x) => x.result))].map((k) => ({ value: k, label: t(`resolutionResult.${k}`) })) }]}>
 <Table>
               <TableHeader>
                 <TableRow>
@@ -139,7 +140,8 @@ export default async function MeetingsPage({
               </TableHeader>
               <DataBody colSpan={5}>
                 {resolutions.map((r) => (
-                  <DataRow key={r.id} sort={{ no: r.number, title: r.title, date: r.date.getTime(), result: r.result }} search={`${r.number} ${r.title} ${r.subcommunity?.name ?? ""}`} filter={{ result: r.result }}>
+                  <DataRow key={r.id} sort={{ no: r.number, title: r.title, date: r.date.getTime(), result: r.result }} search={`${r.number} ${r.title} ${r.subcommunity?.name ?? ""}`} filter={{ result: r.result }}
+                    csv={[String(r.number), r.title, r.subcommunity?.name ?? "", csvDate(r.date), t(`resolutionResult.${r.result}`), String(r.votesYes), String(r.votesNo), String(r.votesAbstain)]}>
                     <TableCell className="font-mono">{r.number}</TableCell>
                     <TableCell className="font-medium">
                       {r.title}

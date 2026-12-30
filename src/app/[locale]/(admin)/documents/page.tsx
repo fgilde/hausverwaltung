@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
+import { csvDate, csvMoney, csvNumber } from "@/lib/data-table";
 import { DocumentDialog } from "@/components/document-dialog";
 import { DOCUMENT_LINKS, documentLinkOf, parseDocumentLink } from "@/lib/document-links";
 import { Link } from "@/i18n/navigation";
@@ -161,7 +162,7 @@ export default async function DocumentsPage({
           ) : (
             // Suche und Filter laufen hier auf dem Server (Volltext #157); die Tabelle sortiert nur.
             // Präfix "list", weil die Seite den Parameter q selbst nutzt.
-            <DataTable id="list" search={false} csvName={t("documents.title")} defaultSort="date:desc">
+            <DataTable id="list" search={false} csvName={t("documents.title")} csvColumns={[t("fields.name"), t("documents.category"), t("documents.eInvoice"), t("ocr.badge"), t("csv.invoiceNo"), t("csv.invoiceAmount"), t("landRegister.currency"), t("documents.link"), t("documents.person"), t("documents.property"), t("documents.unit"), t("csv.sizeKb"), t("fields.date")]} defaultSort="date:desc">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -191,6 +192,12 @@ export default async function DocumentsPage({
                         size: d.size,
                         date: d.createdAt.getTime(),
                       }}
+                      csv={[
+                        d.name, t(`documentCategory.${d.category}`), d.eInvoice ? t("common.yes") : "", d.ocrAt ? t("common.yes") : "", d.invoiceNo ?? "",
+                        d.invoiceTotal != null ? csvMoney(Number(d.invoiceTotal), locale) : "", d.invoiceTotal != null ? d.invoiceCurrency ?? currency : "",
+                        linkLabel.get(documentLinkOf(d)) ?? "", d.person ? `${d.person.firstName} ${d.person.lastName}`.trim() : "",
+                        d.property?.name ?? "", d.unit?.label ?? "", csvNumber(Math.ceil(d.size / 1024), locale), csvDate(d.createdAt),
+                      ]}
                     >
                       <TableCell className="font-medium">
                         <span className="flex items-center gap-2">

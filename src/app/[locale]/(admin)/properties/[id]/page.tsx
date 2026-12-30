@@ -244,9 +244,9 @@ export default async function PropertyDetailPage({
             <div>
               <CardTitle className="text-base">{t("areaModel.title")}</CardTitle>
               <p className="mt-1 text-xs text-muted-foreground">
-                {t("areaModel.pool")}: {areaData.total.toFixed(2)} m² ·{" "}
-                {t("units.occupied")}: {areaData.activePool.toFixed(2)} m² ·{" "}
-                {t("areaModel.vacancy")}: {Math.max(0, areaData.total - areaData.activePool).toFixed(2)} m²{" "}
+                {t("areaModel.pool")}: {decimal(areaData.total, locale)} m² ·{" "}
+                {t("units.occupied")}: {decimal(areaData.activePool, locale)} m² ·{" "}
+                {t("areaModel.vacancy")}: {decimal(Math.round(Math.max(0, areaData.total - areaData.activePool) * 100) / 100, locale)} m²{" "}
                 {areaData.activePool <= areaData.total + 0.01 ? "✓" : "✗"}
               </p>
             </div>
@@ -270,7 +270,7 @@ export default async function PropertyDetailPage({
                       {areaData.nameById.get(a.id)}
                       {a.outdoor && <Badge variant="outline" className="ml-2">{t("areaModel.outdoor")}</Badge>}
                     </TableCell>
-                    <TableCell className="text-right">{Number(a.area).toFixed(2)} m²</TableCell>
+                    <TableCell className="text-right">{decimal(Number(a.area), locale)} m²</TableCell>
                     <TableCell className="text-right">
                       {a.pricePerSqm != null ? money(Number(a.pricePerSqm), locale, currency) : t("common.none")}
                     </TableCell>
@@ -331,7 +331,7 @@ export default async function PropertyDetailPage({
                   {areaData.stmt.lines.map((l) => (
                     <TableRow key={l.id}>
                       <TableCell>{l.id === VACANCY_ID ? t("areaModel.vacancy") : areaData.nameById.get(l.id) ?? l.id}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">{l.weight.toFixed(2)} m²</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{decimal(Math.round(l.weight * 100) / 100, locale)} m²</TableCell>
                       <TableCell className="text-right">{money(l.allocated, locale, currency)}</TableCell>
                     </TableRow>
                   ))}
@@ -410,9 +410,9 @@ export default async function PropertyDetailPage({
                         </TableCell>
                         <TableCell>{t(`unitType.${u.type}`)}</TableCell>
                         <TableCell>{tenantOf(u.id)}</TableCell>
-                        <TableCell className="text-right">{String(u.area)}</TableCell>
+                        <TableCell className="text-right">{decimal(Number(u.area), locale)}</TableCell>
                         <TableCell className="text-right">
-                          {u.rooms ? String(u.rooms) : t("common.none")}
+                          {u.rooms ? decimal(Number(u.rooms), locale) : t("common.none")}
                         </TableCell>
                         <TableCell className="text-right">{u.mea != null ? decimal(u.mea, locale) : t("common.none")}</TableCell>
                         <TableCell>
