@@ -65,16 +65,16 @@ export default async function NotesPage({
       </div>
 
       <form className="flex flex-wrap items-end gap-3">
-        <input name="q" defaultValue={q} placeholder={t("notes.search")} className={`${filterCls} w-56 px-3`} />
-        <select name="prop" defaultValue={sp.prop ?? ""} className={filterCls}>
+        <input name="q" aria-label={t("common.search")} defaultValue={q} placeholder={t("notes.search")} className={`${filterCls} w-56 px-3`} />
+        <select name="prop" aria-label={t("documents.property")} defaultValue={sp.prop ?? ""} className={filterCls}>
           <option value="">{t("documents.allProperties")}</option>
           {options.properties.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <select name="unit" defaultValue={sp.unit ?? ""} className={filterCls}>
+        <select name="unit" aria-label={t("documents.unit")} defaultValue={sp.unit ?? ""} className={filterCls}>
           <option value="">{t("notes.allUnits")}</option>
           {options.units.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <select name="person" defaultValue={sp.person ?? ""} className={filterCls}>
+        <select name="person" aria-label={t("documents.person")} defaultValue={sp.person ?? ""} className={filterCls}>
           <option value="">{t("notes.allPersons")}</option>
           {options.persons.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>

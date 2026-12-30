@@ -1,3 +1,4 @@
+import { yearParam } from "@/lib/period-param";
 import { getTranslations } from "next-intl/server";
 import { Download, Printer } from "lucide-react";
 import { requireRole } from "@/lib/rbac";
@@ -19,7 +20,7 @@ export default async function TaxPage({ searchParams }: { searchParams: Promise<
     select: { id: true, name: true },
   });
   const propertyId = sp.propertyId || properties[0]?.id;
-  const year = Number(sp.year) || new Date().getFullYear() - 1;
+  const year = yearParam(sp.year, new Date().getFullYear() - 1);
   const data = propertyId ? await computeAnlageV(user.tenantId, propertyId, year) : null;
   const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
   const q = `propertyId=${propertyId}&year=${year}`;

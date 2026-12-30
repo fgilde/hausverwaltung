@@ -1,3 +1,4 @@
+import { monthParam, yearParam } from "@/lib/period-param";
 import { getTranslations, getLocale } from "next-intl/server";
 import { ChevronLeft, ChevronRight, Wrench, Gavel, CalendarDays, FileText, User, AlarmClock } from "lucide-react";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
@@ -29,8 +30,8 @@ export default async function CalendarPage({
   const tenantId = user.tenantId;
   const now = new Date();
 
-  const year = Number(sp.year) || now.getFullYear();
-  const month = sp.month != null ? Number(sp.month) : now.getMonth(); // 0-basiert
+  const year = yearParam(sp.year, now.getFullYear());
+  const month = monthParam(sp.month, now.getMonth()); // 0-basiert
   const first = new Date(Date.UTC(year, month, 1));
   const last = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59));
   const daysInMonth = last.getUTCDate();

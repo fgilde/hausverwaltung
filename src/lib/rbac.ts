@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type { UserRole } from "@prisma/client";
 import { cache } from "react";
 import { redirect } from "next/navigation";
@@ -33,10 +34,16 @@ export type SessionUser = {
   email?: string | null;
 };
 
+/** Anmeldung mit Rückweg zur aufgerufenen Seite (Adresse aus middleware.ts, ohne Sprachkürzel). */
+async function loginUrl(): Promise<string> {
+  const path = ((await headers()).get("x-havewa-path") ?? "").replace(/^\/(de|en|pt-BR)(?=[/?]|$)/, "");
+  return path.startsWith("/") && path !== "/" ? `/login?next=${encodeURIComponent(path)}` : "/login";
+}
+
 /** Server-Guard: liefert den User oder leitet zum Login. */
 export async function requireUser(): Promise<SessionUser> {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect(await loginUrl());
   const u = session.user;
   const tenantId = await actingTenantId(u);
   // Veraltete Sitzung: abmelden und mit Hinweis zum Login (statt Serverfehler)

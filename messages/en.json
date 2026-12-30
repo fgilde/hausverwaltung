@@ -17,6 +17,11 @@
     "madeBy": "Built by"
   },
   "common": {
+    "notFound": "Page not found",
+    "errorTitle": "Something went wrong",
+    "retry": "Try again",
+    "home": "Go to home page",
+    "skipToContent": "Skip to content",
     "search": "Search",
     "loading": "Loading…",
     "save": "Save",
