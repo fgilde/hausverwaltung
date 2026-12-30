@@ -120,14 +120,24 @@ export async function updateStatementDefaults(_p: ActionState, fd: FormData): Pr
     where: { id: user.tenantId },
     data: {
       heatingConsumptionPct: pct, splitRentCharges: fd.get("splitRentCharges") === "on", autoCharges: fd.get("autoCharges") === "on", paidPrepayments: fd.get("paidPrepayments") === "on",
-      // Zahlungstexte der Einzelabrechnung und Brieffuß (#122); leer = Standard bzw. kein Fuß
+      // Zahlungstexte der Einzelabrechnung (#122); leer = Standard
       statementTextDue: str(fd.get("statementTextDue")) || null,
       statementTextCredit: str(fd.get("statementTextCredit")) || null,
-      letterFooter: str(fd.get("letterFooter")) || null,
-      letterHideSender: fd.get("letterHideSender") === "on",
     },
   });
   await audit(user, "UPDATE", "Tenant", user.tenantId, "Abrechnungs-Standards");
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Briefkopf aller Briefe (#122): Pflichtangaben im Fuß, Kopf weglassen bei eigenem Briefpapier. */
+export async function updateLetterhead(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole(["ADMIN"]);
+  await prisma.tenant.update({
+    where: { id: user.tenantId },
+    data: { letterFooter: str(fd.get("letterFooter")) || null, letterHideSender: fd.get("letterHideSender") === "on" },
+  });
+  await audit(user, "UPDATE", "Tenant", user.tenantId, "Briefkopf");
   revalidatePath("/", "layout");
   return { ok: true };
 }

@@ -33,6 +33,7 @@ import { PartialPaymentConfig } from "@/components/partial-payment-config";
 import { ReviewConfig } from "@/components/review-config";
 import { FLAG_DAYS_DEFAULT } from "@/lib/flag-due";
 import { SettingsTabs, type SettingsTab } from "@/components/settings-tabs";
+import { LetterheadConfig } from "@/components/letterhead-config";
 import { OcrConfig } from "@/components/ocr-config";
 import { builtinOcr } from "@/lib/ocr";
 import { DeleteButton } from "@/components/delete-button";
@@ -41,8 +42,9 @@ import { deleteCustomFieldDef } from "@/server/actions/custom-fields";
 import { BankConnectorConfig } from "@/components/bank-sync";
 import { dateTime } from "@/lib/format";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireUser();
+  const { tab: initialTab } = await searchParams;
   const t = await getTranslations();
 
   const isAdmin = user.role === "ADMIN";
@@ -157,10 +159,6 @@ export default async function SettingsPage() {
 
   const advancedContent = (
     <>
-      {isAdmin && tenant && <StatementDefaults
-            heatingConsumptionPct={tenant.heatingConsumptionPct} splitRentCharges={tenant.splitRentCharges} autoCharges={tenant.autoCharges} paidPrepayments={tenant.paidPrepayments}
-            statementTextDue={tenant.statementTextDue} statementTextCredit={tenant.statementTextCredit} letterFooter={tenant.letterFooter} letterHideSender={tenant.letterHideSender}
-          />}
       {isAdmin && tenant && (
         <OcrConfig
           ocrUrl={tenant.ocrUrl} ocrLanguages={tenant.ocrLanguages} ocrOnUpload={tenant.ocrOnUpload}
@@ -221,10 +219,24 @@ export default async function SettingsPage() {
     </>
   );
 
+  // Reihenfolge: Stammdaten, Benutzer, Fachliches (Abrechnung, Bank, Briefe), Anbindungen (E-Mail, KI & API), Erweitert
   const tabs: SettingsTab[] = [{ value: "general", label: t("settings.tabGeneral"), content: generalContent }];
-  tabs.push({ value: "integration", label: t("settings.tabIntegration"), content: integrationContent });
-  if (isAdmin && cfgProps) {
+  tabs.push({ value: "users", label: t("settings.tabUsers"), content: usersContent });
+  if (isAdmin && tenant) {
     tabs.push({
+      value: "statements",
+      label: t("settings.tabStatements"),
+      content: (
+        <StatementDefaults
+          heatingConsumptionPct={tenant.heatingConsumptionPct} splitRentCharges={tenant.splitRentCharges} autoCharges={tenant.autoCharges} paidPrepayments={tenant.paidPrepayments}
+          statementTextDue={tenant.statementTextDue} statementTextCredit={tenant.statementTextCredit}
+        />
+      ),
+    });
+  }
+  const later: SettingsTab[] = [];
+  if (isAdmin && cfgProps) {
+    later.push({
       value: "email",
       label: t("settings.tabEmail"),
       content: (
@@ -277,6 +289,7 @@ export default async function SettingsPage() {
       content: (
         <>
         <GreetingConfig style={parseGreetingStyle(tenant.greetingStyle)} custom={tenant.greetingCustom} />
+        <LetterheadConfig letterFooter={tenant.letterFooter} letterHideSender={tenant.letterHideSender} />
         <LetterConfig
           pingen={{ clientId: tenant.pingenClientId, orgId: tenant.pingenOrgId, staging: tenant.pingenStaging, autoRefresh: tenant.letterAutoRefresh, hasSecret: !!tenant.pingenClientSecretEnc }}
           epost={{
@@ -288,7 +301,8 @@ export default async function SettingsPage() {
       ),
     });
   }
-  tabs.push({ value: "users", label: t("settings.tabUsers"), content: usersContent });
+  tabs.push(...later);
+  tabs.push({ value: "integration", label: t("settings.tabIntegration"), content: integrationContent });
   tabs.push({ value: "advanced", label: t("settings.tabAdvanced"), content: advancedContent });
 
   return (
@@ -297,7 +311,7 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("settings.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("settings.subtitle")}</p>
       </div>
-      <SettingsTabs tabs={tabs} />
+      <SettingsTabs tabs={tabs} initial={initialTab} />
     </div>
   );
 }

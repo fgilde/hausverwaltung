@@ -14,10 +14,10 @@ import { DEFAULT_TEXT_CREDIT, DEFAULT_TEXT_DUE, STATEMENT_PLACEHOLDERS } from "@
 const area = "w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm";
 
 export function StatementDefaults({
-  heatingConsumptionPct, splitRentCharges, autoCharges, paidPrepayments, statementTextDue, statementTextCredit, letterFooter, letterHideSender,
+  heatingConsumptionPct, splitRentCharges, autoCharges, paidPrepayments, statementTextDue, statementTextCredit,
 }: {
   heatingConsumptionPct: number | null; splitRentCharges: boolean; autoCharges: boolean; paidPrepayments: boolean;
-  statementTextDue: string | null; statementTextCredit: string | null; letterFooter: string | null; letterHideSender: boolean;
+  statementTextDue: string | null; statementTextCredit: string | null;
 }) {
   const t = useTranslations("statements");
   const [state, action, pending] = useActionState<ActionState, FormData>(updateStatementDefaults, {});
@@ -57,7 +57,7 @@ export function StatementDefaults({
             <input type="checkbox" name="paidPrepayments" defaultChecked={paidPrepayments} className="size-4" />
             {t("paidPrepayments")}
           </label>
-          {/* Einzelabrechnung (#122): Zahlungstext je Ergebnis, Pflichtangaben im Brieffuß */}
+          {/* Einzelabrechnung (#122): Zahlungstext je Ergebnis */}
           <div className="grid w-full gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="statementTextDue">{t("textDue")}</Label>
@@ -70,14 +70,6 @@ export function StatementDefaults({
             <p className="text-xs text-muted-foreground sm:col-span-2">
               {t("textHint")} {STATEMENT_PLACEHOLDERS.map((p) => `{{${p}}}`).join(" ")}
             </p>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="letterFooter">{t("letterFooter")}</Label>
-              <textarea id="letterFooter" name="letterFooter" rows={2} defaultValue={letterFooter ?? ""} placeholder={t("letterFooterPlaceholder")} className={area} />
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="letterHideSender" defaultChecked={letterHideSender} className="size-4" />
-                {t("letterHideSender")}
-              </label>
-            </div>
           </div>
           <Button type="submit" disabled={pending}>{t("save")}</Button>
           {state.error && (

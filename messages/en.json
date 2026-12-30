@@ -203,7 +203,9 @@
     "tenantEmailPlaceholder": "e.g. info@property-management.com",
     "tenantAddressHint": "Address, phone number and contact email appear in the letterhead and on generated documents (e.g. landlord confirmation, dunning letter). Without a contact email the sender address from the email settings is used.",
     "tabBank": "Bank",
-    "tabLetters": "Letters"
+    "tabLetters": "Letters",
+    "tabStatements": "Statements",
+    "letterhead": "Letterhead"
   },
   "account": {
     "changePassword": "Change password",

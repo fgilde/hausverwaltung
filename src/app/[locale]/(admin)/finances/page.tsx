@@ -630,7 +630,7 @@ export default async function FinancesPage({
             <p className="text-xs text-muted-foreground">
               {t("bank.notConfiguredHint")}{" "}
               {isAdmin && (
-                <Link href="/settings" className="underline">
+                <Link href="/settings?tab=bank" className="underline">
                   {t("settings.title")}
                 </Link>
               )}
