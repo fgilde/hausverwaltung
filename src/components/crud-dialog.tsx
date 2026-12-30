@@ -25,6 +25,7 @@ export function CrudDialog({
   submitLabel,
   extraActions,
   defaultOpen,
+  wide,
   children,
 }: {
   trigger: React.ReactElement;
@@ -33,6 +34,7 @@ export function CrudDialog({
   submitLabel?: string;
   extraActions?: React.ReactNode; // weitere Submit-Buttons, z. B. „Als Entwurf speichern“
   defaultOpen?: boolean; // beim Laden offen, z. B. E-Mail an Kontakt aus der Personenliste (#159)
+  wide?: boolean; // breiteres Fenster, z. B. zum Schreiben einer E-Mail
   children: React.ReactNode;
 }) {
   const t = useTranslations("common");
@@ -73,7 +75,7 @@ export function CrudDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
       {/* nie höher als das Fenster: lange Formulare (z. B. Ticket mit Melder-Nachricht) scrollen */}
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+      <DialogContent className={`max-h-[calc(100dvh-2rem)] overflow-y-auto ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -91,7 +93,7 @@ export function CrudDialog({
         >
           {children}
           {!state.ok && state.error && <p className="text-sm text-destructive">{state.error}</p>}
-          <DialogFooter>
+          <DialogFooter className="sticky -bottom-4 z-10 bg-muted">
             {extraActions}
             <Button type="submit" disabled={pending}>
               {submitLabel ?? t("save")}
