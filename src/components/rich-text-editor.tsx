@@ -16,10 +16,12 @@ export function RichTextEditor({
   name,
   initialHtml = "",
   id,
+  tall = false,
 }: {
   name: string;
   initialHtml?: string;
   id?: string;
+  tall?: boolean; // mehr Platz zum Schreiben, z. B. im E-Mail-Fenster
 }) {
   const t = useTranslations("editor");
   const [html, setHtml] = useState(initialHtml);
@@ -42,7 +44,7 @@ export function RichTextEditor({
     editorProps: {
       attributes: {
         ...(id ? { id } : {}),
-        class: "mail-html min-h-36 max-h-80 overflow-y-auto px-3 py-2 text-sm outline-none",
+        class: `mail-html ${tall ? "min-h-64 max-h-[55vh]" : "min-h-36 max-h-80"} overflow-y-auto px-3 py-2 text-sm outline-none`,
       },
     },
     onUpdate: ({ editor }) => setHtml(editor.getHTML()),
