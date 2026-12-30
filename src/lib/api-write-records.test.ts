@@ -81,9 +81,10 @@ describe("Zähler und Ablesungen ändern (#139)", () => {
 describe("Sollstellung ändern (#132)", () => {
   it("ändert Zeitraum und Betrag, Vertrag bleibt, mit Audit", async () => {
     db.charge.updateMany.mockResolvedValue({ count: 1 });
-    await apiUpdate(p, "charge", "c1", { period: "2025-01-01", amount: 650, leaseId: "fremd" });
+    await apiUpdate(p, "charge", "c1", { period: "2025-01-01", amount: 650 });
     expect(db.charge.updateMany).toHaveBeenCalledWith({ where: { id: "c1", tenantId: "t1" }, data: { period: new Date("2025-01-01"), amount: 650 } });
     expect(audit).toHaveBeenCalledWith(expect.anything(), "UPDATE", "Charge", "c1", expect.stringContaining("period"));
+    await expect(apiUpdate(p, "charge", "c1", { leaseId: "fremd" })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/Nachträglich nicht änderbar/) });
   });
 });
 
@@ -261,7 +262,7 @@ describe("Kontenplan über API/MCP (#203)", () => {
     db.costAccount.findFirst.mockResolvedValueOnce(null);
     db.costAccount.create.mockResolvedValueOnce({ id: "a1" });
     await expect(apiCreate(p, "cost-account", { number: 4080, name: "Allgemeinstrom", costType: "BELEUCHTUNG" })).resolves.toEqual({ id: "a1" });
-    expect(db.costAccount.create).toHaveBeenCalledWith({ data: { number: 4080, name: "Allgemeinstrom", costType: "BELEUCHTUNG", active: true, umlagefaehig: null, method: null, tenantId: "t1" } });
+    expect(db.costAccount.create).toHaveBeenCalledWith({ data: { number: 4080, name: "Allgemeinstrom", costType: "BELEUCHTUNG", active: true, umlagefaehig: null, tenantId: "t1" } });
     db.costAccount.findFirst.mockResolvedValueOnce({ id: "a0" });
     await expect(apiCreate(p, "cost-account", { number: 4080, name: "Doppelt", costType: "SONSTIGE" })).rejects.toMatchObject({ status: 409 });
   });

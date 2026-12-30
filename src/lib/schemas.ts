@@ -3,6 +3,9 @@ import { routing } from "@/i18n/routing";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 import { normalizePostalAddress, postalAddressError } from "@/lib/postal-address";
 import { parseSalutation } from "@/lib/greeting";
+import { CONTRACT_KINDS } from "@/lib/contracts";
+import { parseAccountChoice } from "@/lib/cost-account";
+import { MEASURE_KINDS, MEASURE_TAX } from "@/lib/unit-file";
 
 // notice: Ergebnis des Postausgangs (#79) für die Rückmeldung im Dialog
 export type ActionState = { ok?: boolean; error?: string; notice?: "sent" | "queued" | "draft" | "failed"; info?: string };
@@ -726,4 +729,78 @@ export const resolutionSchema = z.object({
   votesNo: z.coerce.number().int().min(0),
   votesAbstain: z.coerce.number().int().min(0),
   subcommunityId: optionalStr, // Beschluss einer Untergemeinschaft (#42)
+});
+
+// Eingaben für REST/MCP zu Vorgängen, deren Dialoge das Formular selbst lesen
+export const propertyApiSchema = propertySchema.extend({
+  purchasePrice: optionalNum.transform((v) => v ?? null),
+  purchaseCosts: optionalNum.transform((v) => v ?? null),
+  purchaseDate: optionalDate.transform((v) => v ?? null),
+});
+
+const clearableInt = (min: number, max: number) =>
+  clearableNum.refine((v) => v == null || (Number.isInteger(v) && v >= min && v <= max), `Ganze Zahl ${min}–${max}`);
+
+export const contractApiSchema = z.object({
+  kind: z.enum(CONTRACT_KINDS),
+  name: z.string().trim().min(1),
+  propertyId: nullableStr,
+  contractorId: nullableStr,
+  customerNo: nullableStr,
+  contractNo: nullableStr,
+  iban: nullableStr.transform((v) => (v ? v.replace(/\s/g, "").toUpperCase() : v)),
+  amount: clearableNum,
+  interval: clearableInt(1, 120),
+  startDate: nullableDate,
+  endDate: nullableDate,
+  noticeMonths: clearableInt(0, 120),
+  // type:<KOSTENART> oder acc:<Konto-ID>
+  accountChoice: nullableStr.refine((v) => v == null || !!parseAccountChoice(v), "accountChoice: type:<Kostenart> oder acc:<Konto-ID>"),
+  note: nullableStr,
+  active: z.enum(["true", "false"]).optional().transform((v) => (v === undefined ? undefined : v === "true")),
+});
+
+export const measureSchema = z.object({
+  propertyId: optionalStr,
+  unitId: optionalStr,
+  title: z.string().trim().min(1).max(200),
+  kind: z.enum(MEASURE_KINDS),
+  component: optionalStr,
+  startDate: z.coerce.date(),
+  endDate: optionalDate,
+  contractorId: optionalStr,
+  ticketId: optionalStr,
+  tax: z.enum(MEASURE_TAX).default("SOFORT"),
+  spreadYears: z.coerce.number().int().optional(),
+  modernization: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .transform((v) => v === true || v === "true" || v === "on" || v === "1"),
+  note: optionalStr,
+});
+
+export const measureUpdateSchema = measureSchema.omit({ propertyId: true, unitId: true });
+
+export const measureCostSchema = z.object({
+  measureId: z.string().min(1),
+  date: z.coerce.date(),
+  amount: z.coerce.number().positive(),
+  note: optionalStr,
+});
+
+export const measureCommentSchema = z.object({
+  measureId: z.string().min(1),
+  date: z.coerce.date(),
+  text: z.string().trim().min(1).max(5000),
+});
+
+export const loanApiSchema = z.object({
+  propertyId: z.string().min(1),
+  lender: z.string().trim().min(1),
+  amount: z.coerce.number().positive(),
+  interestRate: z.coerce.number().min(0).max(100).default(0),
+  monthlyPayment: z.coerce.number().nonnegative().default(0),
+  startDate: z.coerce.date(),
+  fixedUntil: nullableDate,
+  note: nullableStr,
 });

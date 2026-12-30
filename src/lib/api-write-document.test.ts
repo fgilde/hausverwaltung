@@ -21,7 +21,8 @@ describe("documentPatch (#86)", () => {
     expect(() => documentPatch({ name: "  " })).toThrow(/name/);
   });
 
-  it("ignoriert fremde Felder und verlangt mindestens ein änderbares", () => {
-    expect(() => documentPatch({ storageKey: "x", tenantId: "t" })).toThrow(/Keine änderbaren Felder/);
+  it("lehnt fremde Felder ab und verlangt mindestens ein änderbares", () => {
+    expect(() => documentPatch({ storageKey: "x", tenantId: "t" })).toThrow(/Unbekannte Felder/);
+    expect(() => documentPatch({})).toThrow(/Keine änderbaren Felder/);
   });
 });

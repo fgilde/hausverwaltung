@@ -1,9 +1,7 @@
-import { authenticateBearer, unauthorized } from "@/lib/api-auth";
-import { listEntities } from "@/lib/api-write";
+import { describeEntities } from "@/lib/api-describe";
+import { withToken } from "@/lib/api-rest";
 
-// Schema-Discovery: welche Entitäten schreibbar sind + ihre Felder.
-export async function GET(req: Request) {
-  const p = await authenticateBearer(req);
-  if (!p) return unauthorized();
-  return Response.json(listEntities());
+// Schema-Discovery: lesbare und schreibbare Entitäten; ?entity= mit Typen, Werten und leerbaren Feldern.
+export function GET(req: Request) {
+  return withToken(req, async (p) => Response.json(describeEntities(p, new URL(req.url).searchParams.get("entity") ?? undefined)));
 }

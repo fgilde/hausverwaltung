@@ -88,8 +88,11 @@ Jeder Benutzer erzeugt persönliche **API-Tokens** unter **Einstellungen → KI 
 
 - **REST-API** unter `/api/v1` — Lesen + Schreiben über alle Module (Objekte,
   Einheiten, Verträge, Finanzen, Versammlungen, Beschlüsse, Dokumente, WEG-Pläne,
-  Versicherung, Grundsteuer …) plus Operationen (Sollstellungslauf, Mahnlauf,
-  Mietanpassung anwenden, Bank-Import, E-Mail senden, Dokument-Upload …).
+  Versicherung, Grundsteuer …). Jede Tabelle lässt sich auflisten und lesen
+  (`/records/{entity}`, mit Filtern, Suche, Sortierung und Seiten); Operationen decken
+  ab, was die Oberfläche über einfache Datensätze hinaus kann (Umsätze prüfen,
+  Abrechnung festschreiben, Mieterwechsel, Briefe, E-Mails, Einstellungen …),
+  `/files/{name}` liefert PDFs und Exporte. Unbekannte Felder und Parameter werden abgelehnt.
   Interaktive Referenz (Scalar) unter `/api-reference`, OpenAPI-Spec unter
   `/api/v1/openapi.json`.
 - **MCP-Server** (Model Context Protocol) unter `/api/mcp` — Claude Desktop, ChatGPT

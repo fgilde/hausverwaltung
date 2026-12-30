@@ -5,6 +5,7 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { actingSession } from "@/lib/act-as";
 import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser } from "@/lib/sso";
 import { passwordVersion, sessionCheck } from "@/lib/session-check";
 import { clientIp, loginBlocked, recordLoginAttempt, recordLoginSuccess } from "@/lib/login-limit";
@@ -51,7 +52,7 @@ if (passwordLoginEnabled()) providers.push(
 const oidc = oidcConfigFromEnv();
 if (oidc) providers.push(oidc as unknown as Provider);
 
-export const { handlers, auth, signIn, signOut, unstable_update: updateSession } = NextAuth({
+const next = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   providers,
@@ -121,3 +122,11 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
     },
   },
 });
+
+export const { handlers, signIn, signOut, unstable_update: updateSession } = next;
+
+/** Sitzung der Anfrage; innerhalb von actAs() (REST/MCP) der Benutzer des API-Tokens. */
+export const auth = ((...args: unknown[]) => {
+  const acting = args.length === 0 ? actingSession() : undefined;
+  return acting ? Promise.resolve(acting) : (next.auth as (...a: unknown[]) => unknown)(...args);
+}) as typeof next.auth;

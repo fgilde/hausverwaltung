@@ -54,7 +54,7 @@ describe("rent-reduction über API/MCP (#265)", () => {
   });
 
   it("ändern: nur gesendete Felder, Vertrag bleibt", async () => {
-    await apiUpdate(p, "rent-reduction", "r1", { warm: false, leaseId: "fremd" });
+    await apiUpdate(p, "rent-reduction", "r1", { warm: false });
     expect(db.rentReduction.updateMany).toHaveBeenCalledWith({ where: { id: "r1", tenantId: "t1" }, data: { warm: false } });
     expectSynced(db.rentReduction.updateMany);
   });
@@ -94,8 +94,8 @@ describe("rent-reduction über API/MCP (#265)", () => {
     [{ pct: null }, /Prozent oder Betrag/],
     [{ to: "2026-02-01" }, /Ende vor Beginn/],
     [{ from: "2026-05-01" }, /Ende vor Beginn/],
-    [{ from: null }, /Beginn/],
-    [{ leaseId: "l2" }, /Keine Felder/],
+    [{ from: null }, /from/],
+    [{ leaseId: "l2" }, /Nachträglich nicht änderbar/],
   ])("ändern prüft den zusammengeführten Stand: %o", async (patch, message) => {
     await expect(apiUpdate(p, "rent-reduction", "r1", patch)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(message) });
     expect(db.rentReduction.updateMany).not.toHaveBeenCalled();
@@ -114,7 +114,7 @@ describe("rent-reduction über API/MCP (#265)", () => {
 
   it("list_leases liefert Minderungen mit Zahlen", async () => {
     db.lease.findMany.mockResolvedValue([{
-      id: "l1", unitId: "e1", unit: { label: "WE 1", building: { property: { name: "Haus" } } }, renters: [], components: [],
+      id: "l1", unitId: "e1", unit: { label: "WE 1", building: { property: { name: "Haus" } } }, renters: [], components: [], occupancies: [], residents: [], deposit: null,
       rentCold: "500", personCount: 1, paymentReference: null, startDate: new Date("2026-01-01"), endDate: null, custom: null,
       reductions: [{ ...cur, pct: "20.00" }],
     }]);

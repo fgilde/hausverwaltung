@@ -1,11 +1,31 @@
 // OpenAPI 3.1 Beschreibung der HaVeWa REST-API. Öffentlich (keine Geheimnisse),
 // dient Scalar/Swagger als Referenz.
 
+const query = (name: string, description?: string, type = "string") => ({ name, in: "query", required: false, schema: { type }, ...(description ? { description } : {}) });
+const inPath = (name: string) => ({ name, in: "path", required: true, schema: { type: "string" } });
+
+/** Filter und Seiten, die alle Listen gemeinsam haben. */
+const LIST_QUERY = [
+  query("filter", 'JSON {Feld: Wert | Liste | null | {"from","to"} | {"contains"} | {"not"}}, auch über Beziehungen, z. B. {"lease.unit.label":"EG"}'),
+  query("q", "Suchtext"), query("fields", "nur diese Felder, kommagetrennt"), query("sort", "Feld, absteigend mit -, mehrere kommagetrennt"),
+  query("limit", undefined, "integer"), query("offset", undefined, "integer"), query("from", "ab JJJJ-MM-TT"), query("to", "bis einschließlich JJJJ-MM-TT"),
+  ...["propertyId", "unitId", "leaseId", "personId", "accountId", "contractId", "status"].map((k) => query(k)),
+];
+
+const getOp = (tag: string, summary: string, description?: string, parameters: object[] = []) => ({
+  tags: [tag],
+  summary,
+  ...(description ? { description } : {}),
+  security: [{ bearerAuth: [] }],
+  parameters,
+  responses: { "200": { description: "OK" }, "400": { description: "Bad request" }, "401": { description: "Unauthorized" }, "404": { description: "Not found" } },
+});
 const listOp = (tag: string, summary: string) => ({
   tags: [tag],
   summary,
   security: [{ bearerAuth: [] }],
-  responses: { "200": { description: "OK" }, "401": { description: "Unauthorized" } },
+  parameters: LIST_QUERY as object[],
+  responses: { "200": { description: "Array; X-Total-Count = Treffer insgesamt" }, "400": { description: "Unbekannter Filter" }, "401": { description: "Unauthorized" } },
 });
 
 const spec = {
@@ -46,6 +66,8 @@ const spec = {
           "Je Zähler unitId, propertyId (Haupt-/Allgemeinzähler am Objekt: unitId null), location, tags, createdAt, lastReading und readings [{id, date, value}] (neueste zuerst). Zählerwechsel: active, installedAt, removedAt, " +
           "replacesId/replacedById. Wechsel erfassen: POST /api/v1/operations/exchange_meter {meterId, date, finalValue, serialNo, initialValue}.",
         parameters: [
+          ...LIST_QUERY.filter((x) => x.name !== "limit"),
+          query("pageSize", "Zähler je Seite (limit zählt Ablesungen je Zähler)", "integer"),
           { name: "meterId", in: "query", required: false, schema: { type: "string" } },
           { name: "since", in: "query", required: false, schema: { type: "string", format: "date" } },
           { name: "until", in: "query", required: false, schema: { type: "string", format: "date" } },
@@ -58,7 +80,7 @@ const spec = {
         ...listOp("Finanzen", "Kostenpositionen auflisten"),
         description: "Betrag, Schlüssel, Umlagefähigkeit, Untergemeinschaft, Einheitstypen, Verbrauchsanteil, CO2, externe Abrechnung, Notiz, unitShares [{unitId, unit, value}] bei CUSTOM, documentCount.",
         parameters: [
-          { name: "propertyId", in: "query", required: false, schema: { type: "string" } },
+          ...LIST_QUERY,
           { name: "year", in: "query", required: false, schema: { type: "integer" } },
         ],
       },
@@ -69,6 +91,21 @@ const spec = {
         ...listOp("Verträge", "Mietverträge auflisten"),
         description: "Je Vertrag personIds, tenants (Namen) und renters [{id, personId, name}]; die Renter-ID dient zum Entfernen eines Mieters (DELETE /api/v1/records/renter/{id}). Mietminderungen: reductions [{id, from, to, pct, amount, warm, reason}], ändern über /api/v1/records/rent-reduction.",
       },
+    },
+    "/api/v1/cost-bookings": { get: { ...listOp("Finanzen", "Einzelbuchungen der Kostenpositionen auflisten"), parameters: [...LIST_QUERY, query("costId", "nur diese Kostenposition")] } },
+    "/api/v1/cost-accounts": { get: listOp("Finanzen", "Kontenplan auflisten") },
+    "/api/v1/measures": { get: listOp("Instandhaltung", "Maßnahmen der Haus- und Wohnungsakte auflisten") },
+    "/api/v1/portfolio-summary": { get: getOp("Allgemein", "Kennzahlen des Bestands") },
+    "/api/v1/statement": {
+      get: getOp("Finanzen", "Betriebskostenabrechnung lesen", "Festgeschriebener Stand (run gesetzt, lineId je Zeile), sonst live berechnet (run null).", [
+        { ...query("propertyId"), required: true }, { ...query("year", "Beginn des Abrechnungszeitraums", "integer"), required: true }, query("items", "true = Rechenweg je Kostenposition", "boolean"),
+      ]),
+    },
+    "/api/v1/documents/{id}/text": { get: getOp("Dokumente", "Text eines Dokuments", "Seiten aus Textlayer bzw. Texterkennung.", [inPath("id"), query("maxChars", undefined, "integer")]) },
+    "/api/v1/files": { get: getOp("Dateien", "Verfügbare PDFs, Exporte und Vorlagen", "Je Datei Name, Parameter und Pflichtangaben.") },
+    "/api/v1/files/{name}": {
+      get: getOp("Dateien", "Datei erzeugen und laden", "Z. B. statement?propertyId=&year=, dunning?chargeId=, anlage-v?propertyId=&year=, datev, sepa. Parameter laut GET /api/v1/files.", [inPath("name")]),
+      post: { ...getOp("Dateien", "Datei mit Parametern als JSON erzeugen", "Für lange Angaben, z. B. letter-preview.", [inPath("name")]), requestBody: { content: { "application/json": { schema: { type: "object", additionalProperties: true } } } } },
     },
     "/api/v1/open-items": { get: listOp("Finanzen", "Offene Posten auflisten") },
     "/api/v1/accounts": { get: listOp("Finanzen", "Konten + Saldo auflisten") },
@@ -85,7 +122,6 @@ const spec = {
       get: {
         ...listOp("Dokumente", "Dokumente auflisten"),
         description: "Optional q: Suche in Dateiname und Textinhalt (PDF-Textlayer, auch nach Texterkennung), Treffer mit snippet.",
-        parameters: [{ name: "q", in: "query", required: false, schema: { type: "string" } }],
       },
     },
     "/api/v1/documents/{id}/content": {
@@ -124,6 +160,7 @@ const spec = {
     "/api/v1/appointments": { get: listOp("Kalender", "Termine auflisten") },
     "/api/v1/contractors": { get: listOp("Instandhaltung", "Handwerker/Dienstleister auflisten") },
     "/api/v1/maintenance-contracts": { get: listOp("Instandhaltung", "Wartungsverträge auflisten") },
+    "/api/v1/contracts": { get: listOp("Instandhaltung", "Verträge mit Versorgern und Dienstleistern auflisten") },
     "/api/v1/insurances": { get: listOp("Weitere", "Versicherungen auflisten") },
     "/api/v1/property-taxes": { get: listOp("Weitere", "Grundsteuer auflisten") },
     "/api/v1/operations": {
@@ -131,9 +168,8 @@ const spec = {
         tags: ["Operationen"],
         summary: "Verfügbare Operationen (kein reines CRUD)",
         description:
-          "Sollstellungslauf, Mahnlauf, Mietanpassung anwenden, Wartung fortschreiben, Zeiterfassung, Ticket-Kommentar (add_ticket_update), " +
-          "Zahlung aufteilen (split_payment), Einheiten einer Untergemeinschaft setzen (assign_subcommunity_units), Zählerwechsel (exchange_meter), " +
-          "Bank-Import (camt.053), E-Mail senden, Dokument-Upload, KI-/SMTP-Konfiguration. " +
+          "Alles über Anlegen/Ändern/Löschen hinaus, je mit Parametern, Pflichtangaben, adminOnly und readOnly: Sollstellungs- und Mahnlauf, Umsätze prüfen und buchen (review_…), Gesellschafter, " +
+          "Abrechnung festschreiben und versenden, Schlüssel, Ausgabenregeln, Mieterhöhung, Mieterwechsel und Übergabe, Briefe, E-Mails, Posteingang, Fotos, WEG-Zahlungen, Bankabruf, Importe, Einstellungen, Auswertungen. " +
           "Ausführen: POST /api/v1/operations/{name} mit den Parametern im Body.",
         security: [{ bearerAuth: [] }],
         responses: { "200": { description: "OK" }, "401": { description: "Unauthorized" } },
@@ -144,7 +180,7 @@ const spec = {
         tags: ["Operationen"],
         summary: "Operation ausführen",
         description:
-          "name z. B. run_charge_generation, run_dunning, apply_adjustment, send_email, import_camt, upload_document … " +
+          "Unbekannte Parameter werden abgelehnt (400), passt der Zustand nicht, kommt 409. name z. B. run_charge_generation, run_dunning, apply_adjustment, send_email, import_camt, upload_document … " +
           "add_ticket_update {ticketId, message, status?, visitAt?, notifyReporter?}: Kommentar in den Ticket-Verlauf (Autor = API-Benutzer), " +
           "optional Status/Handwerkertermin ändern; ein Melder wird wie in der Oberfläche benachrichtigt (notifyReporter false unterdrückt das). " +
           "record_readings {readings: [{meter, date, value, reason?, note?}], propertyId?}: Zählerstände per Zählernummer oder Funk-ID, z. B. von einem Gateway; " +
@@ -154,7 +190,7 @@ const spec = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "name", in: "path", required: true, schema: { type: "string" } }],
         requestBody: { content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
-        responses: { "200": { description: "OK" }, "400": { description: "Bad request" }, "403": { description: "Forbidden" }, "404": { description: "Not found" } },
+        responses: { "200": { description: "OK" }, "400": { description: "Bad request" }, "403": { description: "Forbidden" }, "404": { description: "Not found" }, "409": { description: "Zustand passt nicht oder Bestätigung nötig" } },
       },
     },
     "/api/v1/records": {
@@ -162,13 +198,15 @@ const spec = {
         tags: ["Schreiben"],
         summary: "Schema-Discovery: Entitäten + Felder (creatable, updatable)",
         description:
-          "Generische Schreibschicht. Liefert alle Entitäten mit Feldnamen und Relationen. " +
-          "Anlegen: POST /api/v1/records/{entity}. Ändern: PATCH /api/v1/records/{entity}/{id}. Löschen: DELETE …",
+          "Alle Entitäten mit Feldnamen und Relationen; mit ?entity= auch Typen, erlaubte Werte, Pflichtfelder, leerbare Felder, Beziehungen und Kurzfilter. " +
+          "Lesen: GET /api/v1/records/{entity} bzw. …/{id}. Anlegen: POST /api/v1/records/{entity}. Ändern: PATCH /api/v1/records/{entity}/{id}. Löschen: DELETE …",
         security: [{ bearerAuth: [] }],
+        parameters: [query("entity", "nur diese Entität, ausführlich")],
         responses: { "200": { description: "OK" }, "401": { description: "Unauthorized" } },
       },
     },
     "/api/v1/records/{entity}": {
+      get: getOp("Lesen", "Beliebige Tabelle auflisten", "Ergebnis {entity, total, offset, limit, rows}, Standard 100 Zeilen, höchstens 1000. include = Beziehungen mitlesen, kommagetrennt.", [inPath("entity"), ...LIST_QUERY, query("include")]),
       post: {
         tags: ["Schreiben"],
         summary: "Datensatz anlegen (generisch)",
@@ -184,6 +222,7 @@ const spec = {
       },
     },
     "/api/v1/records/{entity}/{id}": {
+      get: getOp("Lesen", "Datensatz mit allen Feldern", "Einstellungen: /api/v1/records/settings/current (Geheimes nur als gesetzt ja/nein).", [inPath("entity"), inPath("id"), query("include")]),
       patch: {
         tags: ["Schreiben"],
         summary: "Datensatz ändern (generisch)",
@@ -236,6 +275,7 @@ const spec = {
       get: {
         ...listOp("Personen", "Personen auflisten"),
         parameters: [
+          ...LIST_QUERY,
           { name: "phone", in: "query", required: false, schema: { type: "string" }, description: "Telefonnummer, Schreibweise egal (+49 151 2345678 findet 0151 2345678)" },
           { name: "email", in: "query", required: false, schema: { type: "string" }, description: "E-Mail, ohne Groß-/Kleinschreibung" },
         ],
