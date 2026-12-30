@@ -31,22 +31,23 @@ export async function LeaseMetersCard({ tenantId, lease, locale, df }: { tenantI
                   <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
                   <SortHead col="type">{t("fields.meterType")}</SortHead>
                   <SortHead col="serial">{t("fields.serialNo")}</SortHead>
+                  <SortHead col="location">{t("meters.location")}</SortHead>
                   <SortHead col="value" className="text-right">{t("fields.value")}</SortHead>
                   <SortHead col="used" className="text-right">{t("meters.consumption")}</SortHead>
                   <SortHead col="reason">{t("meters.reason")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={6}>
+              <DataBody colSpan={7}>
                 {rows.map(({ meter: m, reading: r, used }) => {
                   const reason = [r.reason ? t(`readingReason.${r.reason}`) : "", r.note ?? ""].filter(Boolean).join(" · ");
                   return (
-                    <DataRow key={r.id} sort={{ date: r.date.getTime(), type: t(`meterType.${m.type}`), serial: m.serialNo, value: r.value, used, reason: reason || null }} search={`${m.serialNo} ${m.location ?? ""} ${t(`meterType.${m.type}`)} ${reason}`}>
+                    <DataRow key={r.id} sort={{ date: r.date.getTime(), type: t(`meterType.${m.type}`), serial: m.serialNo, location: m.location, value: r.value, used, reason: reason || null }} search={`${m.serialNo} ${m.location ?? ""} ${t(`meterType.${m.type}`)} ${reason}`}>
                       <TableCell>{date(r.date, df)}</TableCell>
                       <TableCell>{t(`meterType.${m.type}`)}</TableCell>
                       <TableCell>
                         <Link href={`/units/${lease.unitId}`} className="hover:underline">{m.serialNo}</Link>
-                        {m.location && <div className="text-xs text-muted-foreground">{m.location}</div>}
                       </TableCell>
+                      <TableCell>{m.location}</TableCell>
                       <TableCell className="text-right tabular-nums">{n(r.value)}</TableCell>
                       <TableCell className="text-right tabular-nums">{used == null ? "–" : n(used)}</TableCell>
                       <TableCell className="whitespace-normal text-muted-foreground">{reason}</TableCell>
