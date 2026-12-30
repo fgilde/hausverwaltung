@@ -1,9 +1,9 @@
-type Charge = { type: string; period: Date; dueDate: Date; amount: unknown; description: string | null; payments: { date: Date; amount: unknown }[] };
+type Charge = { type: string; period: Date; dueDate: Date; amount: unknown; description: string | null; payments: { date: Date; amount: unknown; counterparty?: string | null }[] };
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * Zahlungsliste (#382): je Sollstellung die zugeordneten Zahlungen, älteste zuerst. Künftige Posten nur,
+ * Zahlungsliste (#382): je Sollstellung die zugeordneten Zahlungen mit Zahler laut Bank, älteste zuerst. Künftige Posten nur,
  * wenn schon etwas darauf gezahlt ist; year = nur Zeiträume dieses Jahres.
  */
 export function paymentList(charges: Charge[], now: Date, year?: number) {
@@ -11,7 +11,7 @@ export function paymentList(charges: Charge[], now: Date, year?: number) {
     .filter((c) => (c.dueDate <= now || c.payments.length > 0) && (!year || c.period.getUTCFullYear() === year))
     .sort((a, b) => +a.period - +b.period || +a.dueDate - +b.dueDate || a.type.localeCompare(b.type))
     .map((c) => {
-      const payments = c.payments.map((p) => ({ date: p.date, amount: cents(Number(p.amount)) })).sort((a, b) => +a.date - +b.date);
+      const payments = c.payments.map((p) => ({ date: p.date, amount: cents(Number(p.amount)), payer: p.counterparty?.trim() || null })).sort((a, b) => +a.date - +b.date);
       const due = cents(Number(c.amount));
       return { type: c.type, period: c.period, description: c.description, dueDate: c.dueDate, due, payments, open: cents(due - payments.reduce((s, p) => s + p.amount, 0)) };
     });

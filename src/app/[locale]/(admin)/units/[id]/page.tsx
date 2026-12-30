@@ -1,5 +1,5 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
-import { ArrowLeft, Gauge, FileSignature } from "lucide-react";
+import { ArrowLeft, FileText, Gauge, FileSignature } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
@@ -168,6 +168,11 @@ export default async function UnitDetailPage({
                 {t(`meters.filter.${k}`)}
               </Button>
             ))}
+            {roleAllows(user.role, WRITE_ROLES) && meters.length > 0 && (
+              <Button size="sm" variant="outline" render={<a href={`/api/unit-file/${unit.id}/meters?status=${meterFilter}&locale=${locale}`} target="_blank" rel="noopener noreferrer" />} data-testid="meters-pdf">
+                <FileText className="size-4" /> {t("meters.pdf")}
+              </Button>
+            )}
             <MeterDialog unitId={unit.id} />
           </div>
         </CardHeader>

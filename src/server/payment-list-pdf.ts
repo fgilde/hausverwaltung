@@ -9,6 +9,18 @@ import { mm, openLetter } from "@/server/letter-pdf";
 import { letterRecipients, senderLines, tenantContact } from "@/server/letters";
 import { sums, table } from "@/server/statement-pdf";
 
+/** Tabellenzeilen Fällig, Posten, Soll, Zahlungen (Tag, Betrag, Zahler laut Bank), Offen; auch für die Wohnungsakte. */
+export function paymentRows(rows: ReturnType<typeof paymentList>["rows"], f: { type: (k: string) => string; money: (n: number) => string; day: (d: Date) => string; locale: string }) {
+  const month = new Intl.DateTimeFormat(f.locale, { month: "2-digit", year: "numeric", timeZone: "UTC" });
+  return rows.map((r) => [
+    f.day(r.dueDate),
+    [`${f.type(r.type)} ${month.format(r.period)}`, r.description && !r.description.startsWith(f.type(r.type)) ? r.description : ""].filter(Boolean).join("\n"),
+    f.money(r.due),
+    r.payments.map((p) => [`${f.day(p.date)} · ${f.money(p.amount)}`, p.payer].filter(Boolean).join("\n")).join("\n") || "–",
+    f.money(r.open),
+  ]);
+}
+
 /** Zahlungsliste eines Mietvertrags (#382): alle Zahlungen mit Zuordnung zu Miete, Nebenkosten usw.; null = nicht gefunden. */
 export async function paymentListPdf(tenantId: string, leaseId: string, year?: number) {
   const lease = await prisma.lease.findFirst({
@@ -16,7 +28,7 @@ export async function paymentListPdf(tenantId: string, leaseId: string, year?: n
     include: {
       renters: { include: { person: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { id: "asc" } },
       unit: { include: { building: { include: { property: { include: { tenant: true } } } } } },
-      charges: { include: { payments: { select: { date: true, amount: true } } } },
+      charges: { include: { payments: { select: { date: true, amount: true, counterparty: true } } } },
     },
   });
   if (!lease) return null;
@@ -49,19 +61,11 @@ export async function paymentListPdf(tenantId: string, leaseId: string, year?: n
     doc.font("R").text(v || "–", mm(70), y, { width: mm(120) });
   }
   doc.moveDown(1);
-  const month = new Intl.DateTimeFormat("de", { month: "2-digit", year: "numeric", timeZone: "UTC" });
   table(
     doc,
-    [{ w: 20 }, { w: 59 }, { w: 22, align: "right" }, { w: 20, align: "right" }, { w: 22, align: "right" }, { w: 22, align: "right" }],
-    ["Fällig", "Posten", "Soll", "Zahlung am", "Betrag", "Offen"],
-    list.rows.map((r) => [
-      day(r.dueDate),
-      [`${t(r.type)} ${month.format(r.period)}`, r.description && !r.description.startsWith(t(r.type)) ? r.description : ""].filter(Boolean).join("\n"),
-      m(r.due),
-      r.payments.map((p) => day(p.date)).join("\n") || "–",
-      r.payments.map((p) => m(p.amount)).join("\n") || "–",
-      m(r.open),
-    ]),
+    [{ w: 20 }, { w: 48 }, { w: 22, align: "right" }, { w: 3 }, { w: 50 }, { w: 22, align: "right" }],
+    ["Fällig", "Posten", "Soll", "", "Zahlung", "Offen"],
+    paymentRows(list.rows, { type: (k) => t(k), money: m, day, locale: "de" }).map(([due, item, debit, paid, open]) => [due, item, debit, "", paid, open]),
   );
   doc.moveDown(0.5);
   sums(doc, [
