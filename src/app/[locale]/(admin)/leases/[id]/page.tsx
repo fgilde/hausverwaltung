@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
+import { LeaseMetersCard } from "@/components/lease-meters";
 import { depositInterest, depositCap, depositSettlement } from "@/lib/deposit";
 import { componentActive, recurringComponentAmountAt } from "@/lib/rent-components";
 import { Badge } from "@/components/ui/badge";
@@ -586,6 +587,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
           </CardContent>
         )}
       </Card>
+
+      <LeaseMetersCard tenantId={user.tenantId} lease={lease} locale={locale} df={df} />
 
       {/* Interne Notizen zum Mietvertrag (#249) */}
       <Card data-testid="lease-notes">

@@ -1697,6 +1697,7 @@
     "tabAnlageV": "Schedule V (Anlage V)"
   },
   "meters": {
+    "consumption": "Consumption",
     "title": "Meters",
     "subtitle": "All meters of this property's units and its main and common meters with calibration and last reading.",
     "edit": "Edit meter",
