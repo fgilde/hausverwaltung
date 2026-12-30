@@ -11,7 +11,7 @@ import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
 import { syncCostAmount } from "@/lib/cost-booking-db";
 import { dropStepsAfterEnd, endBeforeStart, END_BEFORE_START, overlappingLeases } from "@/lib/lease-end";
-import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules } from "@/lib/scope-delete";
+import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules, unitLabelTaken } from "@/lib/scope-delete";
 import { sanitizeMailHtml } from "@/server/mail-sanitize";
 import { reductionError, type RentReductionLike } from "@/lib/rent-components";
 import { BUILDING_NOT_FOUND, BUILDING_ONLY_PROPERTY_METER, buildingInProperty, costBuildingError } from "@/lib/building-scope";
@@ -225,8 +225,55 @@ function partialOf(schema: z.ZodTypeAny): z.ZodTypeAny {
 
 function parse(schema: z.ZodTypeAny, input: Record<string, unknown>) {
   const r = schema.safeParse(input);
-  if (!r.success) throw new ApiWriteError(r.error.issues[0]?.message ?? "Ungültige Eingabe", 400);
+  if (!r.success) {
+    const i = r.error.issues[0];
+    // Standardtexte („erforderlich“) nennen das Feld nicht
+    throw new ApiWriteError(i && S.GENERIC_MESSAGES.has(i.message) && i.path.length ? `${i.path.join(".")}: ${i.message}` : (i?.message ?? "Ungültige Eingabe"), 400);
+  }
+  for (const [k, v] of Object.entries(r.data as Record<string, unknown>)) {
+    if (v instanceof Date && !(v.getUTCFullYear() >= 1000 && v.getUTCFullYear() <= 9999)) throw new ApiWriteError(`${k}: ungültiges Datum`, 400);
+    if (typeof v === "string" && v.includes("\0")) throw new ApiWriteError(`${k}: unzulässiges Zeichen`, 400);
+  }
   return r.data as Record<string, unknown>;
+}
+
+async function checkReading(tenantId: string, meterId: string, r: { date: Date; value: number }, body: Record<string, unknown> | undefined, exceptId?: string) {
+  const { readingProblem } = await import("@/lib/reading-check");
+  const problem = await readingProblem(tenantId, meterId, r.date, r.value, exceptId);
+  if (!problem) return;
+  if ("error" in problem) throw new ApiWriteError(problem.error, 409);
+  if (String(body?.allowDecrease) !== "true") throw new ApiWriteError(`${problem.confirm} (mit allowDecrease: true trotzdem speichern)`, 409);
+}
+
+async function checkUnitLabel(tenantId: string, buildingId: string, label: string, body: Record<string, unknown> | undefined, exceptId?: string) {
+  if (String(body?.allowDuplicate) === "true") return;
+  if (await unitLabelTaken(tenantId, buildingId, label, exceptId)) throw new ApiWriteError(`label: „${label}“ gibt es in diesem Gebäude schon (mit allowDuplicate: true trotzdem speichern)`, 409);
+}
+
+/** Beginn und Ende je Tabelle; der Mietvertrag prüft seine Laufzeit selbst. */
+const RANGES: Record<string, [string, string]> = {
+  renter: ["moveIn", "moveOut"], rentComponent: ["effectiveDate", "endDate"], appointment: ["start", "end"], insurance: ["startDate", "endDate"],
+};
+
+function checkOrder(model: string, d: Record<string, unknown>) {
+  const [a, b] = RANGES[model] ?? [];
+  if (a && d[a] && d[b] && (d[b] as Date) < (d[a] as Date)) throw new ApiWriteError(`${b}: liegt vor ${a}`, 400);
+}
+
+/** Prüfungen vor dem Ändern, die den bisherigen Stand brauchen. */
+async function checkBeforeUpdate(tenantId: string, def: Def, id: string, data: Record<string, unknown>, body: Record<string, unknown> | undefined) {
+  const range = RANGES[def.model]?.some((k) => k in data);
+  const reading = def.model === "meterReading" && (data.date || data.value != null);
+  const unit = def.model === "unit" && (data.label || data.buildingId);
+  if (!range && !reading && !unit) return;
+  const cur = await db[def.model].findFirst({ where: { id, tenantId } });
+  if (!cur) throw new ApiWriteError("Nicht gefunden", 404);
+  if (range) checkOrder(def.model, { ...cur, ...data });
+  if (reading) await checkReading(tenantId, cur.meterId, { date: cur.date, value: Number(cur.value), ...data }, body, id);
+  if (unit) {
+    const label = String(data.label ?? cur.label), buildingId = String(data.buildingId ?? cur.buildingId);
+    if (label !== cur.label || buildingId !== cur.buildingId) await checkUnitLabel(tenantId, buildingId, label, body, id);
+  }
 }
 
 export function listEntities() {
@@ -267,6 +314,9 @@ export async function apiCreate(p: ApiPrincipal, entity: string, body: Record<st
   const tenantId = p.tenantId;
   if (def.special === "costAccount") await accountNumberFree(tenantId, data.number as number | null);
   if (entity === "cost" || entity === "meter") await checkBuilding(tenantId, entity, data.propertyId as string | undefined, data);
+  checkOrder(def.model, data);
+  if (def.model === "meterReading") await checkReading(tenantId, String(data.meterId), data as { date: Date; value: number }, body);
+  if (def.model === "unit") await checkUnitLabel(tenantId, String(data.buildingId), String(data.label), body);
 
   if (def.special === "user") {
     const bcrypt = (await import("bcryptjs")).default;
@@ -401,6 +451,7 @@ export async function apiUpdate(p: ApiPrincipal, entity: string, id: string, bod
   if ((entity === "cost" || entity === "meter") && body && "buildingId" in body && !body.buildingId) data.buildingId = null; // ganzes Objekt
   clearFields(entity, body, data);
   await checkRelations(p.tenantId, def.relations, data);
+  await checkBeforeUpdate(p.tenantId, def, id, data, body);
   if (def.special === "costAccount" && "number" in data) await accountNumberFree(p.tenantId, data.number as number | null, id);
   const before = def.special === "cost"
     ? await db.costEntry.findFirst({ where: { id, tenantId: p.tenantId }, select: { id: true, propertyId: true, method: true } })

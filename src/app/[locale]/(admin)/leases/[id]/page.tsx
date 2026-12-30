@@ -519,7 +519,7 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
                             {t("rentIncrease.openDraft")}
                           </Button>
                         )}
-                        {!a.applied && (!inc || inc.state === "ZUGESTIMMT") && (
+                        {!a.applied && a.effectiveDate <= new Date() && (!inc || inc.state === "ZUGESTIMMT") && (
                           <form action={applyAdjustment}>
                             <input type="hidden" name="id" value={a.id} />
                             <Button type="submit" variant="ghost" size="icon" aria-label={t("adjustment.apply")}>

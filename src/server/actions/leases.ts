@@ -241,8 +241,8 @@ export async function applyAdjustment(fd: FormData): Promise<void> {
     where: { id, tenantId: user.tenantId },
     include: { lease: { select: { id: true, tenantId: true } } },
   });
-  // Mieterhöhung mit Zustimmung erst nach Zustimmung (#155)
-  if (adj && adj.lease.tenantId === user.tenantId && (adj.type !== "ZUSTIMMUNG" || adj.status === "ZUGESTIMMT")) {
+  // erst ab dem Stichtag; Mieterhöhung mit Zustimmung erst nach Zustimmung (#155)
+  if (adj && adj.lease.tenantId === user.tenantId && adj.effectiveDate <= new Date() && (adj.type !== "ZUSTIMMUNG" || adj.status === "ZUGESTIMMT")) {
     await prisma.$transaction([
       prisma.lease.update({ where: { id: adj.leaseId }, data: { rentCold: adj.newRentCold } }),
       prisma.rentAdjustment.update({ where: { id: adj.id }, data: { applied: true } }),

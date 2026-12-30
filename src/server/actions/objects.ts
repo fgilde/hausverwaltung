@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
-import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules } from "@/lib/scope-delete";
+import { BUILDING_HAS_COSTS, buildingHasCosts, pauseUnitRules, unitLabelTaken } from "@/lib/scope-delete";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { pickCustom } from "@/lib/custom";
@@ -19,6 +19,7 @@ import {
   parseDecimal,
   type ActionState,
 } from "@/lib/schemas";
+import { readingProblem } from "@/lib/reading-check";
 import { exchangeMeter } from "@/lib/meter-exchange";
 import { BUILDING_NOT_FOUND, BUILDING_ONLY_PROPERTY_METER, buildingInProperty } from "@/lib/building-scope";
 
@@ -136,6 +137,8 @@ export async function createUnit(_p: ActionState, fd: FormData): Promise<ActionS
     const b = await prisma.building.findFirst({ where: { id: buildingId, tenantId: user.tenantId }, select: { id: true } });
     if (!b) return fail("Gebäude nicht gefunden");
   }
+  const twice = `„${r.data.label}“ gibt es in diesem Gebäude schon`;
+  if (fd.get("confirm") !== twice && (await unitLabelTaken(user.tenantId, buildingId, r.data.label))) return { confirm: twice };
   await prisma.unit.create({ data: { ...r.data, buildingId, custom: pickCustom(entries), tenantId: user.tenantId } });
   return done();
 }
@@ -205,6 +208,9 @@ export async function createReading(_p: ActionState, fd: FormData): Promise<Acti
     select: { id: true },
   });
   if (!m) return fail("Zähler nicht gefunden");
+  const problem = await readingProblem(user.tenantId, m.id, r.data.date, r.data.value);
+  if (problem && "error" in problem) return fail(problem.error);
+  if (problem && fd.get("confirm") !== problem.confirm) return { confirm: problem.confirm };
   await prisma.meterReading.create({ data: { ...r.data, tenantId: user.tenantId } });
   return done();
 }

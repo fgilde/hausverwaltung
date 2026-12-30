@@ -17,6 +17,7 @@
     "madeBy": "Entwickelt von"
   },
   "common": {
+    "discard": "Eingaben verwerfen?",
     "saveAnyway": "Trotzdem speichern",
     "search": "Suchen",
     "loading": "Lädt…",

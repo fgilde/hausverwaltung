@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
-import { insuranceSchema, propertyTaxSchema, type ActionState } from "@/lib/schemas";
+import { END_BEFORE_BEGIN, insuranceSchema, propertyTaxSchema, type ActionState } from "@/lib/schemas";
 import { insuranceYearAmount } from "@/lib/insurance";
 
 async function assertProperty(tenantId: string, propertyId: string) {
@@ -68,6 +68,7 @@ export async function createInsurance(_p: ActionState, fd: FormData): Promise<Ac
   const user = await requireWriter();
   const r = insuranceSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
+  if (r.data.startDate && r.data.endDate && r.data.endDate < r.data.startDate) return { error: END_BEFORE_BEGIN };
   if (!(await assertProperty(user.tenantId, r.data.propertyId))) return { error: "Objekt nicht gefunden" };
   await prisma.insurance.create({ data: { ...r.data, tenantId: user.tenantId } });
   revalidatePath("/", "layout");
@@ -79,6 +80,7 @@ export async function updateInsurance(_p: ActionState, fd: FormData): Promise<Ac
   const user = await requireWriter();
   const r = insuranceSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
+  if (r.data.startDate && r.data.endDate && r.data.endDate < r.data.startDate) return { error: END_BEFORE_BEGIN };
   if (!(await assertProperty(user.tenantId, r.data.propertyId))) return { error: "Objekt nicht gefunden" };
   const { policyNo, startDate, endDate, note, ...rest } = r.data;
   const n = await prisma.insurance.updateMany({

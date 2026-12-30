@@ -67,7 +67,7 @@ export async function recordReading(tenantId: string, input: ReadingInput, prope
   const rawDate = String(input.date ?? "").trim();
   if (!rawDate) return { ok: false, code: "required", field: "date" };
   const date = parseDay(rawDate);
-  if (!date) return { ok: false, code: "invalid", field: "date", value: rawDate };
+  if (!date || date.getTime() > Date.now() + 86_400_000) return { ok: false, code: "invalid", field: "date", value: rawDate };
   const rawValue = String(input.value ?? "").trim();
   if (!rawValue) return { ok: false, code: "required", field: "value" };
   const value = typeof input.value === "number" ? input.value : parseDecimal(rawValue);

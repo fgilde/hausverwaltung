@@ -57,6 +57,8 @@ export function CrudDialog({
   };
   const [state, formAction, pending] = useActionState<ActionState, FormData>(safeAction, {});
 
+  const initial = useRef<string | null>(null);
+
   // Erfolg genau EINMAL je Absenden behandeln. Ohne den Ref-Guard feuerte der
   // Effekt bei jedem Re-Render (durch router.refresh) erneut → Toast-Endlosschleife.
   const handledState = useRef<ActionState | null>(null);
@@ -64,13 +66,24 @@ export function CrudDialog({
     if (state.ok && handledState.current !== state) {
       handledState.current = state;
       setOpen(false);
+      initial.current = null;
       router.refresh(); // abhängige Übersichten sofort aktualisieren
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
+  // Escape, Klick daneben oder X mit geänderten Feldern: erst nachfragen. Vergleichsstand ist der bei der ersten Bedienung.
+  const form = useRef<HTMLFormElement>(null);
+  const content = () => (form.current ? JSON.stringify([...new FormData(form.current)].map(([k, v]) => [k, v instanceof File ? v.name : v])) : null);
+  const remember = () => { initial.current ??= content(); };
+  function onOpenChange(next: boolean) {
+    if (!next && !pending && initial.current !== null && initial.current !== content() && !window.confirm(t("discard"))) return;
+    initial.current = null;
+    setOpen(next);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger render={trigger} />
       {/* nie höher als das Fenster: lange Formulare (z. B. Ticket mit Melder-Nachricht) scrollen */}
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
@@ -81,6 +94,9 @@ export function CrudDialog({
             React setzt sonst nach jeder Action alle Felder zurück, auch wenn sie mit Fehler endet. */}
         <form
           key={open ? "open" : "closed"}
+          ref={form}
+          onFocusCapture={remember}
+          onPointerDownCapture={remember}
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();

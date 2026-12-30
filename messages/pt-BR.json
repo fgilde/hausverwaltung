@@ -17,6 +17,7 @@
     "madeBy": "Desenvolvido por"
   },
   "common": {
+    "discard": "Descartar as alterações?",
     "saveAnyway": "Salvar mesmo assim",
     "search": "Pesquisar",
     "loading": "Carregando…",
