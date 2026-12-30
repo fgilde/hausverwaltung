@@ -4,6 +4,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { BankConnectButton, SyncAllButton } from "@/components/bank-sync";
+import { BankSyncAll } from "@/components/bank-sync-all";
 import { Pager } from "@/components/pager";
 import type { Prisma } from "@prisma/client";
 import { compareSortValues, parseSort, unitSortKey, type SortValue } from "@/lib/data-table";
@@ -446,13 +447,16 @@ export default async function FinancesPage({
       {/* Kontobewegungen (#23) */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">{t("finances.transactions")}</CardTitle>
-            {toReview > 0 && (
-              <Button size="sm" data-testid="review-start" render={<Link href="/finances/review" />}>
-                {t("review.start")} <Badge variant="secondary">{toReview}</Badge>
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <BankSyncAll tenantId={tenantId} />
+              {toReview > 0 && (
+                <Button size="sm" data-testid="review-start" render={<Link href="/finances/review" />}>
+                  {t("review.start")} <Badge variant="secondary">{toReview}</Badge>
+                </Button>
+              )}
+            </div>
           </div>
           <p className="text-xs text-muted-foreground">
             {t("finances.transIn")}: {money(txnSummary.inTotal, locale, currency)} · {t("finances.transOut")}:{" "}

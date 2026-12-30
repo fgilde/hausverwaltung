@@ -9,6 +9,7 @@ import { accountOptions } from "@/lib/cost-account";
 import { FLAG_DAYS_DEFAULT, shiftDue, todayIso } from "@/lib/flag-due";
 import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
+import { BankSyncAll } from "@/components/bank-sync-all";
 import { ReviewWorkspace, type WorkItem } from "@/components/review-workspace";
 import { REVIEW_VIEWS, bankAmount, costPartsOf, reviewDetail, reviewList, reviewViewOf, type CostPart, type ReviewItem, type ReviewView } from "@/server/payment-review";
 
@@ -86,12 +87,15 @@ export default async function PaymentReviewPage({ searchParams }: { searchParams
   const amount = selected ? bankAmount(selected.p) : 0;
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t("review.title")}</h1>
-        <Button variant="ghost" size="sm" render={<Link href="/finances?tab=payments" />}>
-          <ArrowLeft className="size-4" />
-          {t("review.back")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <BankSyncAll tenantId={user.tenantId} />
+          <Button variant="ghost" size="sm" render={<Link href="/finances?tab=payments" />}>
+            <ArrowLeft className="size-4" />
+            {t("review.back")}
+          </Button>
+        </div>
       </div>
       <ReviewWorkspace
         view={view}

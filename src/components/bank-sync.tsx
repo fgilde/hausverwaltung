@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { Landmark, RefreshCw, Check, TriangleAlert, Link2 } from "lucide-react";
 import { saveBankConnector, syncAllBankLinks, startBankAuth, listBankAspsps } from "@/server/actions/banking";
@@ -96,15 +97,20 @@ export function BankConnectorConfig({ connector, redirectUrl }: { connector: Con
 }
 
 /** „Konten synchronisieren“: alle verbundenen Konten auf einmal (#53). */
-export function SyncAllButton() {
+export function SyncAllButton({ variant = "default" }: { variant?: "default" | "outline" }) {
   const t = useTranslations("bank");
   const [res, action, pending] = useActionState<ActionState, FormData>(syncAllBankLinks, {});
+  // Ergebnis als Meldung, damit die Kopfzeile nicht umbricht
+  useEffect(() => {
+    if (!res.error) return;
+    if (res.ok) toast.success(res.error, { duration: 10000 });
+    else toast.error(res.error, { duration: 15000 });
+  }, [res]);
   return (
-    <form action={action} className="flex flex-wrap items-center gap-2">
-      <Button type="submit" size="sm" disabled={pending}>
+    <form action={action} data-testid="bank-sync-all">
+      <Button type="submit" size="sm" variant={variant} disabled={pending}>
         <RefreshCw className={cn("size-4", pending && "animate-spin")} /> {pending ? t("loading") : t("syncAll")}
       </Button>
-      {res.error && <span className={cn("text-xs", res.ok ? "text-muted-foreground" : "text-destructive")}>{res.error}</span>}
     </form>
   );
 }
