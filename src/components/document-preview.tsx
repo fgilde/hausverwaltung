@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 
 // Vorschau über Mudex File-Display (PDF, Bilder, Office, Markdown, Audio).
-// Läuft in einem iframe auf eine echte same-origin URL (/viewer): isoliert die
+// Läuft in einem iframe auf /viewer, abgeschottet ohne Zugriff auf die Anmeldung: isoliert die
 // globalen Mudex-Styles vom App-Layout und gibt der Blazor-WASM-Komponente eine
 // gültige Base-URI (srcdoc/about:srcdoc scheitert an Blazor).
 export function DocumentPreview({
@@ -47,7 +47,7 @@ export function DocumentPreview({
           <iframe
             title={name}
             src={src}
-            sandbox="allow-scripts allow-same-origin allow-downloads"
+            sandbox="allow-scripts allow-downloads"
             className="h-[80vh] w-full rounded-md border bg-white"
           />
         )}
