@@ -56,7 +56,11 @@ export async function sepaCollection(tenantId: string, now = new Date()): Promis
       entries.push({
         mandateRef: m.mandateRef, mandateDate: m.signedDate, iban: m.iban, amount,
         debtorName: `${m.person.firstName} ${m.person.lastName}`.trim(),
-        reference: `Miete ${lease.unit.building.property.name} ${lease.unit.label}`,
+        // Eigene Zahlungskennung (VS) des Vertrags anhängen, falls gesetzt (#377): so steht die
+        // eigene Bezeichnung im Verwendungszweck und die Zuordnung braucht keine Nachschlagetabelle.
+        reference: [`Miete ${lease.unit.building.property.name} ${lease.unit.label}`, lease.paymentReference]
+          .filter(Boolean)
+          .join(" "),
       });
     }
   }
