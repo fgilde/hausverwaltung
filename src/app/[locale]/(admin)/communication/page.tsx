@@ -25,8 +25,9 @@ import { InboxSyncButton } from "@/components/inbox-sync-button";
 import { cn } from "@/lib/utils";
 import { listThreads } from "@/lib/threads";
 import { threadKey } from "@/lib/inbound";
-import { LetterDialog, LetterSendDialog, LetterRefreshButton } from "@/components/letter-dialogs";
+import { LetterDialog, LetterProofUpload, LetterSendDialog, LetterRefreshButton } from "@/components/letter-dialogs";
 import { letterEditable } from "@/lib/letter-draft";
+import { needsProof, trackingUrl } from "@/lib/letter-proof";
 import { parseGreetingStyle } from "@/lib/greeting";
 import { deleteLetter, sendLetterNow, holdLetter } from "@/server/actions/letters";
 import { configuredProviders, letterRecipients, senderLines } from "@/server/letters";
@@ -531,8 +532,23 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                               {[
                                 l.price !== null ? `${t("letters.price")}: ${money(Number(l.price), locale, l.priceCurrency ?? "EUR")}` : null,
                                 l.pages ? t("letters.pagesShort", { n: l.pages }) : null,
-                                l.trackingNumber ? `${t("letters.tracking")}: ${l.trackingNumber}` : null,
                               ].filter(Boolean).join(" · ")}
+                              {l.trackingNumber && (
+                                <>
+                                  {l.price !== null || l.pages ? " · " : ""}
+                                  {t("letters.tracking")}:{" "}
+                                  <a href={trackingUrl(l.trackingNumber)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{l.trackingNumber}</a>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          {(l.deliveredAt || l.proofId) && (
+                            <div className="mt-0.5 text-xs text-muted-foreground" data-testid="letter-delivery">
+                              {l.deliveredAt && [`${t("letterStatus.ZUGESTELLT")}: ${dateTime(l.deliveredAt, df)}`, l.deliveryPlace].filter(Boolean).join(", ")}
+                              {l.deliveredAt && l.proofId ? " · " : ""}
+                              {l.proofId && (
+                                <a href={`/api/documents/${l.proofId}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{t("letters.proof")}</a>
+                              )}
                             </div>
                           )}
                           {l.statusText && l.status !== "VERSENDET" && l.status !== "ZUGESTELLT" && (
@@ -567,6 +583,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                                 <FileText className="size-4" />
                               </Button>
                             )}
+                            {canWrite && needsProof(l) && <LetterProofUpload id={l.id} />}
                             {canWrite && l.status === "GEPLANT" && (
                               <>
                                 {holdForm(holdLetter, l.id)}

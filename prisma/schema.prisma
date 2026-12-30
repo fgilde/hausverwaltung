@@ -1349,6 +1349,7 @@ model Document {
   inboundAttachments    InboundEmailAttachment[]
   payments              Payment[] // als Beleg verknüpfte Kontobewegungen (#23)
   letters               Letter[]                 @relation("LetterPdf") // Briefe, deren PDF dieses Dokument ist (#58)
+  proofOf               Letter[]                 @relation("LetterProof")
   letterAttachments     Letter[]                 @relation("LetterAttachments") // als Anlage mitversendet (#66)
   appointments          Appointment[] // als Unterlage verknüpfte Termine (#74)
   createdAt             DateTime                 @default(now())
@@ -1598,6 +1599,10 @@ model Letter {
   priceCurrency  String?
   pages          Int? // Seiten laut Anbieter
   trackingNumber String? // Sendungsnummer (Einschreiben)
+  deliveredAt    DateTime? // Zustellung laut Anbieter (Einschreiben)
+  deliveryPlace  String?
+  proofId        String? // Auslieferungsbeleg (#389)
+  proof          Document?           @relation("LetterProof", fields: [proofId], references: [id], onDelete: SetNull)
   statusEvents   LetterStatusEvent[]
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt

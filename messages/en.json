@@ -1522,6 +1522,8 @@
   },
   "letters": {
     "pagesShort": "{n} p.",
+    "proof": "Proof of delivery",
+    "proofUpload": "File proof of delivery",
     "priceLoading": "Calculating cost …",
     "priceError": "Cost not available: {error}",
     "priceOne": "Cost per Pingen: {amount} ({pages, plural, one {# page} other {# pages}})",

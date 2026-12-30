@@ -1522,6 +1522,8 @@
   },
   "letters": {
     "pagesShort": "{n} S.",
+    "proof": "Auslieferungsbeleg",
+    "proofUpload": "Auslieferungsbeleg ablegen",
     "priceLoading": "Kosten werden berechnet …",
     "priceError": "Kosten nicht abrufbar: {error}",
     "priceOne": "Kosten laut Pingen: {amount} ({pages, plural, one {# Seite} other {# Seiten}})",

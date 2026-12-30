@@ -1522,6 +1522,8 @@
   },
   "letters": {
     "pagesShort": "{n} p.",
+    "proof": "Comprovante de entrega",
+    "proofUpload": "Arquivar comprovante de entrega",
     "priceLoading": "Calculando custo …",
     "priceError": "Custo indisponível: {error}",
     "priceOne": "Custo segundo a Pingen: {amount} ({pages, plural, one {# página} other {# páginas}})",

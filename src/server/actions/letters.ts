@@ -16,6 +16,9 @@ import {
   renderLetterPdf, saveLetterPdf, serialLetterRecipients, serialLetters, tenantGreeting, type LetterProvider, type LetterOptions,
 } from "@/server/letters";
 import { letterEditable } from "@/lib/letter-draft";
+import { needsProof } from "@/lib/letter-proof";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
+import { dropProofTask, remindProofs, storeProof } from "@/server/letter-proof";
 import { date } from "@/lib/format";
 import { fileWohnungsgeber } from "@/server/wohnungsgeber";
 import { dunningLetter, placeAndDate, wohnungsgeberLetter } from "@/server/letter-drafts";
@@ -315,6 +318,21 @@ export async function holdLetter(fd: FormData): Promise<void> {
 export async function refreshLetters(_p: ActionState, _fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   await refreshLetterStatus(user.tenantId);
+  await remindProofs(user.tenantId);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Auslieferungsbeleg (PDF oder Bild) am Einschreiben ablegen oder ersetzen (#389). */
+export async function uploadLetterProof(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireWriter();
+  const letter = await prisma.letter.findFirst({ where: { id: str(fd.get("id")), tenantId: user.tenantId } });
+  if (!letter || !needsProof(letter)) return { error: "Kein versendetes Einschreiben" };
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Bitte eine Datei wählen" };
+  if (file.size > MAX_UPLOAD_BYTES) return { error: `Datei zu groß (max. ${MAX_UPLOAD_MB} MB)` };
+  if (!(await storeProof(letter, Buffer.from(await file.arrayBuffer())))) return { error: "Nur PDF, PNG oder JPEG" };
+  await audit(user, "UPDATE", "Letter", letter.id, "Auslieferungsbeleg abgelegt");
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -325,6 +343,7 @@ export async function deleteLetter(fd: FormData): Promise<void> {
   const letter = await prisma.letter.findFirst({ where: { id, tenantId: user.tenantId }, include: { document: true } });
   if (!letter) return;
   await prisma.letter.delete({ where: { id: letter.id } });
+  await dropProofTask(user.tenantId, letter.id);
   // Das erzeugte Brief-PDF mitlöschen (#70), sonst bleibt es verwaist in den Dokumenten.
   if (letter.document) {
     await prisma.document.delete({ where: { id: letter.document.id } });

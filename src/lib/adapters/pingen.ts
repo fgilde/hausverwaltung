@@ -178,6 +178,30 @@ export async function pingenLetter(cfg: PingenConfig, letterId: string): Promise
   };
 }
 
+type LetterEvents = { data: { id: string; attributes: { code?: string; location?: string | null; has_image?: boolean; emitted_at?: string } }[] };
+
+export type PingenDelivery = { at: Date; place: string | null; image: Buffer | null };
+
+/**
+ * Zustellung eines Briefs aus den Ereignissen (Code „delivered“), mit withImage samt dem Bild dazu,
+ * falls Pingen eines hat. null = noch nicht zugestellt.
+ */
+export async function pingenDelivery(cfg: PingenConfig, letterId: string, withImage: boolean): Promise<PingenDelivery | null> {
+  const tok = await token(cfg);
+  const { id: orgId } = await org(cfg, tok);
+  const base = `/organisations/${orgId}/deliveries/letters/${letterId}/events`;
+  const events = (await api<LetterEvents>(cfg, tok, "GET", `${base}?page[limit]=100`)).data.filter((e) => e.attributes.code === "delivered" && !Number.isNaN(Date.parse(e.attributes.emitted_at ?? "")));
+  const e = events.find((x) => x.attributes.has_image) ?? events[0];
+  if (!e) return null;
+  let image: Buffer | null = null;
+  if (withImage && e.attributes.has_image) {
+    // Antwort ist eine Weiterleitung auf den Speicher; ein fehlendes Bild darf das Zustelldatum nicht verhindern
+    const res = await fetch(`${hosts(cfg.staging).api}${base}/${e.id}/image`, { headers: { Authorization: `Bearer ${tok}` } }).catch(() => null);
+    if (res?.ok) image = Buffer.from(await res.arrayBuffer());
+  }
+  return { at: new Date(e.attributes.emitted_at!), place: e.attributes.location || null, image };
+}
+
 // Pingen liefert den Status als freien Text (keine vollständige Liste laut Doku).
 const PINGEN_FAILED = ["cancelled", "cancelled_expired", "expired", "invalid", "rejected", "undeliverable", "unprintable"];
 

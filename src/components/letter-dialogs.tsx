@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { outboxToast } from "@/components/outbox-toast";
-import { FileText, Mailbox, Paperclip, Pencil, Plus, Save, Send, TriangleAlert, RefreshCw, Eye } from "lucide-react";
-import { bulkLetter, createLetter, letterStatementToTenants, sendLetter, refreshLetters, updateLetter } from "@/server/actions/letters";
+import { FileCheck, FileText, Mailbox, Paperclip, Pencil, Plus, Save, Send, TriangleAlert, RefreshCw, Eye } from "lucide-react";
+import { bulkLetter, createLetter, letterStatementToTenants, sendLetter, refreshLetters, updateLetter, uploadLetterProof } from "@/server/actions/letters";
 import type { ActionState } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -525,6 +525,28 @@ export function LetterRefreshButton() {
     <form action={action}>
       <Button type="submit" variant="ghost" size="sm" disabled={pending}>
         <RefreshCw className={cn("size-4", pending && "animate-spin")} /> {t("refresh")}
+      </Button>
+    </form>
+  );
+}
+
+/** Auslieferungsbeleg am Einschreiben ablegen: Datei wählen lädt sofort hoch. */
+export function LetterProofUpload({ id }: { id: string }) {
+  const t = useTranslations("letters");
+  const tc = useTranslations("common");
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [state, action, pending] = useActionState<ActionState, FormData>(safe(uploadLetterProof, tc("actionFailed")), {});
+  useDone(state, () => router.refresh());
+  useEffect(() => {
+    if (state.error) toast.error(state.error);
+  }, [state]);
+  return (
+    <form action={action}>
+      <input type="hidden" name="id" value={id} />
+      <input ref={input} type="file" name="file" accept="application/pdf,image/png,image/jpeg" className="hidden" aria-label={t("proofUpload")} onChange={(e) => e.target.files?.length && e.target.form?.requestSubmit()} />
+      <Button type="button" variant="ghost" size="sm" disabled={pending} title={t("proofUpload")} aria-label={t("proofUpload")} onClick={() => input.current?.click()}>
+        <FileCheck className="size-4" />
       </Button>
     </form>
   );
