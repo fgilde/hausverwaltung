@@ -242,7 +242,7 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
   const o = s.options;
   const kinds: Kind[] = [
     ...(s.inbound ? (["rent"] as const) : []), "cost",
-    ...(o.ownAccounts.length ? (["transfer"] as const) : []),
+    "transfer" as const,
     ...(o.partners.length ? (["partner"] as const) : []), "none",
   ];
   const [kind, setKind] = useState<Kind>(s.suggestion && kinds.includes(s.suggestion.kind) ? s.suggestion.kind : s.inbound ? "rent" : "cost");
@@ -453,7 +453,11 @@ function Detail({ s, item, view, pending, run, skip, formRef, locale, currency }
             {kind === "transfer" && (
               <form ref={formRef} onSubmit={submit(reviewTransfer)} className="space-y-4" data-testid="review-transfer">
                 <Select
-                  name="transferAccountId" label={t("review.toAccount")} options={o.ownAccounts.map((x) => ({ value: x.id, label: x.name }))}
+                  name="transferAccountId" label={t("review.toAccount")} options={[
+                    ...o.ownAccounts.map((x) => ({ value: x.id, label: x.name })),
+                    // Überzahlung/Rückzahlung (#308): Verrechnungskonto, beim ersten Gebrauch angelegt
+                    ...(o.ownAccounts.some((x) => x.type === "VERRECHNUNG") ? [] : [{ value: "new:VERRECHNUNG", label: t("review.newClearing") }]),
+                  ]}
                   value={s.suggestion?.kind !== "rent" && s.suggestion?.target.kind === "transfer" ? s.suggestion.target.accountId : o.ownAccounts.length === 1 ? o.ownAccounts[0].id : ""}
                 />
                 {foot}

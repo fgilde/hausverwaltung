@@ -972,7 +972,8 @@
     "BANK": "Bank account",
     "KAUTION": "Deposit account",
     "RUECKLAGE": "Reserve account",
-    "SACHKONTO": "Ledger account"
+    "SACHKONTO": "Ledger account",
+    "VERRECHNUNG": "Clearing account"
   },
   "chargeType": {
     "MIETE": "Rent",
@@ -2526,6 +2527,9 @@
     "measure": "Measure",
     "transfer": "Transfer",
     "toAccount": "Contra account",
+    "addLease": "Add another lease",
+    "removeLease": "Remove lease",
+    "newClearing": "Clearing account (new)",
     "markDone": "Done",
     "costAccount": "Account",
     "wholeProperty": "whole building",

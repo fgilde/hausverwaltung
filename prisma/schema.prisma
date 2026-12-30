@@ -843,6 +843,7 @@ enum AccountType {
   KAUTION
   RUECKLAGE
   SACHKONTO
+  VERRECHNUNG // Verrechnungskonto (#308): Überzahlungen und Rückzahlungen per Umbuchung, bis Personenkonten kommen
 }
 
 model Account {

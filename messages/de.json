@@ -972,7 +972,8 @@
     "BANK": "Bankkonto",
     "KAUTION": "Kautionskonto",
     "RUECKLAGE": "Rücklagenkonto",
-    "SACHKONTO": "Sachkonto"
+    "SACHKONTO": "Sachkonto",
+    "VERRECHNUNG": "Verrechnungskonto"
   },
   "chargeType": {
     "MIETE": "Miete",
@@ -2526,6 +2527,9 @@
     "measure": "Maßnahme",
     "transfer": "Umbuchung",
     "toAccount": "Gegenkonto",
+    "addLease": "Weiteren Vertrag hinzufügen",
+    "removeLease": "Vertrag entfernen",
+    "newClearing": "Verrechnungskonto (neu)",
     "markDone": "Erledigt",
     "costAccount": "Konto",
     "wholeProperty": "ganzes Haus",
