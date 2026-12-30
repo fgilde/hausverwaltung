@@ -40,7 +40,7 @@ export default async function ZensusPage() {
           {units.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("units.empty")}</p>
           ) : (
-            <DataTable csvName={t("zensus.title")} defaultSort="unit:asc" filters={[{ col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
+            <DataTable csvName={t("zensus.title")} defaultSort="unit:asc" filters={[{ col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }, { value: "excluded", label: t("units.excludeFromOccupancy") }] }]}>
 <Table>
               <TableHeader>
                 <TableRow>
@@ -57,7 +57,7 @@ export default async function ZensusPage() {
                 {units.map((u) => {
                   const l = activeLease(u);
                   return (
-                    <DataRow key={u.id} sort={{ property: unitSortKey(u.building.property.name, u.label), unit: unitSortKey(u.building.property.name, u.label), type: t(`unitType.${u.type}`), area: Number(u.area), rooms: u.rooms ? Number(u.rooms) : null, rent: l ? Number(l.rentCold) : null, status: l ? 0 : 1 }} search={`${u.building.property.name} ${u.label} ${t(`unitType.${u.type}`)}`} filter={{ status: l ? "occupied" : "vacant" }}>
+                    <DataRow key={u.id} sort={{ property: unitSortKey(u.building.property.name, u.label), unit: unitSortKey(u.building.property.name, u.label), type: t(`unitType.${u.type}`), area: Number(u.area), rooms: u.rooms ? Number(u.rooms) : null, rent: l ? Number(l.rentCold) : null, status: l ? 0 : u.excludeFromOccupancy ? 2 : 1 }} search={`${u.building.property.name} ${u.label} ${t(`unitType.${u.type}`)}`} filter={{ status: l ? "occupied" : u.excludeFromOccupancy ? "excluded" : "vacant" }}>
                       <TableCell className="text-muted-foreground">{u.building.property.name}</TableCell>
                       <TableCell className="font-medium">{u.label}</TableCell>
                       <TableCell>{t(`unitType.${u.type}`)}</TableCell>
@@ -68,7 +68,7 @@ export default async function ZensusPage() {
                         {l ? (
                           <Badge variant="secondary">{t("units.occupied")}</Badge>
                         ) : (
-                          <Badge variant="outline">{t("units.vacant")}</Badge>
+                          <Badge variant="outline">{t(u.excludeFromOccupancy ? "units.excludeFromOccupancy" : "units.vacant")}</Badge>
                         )}
                       </TableCell>
                     </DataRow>
