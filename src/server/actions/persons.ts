@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
+import { audit } from "@/lib/audit";
+import { removePerson } from "@/lib/record-delete";
 import { personSchema, type ActionState } from "@/lib/schemas";
 import { pickCustom } from "@/lib/custom";
 
@@ -29,10 +31,12 @@ export async function updatePerson(_p: ActionState, fd: FormData): Promise<Actio
   return { ok: true };
 }
 
-export async function deletePerson(fd: FormData): Promise<void> {
+export async function deletePerson(fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  await prisma.person.deleteMany({
-    where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
-  });
+  const id = String(fd.get("id") ?? "");
+  const r = await removePerson(user.tenantId, id);
+  if ("error" in r) return { error: r.error };
+  await audit(user, "DELETE", "Person", id, r.summary);
   revalidatePath("/", "layout");
+  return { ok: true };
 }

@@ -4,6 +4,8 @@ import type { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
+import { audit } from "@/lib/audit";
+import { removeLease } from "@/lib/record-delete";
 import { pickCustom } from "@/lib/custom";
 import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
 import { depositInstallments } from "@/lib/deposit";
@@ -98,10 +100,13 @@ export async function updateLease(_p: ActionState, fd: FormData): Promise<Action
   return done();
 }
 
-export async function deleteLease(fd: FormData): Promise<void> {
+export async function deleteLease(fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  await prisma.lease.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
-  revalidatePath("/", "layout");
+  const id = String(fd.get("id") ?? "");
+  const r = await removeLease(user.tenantId, id);
+  if ("error" in r) return fail(r.error);
+  await audit(user, "DELETE", "Lease", id, r.summary);
+  return done();
 }
 
 // --- Renter (Mitmieter) ---

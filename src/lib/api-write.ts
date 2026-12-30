@@ -5,6 +5,7 @@ import type { ApiPrincipal } from "@/lib/api-auth";
 import * as S from "@/lib/schemas";
 import { deleteDocumentStorage } from "@/lib/document-file";
 import { audit } from "@/lib/audit";
+import { removeLease, removePerson } from "@/lib/record-delete";
 import { recordTicketUpdate, type TicketChange } from "@/lib/ticket-history";
 import { editPayment, deletePayment } from "@/lib/payment-edit";
 import { costShares } from "@/lib/cost-shares";
@@ -588,10 +589,19 @@ export async function apiDelete(p: ApiPrincipal, entity: string, id: string) {
     return { id, deleted: 1 };
   }
 
+  const auditName = def.model[0].toUpperCase() + def.model.slice(1);
+  if (def.model === "lease" || def.model === "person") {
+    const r = await (def.model === "lease" ? removeLease : removePerson)(p.tenantId, id);
+    if ("error" in r) throw new ApiWriteError(r.error, r.status);
+    await audit(actorOf(p), "DELETE", auditName, id, `API: ${r.summary}`);
+    return { id, deleted: 1 };
+  }
+
   if (def.model === "building" && (await buildingHasCosts(p.tenantId, id))) throw new ApiWriteError(BUILDING_HAS_COSTS, 409);
   if (def.model === "building") await pauseUnitRules(p.tenantId, { buildingId: id });
   if (def.model === "unit") await pauseUnitRules(p.tenantId, { id });
   const res = await db[def.model].deleteMany({ where: { id, tenantId: p.tenantId } });
   if (res.count === 0) throw new ApiWriteError("Nicht gefunden", 404);
+  await audit(actorOf(p), "DELETE", auditName, id, "API");
   return { id, deleted: res.count };
 }
