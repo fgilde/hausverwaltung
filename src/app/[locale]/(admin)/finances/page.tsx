@@ -1,4 +1,5 @@
 import { supportsEuroExports } from "@/lib/currency";
+import { sepaMissing } from "@/server/sepa";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
 import { requireUser } from "@/lib/rbac";
@@ -93,6 +94,7 @@ export default async function FinancesPage({
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);
+  const sepaReady = (await sepaMissing(user.tenantId)) === null; // ohne Gläubiger-ID und Konto nimmt keine Bank die Datei an
   const df = await getDateLocale(locale);
   const tenantId = user.tenantId;
   const payWhere = { tenantId, ...txnWhere(txnFilter) };
@@ -731,10 +733,12 @@ export default async function FinancesPage({
                   <Download className="size-4" />
                   {t("finances.datevExport")}
                 </Button>
-                <Button size="sm" variant="outline" render={<a href="/api/export/sepa" />}>
-                  <Download className="size-4" />
-                  {t("finances.sepaExport")}
-                </Button>
+                {sepaReady && (
+                  <Button size="sm" variant="outline" render={<a href="/api/export/sepa" />}>
+                    <Download className="size-4" />
+                    {t("finances.sepaExport")}
+                  </Button>
+                )}
               </>
             ) : (
               <p className="basis-full text-sm text-muted-foreground">{t("finances.eurExportsUnavailable")}</p>
