@@ -926,6 +926,7 @@
     "dunConfirm": "A dunning notice will be created for {name}. Then print it or send it by email or by post.",
     "dunPrint": "Print",
     "dunEmail": "Send email",
+    "dunFrom": "from {date}",
     "dunCancel": "Cancel",
     "dunEmailed": "Dunning notice saved as email draft",
     "dunNoEmail": "No tenant email address on file",

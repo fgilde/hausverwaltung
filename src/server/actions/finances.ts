@@ -21,7 +21,7 @@ import { audit } from "@/lib/audit";
 import { saveFile } from "@/lib/storage";
 import { money } from "@/lib/format";
 import { dunningFor } from "@/server/dunning";
-import { DUNNING_FEE } from "@/lib/dunning";
+import { DUNNING_FEE, DUNNING_MIN_DAYS } from "@/lib/dunning";
 import { queueEmails } from "@/server/outbox";
 
 // Standard-Kontenrahmen für den Mandanten anlegen (idempotent).
@@ -205,7 +205,6 @@ export async function importCamt(_p: ActionState, fd: FormData): Promise<ActionS
 }
 
 // --- Mahnung: nächste Stufe für überfällige Sollstellung ---
-const DUNNING_MIN_DAYS = 14; // Mindestabstand zwischen zwei Mahnstufen
 export async function createDunning(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   const chargeId = String(fd.get("chargeId") ?? "");

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DUNNING_FEE, dunningDocument, dunningLetterBody } from "./dunning";
+import { DUNNING_FEE, dunningDocument, dunningLetterBody, nextDunningFrom } from "./dunning";
 
 const base = {
   propertyName: "Haus A",
@@ -66,5 +66,14 @@ describe("Mahnung als Brief, Gebühren (#128)", () => {
     expect(DUNNING_FEE[1]).toBe(0);
     expect(DUNNING_FEE[2]).toBeLessThanOrEqual(3);
     expect(DUNNING_FEE[3]).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("nextDunningFrom", () => {
+  const d = (s: string) => new Date(`${s}T00:00:00Z`), now = d("2026-06-20");
+  it("nennt den Tag, ab dem die nächste Stufe möglich ist", () => {
+    expect(nextDunningFrom(d("2026-06-15"), now)).toEqual(d("2026-06-29"));
+    expect(nextDunningFrom(d("2026-06-06"), now)).toBeNull();
+    expect(nextDunningFrom(null, now)).toBeNull();
   });
 });
