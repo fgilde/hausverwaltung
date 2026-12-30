@@ -926,6 +926,7 @@
     "dunConfirm": "Um aviso de cobrança será criado para {name}. Depois, imprima-o ou envie-o por e-mail ou por correio.",
     "dunPrint": "Imprimir",
     "dunEmail": "Enviar e-mail",
+    "dunFrom": "a partir de {date}",
     "dunCancel": "Cancelar",
     "dunEmailed": "Aviso de cobrança salvo como rascunho de e-mail",
     "dunNoEmail": "Nenhum e-mail de inquilino cadastrado",

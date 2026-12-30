@@ -26,6 +26,15 @@ export interface DunningInput {
  */
 export const DUNNING_FEE: Record<number, number> = { 1: 0, 2: 2.5, 3: 2.5 };
 
+/** Mindestabstand in Tagen zwischen zwei Mahnstufen */
+export const DUNNING_MIN_DAYS = 14;
+
+/** Ab wann die nächste Stufe möglich ist; null = sofort (noch keine Mahnung oder Mindestabstand vorbei). */
+export function nextDunningFrom(last: Date | null | undefined, now = new Date()): Date | null {
+  const from = last ? new Date(last.getTime() + DUNNING_MIN_DAYS * 86_400_000) : null;
+  return from && from > now ? from : null;
+}
+
 /** Verwendungszweck: Objekt, Einheit, Kostenart und Monat der Sollstellung. */
 function purpose(input: DunningInput) {
   const p = input.period;

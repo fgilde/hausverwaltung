@@ -28,6 +28,7 @@ import {
 import { ExpenseRulesCard } from "@/components/expense-rules";
 import { DeleteButton } from "@/components/delete-button";
 import { DunningDialog } from "@/components/dunning-dialog";
+import { nextDunningFrom } from "@/lib/dunning";
 import { configuredProviders } from "@/server/letters";
 import { PaymentEditDialog } from "@/components/payment-dialog-edit";
 import { summarizeTransactions, txnWhere, type TxnFilter } from "@/lib/transactions";
@@ -103,7 +104,7 @@ export default async function FinancesPage({
       where: { tenantId },
       include: {
         payments: { select: { amount: true } },
-        dunnings: { select: { level: true } },
+        dunnings: { select: { level: true, date: true } },
         lease: { include: { unit: { include: { building: { include: { property: true } } } }, renters: { include: { person: true } } } },
       },
       orderBy: [{ dueDate: "desc" }],
@@ -160,7 +161,8 @@ export default async function FinancesPage({
     else if (c.dueDate < now) status = "OVERDUE";
     else status = paid > 0 ? "PARTIAL" : "OPEN";
     const dunLevel = c.dunnings.reduce((m, d) => Math.max(m, d.level), 0);
-    return { c, paid, open, status, dunLevel };
+    const dunFrom = nextDunningFrom(c.dunnings.reduce<Date | null>((m, d) => (!m || d.date > m ? d.date : m), null));
+    return { c, paid, open, status, dunLevel, dunFrom };
   });
   const totalOpen = rows.reduce((a, r) => a + Math.max(0, r.open), 0);
   const STATUSES = ["OPEN", "PARTIAL", "PAID", "OVERDUE"];
@@ -358,7 +360,7 @@ export default async function FinancesPage({
                 </TableRow>
               </TableHeader>
               <DataBody colSpan={8}>
-                {pagedRows.map(({ c, open, status, dunLevel }) => (
+                {pagedRows.map(({ c, open, status, dunLevel, dunFrom }) => (
                   <DataRow key={c.id} sort={{}}>
                     <TableCell>{date(c.period, df)}</TableCell>
                     <TableCell>
@@ -406,6 +408,7 @@ export default async function FinancesPage({
                             }
                             hasEmail={!!c.lease?.renters[0]?.person.email}
                             providers={letterProviders}
+                            from={dunFrom ? date(dunFrom, df) : undefined}
                           />
                         )}
                         {dunLevel > 0 && (

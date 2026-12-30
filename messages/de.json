@@ -926,6 +926,7 @@
     "dunConfirm": "Für {name} wird eine Mahnung erstellt. Danach direkt drucken, per E-Mail oder per Brief senden.",
     "dunPrint": "Drucken",
     "dunEmail": "E-Mail senden",
+    "dunFrom": "ab {date}",
     "dunCancel": "Abbrechen",
     "dunEmailed": "Mahnung als E-Mail-Entwurf erstellt",
     "dunNoEmail": "Kein Mieter mit E-Mail-Adresse hinterlegt",
