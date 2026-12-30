@@ -10,6 +10,7 @@ export function TextField({
   required = true,
   step,
   readOnly,
+  placeholder,
 }: {
   name: string;
   label: string;
@@ -18,6 +19,8 @@ export function TextField({
   required?: boolean;
   step?: string;
   readOnly?: boolean;
+  /** ausgegraut im leeren Feld: der Wert, mit dem dann gerechnet wird */
+  placeholder?: string;
 }) {
   return (
     <div className="space-y-2">
@@ -30,6 +33,7 @@ export function TextField({
         defaultValue={defaultValue}
         required={required}
         readOnly={readOnly}
+        placeholder={placeholder}
       />
     </div>
   );

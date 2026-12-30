@@ -50,12 +50,15 @@ export function isWorkday(d: Date): boolean {
   );
 }
 
+/** Gesetzliche Kündigungsfrist des Mieters in Monaten; gilt, wenn am Vertrag keine steht (#362) */
+export const DEFAULT_NOTICE_MONTHS = 3;
+
 /**
  * Ende des Mietverhältnisses bei Kündigung durch den Mieter (§ 573c Abs. 1 BGB): Zugang spätestens
  * am dritten Werktag eines Monats → Ablauf des übernächsten Monats; sonst ein Monat später.
  * `months` = Kündigungsfrist in Monaten (gesetzlich 3).
  */
-export function noticeEnd(received: Date, months = 3): Date {
+export function noticeEnd(received: Date, months = DEFAULT_NOTICE_MONTHS): Date {
   const y = received.getUTCFullYear();
   const m = received.getUTCMonth();
   let workdays = 0;
