@@ -488,6 +488,7 @@
     "WAERME": "Wärme"
   },
   "leases": {
+    "paymentsPdf": "Zahlungen (PDF)",
     "title": "Mietverträge",
     "subtitle": "Verträge, Miete, Anpassungen und Kaution",
     "new": "Neuer Vertrag",
@@ -870,6 +871,12 @@
     "total": "Gesamtsumme"
   },
   "finances": {
+    "pdf": "Als PDF",
+    "pdfAll": "Alle",
+    "pdfPeriod": "Zeitraum",
+    "pdfFilter": "Filter",
+    "pdfCount": "Anzahl",
+    "pdfCreated": "Erstellt am",
     "eurExportsUnavailable": "DATEV- und SEPA-Exporte sind nur in EUR verfügbar.",
     "title": "Finanzen",
     "subtitle": "Sollstellung, Zahlungen, offene Posten und Mahnwesen",
@@ -1697,6 +1704,9 @@
     "tabAnlageV": "Anlage V"
   },
   "meters": {
+    "pdf": "Zählerstände (PDF)",
+    "pdfTitle": "Zählerstände {name}",
+    "consumption": "Verbrauch",
     "title": "Zähler",
     "subtitle": "Alle Zähler der Einheiten und die Haupt- und Allgemeinzähler dieses Objekts mit Eichfrist und letzter Ablesung.",
     "edit": "Zähler bearbeiten",
@@ -2490,6 +2500,13 @@
     "measures": "Maßnahmen gesamt"
   },
   "unitDossier": {
+    "payments": "Zahlungen",
+    "due": "Fällig",
+    "item": "Posten",
+    "debit": "Soll",
+    "received": "Eingang",
+    "open": "Offen",
+    "total": "Summe",
     "pdf": "Akte als PDF",
     "title": "Akte der Einheit {unit}",
     "property": "Objekt",

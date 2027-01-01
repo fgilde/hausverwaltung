@@ -488,6 +488,7 @@
     "WAERME": "Heat"
   },
   "leases": {
+    "paymentsPdf": "Payments (PDF)",
     "title": "Leases",
     "subtitle": "Contracts, rent, adjustments and deposit",
     "new": "New lease",
@@ -870,6 +871,12 @@
     "total": "Grand total"
   },
   "finances": {
+    "pdf": "As PDF",
+    "pdfAll": "All",
+    "pdfPeriod": "Period",
+    "pdfFilter": "Filter",
+    "pdfCount": "Count",
+    "pdfCreated": "Created on",
     "eurExportsUnavailable": "The DATEV and SEPA exports are available only in EUR.",
     "title": "Finances",
     "subtitle": "Charges, payments, open items and dunning",
@@ -1697,6 +1704,9 @@
     "tabAnlageV": "Schedule V (Anlage V)"
   },
   "meters": {
+    "pdf": "Readings (PDF)",
+    "pdfTitle": "Meter readings {name}",
+    "consumption": "Consumption",
     "title": "Meters",
     "subtitle": "All meters of this property's units and its main and common meters with calibration and last reading.",
     "edit": "Edit meter",
@@ -2490,6 +2500,13 @@
     "measures": "Measures total"
   },
   "unitDossier": {
+    "payments": "Payments",
+    "due": "Due",
+    "item": "Item",
+    "debit": "Charged",
+    "received": "Received",
+    "open": "Open",
+    "total": "Total",
     "pdf": "File as PDF",
     "title": "Unit file {unit}",
     "property": "Property",

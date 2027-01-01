@@ -1,11 +1,10 @@
 import { supportsEuroExports } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { BankConnectButton, SyncAllButton } from "@/components/bank-sync";
 import { Pager } from "@/components/pager";
-import type { Prisma } from "@prisma/client";
 import { compareSortValues, parseSort, unitSortKey, type SortValue } from "@/lib/data-table";
 import { cn } from "@/lib/utils";
 import { money, date } from "@/lib/format";
@@ -15,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
-import { Flag, Download, Printer } from "lucide-react";
+import { FileText, Flag, Download, Printer } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import {
   AccountDialog,
@@ -30,7 +29,7 @@ import { DeleteButton } from "@/components/delete-button";
 import { DunningDialog } from "@/components/dunning-dialog";
 import { configuredProviders } from "@/server/letters";
 import { PaymentEditDialog } from "@/components/payment-dialog-edit";
-import { summarizeTransactions, txnWhere, type TxnFilter } from "@/lib/transactions";
+import { paymentOrder, summarizeTransactions, txnWhere, type TxnFilter } from "@/lib/transactions";
 import { deleteCharge, deleteAccount, deleteMandate, deletePayment, seedDefaultAccounts } from "@/server/actions/finances";
 import { deleteBankLink } from "@/server/actions/banking";
 import { PartnerAssignDialog, partnerOptions } from "@/components/property-partners";
@@ -44,15 +43,6 @@ import { reviewWhere } from "@/server/payment-review";
 const TABS = ["charges", "payments", "accounts", "mandates", "recurring", "chart", "ea", "io"] as const;
 type Tab = (typeof TABS)[number];
 const PAGE_SIZE = 50;
-
-// Sortierbare Spalten der Kontobewegungen → Prisma-Sortierung (auf dem Server, über alle Seiten)
-const PAYMENT_ORDER: Record<string, (dir: "asc" | "desc") => Prisma.PaymentOrderByWithRelationInput> = {
-  date: (dir) => ({ date: dir }),
-  account: (dir) => ({ account: { name: dir } }),
-  counterparty: (dir) => ({ counterparty: { sort: dir, nulls: "last" } }),
-  reference: (dir) => ({ reference: { sort: dir, nulls: "last" } }),
-  amount: (dir) => ({ amount: dir }),
-};
 
 type ChargeRow = {
   c: { period: Date; dueDate: Date; type: string; amount: unknown; lease: { unit: { label: string; building: { property: { name: string } } } } | null };
@@ -83,7 +73,6 @@ export default async function FinancesPage({
   const page = Math.max(1, Number(sp.page) || 1);
   // Sortierung per Spaltenkopf (DataTable im Server-Modus), gilt über alle Seiten
   const sort = parseSort(sp.sort);
-  const paySort = sort && PAYMENT_ORDER[sort.col] ? sort : { col: "date", dir: "desc" as const };
   // Standard: nur Unbezahltes (offen, teilweise, überfällig); „ALL“ zeigt auch Bezahltes
   const statusFilter = sp.status || "UNPAID";
   const typeFilter = sp.type ?? "";
@@ -128,7 +117,7 @@ export default async function FinancesPage({
         // Gesellschafter-Buchung (Issue 05): Einlage, Entnahme oder Erstattung
         partnerEntry: { select: { id: true, type: true, partner: { select: { person: { select: { firstName: true, lastName: true } } } } } },
       },
-      orderBy: [PAYMENT_ORDER[paySort.col](paySort.dir), { date: "desc" }, { id: "asc" }],
+      orderBy: paymentOrder(sort),
       skip: tab === "payments" ? (page - 1) * PAGE_SIZE : 0,
       take: tab === "payments" ? PAGE_SIZE : 0,
     }),
@@ -196,6 +185,13 @@ export default async function FinancesPage({
     if (p > 1) q.set("page", String(p));
     const qs = q.toString();
     return qs ? `/finances?${qs}` : "/finances";
+  };
+
+  // Liste als PDF: Filter und Sortierung wie angezeigt, aber alle Seiten
+  const pdfHref = () => {
+    const q = new URLSearchParams(href("payments", 1, true).split("?")[1]);
+    q.set("locale", locale);
+    return `/api/export/transactions?${q}`;
   };
 
   const accountOpts = accounts.map((a) => ({ value: a.id, label: a.name }));
@@ -448,11 +444,18 @@ export default async function FinancesPage({
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-base">{t("finances.transactions")}</CardTitle>
-            {toReview > 0 && (
-              <Button size="sm" data-testid="review-start" render={<Link href="/finances/review" />}>
-                {t("review.start")} <Badge variant="secondary">{toReview}</Badge>
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {roleAllows(user.role, WRITE_ROLES) && paymentCount > 0 && (
+                <Button size="sm" variant="outline" render={<a href={pdfHref()} target="_blank" rel="noopener noreferrer" />} data-testid="txn-pdf">
+                  <FileText className="size-4" /> {t("finances.pdf")}
+                </Button>
+              )}
+              {toReview > 0 && (
+                <Button size="sm" data-testid="review-start" render={<Link href="/finances/review" />}>
+                  {t("review.start")} <Badge variant="secondary">{toReview}</Badge>
+                </Button>
+              )}
+            </div>
           </div>
           <p className="text-xs text-muted-foreground">
             {t("finances.transIn")}: {money(txnSummary.inTotal, locale, currency)} · {t("finances.transOut")}:{" "}

@@ -160,3 +160,11 @@
   .mail-html blockquote { border-left: 3px solid var(--border); padding-left: 0.8em; color: var(--muted-foreground); margin: 0 0 0.6em; }
   .mail-html.ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
 }
+
+/* Beim Drucken jede zweite Tabellenzeile grau (#382), auch wenn der Browser Hintergründe sonst weglässt */
+@media print {
+  [data-slot="table-body"] > tr:nth-child(even) {
+    background: #eee;
+    print-color-adjust: exact;
+  }
+}

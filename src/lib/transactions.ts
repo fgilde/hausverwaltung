@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import type { SortState } from "@/lib/data-table";
 
 export interface Txn {
   direction: "EINGANG" | "AUSGANG";
@@ -55,4 +56,19 @@ export function txnWhere(f: TxnFilter): Prisma.PaymentWhereInput {
       : {}),
     ...(q ? { OR: ["counterparty", "counterpartyIban", "reference", "note", "flagNote"].map(contains) } : {}),
   };
+}
+
+// Sortierbare Spalten der Kontobewegungen → Prisma-Sortierung (auf dem Server, über alle Seiten)
+const PAYMENT_ORDER: Record<string, (dir: "asc" | "desc") => Prisma.PaymentOrderByWithRelationInput> = {
+  date: (dir) => ({ date: dir }),
+  account: (dir) => ({ account: { name: dir } }),
+  counterparty: (dir) => ({ counterparty: { sort: dir, nulls: "last" } }),
+  reference: (dir) => ({ reference: { sort: dir, nulls: "last" } }),
+  amount: (dir) => ({ amount: dir }),
+};
+
+/** Reihenfolge der Kontobewegungen; Standard und bei unbekannter Spalte: neueste zuerst. */
+export function paymentOrder(sort: SortState | null | undefined): Prisma.PaymentOrderByWithRelationInput[] {
+  const by = sort && Object.hasOwn(PAYMENT_ORDER, sort.col) ? PAYMENT_ORDER[sort.col](sort.dir) : PAYMENT_ORDER.date("desc");
+  return [by, { date: "desc" }, { id: "asc" }];
 }

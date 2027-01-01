@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import { PropertyNav } from "@/components/property-nav";
 import { getTranslations, getLocale } from "next-intl/server";
 import { date } from "@/lib/format";
@@ -37,7 +37,8 @@ export default async function PropertyMetersPage({
   const user = await requireUser();
   const t = await getTranslations();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
-  const df = await getDateLocale(await getLocale());
+  const locale = await getLocale();
+  const df = await getDateLocale(locale);
 
   const property = await prisma.property.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true, name: true } });
   if (!property) notFound();
@@ -77,6 +78,11 @@ export default async function PropertyMetersPage({
         </div>
         {canWrite && (
           <div className="flex items-center gap-2">
+            {meters.length > 0 && (
+              <Button size="sm" variant="outline" render={<a href={`/api/properties/${id}/meters?status=${status}&locale=${locale}`} target="_blank" rel="noopener noreferrer" />} data-testid="meters-pdf">
+                <FileText className="size-4" /> {t("meters.pdf")}
+              </Button>
+            )}
             <MeterDialog propertyId={id} triggerLabel={t("meters.newPropertyMeter")} />
             <ImportDialog entity="reading" presets={presets} propertyId={id} />
           </div>

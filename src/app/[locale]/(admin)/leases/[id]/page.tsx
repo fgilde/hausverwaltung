@@ -149,6 +149,10 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
         <div className="flex gap-1">
           {/* Mieterwechsel (Issue 06) */}
           {!lease.endDate || lease.endDate >= new Date() ? <StartChangeDialog leases={[]} leaseId={lease.id} /> : null}
+          <Button variant="outline" size="sm" data-testid="lease-payments-pdf" render={<a href={`/api/leases/${lease.id}/payments`} target="_blank" rel="noopener noreferrer" />}>
+            <FileText className="size-4" />
+            {t("leases.paymentsPdf")}
+          </Button>
           <WohnungsgeberDialog
             leaseId={lease.id}
             name={wgTenant?.name ?? ""}

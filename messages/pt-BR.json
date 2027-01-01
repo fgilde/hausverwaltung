@@ -488,6 +488,7 @@
     "WAERME": "Aquecimento"
   },
   "leases": {
+    "paymentsPdf": "Pagamentos (PDF)",
     "title": "Contratos de locação",
     "subtitle": "Contratos, aluguel, reajustes e caução",
     "new": "Novo contrato",
@@ -870,6 +871,12 @@
     "total": "Total geral"
   },
   "finances": {
+    "pdf": "Como PDF",
+    "pdfAll": "Tudo",
+    "pdfPeriod": "Período",
+    "pdfFilter": "Filtro",
+    "pdfCount": "Quantidade",
+    "pdfCreated": "Criado em",
     "eurExportsUnavailable": "As exportações DATEV e SEPA só estão disponíveis em EUR.",
     "title": "Finanças",
     "subtitle": "Cobranças, pagamentos e itens em aberto",
@@ -1697,6 +1704,9 @@
     "tabAnlageV": "Anexo V (Anlage V)"
   },
   "meters": {
+    "pdf": "Leituras (PDF)",
+    "pdfTitle": "Leituras dos medidores {name}",
+    "consumption": "Consumo",
     "title": "Medidores",
     "subtitle": "Todos os medidores das unidades e os medidores gerais e comuns deste imóvel com aferição e última leitura.",
     "edit": "Editar medidor",
@@ -2490,6 +2500,13 @@
     "measures": "Total de obras"
   },
   "unitDossier": {
+    "payments": "Pagamentos",
+    "due": "Vencimento",
+    "item": "Item",
+    "debit": "Devido",
+    "received": "Recebido",
+    "open": "Em aberto",
+    "total": "Total",
     "pdf": "Pasta em PDF",
     "title": "Pasta da unidade {unit}",
     "property": "Imóvel",

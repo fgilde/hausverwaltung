@@ -1,6 +1,7 @@
 import "server-only";
 import path from "node:path";
 import PDFDocument from "pdfkit";
+import { zebra } from "@/server/letter-pdf";
 import type { ProtocolKey, ProtocolRoom } from "@/lib/tenant-change";
 
 // Übergabeprotokoll (Issue 06) als PDF: Kopf, Zählerstände, Schlüssel, Räume, Maßnahmen, Unterschriften.
@@ -68,7 +69,7 @@ export function handoverPdf(p: HandoverPdfInput): Promise<Buffer> {
   };
   /** Einfache Tabelle mit festen Spaltenbreiten (mm), Zeilenumbruch in Zellen. */
   const table = (cols: number[], head: string[], rows: string[][]) => {
-    const draw = (cells: string[], bold: boolean) => {
+    const draw = (cells: string[], bold: boolean, row = 0) => {
       doc.font(bold ? "B" : "R").fontSize(9);
       const h =
         Math.max(
@@ -78,6 +79,7 @@ export function handoverPdf(p: HandoverPdfInput): Promise<Buffer> {
         ) + 4;
       if (doc.y + h > doc.page.height - doc.page.margins.bottom) doc.addPage();
       const y = doc.y;
+      zebra(doc, row, X, y, W, h);
       let x = X;
       cells.forEach((c, i) => {
         doc.text(c || " ", x + 2, y + 2, { width: mm(cols[i]) - 4 });
@@ -94,7 +96,7 @@ export function handoverPdf(p: HandoverPdfInput): Promise<Buffer> {
       doc.x = X;
     };
     draw(head, true);
-    rows.forEach((r) => draw(r, false));
+    rows.forEach((r, i) => draw(r, false, i));
   };
 
   doc.font("B").fontSize(16).text(title, X, mm(18), { width: W });

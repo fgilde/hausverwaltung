@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { summarizeTransactions, parseAmount, txnWhere } from "./transactions";
+import { paymentOrder, summarizeTransactions, parseAmount, txnWhere } from "./transactions";
 
 describe("summarizeTransactions (#23 Kontobewegungen)", () => {
   it("summiert Ein-/Ausgänge und Saldo", () => {
@@ -40,5 +40,12 @@ describe("Transaktionsfilter (#62)", () => {
     expect(txnWhere({ flag: "1" })).toEqual({ flaggedAt: { not: null } });
     expect(txnWhere({ dir: "x", from: "kaputt", month: "2026-13" })).toEqual({});
     expect(txnWhere({ month: "2026-12" })).toEqual({ charge: { period: { gte: new Date("2026-12-01T00:00:00Z"), lt: new Date("2027-01-01T00:00:00Z") } } });
+  });
+});
+
+describe("paymentOrder", () => {
+  it("sortiert nach der gewählten Spalte, sonst neueste zuerst", () => {
+    expect(paymentOrder({ col: "amount", dir: "asc" })).toEqual([{ amount: "asc" }, { date: "desc" }, { id: "asc" }]);
+    for (const s of [null, { col: "constructor", dir: "asc" as const }]) expect(paymentOrder(s)[0]).toEqual({ date: "desc" });
   });
 });
