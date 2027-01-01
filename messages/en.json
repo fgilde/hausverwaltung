@@ -871,6 +871,12 @@
     "total": "Grand total"
   },
   "finances": {
+    "pdf": "As PDF",
+    "pdfAll": "All",
+    "pdfPeriod": "Period",
+    "pdfFilter": "Filter",
+    "pdfCount": "Count",
+    "pdfCreated": "Created on",
     "eurExportsUnavailable": "The DATEV and SEPA exports are available only in EUR.",
     "title": "Finances",
     "subtitle": "Charges, payments, open items and dunning",

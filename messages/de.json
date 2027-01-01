@@ -871,6 +871,12 @@
     "total": "Gesamtsumme"
   },
   "finances": {
+    "pdf": "Als PDF",
+    "pdfAll": "Alle",
+    "pdfPeriod": "Zeitraum",
+    "pdfFilter": "Filter",
+    "pdfCount": "Anzahl",
+    "pdfCreated": "Erstellt am",
     "eurExportsUnavailable": "DATEV- und SEPA-Exporte sind nur in EUR verfügbar.",
     "title": "Finanzen",
     "subtitle": "Sollstellung, Zahlungen, offene Posten und Mahnwesen",

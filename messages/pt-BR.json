@@ -871,6 +871,12 @@
     "total": "Total geral"
   },
   "finances": {
+    "pdf": "Como PDF",
+    "pdfAll": "Tudo",
+    "pdfPeriod": "Período",
+    "pdfFilter": "Filtro",
+    "pdfCount": "Quantidade",
+    "pdfCreated": "Criado em",
     "eurExportsUnavailable": "As exportações DATEV e SEPA só estão disponíveis em EUR.",
     "title": "Finanças",
     "subtitle": "Cobranças, pagamentos e itens em aberto",

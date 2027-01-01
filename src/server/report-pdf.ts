@@ -12,11 +12,13 @@ export const REPORT_LEFT = mm(20);
 
 export type ReportCol = { w: number; align?: "left" | "right" };
 
-export function openReport(p: { title: string; manager: string; page: (n: number, of: number) => string }) {
-  const W = REPORT_WIDTH;
+export function openReport(p: { title: string; manager: string; page: (n: number, of: number) => string; landscape?: boolean }) {
+  const W = p.landscape ? mm(257) : REPORT_WIDTH;
+  const H = p.landscape ? 210 : 297;
   const X = REPORT_LEFT;
   const doc = new PDFDocument({
     size: "A4",
+    layout: p.landscape ? "landscape" : "portrait",
     margins: { top: mm(18), bottom: mm(20), left: mm(20), right: mm(20) },
     font: path.join(FONTS, "LiberationSans-Regular.ttf"),
     info: { Title: p.title, Author: p.manager, Creator: "HaVeWa" },
@@ -32,12 +34,12 @@ export function openReport(p: { title: string; manager: string; page: (n: number
   });
 
   const heading = (s: string) => {
-    if (doc.y > mm(250)) doc.addPage();
+    if (doc.y > mm(H - 47)) doc.addPage();
     doc.moveDown(0.8).font("B").fontSize(11).text(s, X, doc.y, { width: W }).moveDown(0.3).font("R").fontSize(9.5);
   };
   const pairs = (rows: [string, string][]) => {
     for (const [k, v] of rows) {
-      if (doc.y > mm(270)) doc.addPage();
+      if (doc.y > mm(H - 27)) doc.addPage();
       const y = doc.y;
       doc.font("B").fontSize(9.5).text(k, X, y, { width: mm(55) });
       const yk = doc.y;
@@ -46,7 +48,7 @@ export function openReport(p: { title: string; manager: string; page: (n: number
       doc.moveDown(0.15);
     }
   };
-  /** Tabelle (Spalten in mm, zusammen 170); auf jeder Folgeseite steht der Kopf wieder. total = letzte Zeile fett. */
+  /** Tabelle (Spalten in mm, zusammen width); auf jeder Folgeseite steht der Kopf wieder. total = letzte Zeile fett. */
   const table = (cols: ReportCol[], head: string[], rows: string[][], total = false) => {
     // Abstand, wenn eine linksbündige Spalte auf eine rechtsbündige folgt
     const gap = (i: number) => (i > 0 && cols[i - 1].align === "right" && cols[i].align !== "right" ? mm(4) : 0);
@@ -83,10 +85,10 @@ export function openReport(p: { title: string; manager: string; page: (n: number
     for (let i = start; i < start + count; i++) {
       doc.switchToPage(i);
       doc.page.margins.bottom = 0;
-      doc.font("R").fontSize(8).text(`${p.title} · ${p.page(i + 1, count)}`, X, mm(285), { width: W, align: "right" });
+      doc.font("R").fontSize(8).text(`${p.title} · ${p.page(i + 1, count)}`, X, mm(H - 12), { width: W, align: "right" });
     }
     doc.end();
     return done;
   };
-  return { doc, heading, pairs, table, finish };
+  return { doc, width: W / mm(1), heading, pairs, table, finish };
 }
