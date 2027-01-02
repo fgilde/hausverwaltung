@@ -343,7 +343,8 @@
     "errExpired": "Setup expired. Please start again.",
     "reset": "Reset two-factor authentication",
     "resetSubmit": "Reset",
-    "roles": "Two-factor authentication required for"
+    "roles": "Two-factor authentication required for",
+    "skipLocal": "Not required on the local network"
   },
   "login": {
     "code": "Code from the authenticator app or recovery code",

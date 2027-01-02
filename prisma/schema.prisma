@@ -214,6 +214,8 @@ model Tenant {
   letterHideSender      Boolean @default(false)
   // Rollen, die sich nur mit zweitem Faktor anmelden dürfen (#270)
   totpRoles             UserRole[] @default([])
+  // Im lokalen Netz reicht das Passwort; von außen bleibt der zweite Faktor nötig
+  totpSkipLocal         Boolean @default(false)
   // Begrüßung in Briefen und Mails (#170): NEUTRAL | FORMAL | PERSONAL | CUSTOM (null = NEUTRAL);
   // greetingCustom = eigene Form mit {anrede}, {vorname}, {nachname}
   greetingStyle         String?

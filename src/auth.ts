@@ -6,6 +6,8 @@ import bcrypt from "bcryptjs";
 import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser } from "@/lib/sso";
+import { headers } from "next/headers";
+import { isLocalRequest } from "@/lib/local-network";
 import { passwordVersion, sessionCheck, totpSetupMissing } from "@/lib/session-check";
 import { clientIp, loginBlocked, recordLoginAttempt, recordLoginSuccess } from "@/lib/login-limit";
 import { checkSecondFactor } from "@/server/totp";
@@ -39,10 +41,12 @@ if (passwordLoginEnabled()) providers.push(
       const ip = clientIp(request?.headers);
       if (loginBlocked(email, ip)) throw new TooManyAttempts();
       recordLoginAttempt(email, ip);
-      const user = await prisma.user.findUnique({ where: { email } });
+      const user = await prisma.user.findUnique({ where: { email }, include: { tenant: { select: { totpSkipLocal: true } } } });
       const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
       if (!user || !ok) return null;
-      if (user.totpEnabledAt) {
+      // Im lokalen Netz reicht je nach Einstellung das Passwort; die Sitzung merkt sich das und gilt dann nur dort
+      const totpSkipped = !!user.totpEnabledAt && user.tenant.totpSkipLocal && isLocalRequest(request?.headers);
+      if (user.totpEnabledAt && !totpSkipped) {
         const code = String(creds?.code ?? "").trim();
         if (!code) throw new SecondFactorRequired();
         const check = await checkSecondFactor(user, code);
@@ -57,6 +61,7 @@ if (passwordLoginEnabled()) providers.push(
         tenantId: user.tenantId,
         locale: user.locale,
         superAdmin: user.superAdmin,
+        totpSkipped,
       };
     },
   }),
@@ -85,6 +90,7 @@ const next = NextAuth({
         token.tenantId = user.tenantId;
         token.locale = user.locale;
         token.superAdmin = user.superAdmin ?? false;
+        token.totpSkipped = user.totpSkipped ?? false;
         token.loginAt = Date.now();
       }
       // OIDC-Erstanmeldung: lokalen Benutzer per E-Mail auflösen und dessen
@@ -113,7 +119,7 @@ const next = NextAuth({
       const db = token.sub
         ? await prisma.user.findUnique({
             where: { id: token.sub },
-            select: { role: true, tenantId: true, locale: true, superAdmin: true, passwordHash: true, sessionsRevokedAt: true, totpEnabledAt: true, tenant: { select: { totpRoles: true } } },
+            select: { role: true, tenantId: true, locale: true, superAdmin: true, passwordHash: true, sessionsRevokedAt: true, totpEnabledAt: true, tenant: { select: { totpRoles: true, totpSkipLocal: true } } },
           })
         : null;
       // Bei Anmeldung und nach eigener Passwortänderung (updateSession) den Passwortstand übernehmen. Ein Update kann
@@ -123,6 +129,7 @@ const next = NextAuth({
       if (!check) return null;
       Object.assign(token, check);
       token.totpSetup = totpSetupMissing(db, token.sso === true);
+      token.totpSkipLocal = db?.tenant.totpSkipLocal ?? false;
       return token;
     },
     session({ session, token }) {
@@ -133,6 +140,8 @@ const next = NextAuth({
         session.user.locale = token.locale as string;
         session.user.superAdmin = (token.superAdmin as boolean) ?? false;
         session.user.totpSetup = (token.totpSetup as boolean) ?? false;
+        session.user.totpSkipped = (token.totpSkipped as boolean) ?? false;
+        session.user.totpSkipLocal = (token.totpSkipLocal as boolean) ?? false;
       }
       return session;
     },
@@ -142,13 +151,19 @@ const next = NextAuth({
 export const { handlers, signIn, signOut, unstable_update: updateSession } = next;
 
 /** Browser-Sitzung, auch wenn die vorgeschriebene Zwei-Faktor-Anmeldung noch eingerichtet werden muss. Nur für diesen Schritt. */
-export const signedInSession = () => next.auth();
+export async function signedInSession(): Promise<Session | null> {
+  const session = await next.auth();
+  if (!session?.user || !(session.user.totpSetup || session.user.totpSkipped)) return session;
+  if (session.user.totpSkipLocal && isLocalRequest(await headers())) return { ...session, user: { ...session.user, totpSetup: false } };
+  // im lokalen Netz ohne Code angemeldet, jetzt von außen (oder Einstellung aus): neu anmelden
+  return session.user.totpSkipped ? null : session;
+}
 
 /**
  * Sitzung der Anfrage. Fehlt der vorgeschriebene zweite Faktor noch, gilt niemand als angemeldet: das sperrt
  * Seiten, Aktionen und Dateien an einer Stelle.
  */
 export async function auth(): Promise<Session | null> {
-  const session = await next.auth();
+  const session = await signedInSession();
   return session?.user?.totpSetup ? null : session;
 }

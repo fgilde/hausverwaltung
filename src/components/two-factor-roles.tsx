@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 /** Rollen, für die die Zwei-Faktor-Anmeldung Pflicht ist (#270). */
-export function TwoFactorRoles({ roles, selected }: { roles: { value: string; label: string }[]; selected: string[] }) {
+export function TwoFactorRoles({ roles, selected, skipLocal }: { roles: { value: string; label: string }[]; selected: string[]; skipLocal: boolean }) {
   const t = useTranslations();
   const [state, action, pending] = useActionState<ActionState, FormData>(updateTwoFactorRoles, {});
   return (
@@ -29,6 +29,10 @@ export function TwoFactorRoles({ roles, selected }: { roles: { value: string; la
               </label>
             ))}
           </div>
+          <label className="flex items-center gap-2 border-t pt-3">
+            <input type="checkbox" name="skipLocal" defaultChecked={skipLocal} className="size-4" data-testid="two-factor-skip-local" />
+            {t("twoFactor.skipLocal")}
+          </label>
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={pending} data-testid="two-factor-roles-save">{t("settings.save")}</Button>
             {state.error && <span className="flex items-center gap-1.5 text-destructive"><TriangleAlert className="size-4" /> {state.error}</span>}

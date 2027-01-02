@@ -152,7 +152,7 @@ export default async function SettingsPage() {
         </Table>
       </CardContent>
     </Card>
-    {isAdmin && tenant && <TwoFactorRoles roles={roleOptions} selected={tenant.totpRoles} />}
+    {isAdmin && tenant && <TwoFactorRoles roles={roleOptions} selected={tenant.totpRoles} skipLocal={tenant.totpSkipLocal} />}
     </>
   );
 

@@ -343,7 +343,8 @@
     "errExpired": "A configuração expirou. Comece novamente.",
     "reset": "Redefinir autenticação em dois fatores",
     "resetSubmit": "Redefinir",
-    "roles": "Autenticação em dois fatores obrigatória para"
+    "roles": "Autenticação em dois fatores obrigatória para",
+    "skipLocal": "Não exigir na rede local"
   },
   "login": {
     "code": "Código do aplicativo autenticador ou código de recuperação",

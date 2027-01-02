@@ -115,13 +115,14 @@ export async function resetTwoFactor(_p: ActionState, fd: FormData): Promise<Act
   return { ok: true };
 }
 
-/** Rollen, die sich nur mit zweitem Faktor anmelden dürfen. */
+/** Rollen, die sich nur mit zweitem Faktor anmelden dürfen, und ob er im lokalen Netz entfällt. */
 export async function updateTwoFactorRoles(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole(["ADMIN"]);
   const given = fd.getAll("roles").map(String);
   const totpRoles = assignableRoles("ADMIN").filter((r) => given.includes(r));
-  await prisma.tenant.update({ where: { id: user.tenantId }, data: { totpRoles } });
-  await audit(user, "UPDATE", "Tenant", user.tenantId, `Zwei-Faktor-Anmeldung Pflicht: ${totpRoles.join(", ") || "keine Rolle"}`);
+  const totpSkipLocal = fd.get("skipLocal") === "on";
+  await prisma.tenant.update({ where: { id: user.tenantId }, data: { totpRoles, totpSkipLocal } });
+  await audit(user, "UPDATE", "Tenant", user.tenantId, `Zwei-Faktor-Anmeldung Pflicht: ${totpRoles.join(", ") || "keine Rolle"}${totpSkipLocal ? "; im lokalen Netz nicht verlangt" : ""}`);
   revalidatePath("/", "layout");
   return { ok: true };
 }
