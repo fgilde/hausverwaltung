@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { UserPlus, KeyRound, Pencil, ShieldOff } from "lucide-react";
+import { UserPlus, KeyRound, Pencil, LockOpen, ShieldOff } from "lucide-react";
 import { createUser, updateUser, resetPassword } from "@/server/actions/users";
+import { unlockUser } from "@/server/actions/security";
 import { resetTwoFactor } from "@/server/actions/two-factor";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
@@ -20,6 +21,25 @@ export function ResetTwoFactorDialog({ id, name }: { id: string; name: string })
       title={t("reset")}
       action={resetTwoFactor}
       submitLabel={t("resetSubmit")}
+    >
+      <input type="hidden" name="id" value={id} />
+      <p className="text-sm">{name}</p>
+    </CrudDialog>
+  );
+}
+
+export function UnlockUserDialog({ id, name }: { id: string; name: string }) {
+  const t = useTranslations("security");
+  return (
+    <CrudDialog
+      trigger={
+        <Button variant="ghost" size="icon" aria-label={t("unlock")} title={t("unlock")} data-testid="user-unlock">
+          <LockOpen className="size-4" />
+        </Button>
+      }
+      title={t("unlock")}
+      action={unlockUser}
+      submitLabel={t("unlock")}
     >
       <input type="hidden" name="id" value={id} />
       <p className="text-sm">{name}</p>

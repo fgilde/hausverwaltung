@@ -9,11 +9,20 @@ import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser } from "@/lib/s
 import { headers } from "next/headers";
 import { isLocalRequest } from "@/lib/local-network";
 import { passwordVersion, sessionCheck, totpSetupMissing } from "@/lib/session-check";
-import { clientIp, loginBlocked, recordLoginAttempt, recordLoginSuccess } from "@/lib/login-limit";
+import { clientIp, loginWait, recordLoginAttempt, recordLoginSuccess, recordUnknown, totpWait } from "@/lib/login-limit";
+import { isLocked, LOGIN_POLICY_SELECT } from "@/lib/security-config";
+import { countFailure, unknownPolicy, UNLOCKED } from "@/server/login-lock";
 import { checkSecondFactor } from "@/server/totp";
 
-class TooManyAttempts extends CredentialsSignin {
-  code = "rate_limited";
+/** Nach Fehlversuchen: restliche Wartezeit in Sekunden steht im Code */
+class WaitFirst extends CredentialsSignin {
+  constructor(ms: number) {
+    super();
+    this.code = `wait_${Math.ceil(ms / 1000)}`;
+  }
+}
+class AccountLocked extends CredentialsSignin {
+  code = "locked";
 }
 
 /** Passwort stimmt, Code der Authenticator-App fehlt noch bzw. ist falsch (#270) */
@@ -39,20 +48,39 @@ if (passwordLoginEnabled()) providers.push(
       const password = String(creds?.password ?? "");
       if (!email || !password) return null;
       const ip = clientIp(request?.headers);
-      if (loginBlocked(email, ip)) throw new TooManyAttempts();
+      const user = await prisma.user.findUnique({ where: { email }, include: { tenant: { select: { totpSkipLocal: true, ...LOGIN_POLICY_SELECT } } } });
+      const policy = user?.tenant ?? (await unknownPolicy());
+      const wait = loginWait(email, ip, policy);
+      if (wait) throw new WaitFirst(wait);
       recordLoginAttempt(email, ip);
-      const user = await prisma.user.findUnique({ where: { email }, include: { tenant: { select: { totpSkipLocal: true } } } });
       const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-      if (!user || !ok) return null;
-      // Im lokalen Netz reicht je nach Einstellung das Passwort; die Sitzung merkt sich das und gilt dann nur dort
-      const totpSkipped = !!user.totpEnabledAt && user.tenant.totpSkipLocal && isLocalRequest(request?.headers);
-      if (user.totpEnabledAt && !totpSkipped) {
-        const code = String(creds?.code ?? "").trim();
-        if (!code) throw new SecondFactorRequired();
-        const check = await checkSecondFactor(user, code);
-        if (check !== "ok") throw check === "blocked" ? new TooManyAttempts() : new SecondFactorWrong();
+      const local = isLocalRequest(request?.headers);
+      if (!user) {
+        if (policy.loginLockAfter && recordUnknown(email) >= policy.loginLockAfter) throw new AccountLocked();
+        return null;
+      }
+      // Die Verwaltung kann sich aus dem lokalen Netz selbst wieder freischalten; sonst hebt sie die Sperre in der
+      // Benutzerliste auf. Ob das Passwort stimmt, verrät ein gesperrtes Konto nicht.
+      if (isLocked(user, policy) && !(local && ["ADMIN", "VERWALTER"].includes(user.role))) throw new AccountLocked();
+      if (!ok) {
+        if (await countFailure(user, policy)) throw new AccountLocked();
+        return null;
       }
       recordLoginSuccess(email, ip);
+      // Im lokalen Netz reicht je nach Einstellung das Passwort; die Sitzung merkt sich das und gilt dann nur dort
+      const totpSkipped = !!user.totpEnabledAt && user.tenant.totpSkipLocal && local;
+      if (user.totpEnabledAt && !totpSkipped) {
+        const waitCode = totpWait(user.id, policy);
+        if (waitCode) throw new WaitFirst(waitCode);
+        const code = String(creds?.code ?? "").trim();
+        if (!code) throw new SecondFactorRequired();
+        const check = await checkSecondFactor(user, code, policy);
+        if (check !== "ok") {
+          if (await countFailure(user, policy)) throw new AccountLocked();
+          throw new SecondFactorWrong();
+        }
+      }
+      if (user.failedLogins || user.lockedAt) await prisma.user.update({ where: { id: user.id }, data: UNLOCKED });
       return {
         id: user.id,
         email: user.email,
@@ -119,7 +147,7 @@ const next = NextAuth({
       const db = token.sub
         ? await prisma.user.findUnique({
             where: { id: token.sub },
-            select: { role: true, tenantId: true, locale: true, superAdmin: true, passwordHash: true, sessionsRevokedAt: true, totpEnabledAt: true, tenant: { select: { totpRoles: true, totpSkipLocal: true } } },
+            select: { role: true, tenantId: true, locale: true, superAdmin: true, passwordHash: true, sessionsRevokedAt: true, totpEnabledAt: true, tenant: { select: { totpRoles: true, totpSkipLocal: true, sessionMaxDays: true } } },
           })
         : null;
       // Bei Anmeldung und nach eigener Passwortänderung (updateSession) den Passwortstand übernehmen. Ein Update kann

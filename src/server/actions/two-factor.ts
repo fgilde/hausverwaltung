@@ -8,7 +8,8 @@ import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { assignableRoles, requireRole, requireSignedIn } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, otpauthUrl, verifyTotp } from "@/lib/totp";
-import { clearTotpAttempts, recordTotpAttempt, totpBlocked } from "@/lib/login-limit";
+import { clearTotpAttempts, recordTotpAttempt, totpWait } from "@/lib/login-limit";
+import { LOGIN_POLICY_SELECT } from "@/lib/security-config";
 import { checkSecondFactor } from "@/server/totp";
 import type { ActionState } from "@/lib/schemas";
 
@@ -34,8 +35,8 @@ export async function startTwoFactor(): Promise<TwoFactorSetup> {
 
 async function account(fd: FormData) {
   const session = await requireSignedIn();
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: session.id } });
-  if (totpBlocked(user.id)) return { session, user, error: "blocked" as const };
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: session.id }, include: { tenant: { select: LOGIN_POLICY_SELECT } } });
+  if (totpWait(user.id, user.tenant)) return { session, user, error: "blocked" as const };
   if (!(await bcrypt.compare(String(fd.get("password") ?? ""), user.passwordHash))) {
     recordTotpAttempt(user.id);
     return { session, user, error: "password" as const };
@@ -78,7 +79,7 @@ export async function enableTwoFactor(_p: TwoFactorState, fd: FormData): Promise
 export async function disableTwoFactor(_p: TwoFactorState, fd: FormData): Promise<TwoFactorState> {
   const { session, user, error } = await account(fd);
   if (error) return { error };
-  const check = await checkSecondFactor(user, String(fd.get("code") ?? ""));
+  const check = await checkSecondFactor(user, String(fd.get("code") ?? ""), user.tenant);
   if (check !== "ok") return { error: check === "blocked" ? "blocked" : "code" };
   await prisma.user.update({ where: { id: user.id }, data: CLEARED });
   await audit(session, "UPDATE", "User", user.id, "Zwei-Faktor-Anmeldung ausgeschaltet");
@@ -88,7 +89,7 @@ export async function disableTwoFactor(_p: TwoFactorState, fd: FormData): Promis
 export async function renewRecoveryCodes(_p: TwoFactorState, fd: FormData): Promise<TwoFactorState> {
   const { session, user, error } = await account(fd);
   if (error) return { error };
-  const check = await checkSecondFactor(user, String(fd.get("code") ?? ""));
+  const check = await checkSecondFactor(user, String(fd.get("code") ?? ""), user.tenant);
   if (check !== "ok") return { error: check === "blocked" ? "blocked" : "code" };
   const { codes, hashes } = newCodes(user.id);
   await prisma.user.update({ where: { id: user.id }, data: { totpRecovery: hashes } });

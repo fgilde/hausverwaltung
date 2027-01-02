@@ -37,6 +37,13 @@ describe("sessionCheck", () => {
     expect(sessionCheck(revoked, { ...token, loginAt: loginAt + 2000 })).not.toBeNull();
   });
 
+  it("Anmeldung gilt höchstens so lange wie eingestellt", () => {
+    const limited = { ...row, tenant: { totpRoles: [], sessionMaxDays: 7 } };
+    expect(sessionCheck(limited, token, loginAt + 6 * 86_400_000)).not.toBeNull();
+    expect(sessionCheck(limited, token, loginAt + 7 * 86_400_000)).toBeNull();
+    expect(sessionCheck({ ...limited, tenant: { totpRoles: [], sessionMaxDays: 0 } }, token, loginAt + 999 * 86_400_000)).not.toBeNull();
+  });
+
   it("passwordVersion ist stabil und je Hash verschieden", () => {
     expect(passwordVersion("a")).toBe(passwordVersion("a"));
     expect(passwordVersion("a")).not.toBe(passwordVersion("b"));

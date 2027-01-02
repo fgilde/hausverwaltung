@@ -33,7 +33,7 @@ export function LoginForm({
   const router = useRouter();
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<false | "error" | "rateLimited" | "codeWrong">(false);
+  const [error, setError] = useState<string | false>(false);
   const [loading, setLoading] = useState(false);
   const [ok, setOk] = useState(false);
   const [showPw, setShowPw] = useState(false);
@@ -51,7 +51,11 @@ export function LoginForm({
     const res = await signIn("credentials", { email, password, ...(step === "code" ? { code } : {}), redirect: false });
     if (res?.error) {
       if (res.code === "totp_required") setStep("code");
-      else setError(res.code === "rate_limited" ? "rateLimited" : res.code === "totp_wrong" ? "codeWrong" : "error");
+      else {
+        const wait = Number(/^wait_(\d+)$/.exec(res.code ?? "")?.[1]);
+        setError(wait ? (wait > 90 ? t("waitMinutes", { n: Math.ceil(wait / 60) }) : t("waitSeconds", { n: wait }))
+          : res.code === "locked" ? t("locked") : res.code === "totp_wrong" ? t("codeWrong") : t("error"));
+      }
       setCode("");
       setLoading(false);
     } else {
@@ -72,7 +76,7 @@ export function LoginForm({
               <Label htmlFor="code">{t("code")}</Label>
               <Input id="code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" maxLength={20} required autoFocus />
             </div>
-            {error && <p className="text-sm text-destructive" role="alert">{t(error)}</p>}
+            {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
             <Button type="submit" className="w-full" disabled={loading}>
               {loading && <Loader2 className="size-4 animate-spin" />}
               {t("submit")}
@@ -108,7 +112,7 @@ export function LoginForm({
                 </button>
               </div>
             </div>
-            {error && <p className="text-sm text-destructive">{t(error)}</p>}
+            {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
             <Button type="submit" className="w-full" disabled={loading}>
               {loading && <Loader2 className="size-4 animate-spin" />}
               {t("submit")}
