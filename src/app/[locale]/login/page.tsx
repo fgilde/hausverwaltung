@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { Check, Building2, ShieldCheck } from "lucide-react";
-import { auth } from "@/auth";
+import { signedInSession } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { needsSetup } from "@/lib/setup";
 import { listBackgroundVideos } from "@/lib/videos";
@@ -17,10 +17,10 @@ export default async function LoginPage({
 }) {
   if (await needsSetup()) redirect("/setup");
   const sp = await searchParams;
-  const session = await auth();
+  const session = await signedInSession();
   // Ziel nach der Anmeldung (z. B. Datenübernahme nach der Einrichtung): nur Pfade dieser App
   const next = sp.next && /^\/(?![/\\])/.test(sp.next) ? sp.next : undefined;
-  if (session?.user) redirect(next ?? "/");
+  if (session?.user) redirect(session.user.totpSetup ? "/two-factor" : next ?? "/");
   const t = await getTranslations();
 
   const tenant = await prisma.tenant.findFirst({

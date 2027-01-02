@@ -6,7 +6,7 @@ const db = vi.hoisted(() => ({ tenant: { updateMany: vi.fn(), findUnique: vi.fn(
 const session = vi.hoisted(() => ({ current: null as null | { user: Record<string, unknown> } }));
 const audit = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
-vi.mock("@/auth", () => ({ auth: async () => session.current }));
+vi.mock("@/auth", () => ({ auth: async () => session.current, signedInSession: async () => session.current }));
 vi.mock("@/lib/acting-tenant", () => ({ ACTING_TENANT_COOKIE: "acting", actingTenantId: async (u: { tenantId: string }) => u.tenantId }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {

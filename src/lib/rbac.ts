@@ -1,7 +1,8 @@
 import type { UserRole } from "@prisma/client";
+import type { Session } from "next-auth";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { auth, signedInSession } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { prisma } from "@/lib/prisma";
 
@@ -36,8 +37,18 @@ export type SessionUser = {
 /** Server-Guard: liefert den User oder leitet zum Login. */
 export async function requireUser(): Promise<SessionUser> {
   const session = await auth();
+  if (!session?.user) redirect((await signedInSession())?.user?.totpSetup ? "/two-factor" : "/login");
+  return toSessionUser(session.user);
+}
+
+/** Angemeldet, auch wenn die vorgeschriebene Zwei-Faktor-Anmeldung noch fehlt: nur zum Einrichten (#270). */
+export async function requireSignedIn(): Promise<SessionUser & { totpSetup: boolean }> {
+  const session = await signedInSession();
   if (!session?.user) redirect("/login");
-  const u = session.user;
+  return { ...(await toSessionUser(session.user)), totpSetup: !!session.user.totpSetup };
+}
+
+async function toSessionUser(u: Session["user"]): Promise<SessionUser> {
   const tenantId = await actingTenantId(u);
   // Veraltete Sitzung: abmelden und mit Hinweis zum Login (statt Serverfehler)
   if (!(await sessionStillValid(u.id, tenantId))) redirect("/api/session/reset");
