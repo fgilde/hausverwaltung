@@ -1,3 +1,4 @@
+import { trackDownload } from "@/server/security-alerts";
 import { supportsEuroExports } from "@/lib/currency";
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
@@ -10,6 +11,7 @@ export async function GET() {
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
   if (!roleAllows(session.user.role, ["VERWALTER", "BUCHHALTUNG"]))
     return new Response("Forbidden", { status: 403 });
+  await trackDownload(session.user, "export", "sepa");
 
   const tenantId = (await actingTenantId(session.user));
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });

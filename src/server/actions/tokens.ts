@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { generateToken } from "@/lib/api-auth";
 import { audit } from "@/lib/audit";
+import { securityAlert } from "@/server/security-alerts";
 import type { ActionState } from "@/lib/schemas";
 
 export type TokenState = ActionState & { token?: string };
@@ -39,6 +40,7 @@ export async function createApiToken(_p: TokenState, fd: FormData): Promise<Toke
     data: { tenantId: user.tenantId, userId: targetId, name: r.data.name, tokenHash: hash, prefix },
   });
   await audit(user, "CREATE", "ApiToken", targetId, r.data.name);
+  await securityAlert(user.tenantId, targetId, { title: "Neuer API-Token", body: `„${r.data.name}“, angelegt von ${user.name ?? user.email ?? "Benutzer"}`, link: "/settings?tab=integration" });
   revalidatePath("/", "layout");
   return { ok: true, token: raw };
 }

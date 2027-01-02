@@ -10,7 +10,7 @@ describe("waitAfter", () => {
 describe("parseSecurityConfig", () => {
   const ok: Record<string, string> = Object.fromEntries(SECURITY_KEYS.map((k) => [k, String(SECURITY_FIELDS[k].def)]));
   it("nimmt die Standardwerte an", () => expect(parseSecurityConfig((k) => ok[k])).toHaveProperty("data.loginFreeAttempts", 3));
-  it.each([["passwordMinLength", "6"], ["loginWaitSeconds", "0"], ["loginFreeAttempts", ""], ["loginWaitMaxMinutes", "1.5"], ["sessionMaxDays", "-1"], ["loginLockAfter", "1e1"]])("%s = %s abgelehnt", (key, value) => {
+  it.each([["passwordMinLength", "6"], ["loginWaitSeconds", "0"], ["loginFreeAttempts", ""], ["alertExports", "1.5"], ["sessionMaxDays", "-1"], ["loginLockAfter", "1e1"]])("%s = %s abgelehnt", (key, value) => {
     expect(parseSecurityConfig((k) => ({ ...ok, [key]: value })[k])).toEqual({ invalid: key });
   });
 });

@@ -8,6 +8,8 @@ export const SECURITY_FIELDS = {
   loginLockAfter: { def: 0, min: 0, max: 50 },
   sessionMaxDays: { def: 0, min: 0, max: 365 },
   passwordMinLength: { def: MIN_PASSWORD_LENGTH, min: MIN_PASSWORD_LENGTH, max: 64 },
+  alertDocuments: { def: 200, min: 10, max: 10_000 },
+  alertExports: { def: 15, min: 1, max: 1000 },
 } as const;
 
 export type SecurityField = keyof typeof SECURITY_FIELDS;

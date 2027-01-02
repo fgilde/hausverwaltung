@@ -6,6 +6,7 @@ const session = vi.hoisted(() => ({ role: "MIETER" as UserRole }));
 const findMany = vi.hoisted(() => vi.fn(async () => []));
 
 vi.mock("@/auth", () => ({ auth: async () => ({ user: { tenantId: "house", role: session.role } }) }));
+vi.mock("@/server/security-alerts", () => ({ trackDownload: vi.fn() }));
 vi.mock("@/lib/acting-tenant", () => ({ actingTenantId: async () => "house" }));
 vi.mock("@/lib/tenant-currency", () => ({ getTenantCurrency: async () => "EUR" }));
 vi.mock("@/lib/prisma", () => ({

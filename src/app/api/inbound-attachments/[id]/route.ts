@@ -1,3 +1,4 @@
+import { trackDownload } from "@/server/security-alerts";
 import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const { id } = await params;
   const tenantId = await actingTenantId(session.user);
+  await trackDownload(session.user, "document", id);
   const att = await prisma.inboundEmailAttachment.findFirst({ where: { id, inboundEmail: { tenantId } } });
   if (!att) return new Response("Not found", { status: 404 });
 

@@ -1,3 +1,4 @@
+import { trackDownload } from "@/server/security-alerts";
 import path from "node:path";
 import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
@@ -26,6 +27,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const doc = await prisma.document.findFirst({ where });
   if (!doc) return new Response("Not found", { status: 404 });
+  await trackDownload(session.user, "document", doc.id);
 
   const buf = await readFile(doc.storageKey);
   // Dateiendung bewahren: fehlt sie im Anzeigenamen, aus dem Storage-Key ergänzen.

@@ -217,13 +217,15 @@ model Tenant {
   // Im lokalen Netz reicht das Passwort; von außen bleibt der zweite Faktor nötig
   totpSkipLocal         Boolean @default(false)
   // Einstellungen → Sicherheit (src/lib/security-config.ts): Wartezeit und Sperre bei Fehlversuchen (0 = aus),
-  // Anmeldung gilt höchstens so viele Tage (0 = unbegrenzt), Passwortlänge
+  // Anmeldung gilt höchstens so viele Tage (0 = unbegrenzt), Passwortlänge, Warnschwellen für Abrufe
   loginFreeAttempts     Int     @default(3)
   loginWaitSeconds      Int     @default(10)
   loginWaitMaxMinutes   Int     @default(10)
   loginLockAfter        Int     @default(0)
   sessionMaxDays        Int     @default(0)
   passwordMinLength     Int     @default(10)
+  alertDocuments        Int     @default(200)
+  alertExports          Int     @default(15)
   // Begrüßung in Briefen und Mails (#170): NEUTRAL | FORMAL | PERSONAL | CUSTOM (null = NEUTRAL);
   // greetingCustom = eigene Form mit {anrede}, {vorname}, {nachname}
   greetingStyle         String?

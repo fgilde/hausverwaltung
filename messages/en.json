@@ -317,7 +317,7 @@
   },
   "security": {
     "tab": "Security",
-    "title": "Sign-in",
+    "title": "Sign-in and alerts",
     "failures": "Failed sign-ins",
     "loginFreeAttempts": "Attempts without waiting",
     "loginWaitSeconds": "First wait (seconds)",
@@ -329,6 +329,9 @@
     "sessionMaxDays": "Sign in again after",
     "days": "{n, plural, one {# day} other {# days}}",
     "passwordMinLength": "Minimum password length",
+    "alerts": "Alert on many downloads",
+    "alertDocuments": "Documents in 15 minutes",
+    "alertExports": "Exports in one hour",
     "invalid": "{field}: {min} to {max}",
     "unlock": "Unlock",
     "lockedBadge": "Locked"
@@ -1702,6 +1705,8 @@
     "kindHint_INBOUND_EMAIL": "New mails in the inbox (IMAP fetch)",
     "kind_TICKET_REPORTER": "Tenants about their reports",
     "kindHint_TICKET_REPORTER": "Reporters get status changes, contractor visits and messages from the management by email",
+    "kind_SECURITY": "Security alerts",
+    "kindHint_SECURITY": "Sign-in on a new device, many failed attempts, new API token, unusually many downloads; to admins and the affected user",
     "kind_RENT_CHANGED": "Renters before a graduated rent step",
     "kindHint_RENT_CHANGED": "Renters get an email with the new amount 14 days before a rent step (adjust the standing order, or a note on the direct debit)"
   },

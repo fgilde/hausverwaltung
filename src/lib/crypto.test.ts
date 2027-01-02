@@ -37,3 +37,17 @@ describe("encryptSecret/decryptSecret", () => {
     }
   });
 });
+
+describe("Zugangsdaten des Mandanten", () => {
+  it("verschlüsselt, liest Altbestand im Klartext, nicht doppelt", async () => {
+    const { isSealed, openSecret, sealSecret } = await import("./crypto");
+    const s = sealSecret("geheim");
+    expect(s).not.toContain("geheim");
+    expect(sealSecret(s)).toBe(s);
+    expect(openSecret(s)).toBe("geheim");
+    expect(openSecret("klartext")).toBe("klartext");
+    expect(openSecret(null)).toBeNull();
+    expect(isSealed("v1:kurz")).toBe(false);
+    expect(isSealed(sealSecret("x"))).toBe(true);
+  });
+});

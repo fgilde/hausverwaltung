@@ -1,3 +1,4 @@
+import { trackDownload } from "@/server/security-alerts";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { supportsEuroExports } from "@/lib/currency";
 import { auth } from "@/auth";
@@ -11,6 +12,7 @@ export async function GET() {
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
   if (!roleAllows(session.user.role, ["VERWALTER", "BUCHHALTUNG"]))
     return new Response("Forbidden", { status: 403 });
+  await trackDownload(session.user, "export", "datev");
 
   const tenantId = await actingTenantId(session.user);
   if (!supportsEuroExports(await getTenantCurrency(tenantId))) {

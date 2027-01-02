@@ -31,6 +31,20 @@ const nextConfig: NextConfig = {
   // `next dev` über das Netzwerk (z. B. http://192.168.1.10:3000): Hosts/IPs kommagetrennt in
   // ALLOWED_DEV_ORIGINS, sonst blockiert Next.js die Dev-Ressourcen und die Seite bleibt ohne JS.
   allowedDevOrigins: (process.env.ALLOWED_DEV_ORIGINS ?? "").split(",").map((h) => h.trim()).filter(Boolean),
+  poweredByHeader: false,
+  // Kein Content-Security-Policy hier: Dokumente setzen ihre eigene (sandbox), die nicht überschrieben werden darf.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   // Kommunikationsbereich hieß früher /email (#68); alte Links/Lesezeichen weiterleiten.
   async redirects() {
     return [

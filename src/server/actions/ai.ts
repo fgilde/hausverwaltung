@@ -1,5 +1,6 @@
 "use server";
 
+import { openSecret } from "@/lib/crypto";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 
 import { prisma } from "@/lib/prisma";
@@ -67,7 +68,7 @@ export async function askAssistantAction(_prev: AssistantState, fd: FormData): P
     select: { aiProvider: true, aiBaseUrl: true, aiApiKey: true, aiModel: true, currency: true },
   });
   const ctx = { ...portfolio, waehrung: tenant?.currency ?? "EUR" };
-  const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: tenant?.aiApiKey, model: tenant?.aiModel };
+  const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: openSecret(tenant?.aiApiKey), model: tenant?.aiModel };
   const configured = isAiConfigured(aiCfg);
 
   if (!configured) {
@@ -98,7 +99,7 @@ export async function explainStatement(_p: AssistantState, fd: FormData): Promis
 
   const st = await computeStatement(user.tenantId, propertyId, year);
   const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { aiProvider: true, aiBaseUrl: true, aiApiKey: true, aiModel: true, currency: true } });
-  const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: tenant?.aiApiKey, model: tenant?.aiModel };
+  const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: openSecret(tenant?.aiApiKey), model: tenant?.aiModel };
 
   const ctx = {
     objekt: st.property?.name,

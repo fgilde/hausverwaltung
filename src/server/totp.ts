@@ -2,17 +2,17 @@ import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decryptSecret } from "@/lib/crypto";
 import { hashRecoveryCode, verifyTotp } from "@/lib/totp";
-import { clearTotpAttempts, recordTotpAttempt, totpWait } from "@/lib/login-limit";
+import { clearTotpAttempts, recordTotpAttempt, totpWait, WARN_AT } from "@/lib/login-limit";
 import type { LoginPolicy } from "@/lib/security-config";
 
-export type SecondFactor = "ok" | "wrong" | "blocked";
+export type SecondFactor = "ok" | "wrong" | "warn" | "blocked";
 type Row = Pick<User, "id" | "totpSecretEnc" | "totpLastStep" | "totpRecovery">;
 
-/** Code der App oder Notfallcode prüfen und verbrauchen. Die Begrenzung gilt je Konto über alle Adressen. */
+/** Code der App oder Notfallcode prüfen und verbrauchen. „warn“: falsch, zum zehnten Mal in Folge. Die Begrenzung gilt je Konto über alle Adressen. */
 export async function checkSecondFactor(user: Row, code: string, policy: LoginPolicy): Promise<SecondFactor> {
   if (totpWait(user.id, policy)) return "blocked";
-  recordTotpAttempt(user.id);
-  if (!(await consume(user, code.trim()))) return "wrong";
+  const tries = recordTotpAttempt(user.id);
+  if (!(await consume(user, code.trim()))) return tries === WARN_AT ? "warn" : "wrong";
   clearTotpAttempts(user.id);
   return "ok";
 }

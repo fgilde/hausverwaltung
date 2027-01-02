@@ -1,3 +1,4 @@
+import { trackDownload } from "@/server/security-alerts";
 import { authenticateBearer, unauthorized } from "@/lib/api-auth";
 import { actorOf } from "@/lib/api-write";
 import { audit } from "@/lib/audit";
@@ -12,6 +13,7 @@ export async function GET(req: Request, { params }: Ctx) {
   if (!p) return unauthorized();
   const f = await documentFile(p.tenantId, (await params).id);
   if (!f) return notFound();
+  await trackDownload({ id: p.userId, tenantId: p.tenantId, name: p.name }, "document", (await params).id);
   const ascii = f.filename.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
   return new Response(new Uint8Array(f.data), {
     headers: {

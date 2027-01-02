@@ -14,7 +14,7 @@ const SELECT = "h-8 w-full rounded-lg border border-input bg-background px-2.5 t
 const LOCK = [0, 5, 10, 15, 20, 50];
 const DAYS = [0, 1, 7, 14, 30, 90, 365];
 
-/** Anmeldung und Passwörter des Mandanten (#270). */
+/** Anmeldung, Passwörter und Warnschwellen des Mandanten (#270). */
 export function SecurityConfig({ config }: { config: Config }) {
   const t = useTranslations("security");
   const ts = useTranslations("settings");
@@ -58,6 +58,10 @@ export function SecurityConfig({ config }: { config: Config }) {
           {group(t("access"), <>
             {select("sessionMaxDays", DAYS, (n) => (n ? t("days", { n }) : t("never")))}
             {number("passwordMinLength")}
+          </>)}
+          {group(t("alerts"), <>
+            {number("alertDocuments")}
+            {number("alertExports")}
           </>)}
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={pending} data-testid="security-save">{ts("save")}</Button>

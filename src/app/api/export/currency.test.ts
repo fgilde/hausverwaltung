@@ -6,6 +6,7 @@ const db = vi.hoisted(() => ({
   mandate: vi.fn(),
 }));
 vi.mock("@/auth", () => ({ auth: async () => ({ user: { tenantId: "house", role: "VERWALTER" } }) }));
+vi.mock("@/server/security-alerts", () => ({ trackDownload: vi.fn() }));
 vi.mock("@/lib/acting-tenant", () => ({ actingTenantId: async () => "house" }));
 vi.mock("@/lib/rbac", () => ({ roleAllows: () => true }));
 vi.mock("@/lib/tenant-currency", () => ({ getTenantCurrency: async () => (await db.tenant()).currency }));

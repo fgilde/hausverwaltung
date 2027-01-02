@@ -317,7 +317,7 @@
   },
   "security": {
     "tab": "Segurança",
-    "title": "Login",
+    "title": "Login e alertas",
     "failures": "Tentativas de login sem sucesso",
     "loginFreeAttempts": "Tentativas sem espera",
     "loginWaitSeconds": "Primeira espera (segundos)",
@@ -329,6 +329,9 @@
     "sessionMaxDays": "Novo login após",
     "days": "{n, plural, one {# dia} other {# dias}}",
     "passwordMinLength": "Tamanho mínimo da senha",
+    "alerts": "Alertar sobre muitos downloads",
+    "alertDocuments": "Documentos em 15 minutos",
+    "alertExports": "Exportações em uma hora",
     "invalid": "{field}: {min} a {max}",
     "unlock": "Desbloquear",
     "lockedBadge": "Bloqueado"
@@ -1702,6 +1705,8 @@
     "kindHint_INBOUND_EMAIL": "Novos e-mails na caixa de entrada (IMAP)",
     "kind_TICKET_REPORTER": "Inquilinos sobre seus chamados",
     "kindHint_TICKET_REPORTER": "Quem reportou recebe por e-mail mudanças de status, visitas e mensagens da administração",
+    "kind_SECURITY": "Alertas de segurança",
+    "kindHint_SECURITY": "Login em novo dispositivo, muitas tentativas sem sucesso, novo token de API, volume incomum de downloads; para administradores e o usuário afetado",
     "kind_RENT_CHANGED": "Inquilinos antes de um aumento escalonado",
     "kindHint_RENT_CHANGED": "Os inquilinos recebem um e-mail com o novo valor 14 dias antes do aumento (ajustar a ordem permanente ou aviso sobre o débito automático)"
   },

@@ -9,10 +9,11 @@ import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser } from "@/lib/s
 import { headers } from "next/headers";
 import { isLocalRequest } from "@/lib/local-network";
 import { passwordVersion, sessionCheck, totpSetupMissing } from "@/lib/session-check";
-import { clientIp, loginWait, recordLoginAttempt, recordLoginSuccess, recordUnknown, totpWait } from "@/lib/login-limit";
+import { clientIp, loginWait, recordLoginAttempt, recordLoginSuccess, recordUnknown, totpWait, WARN_AT } from "@/lib/login-limit";
 import { isLocked, LOGIN_POLICY_SELECT } from "@/lib/security-config";
 import { countFailure, unknownPolicy, UNLOCKED } from "@/server/login-lock";
 import { checkSecondFactor } from "@/server/totp";
+import { noticeDevice, noticeFailures } from "@/server/security-alerts";
 
 /** Nach Fehlversuchen: restliche Wartezeit in Sekunden steht im Code */
 class WaitFirst extends CredentialsSignin {
@@ -52,7 +53,7 @@ if (passwordLoginEnabled()) providers.push(
       const policy = user?.tenant ?? (await unknownPolicy());
       const wait = loginWait(email, ip, policy);
       if (wait) throw new WaitFirst(wait);
-      recordLoginAttempt(email, ip);
+      const tries = recordLoginAttempt(email, ip);
       const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
       const local = isLocalRequest(request?.headers);
       if (!user) {
@@ -63,7 +64,9 @@ if (passwordLoginEnabled()) providers.push(
       // Benutzerliste auf. Ob das Passwort stimmt, verrät ein gesperrtes Konto nicht.
       if (isLocked(user, policy) && !(local && ["ADMIN", "VERWALTER"].includes(user.role))) throw new AccountLocked();
       if (!ok) {
-        if (await countFailure(user, policy)) throw new AccountLocked();
+        const locked = await countFailure(user, policy, ip);
+        if (locked) throw new AccountLocked();
+        if (tries === WARN_AT) void noticeFailures(user, "password", ip);
         return null;
       }
       recordLoginSuccess(email, ip);
@@ -76,7 +79,8 @@ if (passwordLoginEnabled()) providers.push(
         if (!code) throw new SecondFactorRequired();
         const check = await checkSecondFactor(user, code, policy);
         if (check !== "ok") {
-          if (await countFailure(user, policy)) throw new AccountLocked();
+          if (await countFailure(user, policy, ip)) throw new AccountLocked();
+          if (check === "warn") void noticeFailures(user, "code", ip);
           throw new SecondFactorWrong();
         }
       }
@@ -103,6 +107,12 @@ const next = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   providers,
+  events: {
+    async signIn({ user }) {
+      const local = user.email ? await prisma.user.findUnique({ where: { email: user.email }, select: { id: true, tenantId: true, name: true } }) : null;
+      if (local) await noticeDevice(local);
+    },
+  },
   callbacks: {
     // SSO meldet nur bestehende Benutzer an (kein Auto-Provisioning).
     async signIn({ user, account }) {

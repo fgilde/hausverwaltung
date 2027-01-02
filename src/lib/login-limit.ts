@@ -7,6 +7,8 @@ import { DEFAULT_LOGIN_POLICY, waitAfter, type LoginPolicy } from "@/lib/securit
 const WINDOW_MS = 15 * 60_000;
 /** So lange zählen Fehlversuche ohne erfolgreiche Anmeldung weiter. */
 const KEEP_MS = 24 * 3_600_000;
+/** Ab so vielen Fehlversuchen in Folge gibt es eine Warnung. */
+export const WARN_AT = 10;
 /** Fehlversuche je Client-IP in 15 Minuten (viele Konten von einer Adresse). */
 export const MAX_PER_IP = 50;
 const MAX_KEYS = 10_000;
