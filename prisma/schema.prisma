@@ -249,6 +249,7 @@ model User {
   calendarTokenHash String?        @unique
   createdAt         DateTime       @default(now())
   dashboardTiles    Json? // gewählte Dashboard-Kacheln in Reihenfolge, null = Standard
+  tableColumns      Json? // ein-/ausgeblendete Tabellenspalten je Tabelle, nur Abweichungen vom Standard
 
   @@index([tenantId])
 }

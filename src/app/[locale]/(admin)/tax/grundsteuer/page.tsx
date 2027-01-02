@@ -40,11 +40,11 @@ export default async function GrundsteuerPage() {
           {properties.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("dashboard.empty")}</p>
           ) : (
-            <DataTable search={false} defaultSort="name:asc">
+            <DataTable name="propertyTax" search={false} defaultSort="name:asc">
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="name">{t("units.property")}</SortHead>
+                  <SortHead fixed col="name">{t("units.property")}</SortHead>
                   <SortHead col="az">{t("grundsteuer.aktenzeichen")}</SortHead>
                   <SortHead col="mess" firstDir="desc" className="text-right">{t("grundsteuer.messbetrag")}</SortHead>
                   <SortHead col="hebe" firstDir="desc" className="text-right">{t("grundsteuer.hebesatz")}</SortHead>
@@ -60,10 +60,10 @@ export default async function GrundsteuerPage() {
                   return (
                     <DataRow key={p.id} sort={{ name: p.name, az: tax?.aktenzeichen ?? null, mess, hebe, year: jahr(mess, hebe) }} search={`${p.name} ${tax?.aktenzeichen ?? ""}`}>
                       <TableCell className="font-medium">{p.name}</TableCell>
-                      <TableCell className="text-muted-foreground">{tax?.aktenzeichen ?? t("common.none")}</TableCell>
-                      <TableCell className="text-right">{mess ? money(mess, locale, currency) : t("common.none")}</TableCell>
-                      <TableCell className="text-right">{hebe ? `${hebe} %` : t("common.none")}</TableCell>
-                      <TableCell className="text-right font-medium">{money(jahr(mess, hebe), locale, currency)}</TableCell>
+                      <TableCell col="az" className="text-muted-foreground">{tax?.aktenzeichen ?? t("common.none")}</TableCell>
+                      <TableCell col="mess" className="text-right">{mess ? money(mess, locale, currency) : t("common.none")}</TableCell>
+                      <TableCell col="hebe" className="text-right">{hebe ? `${hebe} %` : t("common.none")}</TableCell>
+                      <TableCell col="year" className="text-right font-medium">{money(jahr(mess, hebe), locale, currency)}</TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
                           {mess && hebe ? (

@@ -4,6 +4,13 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/** Spaltenauswahl (components/table-columns): Köpfe und Zellen mit `col` erscheinen nur, wenn die Spalte an ist. */
+export interface ColumnsContext {
+  visible: (col: string) => boolean
+  register: (col: string, label: string) => () => void
+}
+export const ColumnsCtx = React.createContext<ColumnsContext | null>(null)
+
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
@@ -65,7 +72,18 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   )
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+function textOf(node: React.ReactNode): string {
+  return React.Children.toArray(node)
+    .map((n) => (typeof n === "string" || typeof n === "number" ? String(n) : React.isValidElement<{ children?: React.ReactNode }>(n) ? textOf(n.props.children) : ""))
+    .join("")
+}
+
+function TableHead({ className, col, ...props }: React.ComponentProps<"th"> & { col?: string }) {
+  const columns = React.useContext(ColumnsCtx)
+  const register = columns?.register
+  const label = col ? textOf(props.children).replace(/\s+/g, " ").trim() : ""
+  React.useEffect(() => (col ? register?.(col, label) : undefined), [register, col, label])
+  if (col && columns && !columns.visible(col)) return null
   return (
     <th
       data-slot="table-head"
@@ -78,7 +96,9 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   )
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+function TableCell({ className, col, ...props }: React.ComponentProps<"td"> & { col?: string }) {
+  const columns = React.useContext(ColumnsCtx)
+  if (col && columns && !columns.visible(col)) return null
   return (
     <td
       data-slot="table-cell"

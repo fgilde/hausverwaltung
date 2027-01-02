@@ -46,7 +46,20 @@
     "deleteFailed": "Não foi possível excluir",
     "actionFailed": "Não foi possível concluir a ação. Tente novamente.",
     "exportCsv": "Exportar CSV",
-    "apply": "Mostrar"
+    "apply": "Mostrar",
+    "columns": "Colunas",
+    "columnsReset": "Padrão"
+  },
+  "extraColumns": {
+    "purchasePrice": "Preço de compra",
+    "purchaseDate": "Data da compra",
+    "created": "Criado em",
+    "nk": "Encargos",
+    "hk": "Aquecimento",
+    "parking": "Vaga de garagem",
+    "other": "Outros componentes",
+    "start": "Início do contrato",
+    "deposit": "Caução"
   },
   "nav": {
     "dashboard": "Painel",

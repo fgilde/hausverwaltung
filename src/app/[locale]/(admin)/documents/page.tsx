@@ -161,11 +161,11 @@ export default async function DocumentsPage({
           ) : (
             // Suche und Filter laufen hier auf dem Server (Volltext #157); die Tabelle sortiert nur.
             // Präfix "list", weil die Seite den Parameter q selbst nutzt.
-            <DataTable id="list" search={false} csvName={t("documents.title")} defaultSort="date:desc">
+            <DataTable name="documents" id="list" search={false} csvName={t("documents.title")} defaultSort="date:desc">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="name">{t("fields.name")}</SortHead>
+                  <SortHead fixed col="name">{t("fields.name")}</SortHead>
                   <SortHead col="cat">{t("documents.category")}</SortHead>
                   <SortHead col="linked">{t("documents.linkedTo")}</SortHead>
                   <SortHead col="size" firstDir="desc" className="text-right">{t("documents.size")}</SortHead>
@@ -207,10 +207,10 @@ export default async function DocumentsPage({
                           </span>
                         )}
                       </TableCell>
-                      <TableCell>{t(`documentCategory.${d.category}`)}</TableCell>
-                      <TableCell className="text-muted-foreground">{linked || t("common.none")}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">{fmtSize(d.size)}</TableCell>
-                      <TableCell>{date(d.createdAt, df)}</TableCell>
+                      <TableCell col="cat">{t(`documentCategory.${d.category}`)}</TableCell>
+                      <TableCell col="linked" className="text-muted-foreground">{linked || t("common.none")}</TableCell>
+                      <TableCell col="size" className="text-right text-muted-foreground">{fmtSize(d.size)}</TableCell>
+                      <TableCell col="date">{date(d.createdAt, df)}</TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
                           <DocumentPreview id={d.id} name={d.name} mime={d.mime} />

@@ -40,12 +40,12 @@ export default async function ZensusPage() {
           {units.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("units.empty")}</p>
           ) : (
-            <DataTable csvName={t("zensus.title")} defaultSort="unit:asc" filters={[{ col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
+            <DataTable name="zensus" csvName={t("zensus.title")} defaultSort="unit:asc" filters={[{ col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
 <Table>
               <TableHeader>
                 <TableRow>
                   <SortHead col="property">{t("units.property")}</SortHead>
-                  <SortHead col="unit">{t("fields.label")}</SortHead>
+                  <SortHead fixed col="unit">{t("fields.label")}</SortHead>
                   <SortHead col="type">{t("fields.type")}</SortHead>
                   <SortHead col="area" firstDir="desc" className="text-right">{t("fields.area")}</SortHead>
                   <SortHead col="rooms" firstDir="desc" className="text-right">{t("fields.rooms")}</SortHead>
@@ -58,13 +58,13 @@ export default async function ZensusPage() {
                   const l = activeLease(u);
                   return (
                     <DataRow key={u.id} sort={{ property: unitSortKey(u.building.property.name, u.label), unit: unitSortKey(u.building.property.name, u.label), type: t(`unitType.${u.type}`), area: Number(u.area), rooms: u.rooms ? Number(u.rooms) : null, rent: l ? Number(l.rentCold) : null, status: l ? 0 : 1 }} search={`${u.building.property.name} ${u.label} ${t(`unitType.${u.type}`)}`} filter={{ status: l ? "occupied" : "vacant" }}>
-                      <TableCell className="text-muted-foreground">{u.building.property.name}</TableCell>
+                      <TableCell col="property" className="text-muted-foreground">{u.building.property.name}</TableCell>
                       <TableCell className="font-medium">{u.label}</TableCell>
-                      <TableCell>{t(`unitType.${u.type}`)}</TableCell>
-                      <TableCell className="text-right">{String(u.area)}</TableCell>
-                      <TableCell className="text-right">{u.rooms ? String(u.rooms) : t("common.none")}</TableCell>
-                      <TableCell className="text-right">{l ? money(Number(l.rentCold), locale, currency) : t("common.none")}</TableCell>
-                      <TableCell>
+                      <TableCell col="type">{t(`unitType.${u.type}`)}</TableCell>
+                      <TableCell col="area" className="text-right">{String(u.area)}</TableCell>
+                      <TableCell col="rooms" className="text-right">{u.rooms ? String(u.rooms) : t("common.none")}</TableCell>
+                      <TableCell col="rent" className="text-right">{l ? money(Number(l.rentCold), locale, currency) : t("common.none")}</TableCell>
+                      <TableCell col="status">
                         {l ? (
                           <Badge variant="secondary">{t("units.occupied")}</Badge>
                         ) : (

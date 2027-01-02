@@ -10,6 +10,7 @@ import { SelectField, TextField } from "@/components/form-fields";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ColumnTable } from "@/components/table-columns";
 import { getDateLocale } from "@/lib/date-locale";
 import { intlLocale, money } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
@@ -176,15 +177,16 @@ export async function WegObligations({ tenantId, propertyId, year, owners, canWr
               : canWrite && owners.length === 0 ? "weg.obligations.assignOwnerFirst" : "weg.obligations.empty")}
           </p>
         ) : (
-          <Table>
+          <ColumnTable name="wegObligations">
+<Table>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("leases.unit")}</TableHead>
-                <TableHead>{t("weg.owners")}</TableHead>
-                <TableHead>{t("weg.obligations.month")}</TableHead>
-                <TableHead>{t("fields.type")}</TableHead>
-                <TableHead>{t("weg.obligations.dueDate")}</TableHead>
-                <TableHead className="text-right">{t("weg.obligations.amount")}</TableHead>
+                <TableHead col="owner">{t("weg.owners")}</TableHead>
+                <TableHead col="month">{t("weg.obligations.month")}</TableHead>
+                <TableHead col="type">{t("fields.type")}</TableHead>
+                <TableHead col="due">{t("weg.obligations.dueDate")}</TableHead>
+                <TableHead col="amount" className="text-right">{t("weg.obligations.amount")}</TableHead>
                 {canWrite && <TableHead><span className="sr-only">{t("common.actions")}</span></TableHead>}
               </TableRow>
             </TableHeader>
@@ -192,11 +194,11 @@ export async function WegObligations({ tenantId, propertyId, year, owners, canWr
               {entries.map((entry) => (
                 <TableRow key={entry.id}>
                   <TableCell className="font-medium">{entry.unitLabel}</TableCell>
-                  <TableCell>{entry.ownerName}</TableCell>
-                  <TableCell>{monthFormat.format(entry.period)}</TableCell>
-                  <TableCell>{t(`weg.obligations.${entry.type}`)}</TableCell>
-                  <TableCell>{dateLocale === "iso" ? iso(entry.dueDate) : dueFormat.format(entry.dueDate)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{money(entry.amount.toString(), locale, currency)}</TableCell>
+                  <TableCell col="owner">{entry.ownerName}</TableCell>
+                  <TableCell col="month">{monthFormat.format(entry.period)}</TableCell>
+                  <TableCell col="type">{t(`weg.obligations.${entry.type}`)}</TableCell>
+                  <TableCell col="due">{dateLocale === "iso" ? iso(entry.dueDate) : dueFormat.format(entry.dueDate)}</TableCell>
+                  <TableCell col="amount" className="text-right tabular-nums">{money(entry.amount.toString(), locale, currency)}</TableCell>
                   {canWrite && (
                     <TableCell>
                       <div className="flex justify-end">
@@ -209,6 +211,7 @@ export async function WegObligations({ tenantId, propertyId, year, owners, canWr
               ))}
             </TableBody>
           </Table>
+</ColumnTable>
         )}
         <Pager page={page} pages={pages} href={href} nativeNavigation />
       </CardContent>

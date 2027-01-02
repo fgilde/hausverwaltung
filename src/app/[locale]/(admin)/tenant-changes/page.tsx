@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ColumnTable } from "@/components/table-columns";
 import { StartChangeDialog } from "@/components/tenant-change";
 
 const fullName = (p: { firstName: string; lastName: string }) =>
@@ -112,21 +113,22 @@ export default async function TenantChangesPage() {
               {t("tenantChange.empty")}
             </p>
           ) : (
-            <Table>
+            <ColumnTable name="tenantChanges">
+<Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("tenantChange.unit")}</TableHead>
-                  <TableHead>{t("tenantChange.oldTenant")}</TableHead>
-                  <TableHead>{t("tenantChange.moveOut")}</TableHead>
-                  <TableHead>{t("tenantChange.newTenant")}</TableHead>
-                  <TableHead>{t("tenantChange.phase")}</TableHead>
-                  <TableHead className="text-right">
+                  <TableHead col="old">{t("tenantChange.oldTenant")}</TableHead>
+                  <TableHead col="moveOut">{t("tenantChange.moveOut")}</TableHead>
+                  <TableHead col="new">{t("tenantChange.newTenant")}</TableHead>
+                  <TableHead col="phase">{t("tenantChange.phase")}</TableHead>
+                  <TableHead col="open" className="text-right">
                     {t("tenantChange.openItems")}
                   </TableHead>
-                  <TableHead className="text-right">
+                  <TableHead col="vacancy" className="text-right">
                     {t("tenantChange.vacancy")}
                   </TableHead>
-                  <TableHead className="text-right">
+                  <TableHead col="lost" className="text-right">
                     {t("tenantChange.lostRent")}
                   </TableHead>
                 </TableRow>
@@ -152,15 +154,15 @@ export default async function TenantChangesPage() {
                           {c.unit.building.property.name} · {c.unit.label}
                         </Link>
                       </TableCell>
-                      <TableCell>
+                      <TableCell col="old">
                         {c.oldLease?.renters
                           .map((r) => fullName(r.person))
                           .join(", ") ?? "–"}
                       </TableCell>
-                      <TableCell>
+                      <TableCell col="moveOut">
                         {c.moveOut ? date(c.moveOut, df) : "–"}
                       </TableCell>
-                      <TableCell>
+                      <TableCell col="new">
                         {c.newLease?.renters
                           .map((r) => fullName(r.person))
                           .join(", ") ?? (
@@ -169,7 +171,7 @@ export default async function TenantChangesPage() {
                           </span>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell col="phase">
                         {c.closedAt ? (
                           <Badge variant="outline">
                             {t("tenantChange.closed")}
@@ -184,7 +186,7 @@ export default async function TenantChangesPage() {
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell col="open" className="text-right">
                         {open.length}
                         {overdue > 0 && (
                           <span className="ml-1 text-destructive">
@@ -192,8 +194,8 @@ export default async function TenantChangesPage() {
                           </span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">{days}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell col="vacancy" className="text-right">{days}</TableCell>
+                      <TableCell col="lost" className="text-right">
                         {c.oldLease && days
                           ? money(
                               lostRent(Number(c.oldLease.rentCold), days),
@@ -207,6 +209,7 @@ export default async function TenantChangesPage() {
                 })}
               </TableBody>
             </Table>
+</ColumnTable>
           )}
         </CardContent>
       </Card>

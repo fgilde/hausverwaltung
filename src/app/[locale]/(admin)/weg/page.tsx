@@ -185,11 +185,11 @@ export default async function WegPage({
           {owners.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("weg.noOwners")}</p>
           ) : (
-            <DataTable id="owners" csvName={t("weg.owners")} defaultSort="unit:asc">
+            <DataTable name="wegOwners" id="owners" csvName={t("weg.owners")} defaultSort="unit:asc">
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="owner">{t("weg.owners")}</SortHead>
+                  <SortHead fixed col="owner">{t("weg.owners")}</SortHead>
                   <SortHead col="unit">{t("leases.unit")}</SortHead>
                   {subcommunities.length > 0 && <SortHead col="sub">{t("weg.subcommunity")}</SortHead>}
                   <SortHead col="mea" firstDir="desc" className="text-right">MEA</SortHead>
@@ -204,15 +204,15 @@ export default async function WegPage({
                     <TableCell className="font-medium">
                       {o.person.firstName} {o.person.lastName}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{o.unit.label}</TableCell>
+                    <TableCell col="unit" className="text-muted-foreground">{o.unit.label}</TableCell>
                     {subcommunities.length > 0 && (
-                      <TableCell className="text-muted-foreground">
+                      <TableCell col="sub" className="text-muted-foreground">
                         {o.unit.subcommunityId ? subName.get(o.unit.subcommunityId) : "—"}
                       </TableCell>
                     )}
-                    <TableCell className="text-right">{decimal(o.unit.mea, locale)}</TableCell>
-                    <TableCell className="text-right">{decimal(o.share, locale)}‰</TableCell>
-                    <TableCell className="text-right">{money(o.line.hausgeld / 12, locale, currency)}</TableCell>
+                    <TableCell col="mea" className="text-right">{decimal(o.unit.mea, locale)}</TableCell>
+                    <TableCell col="share" className="text-right">{decimal(o.share, locale)}‰</TableCell>
+                    <TableCell col="hausgeld" className="text-right">{money(o.line.hausgeld / 12, locale, currency)}</TableCell>
                     <TableCell>
                       <div className="flex justify-end">
                         <DeleteButton action={deleteOwner} id={o.id} />
@@ -278,11 +278,11 @@ export default async function WegPage({
         </CardHeader>
         <CardContent className="space-y-4 p-0">
           {costs.length > 0 && (
-            <DataTable id="costs" defaultSort="item:asc">
+            <DataTable name="wegCosts" id="costs" defaultSort="item:asc">
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="item">{t("weg.costItem")}</SortHead>
+                  <SortHead fixed col="item">{t("weg.costItem")}</SortHead>
                   <SortHead col="scope">{t("weg.scope")}</SortHead>
                   <SortHead col="method">{t("statements.method")}</SortHead>
                   <SortHead col="amount" firstDir="desc" className="text-right">{t("fields.amount")}</SortHead>
@@ -296,15 +296,15 @@ export default async function WegPage({
                       {t(`costType.${c.type}`)}
                       {c.note && <span className="font-normal text-muted-foreground"> · {c.note}</span>}
                     </TableCell>
-                    <TableCell>
+                    <TableCell col="scope">
                       <Badge variant={c.subcommunityId ? "outline" : "secondary"}>{scopeLabel(c.subcommunityId)}</Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell col="method" className="text-muted-foreground">
                       {t(`allocationMethod.${c.method}`)}
                       {c.buildingId && <> · {t("statements.onlyBuilding", { name: buildingName.get(c.buildingId) ?? "?" })}</>}
                       {c.unitTypes.length > 0 && <> · {c.unitTypes.map((u) => t(`unitType.${u}`)).join(", ")}</>}
                     </TableCell>
-                    <TableCell className="text-right">{money(Number(c.amount), locale, currency)}</TableCell>
+                    <TableCell col="amount" className="text-right">{money(Number(c.amount), locale, currency)}</TableCell>
                     <TableCell>
                       <div className="flex justify-end">
                         <LinkedDocs link={`cost:${c.id}`} count={c._count.documents} preset={{ propertyId, category: "RECHNUNG" }} />
@@ -331,11 +331,11 @@ export default async function WegPage({
           {owners.length === 0 || actualTotal === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("weg.noActual")}</p>
           ) : (
-            <DataTable id="actual" csvName={t("weg.title")} defaultSort="unit:asc">
+            <DataTable name="wegActual" id="actual" csvName={t("weg.title")} defaultSort="unit:asc">
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="owner">{t("weg.owners")}</SortHead>
+                  <SortHead fixed col="owner">{t("weg.owners")}</SortHead>
                   <SortHead col="unit">{t("leases.unit")}</SortHead>
                   <SortHead col="allocated" firstDir="desc" className="text-right">{t("statements.allocated")}</SortHead>
                   <SortHead col="hausgeld" firstDir="desc" className="text-right">{t("weg.yearlyHausgeld")}</SortHead>
@@ -348,10 +348,10 @@ export default async function WegPage({
                     <TableCell className="font-medium">
                       {o.person.firstName} {o.person.lastName}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{o.unit.label}</TableCell>
-                    <TableCell className="text-right">{money(o.line.allocated, locale, currency)}</TableCell>
-                    <TableCell className="text-right">{money(o.line.hausgeld, locale, currency)}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell col="unit" className="text-muted-foreground">{o.unit.label}</TableCell>
+                    <TableCell col="allocated" className="text-right">{money(o.line.allocated, locale, currency)}</TableCell>
+                    <TableCell col="hausgeld" className="text-right">{money(o.line.hausgeld, locale, currency)}</TableCell>
+                    <TableCell col="balance" className="text-right">
                       <Badge variant={o.line.balance >= 0 ? "secondary" : "destructive"}>
                         {money(o.line.balance, locale, currency)}
                       </Badge>
@@ -361,10 +361,10 @@ export default async function WegPage({
                 {unassigned.map((x) => (
                   <TableRow key={x.unit.id} className="text-muted-foreground">
                     <TableCell>{t("weg.noOwnerUnit")}</TableCell>
-                    <TableCell>{unitById.get(x.unit.id)?.label}</TableCell>
-                    <TableCell className="text-right">{money(x.allocated, locale, currency)}</TableCell>
-                    <TableCell className="text-right">{money(x.hausgeld, locale, currency)}</TableCell>
-                    <TableCell />
+                    <TableCell col="unit">{unitById.get(x.unit.id)?.label}</TableCell>
+                    <TableCell col="allocated" className="text-right">{money(x.allocated, locale, currency)}</TableCell>
+                    <TableCell col="hausgeld" className="text-right">{money(x.hausgeld, locale, currency)}</TableCell>
+                    <TableCell col="balance" />
                   </TableRow>
                 ))}
               </DataBody>

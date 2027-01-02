@@ -1,6 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { recurringComponentAmountAt, rentColdAt } from "@/lib/rent-components";
+import { componentPartsAt, recurringComponentAmountAt, rentColdAt } from "@/lib/rent-components";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Download } from "lucide-react";
@@ -14,6 +14,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { LeaseDialog } from "@/components/lease-dialogs";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { unitSortKey } from "@/lib/data-table";
+import { extraColumns, customColumns } from "@/components/extra-columns";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteLease } from "@/server/actions/leases";
 
@@ -32,6 +33,8 @@ export default async function LeasesPage() {
         renters: { include: { person: true } },
         components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
         adjustments: { select: { type: true, effectiveDate: true, newRentCold: true, applied: true, status: true } },
+        occupancies: { where: { validFrom: { lte: new Date() } }, orderBy: { validFrom: "desc" }, take: 1, select: { persons: true } },
+        deposit: { select: { amount: true } },
       },
       orderBy: { startDate: "desc" },
     }),
@@ -66,6 +69,23 @@ export default async function LeasesPage() {
   const cold = (l: (typeof leases)[number]) => rentColdAt(l.rentCold, l.adjustments, now);
   const extra = (l: (typeof leases)[number]) => recurringComponentAmountAt(l.components, now);
   const warm = (l: (typeof leases)[number]) => cold(l) + extra(l);
+  // Zusatzspalten, über die Spaltenauswahl einblendbar
+  const fmt = { locale, currency, df };
+  type Row = (typeof leases)[number];
+  const parts = extraColumns<Row>((["nk", "hk", "parking", "other"] as const).map((k) => ({
+    col: k, label: t(`extraColumns.${k}`), kind: "money", value: (l) => componentPartsAt(l.components, now)[k],
+  })), fmt);
+  const more = extraColumns<Row>([
+    { col: "building", label: t("units.building"), kind: "text", value: (l) => l.unit.building.name },
+    { col: "area", label: t("fields.area"), kind: "number", value: (l) => Number(l.unit.area) },
+    { col: "rooms", label: t("fields.rooms"), kind: "number", value: (l) => (l.unit.rooms ? Number(l.unit.rooms) : null) },
+    { col: "sqm", label: t("units.rentPerSqm"), kind: "money", value: (l) => (Number(l.unit.area) > 0 ? cold(l) / Number(l.unit.area) : null) },
+    { col: "persons", label: t("leases.personCount"), kind: "number", value: (l) => l.occupancies[0]?.persons ?? l.personCount },
+    { col: "notice", label: t("leases.noticePeriod"), kind: "number", value: (l) => l.noticePeriodM },
+    { col: "reference", label: t("leases.paymentReference"), kind: "text", value: (l) => l.paymentReference },
+    { col: "deposit", label: t("extraColumns.deposit"), kind: "money", value: (l) => (l.deposit ? Number(l.deposit.amount) : null) },
+    ...customColumns<Row>(customDefs),
+  ], fmt);
   const in90 = new Date(now.getTime() + 90 * 86_400_000);
 
   return (
@@ -89,7 +109,7 @@ export default async function LeasesPage() {
           {leases.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("leases.empty")}</p>
           ) : (
-            <DataTable
+            <DataTable name="leases" off={[...parts.off, ...more.off]}
               csvName={t("leases.title")}
               defaultSort="start:desc"
               filters={[
@@ -112,18 +132,28 @@ export default async function LeasesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="unit">{t("leases.unit")}</SortHead>
+                  <SortHead fixed col="unit">{t("leases.unit")}</SortHead>
                   <SortHead col="tenant">{t("leases.tenant")}</SortHead>
                   <SortHead col="cold" firstDir="desc" className="text-right">{t("leases.coldRent")}</SortHead>
                   <SortHead col="extra" firstDir="desc" className="text-right">{t("leases.extras")}</SortHead>
+                  {parts.heads}
                   <SortHead col="warm" firstDir="desc" className="text-right">{t("leases.warmRent")}</SortHead>
                   <SortHead col="start" firstDir="desc">{t("leases.start")}</SortHead>
                   <SortHead col="end" firstDir="desc">{t("leases.end")}</SortHead>
                   <SortHead col="status">{t("leases.status")}</SortHead>
+                  {more.heads}
                   <SortHead className="w-24 text-right" csv={false}>{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={9} totals={{ label: t("table.sum"), lead: 2, cols: ["cold", "extra", "warm"], locale, currency }}>
+              <DataBody
+                colSpan={9 + parts.off.length + more.off.length}
+                totals={{
+                  label: t("table.sum"),
+                  cols: ["tenant", "cold", "extra", ...parts.off, "warm", "start", "end", "status", ...more.off],
+                  sum: ["cold", "extra", ...parts.off, "warm", "deposit"],
+                  locale, currency,
+                }}
+              >
                 {leases.map((l) => {
                   const st = statusOf(l);
                   const unitLabel = `${l.unit.building.property.name} · ${l.unit.label}`;
@@ -140,6 +170,8 @@ export default async function LeasesPage() {
                         start: l.startDate.getTime(),
                         end: l.endDate ? l.endDate.getTime() : null,
                         status: ["active", "future", "ended"].indexOf(st.key),
+                        ...parts.sort(l),
+                        ...more.sort(l),
                       }}
                       search={`${unitLabel} ${tenants} ${l.paymentReference ?? ""}`}
                       filter={{ status: st.key, property: l.unit.building.property.id, ends: l.endDate && l.endDate >= now && l.endDate <= in90 ? "90" : "" }}
@@ -149,17 +181,19 @@ export default async function LeasesPage() {
                           {unitLabel}
                         </Link>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">
+                      <TableCell col="tenant" className="text-muted-foreground">
                         {tenants || t("common.none")}
                       </TableCell>
-                      <TableCell className="text-right">{money(cold(l), locale, currency)}</TableCell>
-                      <TableCell className="text-right">{money(extra(l), locale, currency)}</TableCell>
-                      <TableCell className="text-right">{money(warm(l), locale, currency)}</TableCell>
-                      <TableCell>{date(l.startDate, df)}</TableCell>
-                      <TableCell className={l.endDate ? "" : "text-muted-foreground"}>{l.endDate ? date(l.endDate, df) : t("leases.unlimited")}</TableCell>
-                      <TableCell>
+                      <TableCell col="cold" className="text-right">{money(cold(l), locale, currency)}</TableCell>
+                      <TableCell col="extra" className="text-right">{money(extra(l), locale, currency)}</TableCell>
+                      {parts.cells(l)}
+                      <TableCell col="warm" className="text-right">{money(warm(l), locale, currency)}</TableCell>
+                      <TableCell col="start">{date(l.startDate, df)}</TableCell>
+                      <TableCell col="end" className={l.endDate ? "" : "text-muted-foreground"}>{l.endDate ? date(l.endDate, df) : t("leases.unlimited")}</TableCell>
+                      <TableCell col="status">
                         <Badge variant={st.variant}>{t(`leases.${st.key}`)}</Badge>
                       </TableCell>
+                      {more.cells(l)}
                       <TableCell>
                         <div className="flex justify-end gap-1">
                           <LeaseDialog

@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { InsuranceDialog } from "@/components/niche-dialogs";
+import { extraColumns } from "@/components/extra-columns";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
 import { deleteInsurance, bookInsuranceAsCost } from "@/server/actions/niche";
@@ -33,6 +34,11 @@ export default async function InsurancePage() {
   ]);
   const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));
 
+  const more = extraColumns<(typeof insurances)[number]>([
+    { col: "start", label: t("insurance.start"), kind: "date", value: (i) => i.startDate },
+    { col: "note", label: t("fields.note"), kind: "text", value: (i) => i.note },
+  ], { locale, currency, df });
+
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
@@ -48,28 +54,29 @@ export default async function InsurancePage() {
           {insurances.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("insurance.empty")}</p>
           ) : (
-            <DataTable csvName={t("insurance.title")} defaultSort="end:asc" filters={[{ col: "type", label: t("fields.type"), options: [...new Set(insurances.map((x) => x.type))].map((k) => ({ value: k, label: t(`insuranceType.${k}`) })) }]}>
+            <DataTable name="insurance" off={more.off} csvName={t("insurance.title")} defaultSort="end:asc" filters={[{ col: "type", label: t("fields.type"), options: [...new Set(insurances.map((x) => x.type))].map((k) => ({ value: k, label: t(`insuranceType.${k}`) })) }]}>
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="property">{t("units.property")}</SortHead>
+                  <SortHead fixed col="property">{t("units.property")}</SortHead>
                   <SortHead col="type">{t("fields.type")}</SortHead>
                   <SortHead col="insurer">{t("insurance.insurer")}</SortHead>
                   <SortHead col="policy">{t("insurance.policyNo")}</SortHead>
                   <SortHead col="premium" firstDir="desc" className="text-right">{t("insurance.premium")}</SortHead>
                   <SortHead col="end">{t("insurance.end")}</SortHead>
+                  {more.heads}
                   <SortHead csv={false} className="w-16 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={7}>
+              <DataBody colSpan={7 + more.off.length}>
                 {insurances.map((i) => (
-                  <DataRow key={i.id} sort={{ property: i.property.name, type: t(`insuranceType.${i.type}`), insurer: i.insurer, policy: i.policyNo, premium: Number(i.premium), end: i.endDate?.getTime() ?? null }} search={`${i.property.name} ${t(`insuranceType.${i.type}`)} ${i.insurer} ${i.policyNo ?? ""}`} filter={{ type: i.type }}>
+                  <DataRow key={i.id} sort={{ property: i.property.name, type: t(`insuranceType.${i.type}`), insurer: i.insurer, policy: i.policyNo, premium: Number(i.premium), end: i.endDate?.getTime() ?? null, ...more.sort(i) }} search={`${i.property.name} ${t(`insuranceType.${i.type}`)} ${i.insurer} ${i.policyNo ?? ""}`} filter={{ type: i.type }}>
                     <TableCell className="font-medium">{i.property.name}</TableCell>
-                    <TableCell>{t(`insuranceType.${i.type}`)}</TableCell>
-                    <TableCell>{i.insurer}</TableCell>
-                    <TableCell className="text-muted-foreground">{i.policyNo ?? t("common.none")}</TableCell>
-                    <TableCell className="text-right">{money(Number(i.premium), locale, currency)}</TableCell>
-                    <TableCell>
+                    <TableCell col="type">{t(`insuranceType.${i.type}`)}</TableCell>
+                    <TableCell col="insurer">{i.insurer}</TableCell>
+                    <TableCell col="policy" className="text-muted-foreground">{i.policyNo ?? t("common.none")}</TableCell>
+                    <TableCell col="premium" className="text-right">{money(Number(i.premium), locale, currency)}</TableCell>
+                    <TableCell col="end">
                       {i.endDate ? (
                         <span className={i.endDate < now ? "text-destructive" : ""}>{date(i.endDate, df)}</span>
                       ) : (

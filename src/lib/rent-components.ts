@@ -233,3 +233,12 @@ export function monthCharges(
     { type: "NEBENKOSTEN" as const, amount: minus(cents(nk), cutNk), description: `${NK_PREPAYMENT_DESC}${part}${cutNk > 0 ? cutText : ""}` },
   ].filter((c) => c.amount > 0);
 }
+
+/** Vorauszahlungen und weitere Bestandteile im Monat von `at`, getrennt nach Art; ohne Bestandteil der Art null. */
+export function componentPartsAt(components: RentComponentLike[], at: Date): { nk: number | null; hk: number | null; parking: number | null; other: number | null } {
+  const sum = (types: string[]) => {
+    const hit = components.filter((c) => types.includes(c.type) && componentActive(c, at));
+    return hit.length ? recurringComponentAmountAt(hit, at) : null;
+  };
+  return { nk: sum(["NEBENKOSTEN", FLAT_RATE_TYPE]), hk: sum(["HEIZKOSTEN"]), parking: sum(["STELLPLATZ"]), other: sum(["MODERNISIERUNG", "SONSTIGES"]) };
+}

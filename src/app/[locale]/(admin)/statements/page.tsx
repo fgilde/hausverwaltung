@@ -323,12 +323,12 @@ export default async function StatementsPage({
           {costRows.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("statements.noCosts")}</p>
           ) : (
-            <DataTable id="costs" csvName={t("statements.costs")} defaultSort="type:asc" filters={[{ col: "umlage", label: t("statements.umlagefaehig"), options: [{ value: "yes", label: t("common.yes") }, { value: "no", label: t("common.no") }] }]}>
+            <DataTable name="statementCosts" id="costs" csvName={t("statements.costs")} defaultSort="type:asc" filters={[{ col: "umlage", label: t("statements.umlagefaehig"), options: [{ value: "yes", label: t("common.yes") }, { value: "no", label: t("common.no") }] }]}>
 <Table>
               <TableHeader>
                 <TableRow>
                   <SortHead csv={false} className="w-8" />
-                  <SortHead col="type">{t("fields.type")}</SortHead>
+                  <SortHead fixed col="type">{t("fields.type")}</SortHead>
                   <SortHead col="method">{t("statements.method")}</SortHead>
                   <SortHead col="umlage">{t("statements.umlagefaehig")}</SortHead>
                   <SortHead col="amount" firstDir="desc" className="text-right">{t("fields.amount")}</SortHead>
@@ -369,7 +369,7 @@ export default async function StatementsPage({
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell>
+                    <TableCell col="method">
                       {costKeyText(c, st?.keys, (m) => t(`allocationMethod.${m}`))}
                       {/* Vergleich der Teil- und Gesamtkosten (#288) */}
                       {c.method === "CUSTOM" && Math.abs(sharesSum(c) - c.fullAmount) >= 0.01 && (
@@ -383,8 +383,8 @@ export default async function StatementsPage({
                         <span className="text-muted-foreground"> · {c.unitTypes.map((u) => t(`unitType.${u}`)).join(", ")}</span>
                       )}
                     </TableCell>
-                    <TableCell>{c.umlagefaehig ? t("common.yes") : t("common.no")}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell col="umlage">{c.umlagefaehig ? t("common.yes") : t("common.no")}</TableCell>
+                    <TableCell col="amount" className="text-right">
                       {/* Festanteile ohne Werte brauchen den Dialog */}
                       {canWrite && !c.bookings.length && !c.serviceShare && !(c.method === "CUSTOM" && !Object.keys(c.shares).length) ? (
                         <CostAmountInput key={c.fullAmount} id={c.id} amount={c.fullAmount} label={t("fields.amount")} />
@@ -392,7 +392,7 @@ export default async function StatementsPage({
                         money(c.amount, locale, currency)
                       )}
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
+                    <TableCell col="prev" className="text-right text-muted-foreground">
                       {/* Vorjahr je Kostenart, einmal je Art (erste Position) */}
                       {costRows.find((x) => x.type === c.type)?.id === c.id && prevByType.has(c.type) ? money(prevByType.get(c.type)!, locale, currency) : ""}
                     </TableCell>
@@ -450,16 +450,16 @@ export default async function StatementsPage({
           {lines.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("statements.noUnits")}</p>
           ) : (
-            <DataTable id="lines" csvName={t("statements.title")} defaultSort="unit:asc">
+            <DataTable name="statementLines" id="lines" csvName={t("statements.title")} defaultSort="unit:asc">
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="unit">{t("leases.unit")}</SortHead>
+                  <SortHead fixed col="unit">{t("leases.unit")}</SortHead>
                   <SortHead col="tenant">{t("units.tenant")}</SortHead>
                   <SortHead col="allocated" firstDir="desc" className="text-right">{t("statements.allocated")}</SortHead>
                   <SortHead col="prepay" firstDir="desc" className="text-right">{t("statements.prepayment")}</SortHead>
                   <SortHead col="balance" firstDir="desc" className="text-right">{t("statements.balance")}</SortHead>
-                  {run && <SortHead>{t("statementRun.status")}</SortHead>}
+                  {run && <SortHead name="run">{t("statementRun.status")}</SortHead>}
                   <SortHead csv={false} className="w-20" />
                 </TableRow>
               </TableHeader>
@@ -467,10 +467,10 @@ export default async function StatementsPage({
                 {lines.map((l) => (
                   <DataRow key={l.key} sort={{ unit: unitSortKey("", l.label), tenant: l.renterNames.join(", ") || null, allocated: l.allocated, prepay: l.prepayment, balance: l.flatRate ? null : l.balance }} search={`${l.label} ${l.renterNames.join(" ")}`}>
                     <TableCell className="font-medium">{l.label}</TableCell>
-                    <TableCell>{l.renterNames.join(", ") || <span className="text-muted-foreground">{t("units.vacant")}</span>}</TableCell>
-                    <TableCell className="text-right">{money(l.allocated, locale, currency)}</TableCell>
-                    <TableCell className="text-right">{money(l.prepayment, locale, currency)}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell col="tenant">{l.renterNames.join(", ") || <span className="text-muted-foreground">{t("units.vacant")}</span>}</TableCell>
+                    <TableCell col="allocated" className="text-right">{money(l.allocated, locale, currency)}</TableCell>
+                    <TableCell col="prepay" className="text-right">{money(l.prepayment, locale, currency)}</TableCell>
+                    <TableCell col="balance" className="text-right">
                       {l.flatRate ? (
                         <Badge variant="outline">{t("statements.flatRate")}</Badge>
                       ) : (
@@ -480,7 +480,7 @@ export default async function StatementsPage({
                       )}
                     </TableCell>
                     {run && (
-                      <TableCell>
+                      <TableCell col="run">
                         <div className="flex flex-wrap gap-1">
                           {statusBadges(l.key)?.map((b, i) => (
                             <Badge key={i} variant={b.tone === "open" ? "destructive" : b.tone === "ok" ? "secondary" : "outline"} className="font-normal">
