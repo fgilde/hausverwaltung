@@ -1,11 +1,31 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { UserPlus, KeyRound, Pencil } from "lucide-react";
+import { UserPlus, KeyRound, Pencil, ShieldOff } from "lucide-react";
 import { createUser, updateUser, resetPassword } from "@/server/actions/users";
+import { resetTwoFactor } from "@/server/actions/two-factor";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
+
+export function ResetTwoFactorDialog({ id, name }: { id: string; name: string }) {
+  const t = useTranslations("twoFactor");
+  return (
+    <CrudDialog
+      trigger={
+        <Button variant="ghost" size="icon" aria-label={t("reset")} title={t("reset")} data-testid="two-factor-reset">
+          <ShieldOff className="size-4" />
+        </Button>
+      }
+      title={t("reset")}
+      action={resetTwoFactor}
+      submitLabel={t("resetSubmit")}
+    >
+      <input type="hidden" name="id" value={id} />
+      <p className="text-sm">{name}</p>
+    </CrudDialog>
+  );
+}
 
 export function ResetPasswordDialog({ id }: { id: string }) {
   const t = useTranslations();

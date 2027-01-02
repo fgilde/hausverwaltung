@@ -212,6 +212,8 @@ model Tenant {
   letterFooter          String?
   // Briefkopf rechts (Name und Kontakt des Mandanten) weglassen (#242), z. B. bei eigenem Briefpapier
   letterHideSender      Boolean @default(false)
+  // Rollen, die sich nur mit zweitem Faktor anmelden dürfen (#270)
+  totpRoles             UserRole[] @default([])
   // Begrüßung in Briefen und Mails (#170): NEUTRAL | FORMAL | PERSONAL | CUSTOM (null = NEUTRAL);
   // greetingCustom = eigene Form mit {anrede}, {vorname}, {nachname}
   greetingStyle         String?
@@ -245,6 +247,12 @@ model User {
   ssoSub            String?
   ssoSid            String?
   sessionsRevokedAt DateTime?
+  // Zwei-Faktor-Anmeldung per Authenticator-App (#270): Schlüssel verschlüsselt, zuletzt benutzter Zeitschritt
+  // (jeder Code gilt einmal), Hashes der Notfallcodes
+  totpSecretEnc     String?
+  totpEnabledAt     DateTime?
+  totpLastStep      Int?
+  totpRecovery      String[]       @default([])
   // Kalender-Abo (ICS): Hash des geheimen Links, null = kein Abo
   calendarTokenHash String?        @unique
   createdAt         DateTime       @default(now())

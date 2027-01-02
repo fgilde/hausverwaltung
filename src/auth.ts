@@ -1,4 +1,4 @@
-import NextAuth from "next-auth";
+import NextAuth, { type Session } from "next-auth";
 import type { Provider } from "next-auth/providers";
 import { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
@@ -6,11 +6,20 @@ import bcrypt from "bcryptjs";
 import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { oidcConfigFromEnv, passwordLoginEnabled, resolveSsoUser } from "@/lib/sso";
-import { passwordVersion, sessionCheck } from "@/lib/session-check";
+import { passwordVersion, sessionCheck, totpSetupMissing } from "@/lib/session-check";
 import { clientIp, loginBlocked, recordLoginAttempt, recordLoginSuccess } from "@/lib/login-limit";
+import { checkSecondFactor } from "@/server/totp";
 
 class TooManyAttempts extends CredentialsSignin {
   code = "rate_limited";
+}
+
+/** Passwort stimmt, Code der Authenticator-App fehlt noch bzw. ist falsch (#270) */
+class SecondFactorRequired extends CredentialsSignin {
+  code = "totp_required";
+}
+class SecondFactorWrong extends CredentialsSignin {
+  code = "totp_wrong";
 }
 
 // Vergleichs-Hash für unbekannte E-Mail-Adressen: bcrypt läuft immer, damit die Antwortzeit
@@ -22,7 +31,7 @@ const providers: Provider[] = [];
 // E-Mail/Passwort, außer per AUTH_PASSWORD_LOGIN=false abgeschaltet (nur mit SSO, #101)
 if (passwordLoginEnabled()) providers.push(
   Credentials({
-    credentials: { email: {}, password: {} },
+    credentials: { email: {}, password: {}, code: {} },
     authorize: async (creds, request) => {
       const email = String(creds?.email ?? "");
       const password = String(creds?.password ?? "");
@@ -33,6 +42,12 @@ if (passwordLoginEnabled()) providers.push(
       const user = await prisma.user.findUnique({ where: { email } });
       const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
       if (!user || !ok) return null;
+      if (user.totpEnabledAt) {
+        const code = String(creds?.code ?? "").trim();
+        if (!code) throw new SecondFactorRequired();
+        const check = await checkSecondFactor(user, code);
+        if (check !== "ok") throw check === "blocked" ? new TooManyAttempts() : new SecondFactorWrong();
+      }
       recordLoginSuccess(email, ip);
       return {
         id: user.id,
@@ -51,7 +66,7 @@ if (passwordLoginEnabled()) providers.push(
 const oidc = oidcConfigFromEnv();
 if (oidc) providers.push(oidc as unknown as Provider);
 
-export const { handlers, auth, signIn, signOut, unstable_update: updateSession } = NextAuth({
+const next = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   providers,
@@ -98,7 +113,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
       const db = token.sub
         ? await prisma.user.findUnique({
             where: { id: token.sub },
-            select: { role: true, tenantId: true, locale: true, superAdmin: true, passwordHash: true, sessionsRevokedAt: true },
+            select: { role: true, tenantId: true, locale: true, superAdmin: true, passwordHash: true, sessionsRevokedAt: true, totpEnabledAt: true, tenant: { select: { totpRoles: true } } },
           })
         : null;
       // Bei Anmeldung und nach eigener Passwortänderung (updateSession) den Passwortstand übernehmen. Ein Update kann
@@ -107,6 +122,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
       const check = sessionCheck(db, { loginAt: token.loginAt, pwv: token.pwv });
       if (!check) return null;
       Object.assign(token, check);
+      token.totpSetup = totpSetupMissing(db, token.sso === true);
       return token;
     },
     session({ session, token }) {
@@ -116,8 +132,23 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
         session.user.tenantId = token.tenantId as string;
         session.user.locale = token.locale as string;
         session.user.superAdmin = (token.superAdmin as boolean) ?? false;
+        session.user.totpSetup = (token.totpSetup as boolean) ?? false;
       }
       return session;
     },
   },
 });
+
+export const { handlers, signIn, signOut, unstable_update: updateSession } = next;
+
+/** Browser-Sitzung, auch wenn die vorgeschriebene Zwei-Faktor-Anmeldung noch eingerichtet werden muss. Nur für diesen Schritt. */
+export const signedInSession = () => next.auth();
+
+/**
+ * Sitzung der Anfrage. Fehlt der vorgeschriebene zweite Faktor noch, gilt niemand als angemeldet: das sperrt
+ * Seiten, Aktionen und Dateien an einer Stelle.
+ */
+export async function auth(): Promise<Session | null> {
+  const session = await next.auth();
+  return session?.user?.totpSetup ? null : session;
+}

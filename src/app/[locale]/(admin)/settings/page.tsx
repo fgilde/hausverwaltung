@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { UserDialog, EditUserDialog, ResetPasswordDialog } from "@/components/user-dialogs";
+import { UserDialog, EditUserDialog, ResetPasswordDialog, ResetTwoFactorDialog } from "@/components/user-dialogs";
 import { SettingsConfig } from "@/components/settings-config";
 import { OutboxConfig } from "@/components/outbox-config";
 import { NotifyConfig } from "@/components/notify-config";
@@ -36,6 +36,7 @@ import { SettingsTabs, type SettingsTab } from "@/components/settings-tabs";
 import { OcrConfig } from "@/components/ocr-config";
 import { builtinOcr } from "@/lib/ocr";
 import { DeleteButton } from "@/components/delete-button";
+import { TwoFactorRoles } from "@/components/two-factor-roles";
 import { deleteUser } from "@/server/actions/users";
 import { deleteCustomFieldDef } from "@/server/actions/custom-fields";
 import { BankConnectorConfig } from "@/components/bank-sync";
@@ -88,6 +89,7 @@ export default async function SettingsPage() {
   );
 
   const usersContent = (
+    <>
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div>
@@ -117,7 +119,10 @@ export default async function SettingsPage() {
                 </TableCell>
                 <TableCell className="text-muted-foreground">{u.email}</TableCell>
                 <TableCell>
-                  <Badge variant="outline">{t(`userRole.${u.role}`)}</Badge>
+                  <div className="flex flex-wrap gap-1">
+                    <Badge variant="outline">{t(`userRole.${u.role}`)}</Badge>
+                    {u.totpEnabledAt && <Badge variant="secondary" title={t("twoFactor.title")}>{t("twoFactor.badge")}</Badge>}
+                  </div>
                 </TableCell>
                 {canManage && (
                   <TableCell>
@@ -134,6 +139,7 @@ export default async function SettingsPage() {
                             persons={personOptions}
                           />
                           <ResetPasswordDialog id={u.id} />
+                          {u.id !== user.id && u.totpEnabledAt && <ResetTwoFactorDialog id={u.id} name={u.name} />}
                         </>
                       )}
                       {canDeleteUser(user, u.role, u.id) && <DeleteButton action={deleteUser} id={u.id} />}
@@ -146,6 +152,8 @@ export default async function SettingsPage() {
         </Table>
       </CardContent>
     </Card>
+    {isAdmin && tenant && <TwoFactorRoles roles={roleOptions} selected={tenant.totpRoles} />}
+    </>
   );
 
   const apiContent = (

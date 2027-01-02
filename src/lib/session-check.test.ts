@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { passwordVersion, sessionCheck, type SessionUserRow } from "./session-check";
+import { passwordVersion, sessionCheck, totpSetupMissing, type SessionUserRow } from "./session-check";
 
 const row: SessionUserRow = {
   role: "VERWALTER",
@@ -41,5 +41,19 @@ describe("sessionCheck", () => {
     expect(passwordVersion("a")).toBe(passwordVersion("a"));
     expect(passwordVersion("a")).not.toBe(passwordVersion("b"));
     expect(passwordVersion("a")).toHaveLength(16);
+  });
+});
+
+describe("totpSetupMissing", () => {
+  const forced = { ...row, tenant: { totpRoles: ["VERWALTER" as const] } };
+  it("nur wenn für die Rolle Pflicht und noch nicht eingerichtet", () => {
+    expect(totpSetupMissing(forced, false)).toBe(true);
+    expect(totpSetupMissing({ ...forced, totpEnabledAt: new Date() }, false)).toBe(false);
+    expect(totpSetupMissing({ ...forced, role: "MIETER" }, false)).toBe(false);
+    expect(totpSetupMissing(row, false)).toBe(false);
+    expect(totpSetupMissing(null, false)).toBe(false);
+  });
+  it("nicht bei SSO: dort prüft der Identity Provider", () => {
+    expect(totpSetupMissing(forced, true)).toBe(false);
   });
 });

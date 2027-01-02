@@ -17,7 +17,14 @@ export type SessionUserRow = {
   superAdmin: boolean;
   passwordHash: string;
   sessionsRevokedAt: Date | null;
+  totpEnabledAt?: Date | null;
+  tenant?: { totpRoles: UserRole[] };
 };
+
+/** Zweiter Faktor ist für die Rolle Pflicht, aber noch nicht eingerichtet. Bei SSO prüft der Identity Provider. */
+export function totpSetupMissing(user: SessionUserRow | null, sso: boolean): boolean {
+  return !!user && !sso && !user.totpEnabledAt && !!user.tenant?.totpRoles.includes(user.role);
+}
 
 /**
  * null = Sitzung beenden: Benutzer gelöscht, Sitzungen nach der Anmeldung widerrufen oder das

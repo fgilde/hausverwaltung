@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { LogOut, KeyRound } from "lucide-react";
+import { LogOut, KeyRound, ShieldCheck } from "lucide-react";
+import { useRouter } from "@/i18n/navigation";
 import { logout } from "@/server/actions/account";
 import { useLocale, useTranslations } from "next-intl";
 import { ChangePasswordDialog } from "@/components/change-password-dialog";
@@ -37,6 +38,7 @@ export function UserMenu({
 }) {
   const locale = useLocale(); // nach dem Abmelden in derselben Sprache bleiben (#48)
   const t = useTranslations();
+  const router = useRouter();
   const [pwOpen, setPwOpen] = useState(false);
 
   return (
@@ -61,6 +63,10 @@ export function UserMenu({
         <DropdownMenuItem onClick={() => setPwOpen(true)}>
           <KeyRound className="size-4" />
           {t("account.changePassword")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push("/two-factor")} data-testid="two-factor-menu">
+          <ShieldCheck className="size-4" />
+          {t("twoFactor.title")}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => logout(locale)}>
           <LogOut className="size-4" />

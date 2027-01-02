@@ -64,6 +64,24 @@ export function clientIp(headers: Headers | undefined): string | null {
   return fwd || headers?.get("x-real-ip")?.trim() || null;
 }
 
+/** Zweiter Faktor: Fehlversuche je Konto über alle Adressen; so weit kommt nur, wer das Passwort schon hat. */
+export const MAX_TOTP = 10;
+const totpKey = (userId: string) => `t:${userId}`;
+
+export function totpBlocked(userId: string, now = Date.now()): boolean {
+  return (current(totpKey(userId), now)?.count ?? 0) >= MAX_TOTP;
+}
+
+export function recordTotpAttempt(userId: string, now = Date.now()) {
+  const e = current(totpKey(userId), now);
+  if (e) e.count++;
+  else failures.set(totpKey(userId), { count: 1, resetAt: now + WINDOW_MS });
+}
+
+export function clearTotpAttempts(userId: string) {
+  failures.delete(totpKey(userId));
+}
+
 export function resetLoginLimits() {
   failures.clear();
 }

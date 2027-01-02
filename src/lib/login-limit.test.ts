@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   clientIp, loginBlocked, recordLoginAttempt, recordLoginSuccess, resetLoginLimits, MAX_PER_ACCOUNT, MAX_PER_IP,
+  clearTotpAttempts, recordTotpAttempt, totpBlocked, MAX_TOTP,
 } from "./login-limit";
 
 const now = Date.parse("2026-12-10T12:00:00Z");
@@ -40,5 +41,17 @@ describe("Login-Begrenzung", () => {
     expect(clientIp(new Headers({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
     expect(clientIp(new Headers())).toBeNull();
     expect(clientIp(undefined)).toBeNull();
+  });
+});
+
+describe("Zweiter Faktor", () => {
+  it("sperrt je Konto, endet mit Erfolg oder nach 15 Minuten", () => {
+    for (let i = 0; i < MAX_TOTP; i++) recordTotpAttempt("u1", now);
+    expect(totpBlocked("u1", now)).toBe(true);
+    expect(totpBlocked("u2", now)).toBe(false);
+    expect(totpBlocked("u1", now + 15 * 60_000)).toBe(false);
+    recordTotpAttempt("u3", now);
+    clearTotpAttempts("u3");
+    expect(totpBlocked("u3", now)).toBe(false);
   });
 });

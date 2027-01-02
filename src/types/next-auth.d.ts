@@ -15,6 +15,8 @@ declare module "next-auth" {
       tenantId: string;
       locale: string;
       superAdmin: boolean;
+      /** zweiter Faktor ist Pflicht, aber noch nicht eingerichtet (#270) */
+      totpSetup?: boolean;
     } & DefaultSession["user"];
   }
 }
@@ -25,5 +27,6 @@ declare module "next-auth/jwt" {
     tenantId: string;
     locale: string;
     superAdmin?: boolean;
+    totpSetup?: boolean;
   }
 }
