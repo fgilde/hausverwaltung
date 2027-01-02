@@ -15,6 +15,8 @@ import { Separator } from "@/components/ui/separator";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
+import { TableColumnsProvider } from "@/components/table-columns";
+import { readTableColumns } from "@/lib/table-columns";
 import { SearchBox } from "@/components/search-box";
 
 export default async function AdminLayout({
@@ -28,11 +30,12 @@ export default async function AdminLayout({
 
   const locale = await getLocale();
   const t = await getTranslations();
-  const [tenant, notifs, unread, wegCount] = await Promise.all([
+  const [tenant, notifs, unread, wegCount, me] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true, brandColor: true, logoKey: true, currency: true } }),
     prisma.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 20 }),
     prisma.notification.count({ where: { userId: user.id, read: false } }),
     prisma.property.count({ where: { tenantId: user.tenantId, management: "WEG" } }),
+    prisma.user.findUnique({ where: { id: user.id }, select: { tableColumns: true } }),
   ]);
   const logoUrl = tenant?.logoKey ? "/api/logo" : undefined;
   const dtf = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
@@ -76,7 +79,7 @@ export default async function AdminLayout({
             <UserMenu name={user.name} email={user.email} role={user.role} />
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="flex-1 p-4 md:p-6"><TableColumnsProvider value={readTableColumns(me?.tableColumns)}>{children}</TableColumnsProvider></main>
       </SidebarInset>
     </SidebarProvider>
   );

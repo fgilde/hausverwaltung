@@ -97,11 +97,11 @@ export default async function DunningPage({
           {rows.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("dunning.empty")}</p>
           ) : (
-            <DataTable search={false} csvName={t("dunning.title")} defaultSort="debt:desc">
+            <DataTable name="dunning" search={false} csvName={t("dunning.title")} defaultSort="debt:desc">
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="name">{t("dunning.property")}</SortHead>
+                  <SortHead fixed col="name">{t("dunning.property")}</SortHead>
                   <SortHead col="debtors" firstDir="desc" className="text-right">{t("dunning.debtors")}</SortHead>
                   <SortHead col="open" firstDir="desc" className="text-right">{t("dunning.openItems")}</SortHead>
                   <SortHead col="dunned" firstDir="desc" className="text-right">{t("dunning.dunned")}</SortHead>
@@ -114,22 +114,24 @@ export default async function DunningPage({
                 {rows.map((r) => (
                   <DataRow key={r.propertyId} sort={{ name: r.name, debtors: r.debitoren.size, open: r.opOpen, dunned: r.opGemahnt, notDunned: r.opNichtGemahnt, delay: r.maxVerzug, debt: r.schuld }} search={r.name}>
                     <TableCell className="font-medium">{r.propertyId === "__none__" ? r.name : <Link href={`/properties/${r.propertyId}`} className="hover:underline">{r.name}</Link>}</TableCell>
-                    <TableCell className="text-right">{r.debitoren.size}</TableCell>
-                    <TableCell className="text-right"><Link href="/finances" className="hover:underline">{r.opOpen}</Link></TableCell>
-                    <TableCell className="text-right">{r.opGemahnt}</TableCell>
-                    <TableCell className="text-right text-destructive"><Link href="/finances?status=OVERDUE" className="hover:underline">{r.opNichtGemahnt}</Link></TableCell>
-                    <TableCell className="text-right">{r.maxVerzug}</TableCell>
-                    <TableCell className="text-right font-medium">{money(r.schuld, locale, currency)}</TableCell>
+                    <TableCell col="debtors" className="text-right">{r.debitoren.size}</TableCell>
+                    <TableCell col="open" className="text-right"><Link href="/finances" className="hover:underline">{r.opOpen}</Link></TableCell>
+                    <TableCell col="dunned" className="text-right">{r.opGemahnt}</TableCell>
+                    <TableCell col="notDunned" className="text-right text-destructive"><Link href="/finances?status=OVERDUE" className="hover:underline">{r.opNichtGemahnt}</Link></TableCell>
+                    <TableCell col="delay" className="text-right">{r.maxVerzug}</TableCell>
+                    <TableCell col="debt" className="text-right font-medium">{money(r.schuld, locale, currency)}</TableCell>
                   </DataRow>
                 ))}
               </DataBody>
               <TableFooter>
                 <TableRow>
                   <TableCell className="font-semibold">{t("dunning.total")}</TableCell>
-                  <TableCell />
-                  <TableCell className="text-right font-semibold">{totalOp}</TableCell>
-                  <TableCell colSpan={3} />
-                  <TableCell className="text-right font-semibold">{money(totalSchuld, locale, currency)}</TableCell>
+                  <TableCell col="debtors" />
+                  <TableCell col="open" className="text-right font-semibold">{totalOp}</TableCell>
+                  <TableCell col="dunned" />
+                  <TableCell col="notDunned" />
+                  <TableCell col="delay" />
+                  <TableCell col="debt" className="text-right font-semibold">{money(totalSchuld, locale, currency)}</TableCell>
                 </TableRow>
               </TableFooter>
             </Table>

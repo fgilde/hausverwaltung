@@ -17,7 +17,8 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Search, X } from "lucide-react";
-import { TableHead, TableRow, TableCell } from "@/components/ui/table";
+import { ColumnsCtx, TableHead, TableRow, TableCell } from "@/components/ui/table";
+import { useTableColumns } from "@/components/table-columns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
@@ -72,6 +73,8 @@ function useTableCtx(): Ctx {
 
 export function DataTable({
   id,
+  name,
+  off,
   filters = [],
   search = true,
   csvName,
@@ -88,6 +91,10 @@ export function DataTable({
   defaultSort?: string;
   /** URL-Präfix, nötig wenn mehrere Tabellen auf einer Seite stehen */
   id?: string;
+  /** Spaltenauswahl: fester Name der Tabelle, unter dem die Auswahl je Benutzer gespeichert ist; ohne Angabe keine Auswahl */
+  name?: string;
+  /** Spalten (`col`), die ohne eigene Auswahl ausgeblendet sind */
+  off?: string[];
   filters?: FilterDef[];
   /** Suchfeld anzeigen */
   search?: boolean;
@@ -118,6 +125,7 @@ export function DataTable({
   const [counts, setCountsState] = useState<{ visible: number; total: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const { ctx: columns, picker } = useTableColumns(name, off);
 
   const update = useCallback(
     (q: Partial<TableQuery>) => {
@@ -171,14 +179,14 @@ export function DataTable({
   const active = !!query.q || Object.values(query.filters).some(Boolean);
   // Zurücksetzen nur, wenn etwas vom Standard abweicht (Vorauswahl zählt nicht)
   const changed = !!query.q || filters.some((f) => (query.filters[f.col] ?? "") !== (f.defaultValue ?? ""));
-  const showToolbar = !server && (search || filters.length > 0 || !!csvName);
+  const showToolbar = !!picker || (!server && (search || filters.length > 0 || !!csvName));
 
   return (
     <TableCtx.Provider value={{ query, defaultSort: def, server, update, setCounts }}>
       <div ref={box}>
         {showToolbar && (
           <div className="flex flex-wrap items-center gap-2 border-b p-2">
-            {search && (
+            {search && !server && (
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <input
@@ -221,8 +229,9 @@ export function DataTable({
               </Button>
             )}
             <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
-              {counts && (active ? t("countFiltered", counts) : t("count", { total: counts.total }))}
+              {counts && !server && (active ? t("countFiltered", counts) : t("count", { total: counts.total }))}
             </span>
+            {picker}
             {csvName && (
               <Button variant="outline" size="sm" onClick={exportCsv} title={t("csvHint")}>
                 <Download className="size-4" />
@@ -231,7 +240,7 @@ export function DataTable({
             )}
           </div>
         )}
-        {children}
+        <ColumnsCtx.Provider value={columns}>{children}</ColumnsCtx.Provider>
       </div>
     </TableCtx.Provider>
   );
@@ -240,15 +249,21 @@ export function DataTable({
 /**
  * Sortierbarer Spaltenkopf. Ohne `col` ein normaler Kopf (z. B. Aktionen). `firstDir` ist die Richtung beim
  * ersten Klick: "desc" für Datum und Beträge (neueste bzw. höchste zuerst), sonst "asc".
+ * In der Spaltenauswahl steht jeder Kopf mit `col`, bei nicht sortierbaren mit `name`; `fixed` bleibt immer sichtbar.
+ * Die Zellen darunter tragen denselben Namen: `<TableCell col="…">`.
  */
 export function SortHead({
   col,
+  name = col,
+  fixed = false,
   firstDir = "asc",
   className,
   csv = true,
   children,
 }: {
   col?: string;
+  name?: string;
+  fixed?: boolean;
   firstDir?: SortDir;
   className?: string;
   /** false: Spalte nicht in den CSV-Export (Aktionen) */
@@ -258,7 +273,7 @@ export function SortHead({
   const { query, defaultSort, update } = useTableCtx();
   if (!col)
     return (
-      <TableHead className={className} data-csv={csv ? undefined : "false"}>
+      <TableHead col={fixed ? undefined : name} className={className} data-csv={csv ? undefined : "false"}>
         {children}
       </TableHead>
     );
@@ -267,6 +282,7 @@ export function SortHead({
   const right = className?.includes("text-right");
   return (
     <TableHead
+      col={fixed ? undefined : name}
       className={className}
       aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none"}
       data-csv={csv ? undefined : "false"}
@@ -320,8 +336,11 @@ export function DataBody({
 }: {
   colSpan: number;
   children: ReactNode;
-  /** Summenzeile über die sichtbaren Zeilen: `cols` sind Sortierspalten mit Beträgen, davor `lead` Spalten */
-  totals?: { label: string; lead: number; cols: string[]; locale: string; currency: Currency };
+  /**
+   * Summenzeile über die sichtbaren Zeilen: `cols` sind die Spalten nach der ersten (ohne Aktionen), `sum` die
+   * Sortierspalten mit Beträgen darunter
+   */
+  totals?: { label: string; cols: string[]; sum: string[]; locale: string; currency: Currency };
 }) {
   const t = useTranslations("table");
   const { query, server, setCounts } = useTableCtx();
@@ -350,13 +369,13 @@ export function DataBody({
       )}
       {totals && order.length > 1 && (
         <TableRow className="border-t bg-muted/50 font-medium" data-testid="table-totals">
-          <TableCell colSpan={totals.lead}>{totals.label}</TableCell>
+          <TableCell>{totals.label}</TableCell>
           {totals.cols.map((c) => (
-            <TableCell key={c} className="text-right tabular-nums">
-              {money(order.reduce((s, i) => s + Number(rows[i].props.sort?.[c] ?? 0), 0), totals.locale, totals.currency)}
+            <TableCell key={c} col={c} className="text-right tabular-nums">
+              {totals.sum.includes(c) && money(order.reduce((s, i) => s + Number(rows[i].props.sort?.[c] ?? 0), 0), totals.locale, totals.currency)}
             </TableCell>
           ))}
-          <TableCell colSpan={colSpan - totals.lead - totals.cols.length} />
+          <TableCell />
         </TableRow>
       )}
       {other}

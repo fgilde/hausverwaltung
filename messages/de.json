@@ -46,7 +46,20 @@
     "deleteFailed": "Löschen fehlgeschlagen",
     "actionFailed": "Aktion fehlgeschlagen. Bitte erneut versuchen.",
     "exportCsv": "CSV-Export",
-    "apply": "Anzeigen"
+    "apply": "Anzeigen",
+    "columns": "Spalten",
+    "columnsReset": "Standard"
+  },
+  "extraColumns": {
+    "purchasePrice": "Kaufpreis",
+    "purchaseDate": "Kaufdatum",
+    "created": "Erstellt",
+    "nk": "Nebenkosten",
+    "hk": "Heizkosten",
+    "parking": "Stellplatz",
+    "other": "Weitere Bestandteile",
+    "start": "Mietbeginn",
+    "deposit": "Kaution"
   },
   "nav": {
     "dashboard": "Dashboard",

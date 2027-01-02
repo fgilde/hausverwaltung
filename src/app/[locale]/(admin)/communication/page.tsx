@@ -241,11 +241,11 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
             {inbound.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground">{t(imapConfigured ? "email.inboxEmpty" : "email.noImap")}</p>
             ) : (
-              <DataTable id="in" csvName={t("email.title")} defaultSort="date:desc">
+              <DataTable name="inbox" id="in" csvName={t("email.title")} defaultSort="date:desc">
 <Table>
                 <TableHeader>
                   <TableRow>
-                    <SortHead col="from">{t("email.from")}</SortHead>
+                    <SortHead fixed col="from">{t("email.from")}</SortHead>
                     <SortHead col="subject">{t("email.subject")}</SortHead>
                     <SortHead col="status">{t("email.status")}</SortHead>
                     <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
@@ -270,7 +270,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             <div className="text-xs font-normal text-muted-foreground">{m.fromAddress}</div>
                           )}
                         </TableCell>
-                        <TableCell className={cn(!m.readAt && "font-semibold")}>
+                        <TableCell col="subject" className={cn(!m.readAt && "font-semibold")}>
                           <span className="flex items-center gap-2">
                             <Link href={`/communication/thread/${threadKey(m)}`} className="hover:underline">
                               {subject}
@@ -283,7 +283,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             )}
                           </span>
                         </TableCell>
-                        <TableCell>
+                        <TableCell col="status">
                           <div className="flex gap-1">
                             {!m.readAt && <Badge>{t("email.unread")}</Badge>}
                             {m.doneAt ? (
@@ -293,7 +293,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{dateTime(m.receivedAt, df)}</TableCell>
+                        <TableCell col="date" className="text-muted-foreground">{dateTime(m.receivedAt, df)}</TableCell>
                         <TableCell>
                           <div className="flex justify-end gap-1">
                             <EmailViewDialog
@@ -381,11 +381,11 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
           {messages.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("email.empty")}</p>
           ) : (
-            <DataTable id="out" csvName={t("email.title")} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(messages.map((x) => x.status))].map((k) => ({ value: k, label: t(`emailStatus.${k}`) })) }]}>
+            <DataTable name="outbox" id="out" csvName={t("email.title")} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(messages.map((x) => x.status))].map((k) => ({ value: k, label: t(`emailStatus.${k}`) })) }]}>
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="to">{t("email.to")}</SortHead>
+                  <SortHead fixed col="to">{t("email.to")}</SortHead>
                   <SortHead col="subject">{t("email.subject")}</SortHead>
                   <SortHead col="status">{t("email.status")}</SortHead>
                   <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
@@ -402,7 +402,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                       </span>
                       {m.cc ? <div className="text-xs text-muted-foreground">Cc: {m.cc}</div> : null}
                     </TableCell>
-                    <TableCell>
+                    <TableCell col="subject">
                       <span className="flex items-center gap-2">
                         <Link href={`/communication/thread/${threadKey(m)}`} className="hover:underline">
                           {m.subject}
@@ -415,14 +415,14 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                         )}
                       </span>
                     </TableCell>
-                    <TableCell>
+                    <TableCell col="status">
                       <Badge variant={statusVariant(m.status)}>{t(`emailStatus.${m.status}`)}</Badge>
                       {m.status === "GEPLANT" && m.scheduledAt && (
                         <div className="mt-0.5 text-xs text-muted-foreground">{t("outbox.at", { at: dateTime(m.scheduledAt, df) })}</div>
                       )}
                       {m.error ? <span className="ml-2 text-xs text-destructive">{m.error}</span> : null}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell col="date" className="text-muted-foreground">
                       {m.sentAt ? date(m.sentAt, df) : date(m.createdAt, df)}
                     </TableCell>
                     <TableCell>
@@ -481,11 +481,11 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
             {letters.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground">{t("letters.empty")}</p>
             ) : (
-              <DataTable id="letters" csvName={t("letters.title")} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(letters.map((x) => x.status))].map((k) => ({ value: k, label: t(`letterStatus.${k}`) })) }]}>
+              <DataTable name="letters" id="letters" csvName={t("letters.title")} defaultSort="date:desc" filters={[{ col: "status", label: t("email.status"), options: [...new Set(letters.map((x) => x.status))].map((k) => ({ value: k, label: t(`letterStatus.${k}`) })) }]}>
 <Table>
                 <TableHeader>
                   <TableRow>
-                    <SortHead col="to">{t("letters.recipient")}</SortHead>
+                    <SortHead fixed col="to">{t("letters.recipient")}</SortHead>
                     <SortHead col="subject">{t("letters.subject")}</SortHead>
                     <SortHead col="shipping">{t("letters.shipping")}</SortHead>
                     <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
@@ -506,7 +506,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                           )}
                           <div className="text-xs text-muted-foreground">{lines.slice(1).join(", ")}</div>
                         </TableCell>
-                        <TableCell className="max-w-72 whitespace-normal">
+                        <TableCell col="subject" className="max-w-72 whitespace-normal">
                           {l.subject}
                           {l.attachments.length > 0 && (
                             <div className="mt-0.5 text-xs text-muted-foreground">
@@ -514,7 +514,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="whitespace-normal">
+                        <TableCell col="shipping" className="whitespace-normal">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <Badge variant={l.status === "FEHLER" ? "destructive" : l.status === "ENTWURF" ? "outline" : l.status === "GEPLANT" ? "default" : "secondary"}>
                               {/* Entwurf ohne PDF (nur gespeichert) vs. erstelltes PDF */}
@@ -545,7 +545,7 @@ export default async function EmailPage({ searchParams }: { searchParams: Promis
                             </details>
                           )}
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{date(l.sentAt ?? l.createdAt, df)}</TableCell>
+                        <TableCell col="date" className="text-muted-foreground">{date(l.sentAt ?? l.createdAt, df)}</TableCell>
                         <TableCell>
                           <div className="flex justify-end gap-1">
                             {l.documentId && (

@@ -48,11 +48,11 @@ export default async function TemplatesPage() {
           {templates.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("templates.empty")}</p>
           ) : (
-            <DataTable defaultSort="cat:asc" filters={[{ col: "cat", label: t("templates.category"), options: [...new Set(templates.map((x) => x.category))].map((k) => ({ value: k, label: t(`templateCategory.${k}`) })) }]}>
+            <DataTable name="templates" defaultSort="cat:asc" filters={[{ col: "cat", label: t("templates.category"), options: [...new Set(templates.map((x) => x.category))].map((k) => ({ value: k, label: t(`templateCategory.${k}`) })) }]}>
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="name">{t("fields.name")}</SortHead>
+                  <SortHead fixed col="name">{t("fields.name")}</SortHead>
                   <SortHead col="cat">{t("templates.category")}</SortHead>
                   <SortHead col="subject">{t("templates.subject")}</SortHead>
                   <SortHead csv={false} className="w-24 text-right">{t("common.actions")}</SortHead>
@@ -62,10 +62,10 @@ export default async function TemplatesPage() {
                 {templates.map((tpl) => (
                   <DataRow key={tpl.id} sort={{ name: tpl.name, cat: `${t(`templateCategory.${tpl.category}`)} ${tpl.name}`, subject: tpl.subject }} search={`${tpl.name} ${t(`templateCategory.${tpl.category}`)} ${tpl.subject ?? ""}`} filter={{ cat: tpl.category }}>
                     <TableCell className="font-medium">{tpl.name}</TableCell>
-                    <TableCell>
+                    <TableCell col="cat">
                       <Badge variant="outline">{t(`templateCategory.${tpl.category}`)}</Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{tpl.subject ?? t("common.none")}</TableCell>
+                    <TableCell col="subject" className="text-muted-foreground">{tpl.subject ?? t("common.none")}</TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
                         <TemplateDialog

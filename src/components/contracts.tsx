@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ColumnTable } from "@/components/table-columns";
 import { CrudDialog } from "@/components/crud-dialog";
 import { SelectField, TextField } from "@/components/form-fields";
 import { saveContract } from "@/server/actions/contracts";
@@ -174,15 +175,16 @@ export async function ContractsList({ tenantId, propertyId, kind, canWrite }: { 
         {rows.length === 0 ? (
           <p className="p-6 text-sm text-muted-foreground">{t("contracts.empty")}</p>
         ) : (
-          <Table data-testid="contract-table">
+          <ColumnTable name="contracts">
+<Table data-testid="contract-table">
             <TableHeader>
               <TableRow>
                 <TableHead>{t("contracts.name")}</TableHead>
-                <TableHead>{t("contracts.kind")}</TableHead>
-                {!propertyId && <TableHead>{t("units.property")}</TableHead>}
-                <TableHead>{t("contracts.provider")}</TableHead>
-                <TableHead className="text-right">{t("contracts.amount")}</TableHead>
-                <TableHead>{t("contracts.deadline")}</TableHead>
+                <TableHead col="kind">{t("contracts.kind")}</TableHead>
+                {!propertyId && <TableHead col="property">{t("units.property")}</TableHead>}
+                <TableHead col="provider">{t("contracts.provider")}</TableHead>
+                <TableHead col="amount" className="text-right">{t("contracts.amount")}</TableHead>
+                <TableHead col="deadline">{t("contracts.deadline")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -195,14 +197,14 @@ export async function ContractsList({ tenantId, propertyId, kind, canWrite }: { 
                       <Link href={r.href} className="font-medium hover:underline">{r.name}</Link>
                       {r.sub && <span className="block text-xs text-muted-foreground">{r.sub}</span>}
                     </TableCell>
-                    <TableCell><Badge variant="outline">{t(`contracts.kinds.${r.kind}`)}</Badge></TableCell>
-                    {!propertyId && <TableCell>{r.property ?? "–"}</TableCell>}
-                    <TableCell>{r.provider ?? "–"}</TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell col="kind"><Badge variant="outline">{t(`contracts.kinds.${r.kind}`)}</Badge></TableCell>
+                    {!propertyId && <TableCell col="property">{r.property ?? "–"}</TableCell>}
+                    <TableCell col="provider">{r.provider ?? "–"}</TableCell>
+                    <TableCell col="amount" className="text-right tabular-nums">
                       {r.amount != null ? money(r.amount, locale, currency) : "–"}
                       {r.per && <span className="block text-xs text-muted-foreground">{r.per}</span>}
                     </TableCell>
-                    <TableCell className={soon ? "font-medium text-amber-600" : undefined}>
+                    <TableCell col="deadline" className={soon ? "font-medium text-amber-600" : undefined}>
                       {r.notice ? `${t("contracts.noticeBy")} ${date(r.notice, df)}` : r.next ? `${t("contracts.nextDue")} ${date(r.next, df)}` : r.end ? `${t("contracts.endsOn")} ${date(r.end, df)}` : "–"}
                     </TableCell>
                   </TableRow>
@@ -210,6 +212,7 @@ export async function ContractsList({ tenantId, propertyId, kind, canWrite }: { 
               })}
             </TableBody>
           </Table>
+</ColumnTable>
         )}
       </CardContent>
     </Card>

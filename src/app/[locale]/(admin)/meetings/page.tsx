@@ -81,11 +81,11 @@ export default async function MeetingsPage({
           {meetings.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("meetings.empty")}</p>
           ) : (
-            <DataTable id="mtg" search={false} defaultSort="date:desc">
+            <DataTable name="meetings" id="mtg" search={false} defaultSort="date:desc">
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="title">{t("fields.name")}</SortHead>
+                  <SortHead fixed col="title">{t("fields.name")}</SortHead>
                   <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
                   <SortHead col="status">{t("leases.status")}</SortHead>
                   <SortHead col="agenda" firstDir="desc" className="text-right">{t("meetings.agenda")}</SortHead>
@@ -100,14 +100,14 @@ export default async function MeetingsPage({
                         {m.title}
                       </Link>
                     </TableCell>
-                    <TableCell>{date(m.date, df)}</TableCell>
-                    <TableCell>
+                    <TableCell col="date">{date(m.date, df)}</TableCell>
+                    <TableCell col="status">
                       <Badge variant={m.status === "DURCHGEFUEHRT" ? "secondary" : "outline"}>
                         {t(`meetingStatus.${m.status}`)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">{m._count.agendaItems}</TableCell>
-                    <TableCell className="text-right">{m._count.resolutions}</TableCell>
+                    <TableCell col="agenda" className="text-right">{m._count.agendaItems}</TableCell>
+                    <TableCell col="res" className="text-right">{m._count.resolutions}</TableCell>
                   </DataRow>
                 ))}
               </DataBody>
@@ -126,15 +126,15 @@ export default async function MeetingsPage({
           {resolutions.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("meetings.noResolutions")}</p>
           ) : (
-            <DataTable id="res" csvName={t("meetings.resolutions")} defaultSort="date:desc" filters={[{ col: "result", label: t("meetings.result"), options: [...new Set(resolutions.map((x) => x.result))].map((k) => ({ value: k, label: t(`resolutionResult.${k}`) })) }]}>
+            <DataTable name="resolutions" id="res" csvName={t("meetings.resolutions")} defaultSort="date:desc" filters={[{ col: "result", label: t("meetings.result"), options: [...new Set(resolutions.map((x) => x.result))].map((k) => ({ value: k, label: t(`resolutionResult.${k}`) })) }]}>
 <Table>
               <TableHeader>
                 <TableRow>
-                  <SortHead col="no" className="w-16">{t("meetings.number")}</SortHead>
-                  <SortHead col="title">{t("fields.name")}</SortHead>
+                  <SortHead fixed col="no" className="w-16">{t("meetings.number")}</SortHead>
+                  <SortHead fixed col="title">{t("fields.name")}</SortHead>
                   <SortHead col="date" firstDir="desc">{t("fields.date")}</SortHead>
                   <SortHead col="result">{t("meetings.result")}</SortHead>
-                  <SortHead className="text-right">{t("meetings.votes")}</SortHead>
+                  <SortHead name="votes" className="text-right">{t("meetings.votes")}</SortHead>
                 </TableRow>
               </TableHeader>
               <DataBody colSpan={5}>
@@ -145,13 +145,13 @@ export default async function MeetingsPage({
                       {r.title}
                       {r.subcommunity && <Badge variant="outline" className="ml-2">{r.subcommunity.name}</Badge>}
                     </TableCell>
-                    <TableCell>{date(r.date, df)}</TableCell>
-                    <TableCell>
+                    <TableCell col="date">{date(r.date, df)}</TableCell>
+                    <TableCell col="result">
                       <Badge variant={r.result === "ANGENOMMEN" ? "secondary" : r.result === "ABGELEHNT" ? "destructive" : "outline"}>
                         {t(`resolutionResult.${r.result}`)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
+                    <TableCell col="votes" className="text-right text-muted-foreground">
                       {r.votesYes}/{r.votesNo}/{r.votesAbstain}
                     </TableCell>
                   </DataRow>
