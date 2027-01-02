@@ -1,3 +1,4 @@
+import { sealSecret } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import type { ApiPrincipal } from "@/lib/api-auth";
@@ -533,7 +534,7 @@ export const OPERATIONS: Record<string, Op> = {
     run: async (p, a) => {
       await prisma.tenant.update({
         where: { id: p.tenantId },
-        data: { aiProvider: s(a.provider) ?? null, aiBaseUrl: s(a.baseUrl) ?? null, aiModel: s(a.model) ?? null, ...(s(a.apiKey) ? { aiApiKey: s(a.apiKey) } : {}) },
+        data: { aiProvider: s(a.provider) ?? null, aiBaseUrl: s(a.baseUrl) ?? null, aiModel: s(a.model) ?? null, ...(s(a.apiKey) ? { aiApiKey: sealSecret(s(a.apiKey)!) } : {}) },
       });
       return { ok: true };
     },
@@ -548,7 +549,7 @@ export const OPERATIONS: Record<string, Op> = {
         where: { id: p.tenantId },
         data: {
           smtpHost: s(a.host) ?? null, smtpPort: a.port != null ? Number(a.port) : null, smtpUser: s(a.user) ?? null,
-          smtpFrom: s(a.from) ?? null, smtpSecure: String(a.secure) === "true", ...(s(a.password) ? { smtpPassword: s(a.password) } : {}),
+          smtpFrom: s(a.from) ?? null, smtpSecure: String(a.secure) === "true", ...(s(a.password) ? { smtpPassword: sealSecret(s(a.password)!) } : {}),
         },
       });
       return { ok: true };

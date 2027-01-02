@@ -1,3 +1,4 @@
+import { trackDownload } from "@/server/security-alerts";
 import { auth } from "@/auth";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { actingTenantId } from "@/lib/acting-tenant";
@@ -9,6 +10,7 @@ export async function GET() {
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
   // Portal-Rollen (Mieter/Eigentümer/Handwerker) bekommen keine Mandanten-Exporte.
   if (!roleAllows(session.user.role, WRITE_ROLES)) return new Response("Forbidden", { status: 403 });
+  await trackDownload(session.user, "export", "persons");
   const persons = await prisma.person.findMany({
     where: { tenantId: (await actingTenantId(session.user)) },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],

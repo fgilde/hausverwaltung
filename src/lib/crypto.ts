@@ -32,3 +32,19 @@ export function decryptSecret(enc: string): string {
   d.setAuthTag(tag);
   return Buffer.concat([d.update(ct), d.final()]).toString("utf8");
 }
+
+// Zugangsdaten des Mandanten (SMTP, IMAP, KI) standen früher im Klartext in der DB: beides lesbar halten.
+
+export const isSealed = (v: string) => /^v1:[A-Za-z0-9+/]{38,}={0,2}$/.test(v);
+export const sealSecret = (v: string) => (isSealed(v) ? v : encryptSecret(v));
+
+/** Gespeicherten Wert lesen; null, wenn er sich nicht entschlüsseln lässt (AUTH_SECRET geändert). */
+export function openSecret(v: string | null | undefined): string | null {
+  if (!v || !isSealed(v)) return v ?? null;
+  try {
+    return decryptSecret(v);
+  } catch {
+    console.warn("[secrets] Gespeicherte Zugangsdaten nicht lesbar: AUTH_SECRET geändert? Bitte neu eingeben.");
+    return null;
+  }
+}

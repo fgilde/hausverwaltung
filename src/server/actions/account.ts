@@ -9,7 +9,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getToken } from "next-auth/jwt";
 import { signOut, updateSession } from "@/auth";
-import { MIN_PASSWORD_LENGTH, passwordTooShort } from "@/lib/password";
+import { passwordError } from "@/server/password-policy";
 import { passwordVersion } from "@/lib/session-check";
 import { ssoLogoutUrl } from "@/lib/sso";
 import { routing } from "@/i18n/routing";
@@ -19,7 +19,8 @@ export async function changePassword(_p: ActionState, fd: FormData): Promise<Act
   const user = await requireUser();
   const current = String(fd.get("current") ?? "");
   const next = String(fd.get("next") ?? "");
-  if (passwordTooShort(next)) return { error: `Neues Passwort zu kurz (min. ${MIN_PASSWORD_LENGTH} Zeichen).` };
+  const short = await passwordError(user.homeTenantId, next);
+  if (short) return { error: short };
 
   const dbUser = await prisma.user.findUnique({ where: { id: user.id } });
   if (!dbUser || !(await bcrypt.compare(current, dbUser.passwordHash))) {

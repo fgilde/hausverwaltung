@@ -33,10 +33,12 @@ export function LoginForm({
   const router = useRouter();
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<boolean | "rateLimited">(false);
+  const [error, setError] = useState<string | false>(false);
   const [loading, setLoading] = useState(false);
   const [ok, setOk] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const [step, setStep] = useState<"password" | "code">("password");
+  const [code, setCode] = useState("");
 
   useEffect(() => {
     if (autoSso) void signIn("oidc", { callbackUrl: "/" });
@@ -46,9 +48,15 @@ export function LoginForm({
     e.preventDefault();
     setLoading(true);
     setError(false);
-    const res = await signIn("credentials", { email, password, redirect: false });
+    const res = await signIn("credentials", { email, password, ...(step === "code" ? { code } : {}), redirect: false });
     if (res?.error) {
-      setError(res.code === "rate_limited" ? "rateLimited" : true);
+      if (res.code === "totp_required") setStep("code");
+      else {
+        const wait = Number(/^wait_(\d+)$/.exec(res.code ?? "")?.[1]);
+        setError(wait ? (wait > 90 ? t("waitMinutes", { n: Math.ceil(wait / 60) }) : t("waitSeconds", { n: wait }))
+          : res.code === "locked" ? t("locked") : res.code === "totp_wrong" ? t("codeWrong") : t("error"));
+      }
+      setCode("");
       setLoading(false);
     } else {
       setOk(true);
@@ -62,7 +70,21 @@ export function LoginForm({
         onSubmit={onSubmit}
         className={`space-y-4 transition-all duration-500 ${ok ? "-translate-x-6 opacity-0" : ""}`}
       >
-        {passwordLogin && (
+        {step === "code" && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="code">{t("code")}</Label>
+              <Input id="code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" maxLength={20} required autoFocus />
+            </div>
+            {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading && <Loader2 className="size-4 animate-spin" />}
+              {t("submit")}
+            </Button>
+            <Button type="button" variant="ghost" className="w-full" onClick={() => { setStep("password"); setError(false); }}>{t("back")}</Button>
+          </>
+        )}
+        {step === "password" && passwordLogin && (
           <>
             <div className="space-y-2">
               <Label htmlFor="email">{t("email")}</Label>
@@ -90,14 +112,14 @@ export function LoginForm({
                 </button>
               </div>
             </div>
-            {error && <p className="text-sm text-destructive">{t(error === "rateLimited" ? "rateLimited" : "error")}</p>}
+            {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
             <Button type="submit" className="w-full" disabled={loading}>
               {loading && <Loader2 className="size-4 animate-spin" />}
               {t("submit")}
             </Button>
           </>
         )}
-        {ssoEnabled && (
+        {step === "password" && ssoEnabled && (
           <>
             {passwordLogin && (
               <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground">

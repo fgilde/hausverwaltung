@@ -1,3 +1,4 @@
+import { trackDownload } from "@/server/security-alerts";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
@@ -11,6 +12,7 @@ export async function GET(req: Request) {
   const session = await auth();
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
   if (!roleAllows(session.user.role, ["VERWALTER", "BUCHHALTUNG"])) return new Response("Forbidden", { status: 403 });
+  await trackDownload(session.user, "export", "anlage-v");
 
   const q = new URL(req.url).searchParams;
   const year = Number(q.get("year")) || new Date().getFullYear() - 1;

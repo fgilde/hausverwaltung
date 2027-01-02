@@ -1,3 +1,4 @@
+import { trackDownload } from "@/server/security-alerts";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { auth } from "@/auth";
 import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
@@ -12,6 +13,7 @@ export async function GET() {
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
   // Portal-Rollen (Mieter/Eigentümer/Handwerker) bekommen keine Mandanten-Exporte.
   if (!roleAllows(session.user.role, WRITE_ROLES)) return new Response("Forbidden", { status: 403 });
+  await trackDownload(session.user, "export", "tenants");
   const tenantId = await actingTenantId(session.user);
   const currency = await getTenantCurrency(tenantId);
 

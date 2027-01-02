@@ -14,6 +14,7 @@ export const NOTIFY_KINDS = [
   "INBOUND_EMAIL", // neue eingegangene E-Mails
   "TICKET_REPORTER", // Mieter über Änderungen an ihren Schadensmeldungen informieren (#100)
   "RENT_CHANGED", // Mieter vor einer Staffelmiete über den neuen Betrag informieren (#151)
+  "SECURITY", // neue Geräte, Fehlversuche, API-Token, auffällig viele Abrufe
 ] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
